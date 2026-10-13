@@ -1,18 +1,18 @@
 .DS_Store
 
-# Xcode / SwiftPM build state (фаза 01 уточняет)
+# Xcode / SwiftPM build state (phase 01 refines this)
 xcuserdata/
 DerivedData/
 .build/
 *.xcresult
 
-# Большие сырые замеры: хранить локально, в Git — сводку в validation/NN-name.md
+# Large raw measurements: keep locally, a summary goes to Git in validation/NN-name.md
 validation/**/raw/
 *.trace
 
-# Локальные настройки агентов
+# Local agent settings
 .claude/settings.local.json
 
-# Сборка spike фазы 00 (воспроизводится scripts/make-app.sh)
+# Phase 00 spike build (reproduced by scripts/make-app.sh)
 experiments/*/build/
 __pycache__/
