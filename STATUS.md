@@ -1,6 +1,6 @@
 # Состояние разработки
 
-Обновлено: 2026-10-13. **Реализация не начата. Следующая фаза: 00-feasibility.**
+Обновлено: 2026-10-13. **Фаза 00-feasibility — IN_PROGRESS.**
 
 ## Пути и среда
 
@@ -21,7 +21,7 @@
 
 | ID | Фаза | Жёсткие зависимости | Статус | Отчёт / коммит | Факт. сессии / дни |
 |---|---|---|---|---|---|
-| 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | TODO | — | — |
+| 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | IN_PROGRESS | [handoff](handoffs/00-feasibility.md) | 1 / 1 (идёт) |
 | 01 | [Структура приложения и сборка](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
 | 02 | [PTY, процессы, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Проекты, вкладки, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |

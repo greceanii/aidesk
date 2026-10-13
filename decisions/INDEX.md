@@ -9,6 +9,6 @@
 | ADR-005 | Источники событий Claude / Codex, привязка к сессии, trusted transport | OPEN. Кандидаты: hooks на одну сессию через `claude --settings` / `codex -c`, env `AIDESK_SESSION_ID` / `AIDESK_RUN_ID`, терминальные сигналы, локальный unix-socket | 00 исследование, 04 финал |
 | ADR-006 | Minimum macOS, архитектуры CPU, distribution / sandbox | OPEN | 00–01, 12 |
 | [ADR-007](ADR-007-single-repository.md) | Единый Git-репозиторий для плана и кода | ACCEPTED 2026-10-13 | — |
-| ADR-008 | Своё приложение / форк open-source продукта / готовый продукт | OPEN. Кандидаты для сравнения: cmux, Conductor, Superset (`SOURCES.md`). Требует решения пользователя по результатам сравнения | 00 |
+| [ADR-008](ADR-008-build-vs-adopt.md) | Своё приложение / форк open-source продукта / готовый продукт | ACCEPTED 2026-10-13: своё приложение; cmux — источник решений, Conductor / Superset не подходят (R09) | — |
 
 Создавать отдельный ADR по `TEMPLATE.md`, если решение принято. Не считать строку этого реестра готовым ADR с доказательствами.
