@@ -1,16 +1,16 @@
-# Фаза 05 — SQLite, сохранённые сессии и bounded история терминала
+# Phase 05 — SQLite, saved sessions and bounded terminal history
 
-Объём: 2–3 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–3 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Сохранить проекты, контекст, события и историю между запусками, не загружая весь архив в RAM. После фазы возможен полноценный dogfood.
+Save projects, context, events and history between launches without loading the whole archive into RAM. After the phase, full dogfooding is possible.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 03. Если 04 уже DONE, её события сохраняются через журнал этой фазы; если нет — журнал готов принять их без изменения схемы.
+Hard: 03. If 04 is already DONE, its events are saved through the log of this phase; if not, the log is ready to accept them without a schema change.
 
-## Входные материалы
+## Inputs
 
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
@@ -18,44 +18,44 @@
 - [PERFORMANCE.md](../PERFORMANCE.md)
 - [TESTING.md](../TESTING.md)
 
-## Шаги
+## Steps
 
-- **05.1** Versioned SQLite migrations основных сущностей; indexes по project / session / activity / sequence.
-- **05.2** Repository / store и сериализация событий, короткие транзакции, writer ownership и согласованный backup.
-- **05.3** Сохранять project / session / workspace / run / preferences, providerSessionRef, выбранную сессию и размеры панелей. Полный env и raw stdin не сохранять.
-- **05.4** Журнал SessionEvent для runtime-событий и событий фазы 04 (источник, надёжность, sequence).
-- **05.5** Disk transcript segments, bounded scrollback, квоты как настраиваемая политика; активная запись не удаляется.
-- **05.6** Checkpoint / replay по возможностям engine; format / version guard и fallback. Не обещать точный screen restore без проверки.
-- **05.7** Отдельное readonly открытие сохранённой истории; отделить его от живого Run, provider resume и runtime reattach.
-- **05.8** Восстанавливать метаданные без автостарта CLI. Для потерянного runtime state показывать interrupted / unknown, не running по старому PID.
-- **05.9** UTC и clock abstraction; события запуска / exit уже реальны, интервалы задач — фаза 08.
-- **05.10** Отсутствующий segment, write denied и orphan tail после сбоя; важные ошибки отображаются.
-- **05.11** Metadata search и тестовая база 1000 sessions; архивы загружаются частями.
+- **05.1** Versioned SQLite migrations of the main entities; indexes by project / session / activity / sequence.
+- **05.2** Repository / store and event serialization, short transactions, writer ownership and a consistent backup.
+- **05.3** Save project / session / workspace / run / preferences, the providerSessionRef, the selected session and the panel sizes. Do not save the full env and raw stdin.
+- **05.4** The SessionEvent log for runtime events and phase 04 events (source, reliability, sequence).
+- **05.5** Disk transcript segments, bounded scrollback, quotas as a configurable policy; an active recording is not deleted.
+- **05.6** Checkpoint / replay according to the engine capabilities; a format / version guard and a fallback. Do not promise an exact screen restore without a check.
+- **05.7** A separate read-only opening of saved history; separate it from a live Run, provider resume and runtime reattach.
+- **05.8** Restore metadata without auto-starting the CLI. For lost runtime state show interrupted / unknown, not running by an old PID.
+- **05.9** UTC and a clock abstraction; launch / exit events are already real, task intervals — phase 08.
+- **05.10** A missing segment, write denied and an orphan tail after a crash; important errors are displayed.
+- **05.11** Metadata search and a test database of 1000 sessions; archives are loaded in parts.
 
-## Проверки
+## Checks
 
-- Пустая БД, migrations, upgrade старой схемы, rollback неудачной миграции.
-- Restart: названия / пути / вкладки / providerSessionRef восстановлены, CLI не запущены самопроизвольно.
-- Большой transcript превышает RAM scrollback: память ограничена, диск содержит ожидаемый output.
-- Missing segment / write failure; Unicode paths и поиск по 1000 metadata.
+- An empty DB, migrations, upgrade of an old schema, rollback of a failed migration.
+- Restart: titles / paths / tabs / providerSessionRef are restored, the CLIs are not started on their own.
+- A large transcript exceeds the RAM scrollback: memory is bounded, the disk contains the expected output.
+- Missing segment / write failure; Unicode paths and search over 1000 metadata records.
 
-## Выходные материалы
+## Outputs
 
-- SessionStore, миграции, журнал событий и TranscriptStore
-- Документированный archive format / retention proposal
-- Readonly history и корректный restore metadata
-- ADR-004 дополнен; `validation/05-persistence-history.md` и handoff
+- SessionStore, migrations, the event log and TranscriptStore
+- A documented archive format / retention proposal
+- Read-only history and a correct metadata restore
+- ADR-004 extended; `validation/05-persistence-history.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] После перезапуска восстановлены список / контекст / доступная история.
-- [ ] История и resume в интерфейсе различимы.
-- [ ] Архив не растёт в RAM без ограничения, потеря записи не скрывается.
-- [ ] Миграции и отказы проверены; критерии dogfood описаны в handoff.
+- [ ] After a restart the list / context / available history are restored.
+- [ ] History and resume are distinguishable in the interface.
+- [ ] The archive does not grow in RAM without a limit; loss of a recording is not hidden.
+- [ ] Migrations and failures are checked; the dogfooding criteria are described in the handoff.
 
-Связанные критерии: A08, A10, A11.
+Related criteria: A08, A10, A11.
 
-## Не входит в фазу
+## Out of scope
 
-- Гарантированное выживание live processes после UI crash без отдельного runtime.
-- Облачный бэкап, full AI context reconstruction, индексирование всех transcript.
+- Guaranteed survival of live processes after a UI crash without a separate runtime.
+- Cloud backup, full AI context reconstruction, indexing of all transcripts.

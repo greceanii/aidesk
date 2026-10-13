@@ -1,41 +1,41 @@
-# ADR-003 — Терминальный движок и версия
+# ADR-003 — Terminal engine and version
 
-Дата: 2026-10-13
-Статус: accepted
-Фаза: 00
+Date: 2026-10-13
+Status: accepted
+Phase: 00
 
-## Контекст и требование
+## Context and requirement
 
-Нужен готовый встраиваемый терминал для AppKit (R02, R06), совместимый с TUI Claude Code и Codex CLI: перенос строки (Shift+Enter / Option+Enter), Option как Meta, вставка изображений, drag-and-drop пути, Unicode, alternate screen, resize; доступ приложения к сигналам OSC 0/2/7/9/99/133/777 и BEL; дешёвое состояние скрытого терминала.
+A ready-made embeddable terminal for AppKit is needed (R02, R06), compatible with the TUIs of Claude Code and Codex CLI: line break (Shift+Enter / Option+Enter), Option as Meta, image paste, drag-and-drop of a path, Unicode, alternate screen, resize; app access to the OSC 0/2/7/9/99/133/777 and BEL signals; a cheap state for a hidden terminal.
 
-## Варианты
+## Options
 
-1. **SwiftTerm 1.99.0** (MIT, Swift, AppKit `TerminalView` / `LocalProcessTerminalView`). Проверен spike-ом на Claude Code 2.1.296 и Codex 0.162.1. Версия — «preview before 2.0»: новый IO-конвейер (разбор вывода вне main thread), kitty keyboard protocol, `observeOscEvents`, OSC 133 / 7501, bracketed paste. В 1.99 переработан kitty keyboard (PR «Kitty2») и добавлен `keyboardEnhancementFlags`; без kitty protocol Shift+Enter неотличим от Enter. Линия 1.19.x в spike не проверялась.
-2. **libghostty** — рабочий пример встраивания в cmux, но сборка на Zig и C API; заметно дороже интеграции. Шаг 00.13 не выполнялся: у SwiftTerm нет блокирующего дефекта.
+1. **SwiftTerm 1.99.0** (MIT, Swift, AppKit `TerminalView` / `LocalProcessTerminalView`). Verified by the spike with Claude Code 2.1.296 and Codex 0.162.1. The version is a "preview before 2.0": a new IO pipeline (output parsing off the main thread), the kitty keyboard protocol, `observeOscEvents`, OSC 133 / 7501, bracketed paste. In 1.99 the kitty keyboard was reworked (PR "Kitty2") and `keyboardEnhancementFlags` was added; without the kitty protocol Shift+Enter is indistinguishable from Enter. The 1.19.x line was not checked in the spike.
+2. **libghostty** — a working embedding example in cmux, but a Zig build and a C API; noticeably more expensive to integrate. Step 00.13 was not performed: SwiftTerm has no blocking defect.
 
-## Решение
+## Decision
 
-SwiftTerm **1.99.0**, `exact` в SwiftPM, commit `2dad6a1e516f755bed77cf9bbd09455062f54758` (2026-10-08). Переход на 2.0.x — отдельным изменением после выхода релиза (API 2.0 уже используется, миграция ожидается малой).
+SwiftTerm **1.99.0**, `exact` in SwiftPM, commit `2dad6a1e516f755bed77cf9bbd09455062f54758` (2026-10-08). Moving to 2.0.x is a separate change after the release (the 2.0 API is already used, the migration is expected to be small).
 
-Как использовать (подтверждено spike):
+How to use it (confirmed by the spike):
 
-- Сессия владеет `LocalProcessTerminalView` (процесс + состояние терминала); окно только прикрепляет / открепляет view. Скрытый view продолжает получать и разбирать вывод; renderer рисует только view в окне.
-- Сигналы: `observeOscEvents` (все OSC, асинхронно), `setTerminalTitle` / `hostCurrentDirectoryUpdate` / `processTerminated` через `processDelegate`, BEL — через прокси `terminalDelegate` (обработчик BEL в SwiftTerm — default-реализация протокола, подкласс её не перекрывает). BEL в пределах 100 мс склеиваются.
-- Окружение: `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDesk`. Чужое имя терминала (iTerm.app и т.п.) не подставлять: оно меняет поведение CLI неявно. Нужные эффекты включать явно — Codex: `-c tui.notification_method="osc9"`; Claude: hooks и OSC 7501.
-- Клавиатура: оба CLI включают kitty protocol (Claude — flags 5, Codex — 7); Option как Meta по умолчанию. **Обязательный обход:** при нелатинской раскладке SwiftTerm кодирует Ctrl+буква кодом символа раскладки (`CSI 1089::99;5u` для Ctrl+С в русской), Codex 0.162.1 base-layout key не читает — Ctrl+C / Ctrl+V / Ctrl+J не работают. Приложение перехватывает такие нажатия и отправляет код латинской клавиши (spike `ControlKeyNormalizer`, проверен). Сообщить о проблеме в SwiftTerm / Codex — по желанию пользователя (внешняя публикация).
-- Drag-and-drop файлов SwiftTerm не обрабатывает: приложение регистрирует `.fileURL` и вставляет shell-экранированные пути через `pasteText` (bracketed paste).
-- Вставка изображения: Claude — Ctrl+V и Cmd+V; Codex — только Ctrl+V (на Cmd+V без текста не реагирует).
+- A session owns a `LocalProcessTerminalView` (process + terminal state); a window only attaches / detaches the view. A hidden view keeps receiving and parsing output; the renderer draws only the view in the window.
+- Signals: `observeOscEvents` (all OSC, asynchronously), `setTerminalTitle` / `hostCurrentDirectoryUpdate` / `processTerminated` via `processDelegate`, BEL — via a `terminalDelegate` proxy (the BEL handler in SwiftTerm is a default protocol implementation; a subclass does not override it). BELs within 100 ms are merged.
+- Environment: `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDesk`. Do not substitute another terminal's name (iTerm.app and the like): it changes the CLI behaviour implicitly. Enable the needed effects explicitly — Codex: `-c tui.notification_method="osc9"`; Claude: hooks and OSC 7501.
+- Keyboard: both CLIs enable the kitty protocol (Claude — flags 5, Codex — 7); Option as Meta by default. **Mandatory workaround:** with a non-Latin keyboard layout SwiftTerm encodes Ctrl+letter with the code of the layout character (`CSI 1089::99;5u` for Ctrl+C on the Russian layout, 1089 = U+0441, Cyrillic es); Codex 0.162.1 does not read the base-layout key — Ctrl+C / Ctrl+V / Ctrl+J do not work. The app intercepts such key presses and sends the code of the Latin key (spike `ControlKeyNormalizer`, verified). Reporting the problem to SwiftTerm / Codex is up to the user (an external publication).
+- SwiftTerm does not handle drag-and-drop of files: the app registers `.fileURL` and inserts shell-escaped paths via `pasteText` (bracketed paste).
+- Image paste: Claude — Ctrl+V and Cmd+V; Codex — only Ctrl+V (it does not react to Cmd+V without text).
 
-Производительность (Release, M2 Pro): пустое окно ≈51 МБ RSS / 19 МБ footprint; 1 видимый + 10 скрытых PTY ≈58 МБ RSS / 37 МБ footprint, CPU приложения в простое ≤0,25% ядра; разбор скрытого burst ≈50 МБ/с. Подробно и с повторами — `validation/00-feasibility.md`, 00.12.
+Performance (Release, M2 Pro): empty window ≈51 MB RSS / 19 MB footprint; 1 visible + 10 hidden PTYs ≈58 MB RSS / 37 MB footprint, app CPU at idle ≤0.25% of a core; parsing of a hidden burst ≈50 MB/s. Details with repetitions — `validation/00-feasibility.md`, 00.12.
 
-## Доказательства
+## Evidence
 
 `validation/00-feasibility.md`: 00.4–00.8, 00.12; `experiments/phase-00/` (spike, fixtures, tests).
 
-## Затронутые контракты
+## Affected contracts
 
-`ARCHITECTURE.md` (TerminalAdapter), `CLI-INTEGRATION.md` (TERM / TERM_PROGRAM, терминальные сигналы), `STATUS.md` (engine), фаза 01 (зависимость), фаза 02 (02.5, 02.6 — нормализация Ctrl, drag-and-drop), фаза 04 (OSC 7501, OSC 9).
+`ARCHITECTURE.md` (TerminalAdapter), `CLI-INTEGRATION.md` (TERM / TERM_PROGRAM, terminal signals), `STATUS.md` (engine), phase 01 (dependency), phase 02 (02.5, 02.6 — Ctrl normalization, drag-and-drop), phase 04 (OSC 7501, OSC 9).
 
-## Условия пересмотра
+## Revision conditions
 
-Выход SwiftTerm 2.0.x (обновление и повтор матрицы 00.7 / 00.8); регрессия perf-smoke больше 20%, связанная с движком; новый блокирующий дефект ввода или отрисовки TUI; Codex начинает читать base-layout key (обход можно убрать).
+Release of SwiftTerm 2.0.x (update and repeat of the 00.7 / 00.8 matrix); a perf-smoke regression of more than 20% related to the engine; a new blocking input or TUI rendering defect; Codex starts reading the base-layout key (the workaround can be removed).

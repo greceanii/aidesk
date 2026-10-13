@@ -1,20 +1,20 @@
-# Фаза 07 — Git, worktree и просмотр diff
+# Phase 07 — Git, worktrees and diff viewing
 
-Объём: 2–3 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–3 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Несколько агентов работают в общей папке или отдельных worktree; Git и файлы всегда показывают выбранное окружение.
+Several agents work in a shared folder or in separate worktrees; Git and files always show the selected environment.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 06 (дерево и редактор согласуются с workspace).
+Hard: 06 (the tree and the editor agree with the workspace).
 
-## Вопросы пользователю до начала
+## Questions for the user before starting
 
-1. Нужен ли commit из интерфейса AIDesk? В рабочем процессе PhpStorm открыта панель Commit (`references/phpstorm-workflow.jpg`). Предложение для MVP: только просмотр diff, коммитят агенты или пользователь в терминале; commit из UI — отдельное изменение объёма.
+1. Is a commit from the AIDesk interface needed? In the PhpStorm workflow the Commit panel is open (`references/phpstorm-workflow.jpg`). Proposal for the MVP: diff viewing only, the agents or the user commit in the terminal; a commit from the UI is a separate change of scope.
 
-## Входные материалы
+## Inputs
 
 - [PRODUCT.md](../PRODUCT.md)
 - [UX.md](../UX.md)
@@ -23,43 +23,43 @@
 - [TESTING.md](../TESTING.md)
 - [SOURCES.md](../SOURCES.md)
 
-## Шаги
+## Steps
 
-- **07.1** Обнаруживать обычный Git root, linked worktree и отсутствие Git; `.git` может быть файлом, не только папкой.
-- **07.2** Machine-readable status и worktree list через безопасный argv, с NUL-separated путями там, где Git это поддерживает.
-- **07.3** Связать WorkspaceID с реальным cwd, branch / common Git dir; reconcile внешних изменений без подмены сессии.
-- **07.4** Attach существующего worktree и create нового по явно выбранным пользователем branch / base / path.
-- **07.5** Проверять существование ветки, занятость ветки другим worktree и collision path; не force checkout / remove.
-- **07.6** Staged / unstaged / untracked раздельно; загрузка diff по выбранному файлу с ограничением больших данных.
-- **07.7** Rename / delete / binary / empty diff, escaped filenames и репозиторий без коммитов.
-- **07.8** Согласовать заголовок, дерево, редактор, terminal launch cwd и diff при смене workspace; dirty buffers не переносить.
-- **07.9** Git refresh debounced для активного окружения; не запускать status всех проектов каждую секунду.
-- **07.10** Документировать, что просмотр diff не выполняет stage / commit / push; удаление worktree не входит в базовую UI-функцию. Если пользователь выбрал commit из UI — отдельный шаг с ADR.
+- **07.1** Detect a regular Git root, a linked worktree and the absence of Git; `.git` can be a file, not only a folder.
+- **07.2** Machine-readable status and worktree list via a safe argv, with NUL-separated paths where Git supports it.
+- **07.3** Link the WorkspaceID to the real cwd, branch / common Git dir; reconcile external changes without substituting the session.
+- **07.4** Attach an existing worktree and create a new one from a branch / base / path explicitly chosen by the user.
+- **07.5** Check that the branch exists, whether the branch is occupied by another worktree and path collisions; no force checkout / remove.
+- **07.6** Staged / unstaged / untracked separately; loading the diff of the selected file with a limit on large data.
+- **07.7** Rename / delete / binary / empty diff, escaped filenames and a repository without commits.
+- **07.8** Keep the header, the tree, the editor, the terminal launch cwd and the diff consistent when the workspace changes; do not carry dirty buffers over.
+- **07.9** Debounced Git refresh for the active environment; do not run status for all projects every second.
+- **07.10** Document that diff viewing does not do stage / commit / push; deleting a worktree is not part of the base UI function. If the user chose a commit from the UI — a separate step with an ADR.
 
-## Проверки
+## Checks
 
-- Временный repo с shared и двумя worktree: изменения / файлы различаются правильно.
+- A temporary repo with a shared folder and two worktrees: changes / files are told apart correctly.
 - Staged / unstaged / untracked / rename / delete / binary / unborn branch fixtures.
-- Create collision / branch occupied / missing Git / missing path: нет destructive fallback.
-- Worktree удалён снаружи: понятный unavailable, процесс / буфер не перепривязывается молча.
+- Create collision / branch occupied / missing Git / missing path: no destructive fallback.
+- A worktree deleted externally: a clear unavailable state; the process / buffer is not silently rebound.
 
-## Выходные материалы
+## Outputs
 
-- GitService и workspace integration
-- Worktree create / attach и read-only diff UI
-- Git fixtures и contract tests
-- `validation/07-git-worktrees.md` и handoff
+- GitService and workspace integration
+- Worktree create / attach and a read-only diff UI
+- Git fixtures and contract tests
+- `validation/07-git-worktrees.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Сессия / дерево / editor / diff показывают одно окружение.
-- [ ] Create / attach безопасны и поддерживают пути с Unicode / пробелами.
-- [ ] Просмотр diff не изменяет Git state.
-- [ ] Сервис не создаёт постоянную нагрузку на закрытых проектах.
+- [ ] The session / tree / editor / diff show one environment.
+- [ ] Create / attach are safe and support paths with Unicode / spaces.
+- [ ] Diff viewing does not change the Git state.
+- [ ] The service creates no constant load on closed projects.
 
-Связанные критерии: A12, A15, A16.
+Related criteria: A12, A15, A16.
 
-## Не входит в фазу
+## Out of scope
 
-- Stage / commit / push / merge / deploy и force removal worktree (кроме согласованного commit из UI).
-- Автоматическое разрешение конфликтов пользовательского Git.
+- Stage / commit / push / merge / deploy and force removal of a worktree (except an agreed commit from the UI).
+- Automatic resolution of the user's Git conflicts.

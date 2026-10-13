@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Validate the AIDesk plan: phases, step IDs, links, STATUS, ACCEPTANCE.
+"""Validate the AIDesk plan: phases, step IDs, links, anchors, STATUS, ACCEPTANCE.
 
 Run from anywhere: python3 validation/validate_bundle.py [root]
-Python 3.9 compatible; keep non-ASCII source lines short.
+Python 3.9 compatible.
 """
 from pathlib import Path
 import argparse
@@ -11,20 +11,20 @@ import re
 import sys
 from urllib.parse import unquote
 
-PHASE_COUNT = 13
+PHASE_COUNT = 14
 SKIP_DIRS = {'.git', 'app', 'experiments'}
 REPO_PATH = '/Users/macbook/Sites/aidesk'
 # Old locations, assembled so this file does not match itself.
 STALE = ['brteam-tasks/' + 'aideskdocs', 'aideskdocs-' + 'IMPORTANT']
 SECTIONS = [
-    '## Цель',
-    '## Зависимости',
-    '## Входные материалы',
-    '## Шаги',
-    '## Проверки',
-    '## Выходные материалы',
-    '## Критерии завершения',
-    '## Не входит в фазу',
+    '## Goal',
+    '## Dependencies',
+    '## Inputs',
+    '## Steps',
+    '## Checks',
+    '## Outputs',
+    '## Completion criteria',
+    '## Out of scope',
 ]
 REQUIRED = [
     'AGENTS.md', 'CLAUDE.md', 'START-HERE.md', 'STATUS.md', 'PRODUCT.md',
@@ -52,18 +52,40 @@ def plan_files(root):
     return result
 
 
+def heading_anchors(path):
+    """GitHub-style anchors of the Markdown headings in a file."""
+    anchors = set()
+    seen = {}
+    in_fence = False
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.startswith('```'):
+            in_fence = not in_fence
+        if in_fence or not re.match(r'^#{1,6} ', line):
+            continue
+        text = line.lstrip('#').strip().lower()
+        slug = re.sub(r'[^\w\- ]', '', text).replace(' ', '-')
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        anchors.add(slug if count == 0 else f'{slug}-{count}')
+    return anchors
+
+
 def check_links(root, files, errors):
     for path in files:
         if path.suffix != '.md':
             continue
         body = path.read_text(encoding='utf-8')
+        rel = path.relative_to(root)
         for match in re.finditer(r'\]\(([^)]+)\)', body):
-            target = match.group(1).split('#', 1)[0].strip('<>')
-            if not target or re.match(r'^[a-zA-Z]+:', target):
+            target, _, anchor = match.group(1).strip('<>').partition('#')
+            if re.match(r'^[a-zA-Z]+:', target):
                 continue
-            if not (path.parent / unquote(target)).resolve().exists():
-                rel = path.relative_to(root)
+            linked = (path.parent / unquote(target)).resolve() if target else path
+            if not linked.exists():
                 errors.append(f'{rel}: missing link {target}')
+            elif anchor and linked.suffix == '.md':
+                if unquote(anchor) not in heading_anchors(linked):
+                    errors.append(f'{rel}: missing anchor {target}#{anchor}')
 
 
 def check_stale_paths(root, files, errors):

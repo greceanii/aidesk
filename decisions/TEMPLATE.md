@@ -1,29 +1,29 @@
-# ADR-NNN — название
+# ADR-NNN — title
 
-Дата:
-Статус: proposed / accepted / superseded
-Фаза:
+Date:
+Status: proposed / accepted / superseded
+Phase:
 
-## Контекст и требование
+## Context and requirement
 
-Какую проблему решаем, какие ограничения подтверждены пользователем.
+Which problem we are solving, which constraints the user has confirmed.
 
-## Варианты
+## Options
 
-Вариант, цена внедрения, ограничения и фактические результаты экспериментов. Указать версии.
+Option, implementation cost, limitations and actual experiment results. State the versions.
 
-## Решение
+## Decision
 
-Выбранный подход, границы и последствия. Что остаётся неизвестным. Нужно ли изменение требований.
+The chosen approach, its boundaries and consequences. What remains unknown. Whether a change of requirements is needed.
 
-## Доказательства
+## Evidence
 
-Ссылки на локальные протоколы, measurements, тесты и официальную документацию.
+Links to local reports, measurements, tests and official documentation.
 
-## Затронутые контракты
+## Affected contracts
 
-Документы / модули / миграции / фазы, которые нужно обновить.
+Documents / modules / migrations / phases that need to be updated.
 
-## Условия пересмотра
+## Revision conditions
 
-Конкретный failure / новый запрос / обновление зависимости, при котором решение проверяем повторно.
+A specific failure / new request / dependency update on which the decision is re-checked.

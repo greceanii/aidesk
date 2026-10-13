@@ -1,16 +1,16 @@
-# Фаза 06 — Дерево, поиск файлов, просмотр и простой редактор
+# Phase 06 — Tree, file search, viewing and a simple editor
 
-Объём: 2–3 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–3 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Закрыть частую навигацию по структуре и редкое ручное редактирование без расходов полноценной IDE.
+Cover the frequent navigation through the structure and the occasional manual editing without the cost of a full IDE.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 03. От хранения (05) не зависит: восстановление несохранённых черновиков — фаза 10.
+Hard: 03. Does not depend on persistence (05): recovery of unsaved drafts is phase 10.
 
-## Входные материалы
+## Inputs
 
 - [UX.md](../UX.md)
 - [PRODUCT.md](../PRODUCT.md)
@@ -18,43 +18,43 @@
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [TESTING.md](../TESTING.md)
 
-## Шаги
+## Steps
 
-- **06.1** Lazy tree выбранного WorkspaceID; canonical path и заголовок согласованы с активной сессией.
-- **06.2** Раскрытие папок, поиск путей / имён, generated exclusions и обработка symlinks без циклов.
-- **06.3** Открытие текста readonly; отдельное действие включает NSTextView editing.
-- **06.4** Document buffer привязан к WorkspaceID + canonicalPath; сохраняются encoding / line endings и baseline версии файла.
-- **06.5** Atomic save и внешний conflict flow; изменённый снаружи файл не перезаписывается молча.
-- **06.6** При смене session / worktree dirty buffer остаётся связан с исходником; понятные действия сохранить / отменить / продолжить.
-- **06.7** Большие / бинарные файлы открываются ограниченно либо с объяснением; чтение не на UI-потоке.
-- **06.8** Watcher только выбранного workspace и открытых документов; coalescing событий без сканирования всех проектов.
-- **06.9** Горячие клавиши по `UX.md`: поиск файла, сохранение только в редакторе, возврат к терминалу; вставка `@path` или пути в terminal input без отправки.
-- **06.10** Missing / deleted / denied file state и cancel без потери исходного файла.
+- **06.1** A lazy tree of the selected WorkspaceID; the canonical path and the header agree with the active session.
+- **06.2** Expanding folders, search by paths / names, generated exclusions and handling of symlinks without cycles.
+- **06.3** Opening text read-only; a separate action enables NSTextView editing.
+- **06.4** The document buffer is bound to WorkspaceID + canonicalPath; the encoding / line endings and the baseline file version are kept.
+- **06.5** Atomic save and an external conflict flow; a file changed externally is not silently overwritten.
+- **06.6** When the session / worktree changes, a dirty buffer stays bound to its source; clear save / discard / continue actions.
+- **06.7** Large / binary files open in a limited way or with an explanation; reading is not on the UI thread.
+- **06.8** A watcher only for the selected workspace and open documents; event coalescing without scanning all projects.
+- **06.9** Hotkeys per `UX.md`: find file, save only in the editor, return to the terminal; inserting `@path` or a path into the terminal input without sending.
+- **06.10** Missing / deleted / denied file state and cancel without losing the original file.
 
-## Проверки
+## Checks
 
-- Readonly → edit → save и повторное чтение с диска; исходная encoding / CRLF сохранена.
-- Внешняя правка во время dirty buffer: conflict и нет silent overwrite.
-- Разные файлы с одинаковым relative path в shared / worktree не смешиваются.
-- Large / binary / symlink / generated tree, watcher storm и отсутствие загрузки всех проектов.
+- Readonly → edit → save and re-reading from disk; the original encoding / CRLF is kept.
+- An external edit during a dirty buffer: a conflict and no silent overwrite.
+- Different files with the same relative path in shared / worktree do not get mixed.
+- Large / binary / symlink / generated tree, a watcher storm and no loading of all projects.
 
-## Выходные материалы
+## Outputs
 
-- FileWorkspace, tree и NSTextView adapter
-- File fixtures и тесты безопасного сохранения
-- Документированные ограничения редактора
-- `validation/06-files-editor.md` и handoff
+- FileWorkspace, the tree and the NSTextView adapter
+- File fixtures and safe-save tests
+- Documented editor limitations
+- `validation/06-files-editor.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Дерево / файл соответствуют выбранному окружению.
-- [ ] Редактирование включается явно, сохранение и конфликт проверены.
-- [ ] Нет потери dirty data при переключении.
-- [ ] Поиск / дерево lazy, нет IDE-подобной фоновой индексации.
+- [ ] The tree / file match the selected environment.
+- [ ] Editing is enabled explicitly; save and conflict are checked.
+- [ ] No loss of dirty data on switching.
+- [ ] Search / tree are lazy; no IDE-like background indexing.
 
-Связанные критерии: A12–A14.
+Related criteria: A12–A14.
 
-## Не входит в фазу
+## Out of scope
 
-- LSP, PHP autocomplete, debugger, refactoring engine.
-- Прямое исполнение команды при простом добавлении пути в input.
+- LSP, PHP autocomplete, a debugger, a refactoring engine.
+- Executing a command directly when a path is simply added to the input.

@@ -1,30 +1,30 @@
-# Протокол проверки NN — название
+# Validation report NN — name
 
-Дата / коммит:
-Среда: macOS, CPU, RAM, Xcode, SDK, Swift, build configuration.
+Date / commit:
+Environment: macOS, CPU, RAM, Xcode, SDK, Swift, build configuration.
 Engine / CLI versions:
-Использованные fixture paths:
+Fixture paths used:
 
-| ID | Команда / шаги | Ожидаемый результат | Фактический результат | Статус |
+| ID | Command / steps | Expected result | Actual result | Status |
 |---|---|---|---|---|
-| T01 | Указать фактическую команду | Указать | Указать | PASS / FAIL / NOT_RUN |
+| T01 | State the actual command | State it | State it | PASS / FAIL / NOT_RUN |
 
-## Производительность, если измерялась
+## Performance, if measured
 
-Количество sessions / runs / renderers, output rate, размеры history, длительность, warmup, повторения, p50/p95, CPU convention, RAM metric, сумма process tree и состав. Путь raw measurements (`validation/NN-name/raw/`, вне Git).
+The number of sessions / runs / renderers, output rate, history sizes, duration, warm-up, repetitions, p50/p95, CPU convention, RAM metric, the process tree total and its breakdown. The raw measurements path (`validation/NN-name/raw/`, outside Git).
 
-## perf-smoke (с фазы 02)
+## perf-smoke (from phase 02)
 
-Строка добавлена в `validation/perf-smoke.md`: да / нет. Сравнение с предыдущей строкой; регрессии больше 20% и их разбор.
+Row added to `validation/perf-smoke.md`: yes / no. Comparison with the previous row; regressions of more than 20% and their analysis.
 
-## Качество кода
+## Code quality
 
-`swift format lint`: результат. Новые предупреждения компилятора: нет / список. Самопроверка diff фазы: выполнена, найденное исправлено.
+`swift format lint`: result. New compiler warnings: none / list. Self-review of the phase diff: done, findings fixed.
 
-## Ручные проверки
+## Manual checks
 
-Точные шаги, версия, результат, снимки при необходимости. Не вставлять секреты или конфиги авторизации.
+Exact steps, version, result, snapshots if needed. Do not paste secrets or authorization configs.
 
-## Ограничения
+## Limitations
 
-Что не проверено и почему; влияние на приёмку; какой следующий шаг устранит неопределённость.
+What was not checked and why; the impact on acceptance; which next step will remove the uncertainty.

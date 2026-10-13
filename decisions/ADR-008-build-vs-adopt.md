@@ -1,38 +1,38 @@
-# ADR-008 — Своё приложение / форк / готовый продукт
+# ADR-008 — Own app / fork / ready-made product
 
-Дата: 2026-10-13
-Статус: accepted 2026-10-13 — своё приложение
-Фаза: 00
+Date: 2026-10-13
+Status: accepted 2026-10-13 — own app
+Phase: 00
 
-## Контекст и требование
+## Context and requirement
 
-Пользователь держит 5+ проектов, в каждом 3–6 терминалов Claude / Codex в окнах PhpStorm; главная трудность — понять, какой агент ждёт ответа. Требования R01–R12 (`PRODUCT.md`). Перед 23–40 днями собственной разработки нужно проверить, не закрывает ли задачу готовый продукт (риск Q16).
+The user keeps 5+ projects, each with 3–6 Claude / Codex terminals in PhpStorm windows; the main difficulty is figuring out which agent is waiting for a reply. Requirements R01–R12 (`PRODUCT.md`). Before 23–40 days of own development, check whether a ready-made product solves the task (risk Q16).
 
-## Варианты
+## Options
 
-Подробная таблица «требование → есть / частично / нет» и измерения — `validation/00-feasibility.md`, раздел 00.2.
+The detailed "requirement → yes / partly / no" table and the measurements — `validation/00-feasibility.md`, section 00.2.
 
-1. **Готовый продукт cmux 0.65.1** (GPL-3.0, бесплатно, нативный Swift/AppKit + libghostty). Закрывает главную боль (кольца и бейджи ожидания, панель уведомлений, ⌘⇧U), настоящие терминалы, дерево файлов, поиск, diff, восстановление layout и resume агентов, hooks Claude на одну сессию через wrapper. Компоновка близка к макету: проекты слева, горизонтальные вкладки в pane, файлы справа. Пробелы и риски: нет дат / истории задач (R10); общая папка есть, отдельной модели worktree нет (R09 частично); переполнение вкладок не описано (R05); для Codex hooks использует `--dangerously-bypass-hook-trust`; телеметрия PostHog; при первом запуске сам ставит helper Computer Use; стабильный idle CPU не измерен (≈25% ядра при открытом окне приветствия с видео). Очень широкий набор лишних функций (облако, iOS, браузер).
-2. **Форк cmux.** Лицензия позволяет (GPL для личного использования без ограничений). Но ~2 700 Swift-файлов в `Sources/`, сборка libghostty на Zig, ежедневные релизы upstream: стоимость поддержки форка выше стоимости маленького собственного приложения, а наши правила качества к чужому коду неприменимы. Не рекомендуется.
-3. **Conductor / Superset.** Каждый workspace проекта — отдельный worktree (противоречит R09 «общая папка»); Conductor — чат вместо терминала (R06) и закрытый код; Superset — Electron (R01 / R11), устанавливает hooks в глобальный конфиг агентов (противоречит правилу 12 `AGENTS.md`), нужен аккаунт. Не рекомендуются.
-4. **Своё приложение** (текущий план 01–11, 23–40 дней работы агентов). Полный контроль над компоновкой, датами, ресурсами и hooks без глобальных изменений; можно заимствовать проверенные решения cmux (wrapper с `--session-id` / `--settings`, OSC 9/99/777, socket только для своих процессов).
+1. **The ready-made product cmux 0.65.1** (GPL-3.0, free, native Swift/AppKit + libghostty). Solves the main pain (waiting rings and badges, a notification panel, ⌘⇧U), real terminals, a file tree, search, diff, layout restore and agent resume, per-session Claude hooks through a wrapper. The layout is close to the mockup: projects on the left, horizontal tabs in a pane, files on the right. Gaps and risks: no dates / task history (R10); a shared folder exists, there is no separate worktree model (R09 partly); tab overflow is not described (R05); for Codex hooks it uses `--dangerously-bypass-hook-trust`; PostHog telemetry; on the first launch it installs a Computer Use helper by itself; a stable idle CPU was not measured (≈25% of a core with the welcome window with a video open). A very wide set of unneeded features (cloud, iOS, browser).
+2. **A fork of cmux.** The license allows it (GPL for personal use without restrictions). But ~2,700 Swift files in `Sources/`, a libghostty build on Zig, daily upstream releases: the cost of maintaining a fork is higher than the cost of a small own app, and our quality rules cannot be applied to someone else's code. Not recommended.
+3. **Conductor / Superset.** Every project workspace is a separate worktree (contradicts R09 "shared folder"); Conductor — a chat instead of a terminal (R06) and closed source; Superset — Electron (R01 / R11), installs hooks into the global agent config (contradicts rule 12 of `AGENTS.md`), needs an account. Not recommended.
+4. **Own app** (the current plan 01–11, 23–40 days of agent work). Full control over the layout, dates, resources and hooks without global changes; verified cmux solutions can be borrowed (a wrapper with `--session-id` / `--settings`, OSC 9/99/777, a socket only for own processes).
 
-## Решение
+## Decision
 
-Рекомендация агента: **до фазы 01 пользователь 1–2 рабочих дня пробует cmux на реальных проектах** (обратимо, бесплатно). Чек-лист пробы: (а) видно ли за секунду, какой агент ждёт ответа, во всех проектах; (б) устраивает ли строка вкладок при 6+ сессиях в проекте; (в) хватает ли дерева / просмотра файла / diff; (г) нужны ли даты задач (R10); (д) idle CPU / RAM в Activity Monitor при обычной нагрузке. Если пробелы некритичны — выбрать cmux и остановить разработку; если критичны — своё приложение. Форк, Conductor, Superset — не рекомендуются.
+Agent recommendation: **before phase 01 the user tries cmux on real projects for 1–2 working days** (reversible, free). Trial checklist: (a) is it visible within a second which agent is waiting for a reply, across all projects; (b) is the tab row acceptable with 6+ sessions per project; (c) are the tree / file view / diff enough; (d) are task dates needed (R10); (e) idle CPU / RAM in Activity Monitor under the usual load. If the gaps are not critical — choose cmux and stop development; if they are critical — own app. Fork, Conductor, Superset — not recommended.
 
 
 
-**Решение пользователя (2026-10-13): своё приложение (вариант 4).** Проба cmux не проводится; фазы 01–12 остаются по плану. Из cmux заимствуются проверенные решения: wrapper / argv с `--session-id` и `--settings` на один запуск, OSC 9/99/777 как терминальные сигналы, socket событий только для процессов приложения.
+**User decision (2026-10-13): own app (option 4).** The cmux trial is not carried out; phases 01–12 stay as planned. Verified solutions are borrowed from cmux: a wrapper / argv with per-launch `--session-id` and `--settings`, OSC 9/99/777 as terminal signals, an event socket only for the app's processes.
 
-## Доказательства
+## Evidence
 
-`validation/00-feasibility.md` (00.2): README, исходники и документация cmux / Conductor / Superset на 2026-10-13; пробный запуск cmux v0.65.1 с измерением RSS / CPU и проверкой checksum глобальных конфигов.
+`validation/00-feasibility.md` (00.2): READMEs, sources and documentation of cmux / Conductor / Superset as of 2026-10-13; a trial launch of cmux v0.65.1 with RSS / CPU measurement and a checksum check of the global configs.
 
-## Затронутые контракты
+## Affected contracts
 
-При выборе cmux: `ROADMAP.md`, `STATUS.md` (фазы 01–12 → DEFERRED / пересмотр), `PRODUCT.md`. При выборе своего приложения: без изменений плана; `ARCHITECTURE.md` дополняется заимствованными решениями (ADR-005).
+If cmux is chosen: `ROADMAP.md`, `STATUS.md` (phases 01–12 → DEFERRED / revision), `PRODUCT.md`. If the own app is chosen: no plan changes; `ARCHITECTURE.md` is extended with the borrowed solutions (ADR-005).
 
-## Условия пересмотра
+## Revision conditions
 
-Появление в cmux дат / истории задач и стабильного низкого idle; либо отказ cmux от GPL; либо ухудшение собственной разработки сверх оценки ROADMAP более чем вдвое.
+cmux gains dates / task history and a stable low idle; or cmux drops the GPL; or own development turns out worse than the ROADMAP estimate by more than a factor of two.

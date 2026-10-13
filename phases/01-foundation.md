@@ -1,60 +1,60 @@
-# Фаза 01 — Структура приложения, сборка и качество кода
+# Phase 01 — App structure, build and code quality
 
-Объём: 1–2 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 1–2 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Создать нативный проект в `app/`, который воспроизводимо собирается, проверяется линтером и тестами в новых сессиях.
+Create a native project in `app/` that builds reproducibly and is checked by the linter and the tests in new sessions.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 00 (GO или условный GO; ADR-008 — «своё приложение» или «форк»).
+Hard: 00 (GO or conditional GO; ADR-008 — "own app" or "fork").
 
-## Входные материалы
+## Inputs
 
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [TESTING.md](../TESTING.md)
 - [decisions/INDEX.md](../decisions/INDEX.md)
 
-## Шаги
+## Steps
 
-- **01.1** Проверить GO фазы 00, прочитать ADR и реальные требования SDK. Не начинать при NO-GO. При ADR-008 «форк» — адаптировать шаги под структуру форка и записать отличия в handoff.
-- **01.2** Создать `app/` внутри репозитория (ADR-007; без отдельного `git init`). Перенести из `experiments/phase-00/` только проверенные решения, без экспериментального global state.
-- **01.3** Создать Xcode project / scheme и небольшое Core-разделение по `ARCHITECTURE.md`. Настроить bundle identifier, deployment target (ADR-006) и pinned dependencies.
-- **01.4** Включить Swift 6 language mode со строгой проверкой конкурентности; настроить `swift format` (конфигурация в `app/.swift-format`) и команду `swift format lint`.
-- **01.5** Определить domain IDs и независимые интерфейсы SessionRuntime, TerminalAdapter, SessionStore, AgentAdapter, AttentionCenter, FileWorkspace, GitService; не реализовывать пустые слои ради количества пакетов.
-- **01.6** Создать базовое окно SwiftUI и мост AppKit с устойчивым ownership для terminal host.
-- **01.7** Добавить test targets для domain и UI, fixture process runner, dependency injection для часов / путей / данных.
-- **01.8** Выбрать SQLite wrapper по migration / compatibility потребностям; оформить ADR-004. Не писать все миграции до фазы 05.
-- **01.9** Сделать Debug / Release build и минимальный запуск .app. Зафиксировать фактические команды build / test / lint / run, scheme и destination в `app/docs/BUILD.md` и `STATUS.md`.
-- **01.10** Добавить `app/AGENTS.md` и `app/CLAUDE.md`: ссылка на корневые правила, локальные команды, scope каталога, исключения логов.
-- **01.11** Дополнить корневой `.gitignore` для build artifacts, пользовательских данных и секретов; проверить `git status` после сборки.
+- **01.1** Check the GO of phase 00, read the ADRs and the real SDK requirements. Do not start on a NO-GO. With ADR-008 "fork" — adapt the steps to the structure of the fork and record the differences in the handoff.
+- **01.2** Create `app/` inside the repository (ADR-007; no separate `git init`). Carry over from `experiments/phase-00/` only the verified solutions, without experimental global state.
+- **01.3** Create the Xcode project / scheme and a small Core split according to `ARCHITECTURE.md`. Set up the bundle identifier, the deployment target (ADR-006) and pinned dependencies.
+- **01.4** Enable the Swift 6 language mode with strict concurrency checking; set up `swift format` (configuration in `app/.swift-format`) and the `swift format lint` command.
+- **01.5** Define domain IDs and independent interfaces SessionRuntime, TerminalAdapter, SessionStore, AgentAdapter, AttentionCenter, FileWorkspace, GitService; do not implement empty layers for the sake of the number of packages.
+- **01.6** Create the base SwiftUI window and an AppKit bridge with stable ownership for the terminal host.
+- **01.7** Add test targets for the domain and the UI, a fixture process runner, dependency injection for clocks / paths / data.
+- **01.8** Choose a SQLite wrapper by migration / compatibility needs; write ADR-004. Do not write all migrations before phase 05.
+- **01.9** Make Debug / Release builds and a minimal launch of the .app. Record the actual build / test / lint / run commands, the scheme and the destination in `app/docs/BUILD.md` and `STATUS.md`.
+- **01.10** Add `app/AGENTS.md` and `app/CLAUDE.md`: a link to the root rules, local commands, the directory scope, log exclusions.
+- **01.11** Extend the root `.gitignore` for build artifacts, user data and secrets; check `git status` after the build.
 
-## Проверки
+## Checks
 
-- Сборка Debug и Release фактической схемы; `swift format lint` без замечаний; без предупреждений компилятора.
-- Unit test core identifiers / state и UI smoke запуска окна.
-- Чистая проверка dependency resolution по pinned versions.
-- Запуск приложения из Finder без IDE; первоначальная shell-диагностика без секретов.
+- Debug and Release builds of the actual scheme; `swift format lint` with no findings; no compiler warnings.
+- Unit tests of the core identifiers / state and a UI smoke test of the window launch.
+- A clean check of dependency resolution against the pinned versions.
+- Launching the app from Finder without an IDE; initial shell diagnostics without secrets.
 
-## Выходные материалы
+## Outputs
 
-- `app/` с воспроизводимым Xcode-проектом, dependency lock, test targets и конфигурацией форматтера
-- `app/docs/BUILD.md` и инструкции агентов в `app/`
-- ADR-004 и обновлённые `STATUS.md` / `ARCHITECTURE.md`
-- `validation/01-foundation.md` и handoff
+- `app/` with a reproducible Xcode project, a dependency lock, test targets and the formatter configuration
+- `app/docs/BUILD.md` and agent instructions in `app/`
+- ADR-004 and updated `STATUS.md` / `ARCHITECTURE.md`
+- `validation/01-foundation.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Новая сессия может собрать, проверить линтером и протестировать приложение по сохранённой инструкции.
-- [ ] Tests запускаются и имеют фактический результат.
-- [ ] Домен не зависит от UI, runtime ownership совместим с ADR-002.
-- [ ] Нет реальных пользовательских данных / токенов в репозитории; `git status` после сборки чистый.
+- [ ] A new session can build, lint and test the app from the saved instructions.
+- [ ] Tests run and have an actual result.
+- [ ] The domain does not depend on the UI; runtime ownership is compatible with ADR-002.
+- [ ] No real user data / tokens in the repository; `git status` is clean after the build.
 
-Связанные критерии: A01 (первичная сборка).
+Related criteria: A01 (initial build).
 
-## Не входит в фазу
+## Out of scope
 
-- Функциональная terminal runtime реализация следующей фазы.
-- Подпись для распространения, updater, сервер или мобильный target.
+- The functional terminal runtime implementation of the next phase.
+- Signing for distribution, an updater, a server or a mobile target.

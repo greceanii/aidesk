@@ -1,20 +1,20 @@
-# Фаза 12 — Установка, подпись и распространение
+# Phase 12 — Installation, signing and distribution
 
-Объём: 2–4 дня; внешние аккаунты / доступы отдельно. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–4 days; external accounts / access separately. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Опционально превратить локальную beta в удобно устанавливаемую и обновляемую macOS-сборку.
+Optionally turn the local beta into a macOS build that is convenient to install and update.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 11.
+Hard: 11.
 
-## Вопросы пользователю до начала
+## Questions for the user before starting
 
-1. Канал: только личная локальная сборка, приватный signed download или публичное распространение? App Store не подразумевается.
+1. Channel: only a personal local build, a private signed download or public distribution? The App Store is not implied.
 
-## Входные материалы
+## Inputs
 
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
 - [TESTING.md](../TESTING.md)
@@ -22,43 +22,43 @@
 - [ACCEPTANCE.md](../ACCEPTANCE.md)
 - [decisions/INDEX.md](../decisions/INDEX.md)
 
-## Шаги
+## Steps
 
-- **12.1** Зафиксировать канал распространения по ответу пользователя.
-- **12.2** Финализировать ADR-006: macOS / CPU architectures, sandbox / access, signing entitlements и helper requirements.
-- **12.3** Проверить существующие Developer ID / certificates без вывода секретов. Если их нет — сохранить unsigned / local workflow, не покупать и не создавать аккаунт самостоятельно.
-- **12.4** Versioning, repeatable archive и .app / DMG packaging с dependency licenses.
-- **12.5** Signing / notarization команды как reviewable build pipeline. Внешняя отправка / публикация — только при отдельной авторизации.
-- **12.6** Update policy. Для личной версии допустимо ручное обновление; updater не обязателен.
-- **12.7** Upgrade предыдущей версии, migrations, rollback policy с несовместимой БД и backup.
-- **12.8** Путь с пробелами, Finder launch, доступ к проектам, CLI discovery, hook-команда и при наличии helper — его корректное обновление.
-- **12.9** Uninstall instructions: удалить приложение отдельно от пользовательской истории; helper stop / removal только явно.
-- **12.10** Release notes, version / build commands и `STATUS.md`; при ненужности распространения — DEFERRED с причиной.
+- **12.1** Record the distribution channel from the user's answer.
+- **12.2** Finalize ADR-006: macOS / CPU architectures, sandbox / access, signing entitlements and helper requirements.
+- **12.3** Check existing Developer ID / certificates without printing secrets. If there are none, keep the unsigned / local workflow; do not buy or create an account on your own.
+- **12.4** Versioning, a repeatable archive and .app / DMG packaging with dependency licenses.
+- **12.5** Signing / notarization commands as a reviewable build pipeline. External submission / publication — only with separate authorization.
+- **12.6** Update policy. For the personal version a manual update is acceptable; an updater is not mandatory.
+- **12.7** Upgrade from the previous version, migrations, a rollback policy with an incompatible DB and backup.
+- **12.8** A path with spaces, Finder launch, access to projects, CLI discovery, the hook command and, if there is a helper, its correct update.
+- **12.9** Uninstall instructions: remove the app separately from the user history; helper stop / removal only explicitly.
+- **12.10** Release notes, version / build commands and `STATUS.md`; if distribution is not needed — DEFERRED with a reason.
 
-## Проверки
+## Checks
 
-- Чистая установка на целевой Mac и запуск .app вне Xcode.
-- Upgrade / rollback / backup без потери history / settings / drafts.
-- Signing / notarization verification только если реально выполнены; иначе NOT_RUN.
-- Hook-команда, helper compatibility и CLI PATH после update, если применимо.
+- A clean install on the target Mac and launching the .app outside Xcode.
+- Upgrade / rollback / backup without losing history / settings / drafts.
+- Signing / notarization verification only if actually performed; otherwise NOT_RUN.
+- The hook command, helper compatibility and the CLI PATH after an update, if applicable.
 
-## Выходные материалы
+## Outputs
 
-- Repeatable packaging scripts и release checklist
-- ADR-006 и руководство install / update / uninstall
-- Подготовленная локальная сборка; external release только отдельно авторизованный
-- `validation/12-distribution.md` и handoff
+- Repeatable packaging scripts and a release checklist
+- ADR-006 and an install / update / uninstall guide
+- A prepared local build; an external release only with separate authorization
+- `validation/12-distribution.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Канал распространения выбран, артефакт устанавливается и запускается.
-- [ ] Данные сохраняются при update, ограничения rollback понятны.
-- [ ] Licenses / entitlements документированы; невыполненная notarization не заявлена успешной.
-- [ ] Фаза DONE или явно DEFERRED для личного использования.
+- [ ] The distribution channel is chosen; the artifact installs and launches.
+- [ ] Data is kept on update; the rollback limitations are clear.
+- [ ] Licenses / entitlements are documented; a notarization that was not performed is not claimed as successful.
+- [ ] The phase is DONE or explicitly DEFERRED for personal use.
 
-Связанные критерии: A29.
+Related criteria: A29.
 
-## Не входит в фазу
+## Out of scope
 
-- Публичная публикация без прямого запроса.
-- App Store sandbox migration как незаметная настройка в конце разработки.
+- Public publication without a direct request.
+- An App Store sandbox migration as an unnoticed setting at the end of development.

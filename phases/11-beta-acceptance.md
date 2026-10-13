@@ -1,21 +1,21 @@
-# Фаза 11 — Полная приёмка и личная beta
+# Phase 11 — Full acceptance and personal beta
 
-Объём: 3–5 дней плюс рабочий день пользователя. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 3–5 days plus the user's working day. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Подтвердить пригодность приложения для реального многопроектного дня и честно зафиксировать оставшиеся ограничения.
+Confirm that the app is fit for a real multi-project day and honestly record the remaining limitations.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 09, 10.
+Hard: 09, 10.
 
-## Вопросы пользователю до начала
+## Questions for the user before starting
 
-1. Retention policy истории: срок хранения и лимит диска (предложение формируется в фазе 05).
-2. Какие реальные проекты использовать в рабочем дне beta.
+1. History retention policy: retention period and disk limit (the proposal is formed in phase 05).
+2. Which real projects to use in the beta working day.
 
-## Входные материалы
+## Inputs
 
 - [ACCEPTANCE.md](../ACCEPTANCE.md)
 - [PRODUCT.md](../PRODUCT.md)
@@ -24,43 +24,43 @@
 - [PERFORMANCE.md](../PERFORMANCE.md)
 - [RISKS.md](../RISKS.md)
 
-## Шаги
+## Steps
 
-- **11.1** Пройти все P0 / P1 acceptance rows и связать результат с коммитом и validation. A30 оценить по ADR-002.
-- **11.2** Повторить end-to-end: много проектов → уведомление ожидающего агента → переход → popup → дальняя сессия → worktree → tree → readonly / edit / save → diff → split → history → resume.
-- **11.3** Проверить CLI compatibility на актуальных установленных версиях и реальный запуск из Finder.
-- **11.4** Final Release performance / soak на принятом профиле; после исправлений повторять только затронутые тесты.
-- **11.5** Подготовить короткую инструкцию первого запуска, горячие клавиши, данные / retention / backup, known limitations и recovery.
-- **11.6** Выдать локальную beta пользователю; рабочий день на нескольких реальных проектах без автоматических правок / запусков за него.
-- **11.7** Собрать конкретные замечания: потеря focus / input, пропущенные или ложные уведомления, непонятные даты, доступ к дальним вкладкам, editor conflicts, resource behavior.
-- **11.8** Исправить блокирующие дефекты; косметику и расширения вынести в backlog с приоритетом.
-- **11.9** Финализировать accepted limits, оставшиеся unknown provider capabilities, release checklist.
-- **11.10** Обновить `STATUS.md` и handoff; не ставить DONE по личному workflow без результата пользователя, даже если автотесты прошли.
+- **11.1** Go through all P0 / P1 acceptance rows and link each result with a commit and validation. Assess A30 per ADR-002.
+- **11.2** Repeat end-to-end: many projects → notification of a waiting agent → jump → popup → distant session → worktree → tree → readonly / edit / save → diff → split → history → resume.
+- **11.3** Check CLI compatibility on the current installed versions and a real launch from Finder.
+- **11.4** Final Release performance / soak on the accepted profile; after fixes repeat only the affected tests.
+- **11.5** Prepare a short first-launch guide, hotkeys, data / retention / backup, known limitations and recovery.
+- **11.6** Hand the local beta to the user; a working day on several real projects without automatic edits / launches on their behalf.
+- **11.7** Collect concrete feedback: loss of focus / input, missed or false notifications, unclear dates, access to distant tabs, editor conflicts, resource behaviour.
+- **11.8** Fix blocking defects; move cosmetics and extensions to a prioritized backlog.
+- **11.9** Finalize the accepted limits, the remaining unknown provider capabilities, the release checklist.
+- **11.10** Update `STATUS.md` and the handoff; do not mark DONE for the personal workflow without the user's result, even if the automated tests passed.
 
-## Проверки
+## Checks
 
-- Полный набор domain / store / runtime / UI / Git tests принятой схемы.
-- Реальные Claude / Codex smoke и ручной desktop workflow.
-- Final P-A / P-B / P-C / P-E и 4–8-часовой профиль; при изменении engine / runtime — расширенные.
-- Пользовательская beta с записанным фактическим результатом и defect triage.
+- The full set of domain / store / runtime / UI / Git tests of the accepted scheme.
+- Real Claude / Codex smoke tests and the manual desktop workflow.
+- Final P-A / P-B / P-C / P-E and the 4–8-hour profile; extended ones if the engine / runtime changes.
+- A user beta with a recorded actual result and defect triage.
 
-## Выходные материалы
+## Outputs
 
-- Локальная beta build и инструкция запуска
-- `app/docs/USER-GUIDE.md`, `app/docs/KNOWN-ISSUES.md` и backlog
-- Заполненный `ACCEPTANCE.md` с доказательствами
-- `validation/11-beta-acceptance.md` и handoff
+- A local beta build and launch instructions
+- `app/docs/USER-GUIDE.md`, `app/docs/KNOWN-ISSUES.md` and the backlog
+- A filled-in `ACCEPTANCE.md` with evidence
+- `validation/11-beta-acceptance.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Все обязательные acceptance закрыты либо изменения объёма согласованы и отмечены отдельно.
-- [ ] Нет блокирующей потери данных / процессов / ввода.
-- [ ] Личный рабочий день выполнен и замечания классифицированы.
-- [ ] Пользователь получил понятные ограничения и инструкции восстановления.
+- [ ] All mandatory acceptance rows are closed, or scope changes are agreed and marked separately.
+- [ ] No blocking loss of data / processes / input.
+- [ ] The personal working day is done and the feedback is classified.
+- [ ] The user has received clear limitations and recovery instructions.
 
-Связанные критерии: A01–A28, A31–A33; A30 согласно ADR-002.
+Related criteria: A01–A28, A31–A33; A30 according to ADR-002.
 
-## Не входит в фазу
+## Out of scope
 
-- Автоматическая публикация / платежи / покупка Apple account.
-- Считать отсутствие ответа пользователя положительной beta-приёмкой.
+- Automatic publication / payments / buying an Apple account.
+- Treating the absence of a user reply as a positive beta acceptance.
