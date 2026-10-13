@@ -3,7 +3,7 @@
 Это единый Git-репозиторий будущего macOS-приложения AIDesk: план в корне, код приложения в `app/`, одноразовые эксперименты в `experiments/`. Проект не является частью AI Radar, STARS.MD или BRTEAM-COMBINED.
 
 1. Перед работой выполни порядок из `START-HERE.md`: там единственный список обязательного чтения и шаги начала / конца фазы.
-2. Язык общения и основной документации — русский. Идентификаторы кода и имена файлов — английские.
+2. **Language: English only for everything written from now on** (user decision 2026-10-13): documentation, plans, ADRs, handoffs, validation reports, prompts, code, comments, UI strings, script messages and commit messages. Existing Russian text is translated in phase 13 (`phases/13-english-translation.md`); until then add no new Russian text, and translate any passage you substantially rewrite. Russian stays only in test data that checks Cyrillic / Unicode input. Chat replies to the user follow the user's language.
 3. Репозиторий: `/Users/macbook/Sites/aidesk`. Сборки и тесты — из `app/`, Git — из корня репозитория. Соседние проекты (`~/Sites/*`, BRTEAM-COMBINED и любые пользовательские репозитории) не изменяй и Git в них не запускай.
 4. Нативный desktop macOS: Swift + SwiftUI/AppKit. Не вводи Electron, Tauri, мобильный интерфейс, сервер, облачную синхронизацию или API-замену Claude/Codex без изменения требований. Решение «своё приложение / форк / готовый продукт» — ADR-008, фаза 00.
 5. Используй готовый терминальный движок. Выбор версии и движка зафиксируй после фазы 00 (ADR-003). Не начинай собственную реализацию терминала.

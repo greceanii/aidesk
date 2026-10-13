@@ -1,6 +1,6 @@
 # Состояние разработки
 
-Обновлено: 2026-10-13. **Фаза 00 — DONE (условный GO). Следующая фаза: 01-foundation.**
+Обновлено: 2026-10-13. **Фаза 00 — DONE (условный GO). Next phase: 13-english-translation (user decision: before 01), then 01-foundation.**
 
 ## Пути и среда
 
@@ -17,11 +17,12 @@
 
 ## Фазы
 
-Начинать фазу можно, когда все её **жёсткие зависимости** DONE. Рекомендованный порядок: 00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Отклонение от порядка записывается ниже в «Последних результатах».
+Начинать фазу можно, когда все её **жёсткие зависимости** DONE. Рекомендованный порядок: 00 → 13 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Отклонение от порядка записывается ниже в «Последних результатах».
 
 | ID | Фаза | Жёсткие зависимости | Статус | Отчёт / коммит | Факт. сессии / дни |
 |---|---|---|---|---|---|
 | 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | DONE (условный GO) | [handoff](handoffs/00-feasibility.md), [протокол](validation/00-feasibility.md) | 1 / 1 |
+| 13 | [Translate the project to English](phases/13-english-translation.md) | — | TODO · recommended before 01 | — | — |
 | 01 | [Структура приложения и сборка](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
 | 02 | [PTY, процессы, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Проекты, вкладки, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
@@ -38,6 +39,8 @@
 Статусы: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED требует причины и изменения приёмки; это не DONE.
 
 ## Последние результаты
+
+- 2026-10-13, plan change (user request): new phase 13 — translate everything in the project to English, recommended right after 00 and before 01; from now on everything is written in English only (`AGENTS.md`, rule 2).
 
 - 2026-10-13, фаза 00 — **условный GO**. Своё приложение (ADR-008); SwiftTerm 1.99.0 работает с Claude Code 2.1.296 и Codex 0.162.1: перенос строки, вставка изображений, drop путей, сигналы OSC 0/2/7/9/133/7501 и BEL; hooks на один запуск для обоих CLI без изменения глобальных конфигов, две одновременные сессии не смешиваются; Release baseline — пустое окно ≈51 МБ RSS, 1 видимый + 10 скрытых PTY ≈58 МБ RSS, простой ≤0,25% ядра. Условия: нормализация Ctrl при нелатинской раскладке (Codex), завершение дерева потомков (Codex оставляет MCP-серверы), pinned preview-версия SwiftTerm. Отчёт — `handoffs/00-feasibility.md`.
 
