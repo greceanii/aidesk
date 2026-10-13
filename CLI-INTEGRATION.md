@@ -1,118 +1,118 @@
-# Интеграция CLI и временной истории
+# CLI integration and time history
 
-## Принцип
+## Principle
 
-Пользователь работает с установленными Claude CLI / Codex CLI в настоящем терминале. Приложение не подменяет их API-клиентом, не пересоздаёт их авторизацию и не рисует собственный чат вместо терминала.
+The user works with the installed Claude CLI / Codex CLI in a real terminal. The app does not replace them with an API client, does not recreate their authorization and does not draw its own chat instead of the terminal.
 
-## Запуск и окружение
+## Launch and environment
 
-1. Найти shell пользователя и доступный бинарный файл CLI. Зафиксировать обнаруженные версии без чтения токенов.
-2. Учесть, что запуск macOS-приложения из Finder не наследует PATH интерактивного терминала. Проверено в фазе 00 настоящим запуском из Finder: PATH `/usr/bin:/bin:/usr/sbin:/sbin`, LANG отсутствует, cwd `/`. `codex` (`/opt/homebrew/bin`) находится только после `.zprofile` (`zsh -l`), `claude` (`~/.local/bin`) — только после `.zshrc` (`zsh -l -i`, около 1,5 с на целевом Mac). Launch profile: PATH однократно получить из `zsh -l -i -c` (кэшировать, кнопка обновления, диагностика), абсолютные пути CLI, LANG из системной локали, разрешённые пользовательские env overrides. CLI запускать через `zsh -l -c 'exec "$@"' zsh <абсолютный путь> <argv…>` (без конкатенации строк; PID shell = PID CLI). `open` из терминала передаёт приложению окружение терминала, поэтому проверки «как из Finder» делаются через Finder или `env -i … open`.
-3. Запускать через PTY с корректными TERM / locale, размером и интерактивным вводом. Не использовать обычный Process pipe как замену терминалу. Решение ADR-003: `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDesk`; чужое имя терминала не подставлять. `TERM_PROGRAM` выбирает канал уведомлений CLI (Codex: OSC 9 только для известных терминалов, иначе BEL; Claude: OSC 9 при iTerm.app), на перенос строки не влияет — оба CLI сами включают kitty keyboard protocol. Из окружения дочернего процесса удалять переменные внешнего агента и терминала (`CLAUDECODE`, `CLAUDE_CODE_*`, `CODEX_*`, `ITERM_*`, `TERM_SESSION_ID`).
-4. Проверить поведение shell startup files. Не перечитывать login-конфиг на каждое переключение вкладки; не выполнять незнакомые profile-команды от имени агента для исследования.
-5. Пути с пробелами, Unicode, кавычками передавать безопасно. Бинарник / argv / cwd должны быть отдельными значениями. Если shell необходим, его quoting тестируется; не использовать строковую конкатенацию пользовательского имени задачи.
-6. Окружение проекта включает существующие shell tools; автоматическое управление контейнерами и dev-серверами не входит в MVP.
+1. Find the user's shell and the available CLI binary. Record the detected versions without reading tokens.
+2. Keep in mind that a macOS app launched from Finder does not inherit the PATH of an interactive terminal. Verified in phase 00 by a real launch from Finder: PATH `/usr/bin:/bin:/usr/sbin:/sbin`, no LANG, cwd `/`. `codex` (`/opt/homebrew/bin`) is found only after `.zprofile` (`zsh -l`), `claude` (`~/.local/bin`) only after `.zshrc` (`zsh -l -i`, about 1.5 s on the target Mac). Launch profile: get PATH once from `zsh -l -i -c` (cache it, a refresh button, diagnostics), absolute CLI paths, LANG from the system locale, allowed user env overrides. Launch the CLI via `zsh -l -c 'exec "$@"' zsh <absolute path> <argv…>` (no string concatenation; shell PID = CLI PID). `open` from a terminal passes the terminal environment to the app, so "as from Finder" checks are done via Finder or `env -i … open`.
+3. Launch through a PTY with correct TERM / locale, size and interactive input. Do not use a plain Process pipe as a substitute for a terminal. ADR-003 decision: `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDesk`; do not substitute another terminal's name. `TERM_PROGRAM` selects the CLI notification channel (Codex: OSC 9 only for known terminals, otherwise BEL; Claude: OSC 9 under iTerm.app) and does not affect line breaks — both CLIs enable the kitty keyboard protocol themselves. Remove the variables of an outer agent and terminal from the child process environment (`CLAUDECODE`, `CLAUDE_CODE_*`, `CODEX_*`, `ITERM_*`, `TERM_SESSION_ID`).
+4. Check the behaviour of shell startup files. Do not re-read the login config on every tab switch; do not run unfamiliar profile commands on behalf of the agent for investigation.
+5. Pass paths with spaces, Unicode and quotes safely. The binary / argv / cwd must be separate values. If a shell is required, its quoting is tested; do not use string concatenation of the user's task name.
+6. The project environment includes the existing shell tools; automatic management of containers and dev servers is not part of the MVP.
 
 ## PTY / runtime
 
-- Runtime владеет дочерним процессом, process group и PTY descriptors.
-- Resize → terminal dimensions + корректное уведомление дочернему процессу.
-- Ctrl-C как пользовательский ввод терминала не равен принудительному закрытию всей сессии. «Остановить сессию» — отдельная операция с graceful shutdown и документированным escalation.
-- Reap завершённые процессы, закрыть descriptors; не оставлять zombies и orphan process groups.
-- При скрытии renderer продолжать drain PTY и поддерживать терминальный state.
-- Не терять пользовательскую строку ввода при обновлении sidebar / статуса.
+- The runtime owns the child process, the process group and the PTY descriptors.
+- Resize → terminal dimensions + a correct notification to the child process.
+- Ctrl-C as terminal user input is not the same as forcibly closing the whole session. "Stop session" is a separate operation with graceful shutdown and documented escalation.
+- Reap finished processes, close descriptors; leave no zombies and orphan process groups.
+- When the renderer is hidden, keep draining the PTY and maintaining the terminal state.
+- Do not lose the user's input line when the sidebar / status updates.
 
-## Совместимость проверяется отдельно для каждого CLI
+## Compatibility is checked separately for each CLI
 
-Таблица доказательств в `validation/00-feasibility.md`: версия, команда запуска, fixture cwd, интерактивный ввод, перенос строки (Shift+Enter / Option+Enter), multiline paste, вставка изображения, drag-and-drop пути, Unicode, resize, Ctrl-C, selection / copy, запрос ввода / разрешения, завершение задачи, терминальные сигналы (OSC / BEL), hooks через `--settings` / `-c`, resume mechanism.
+Evidence table in `validation/00-feasibility.md`: version, launch command, fixture cwd, interactive input, line break (Shift+Enter / Option+Enter), multiline paste, image paste, drag-and-drop of a path, Unicode, resize, Ctrl-C, selection / copy, input / permission request, task completion, terminal signals (OSC / BEL), hooks via `--settings` / `-c`, resume mechanism.
 
-Проверку одной версии не распространять автоматически на все будущие. Пакетировать диагностику версии и минимальный smoke после обновления CLI. Не добавлять флаги, которых нет в установленной версии.
+Do not automatically extend a check of one version to all future ones. Package version diagnostics and a minimal smoke test after a CLI update. Do not add flags that the installed version does not have.
 
-## Возможности установленных CLI
+## Capabilities of the installed CLIs
 
-Обнаружено в `--help` 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Поведение проверено в фазе 00 (`validation/00-feasibility.md`, 00.7–00.10; ADR-005); фаза 04 перепроверяет для актуальных версий.
+Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behaviour verified in phase 00 (`validation/00-feasibility.md`, 00.7–00.10; ADR-005); phase 04 re-checks it for the current versions.
 
-| CLI | Возможность | Зачем приложению |
+| CLI | Capability | Why the app needs it |
 |---|---|---|
-| Claude | `--session-id <uuid>` | Приложение само задаёт ID сессии провайдера до запуска: providerSessionRef известен без чтения приватных файлов |
-| Claude | `-r` / `--resume <id>`, `-c` / `--continue`, `--fork-session` | Provider resume после Quit / сбоя; fork создаёт новый ID |
-| Claude | `--settings <file-or-json>` | Hooks только для этого запуска, без изменения `~/.claude/settings.json`. Проверено (Q21): hooks из `--settings` добавляются к пользовательским, пользовательские продолжают выполняться |
-| Claude | `-n` / `--name <name>` | Отображаемое имя сессии на стороне CLI |
-| Claude | Hooks: SessionStart, UserPromptSubmit, Notification (с подтипом), Stop, SessionEnd и другие по документации | События начала / ожидания / завершения; payload содержит session_id и cwd |
-| Claude | Заголовок терминала | Без `-n` — тема задачи («Ответ OK-B»), с `-n` — заданное имя. Источник авто-названия |
-| Claude | OSC 7501 (program status) | `state=working / blocked:kind=permission / done / idle / clear` — машинный статус в терминальном потоке |
-| Claude | Диалог доверия каталогу | При первом запуске в каталоге; ответ пишется в `~/.claude.json` (не settings.json) |
-| Codex | `codex resume [SESSION_ID]`, `--last` | Provider resume по UUID или имени сессии |
-| Codex | `-c key=value`, `-p profile` | Переопределение конфигурации на один запуск без записи в `~/.codex/config.toml` |
-| Codex | Hooks с моделью trust (`--dangerously-bypass-hook-trust` не использовать) | Проверено: hooks через `-c hooks.<Event>=…`, доверие на один запуск через `-c 'hooks.state={"<ключ>"={trusted_hash="…"}}'`; ключ и hash возвращает сам Codex (`codex app-server` → `hooks/list`). `~/.codex` не меняется |
-| Codex | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` | Доверие каталогу без диалога и без записи в config.toml |
-| Codex | `-c tui.notification_method="osc9"` | OSC 9 в конце хода вместо BEL (текст — ответ агента, не хранить) |
-| Codex | `--no-daemon` | Агент и MCP — потомки PTY-процесса независимо от daemon пользователя |
-| Codex | `-C <dir>` | Явный рабочий каталог |
+| Claude | `--session-id <uuid>` | The app sets the provider session ID itself before the launch: the providerSessionRef is known without reading private files |
+| Claude | `-r` / `--resume <id>`, `-c` / `--continue`, `--fork-session` | Provider resume after Quit / a crash; fork creates a new ID |
+| Claude | `--settings <file-or-json>` | Hooks only for this launch, without changing `~/.claude/settings.json`. Verified (Q21): hooks from `--settings` are added to the user's hooks; the user's hooks keep running |
+| Claude | `-n` / `--name <name>` | Display name of the session on the CLI side |
+| Claude | Hooks: SessionStart, UserPromptSubmit, Notification (with a subtype), Stop, SessionEnd and others per the documentation | Start / waiting / completion events; the payload contains session_id and cwd |
+| Claude | Terminal title | Without `-n` — the task topic (for example "Reply OK-B"), with `-n` — the given name. Source of the auto-title |
+| Claude | OSC 7501 (program status) | `state=working / blocked:kind=permission / done / idle / clear` — machine-readable status in the terminal stream |
+| Claude | Directory trust dialog | On the first launch in a directory; the answer is written to `~/.claude.json` (not settings.json) |
+| Codex | `codex resume [SESSION_ID]`, `--last` | Provider resume by UUID or session name |
+| Codex | `-c key=value`, `-p profile` | Configuration override for one launch without writing to `~/.codex/config.toml` |
+| Codex | Hooks with a trust model (do not use `--dangerously-bypass-hook-trust`) | Verified: hooks via `-c hooks.<Event>=…`, trust for one launch via `-c 'hooks.state={"<key>"={trusted_hash="…"}}'`; the key and the hash are returned by Codex itself (`codex app-server` → `hooks/list`). `~/.codex` does not change |
+| Codex | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` | Directory trust without the dialog and without writing to config.toml |
+| Codex | `-c tui.notification_method="osc9"` | OSC 9 at the end of a turn instead of BEL (the text is the agent's reply, do not store it) |
+| Codex | `--no-daemon` | The agent and MCP are descendants of the PTY process regardless of the user's daemon |
+| Codex | `-C <dir>` | Explicit working directory |
 
-## Привязка событий к сессии
+## Binding events to a session
 
-1. Runtime передаёт в окружение каждого Run `AIDESK_SESSION_ID`, `AIDESK_RUN_ID` и путь сокета событий.
-2. Hook-команда (часть приложения) читает JSON события со stdin и эти переменные, отправляет одно сообщение в локальный unix-socket с правами только для пользователя и сразу завершается. Ошибка доставки не влияет на CLI.
-3. Приложение принимает событие, только если пара SessionID / RunID существует и Run жив; иначе событие записывается как отвергнутое для диагностики.
-4. Hooks подключаются к запуску через `claude --settings` / `codex -c`. Глобальные файлы конфигурации не меняются; проверка — checksum до и после в тестах фазы 04.
+1. The runtime passes `AIDESK_SESSION_ID`, `AIDESK_RUN_ID` and the event socket path into the environment of every Run.
+2. The hook command (part of the app) reads the event JSON from stdin and these variables, sends one message to a local unix socket with user-only permissions and exits immediately. A delivery error does not affect the CLI.
+3. The app accepts an event only if the SessionID / RunID pair exists and the Run is alive; otherwise the event is recorded as rejected for diagnostics.
+4. Hooks are attached to a launch via `claude --settings` / `codex -c`. Global configuration files do not change; the check is a checksum before and after in the phase 04 tests.
 
-## Терминальные сигналы
+## Terminal signals
 
-Управляющие последовательности, которые CLI пишет в терминал, — источник событий, не зависящий от hooks. Движок должен отдавать их приложению (критерий ADR-003).
+Control sequences that the CLI writes to the terminal are an event source independent of hooks. The engine must hand them to the app (an ADR-003 criterion).
 
-| Сигнал | Значение | Надёжность и использование |
+| Signal | Meaning | Reliability and use |
 |---|---|---|
-| OSC 0 / OSC 2 | Заголовок окна / вкладки | Предложение названия сессии; смена спиннера в заголовке — максимум `inferred` для «работает» |
-| OSC 9, OSC 99, OSC 777;notify | Desktop-уведомление от программы | `confirmed`, что программа запросила внимание; тип (ожидание / завершение) — только вместе с hook-событием |
-| BEL | Звонок | Запрос внимания, `inferred`. Codex по умолчанию звонит в конце хода; SwiftTerm склеивает BEL в пределах 100 мс |
-| OSC 7501 | Статус программы (Claude Code) | `state=working / blocked / done` — `terminalSignal`; тип ожидания уточнять hook-событием |
-| OSC 7 | Текущий каталог shell | `cwdReported` для shell-сессий |
-| OSC 133 | Разметка prompt / команды shell | Границы команд в shell-сессиях |
+| OSC 0 / OSC 2 | Window / tab title | Session title suggestion; a spinner change in the title is at most `inferred` for "working" |
+| OSC 9, OSC 99, OSC 777;notify | Desktop notification from a program | `confirmed` that the program requested attention; the type (waiting / completion) only together with a hook event |
+| BEL | Bell | Attention request, `inferred`. Codex rings at the end of a turn by default; SwiftTerm merges BELs within 100 ms |
+| OSC 7501 | Program status (Claude Code) | `state=working / blocked / done` — `terminalSignal`; refine the waiting type with a hook event |
+| OSC 7 | Current shell directory | `cwdReported` for shell sessions |
+| OSC 133 | Shell prompt / command markup | Command boundaries in shell sessions |
 
-Любая программа в терминале может вывести эти последовательности (например `cat` файла с escape-кодами), поэтому источник маркируется `terminalSignal`, а не `providerHook`. Это надёжнее поиска ключевых слов в выводе, но не равно подтверждённому событию провайдера.
+Any program in the terminal can output these sequences (for example `cat` of a file with escape codes), so the source is labelled `terminalSignal`, not `providerHook`. This is more reliable than searching the output for keywords, but it is not equal to a confirmed provider event.
 
-## Статусы и границы задач
+## Statuses and task boundaries
 
-Предпочтение: официальные hooks / структурированные события, совместимые с интерактивным CLI и текущим режимом запуска. Проверить, доступны ли они для установленной версии и как отличить одновременно работающие sessions / runs.
+Preference: official hooks / structured events compatible with the interactive CLI and the current launch mode. Check whether they are available for the installed version and how to tell apart concurrently running sessions / runs.
 
-Не переходить на headless / JSON-only интерфейс только ради событий, если исчезает требуемый настоящий терминал. Существование app-server или SDK не означает совместимость с обычным TUI.
+Do not switch to a headless / JSON-only interface just for the events if the required real terminal disappears. The existence of an app-server or SDK does not mean compatibility with the regular TUI.
 
-Для каждого адаптера документировать: событие, транспорт, source identity, provider session ref, lifecycle, timestamp semantics, версию, failure behavior. Event transport локальный; не открывать неаутентифицированный HTTP listener. Чужое workspace-событие не должно менять статус текущей сессии.
+For each adapter document: event, transport, source identity, provider session ref, lifecycle, timestamp semantics, version, failure behavior. The event transport is local; do not open an unauthenticated HTTP listener. A foreign workspace event must not change the status of the current session.
 
-Если точной интеграции нет:
+If there is no precise integration:
 
-- Запуск / exit — подтверждённые runtime-события.
-- Время последнего ввода / вывода — подтверждённые наблюдения.
-- Название и заметка задачи — пользовательские данные.
-- «Работает над задачей», «ждёт разрешения», «задача завершена» — unknown, либо явно приблизительные состояния после отдельного решения.
-- Тишина не доказывает ожидание ответа. Ключевые слова из вывода ненадёжны: они могут встречаться в коде и документации.
+- Launch / exit are confirmed runtime events.
+- The time of the last input / output is a confirmed observation.
+- The task title and note are user data.
+- "Working on a task", "waiting for permission", "task finished" are unknown, or explicitly approximate states after a separate decision.
+- Silence does not prove waiting for a reply. Keywords from the output are unreliable: they can occur in code and documentation.
 
-Глобальная очередь внимания содержит только подтверждённые события или явные пользовательские пометки. Статусы могут быть менее подробными для одного провайдера; UI должен честно это показывать.
+The global attention queue contains only confirmed events or explicit user marks. Statuses may be less detailed for one provider; the UI must show this honestly.
 
-## Временные отметки
+## Timestamps
 
-Записывать отдельно:
+Record separately:
 
-- Полную дату создания сессии и запуска процесса.
-- Название задачи / пользовательскую заметку и время её записи.
-- Последний ввод и вывод.
-- Достоверные task-start / task-end, если провайдер их предоставляет.
-- Exit / crash / interruption, известный результат и длительность.
-- Открытие сохранённой истории, provider resume и reattach — разные события.
+- The full date of session creation and of the process launch.
+- The task title / user note and the time it was recorded.
+- The last input and output.
+- Reliable task-start / task-end, if the provider provides them.
+- Exit / crash / interruption, the known result and the duration.
+- Opening saved history, provider resume and reattach are different events.
 
-Запись в терминальный ANSI-поток фальшивой строки «9 октября…» может сломать TUI, альтернативный экран, курсор и скопированный вывод. Поэтому marker хранится как событие приложения и отображается вне управляемой CLI сетки.
+Writing a fake line "9 October…" into the terminal ANSI stream can break the TUI, the alternate screen, the cursor and copied output. So the marker is stored as an app event and displayed outside the grid managed by the CLI.
 
-## Запись истории
+## History recording
 
-Вывод может содержать passwords, tokens, исходники. Записывать только необходимые данные; не сохранять сырой stdin по умолчанию, особенно в режиме password entry. Архивировать поток вывода с последовательностью и временем; full AI context не гарантируется. Запись терминала не является provider session checkpoint.
+The output may contain passwords, tokens, source code. Record only the necessary data; do not save raw stdin by default, especially in password entry mode. Archive the output stream with sequence and time; the full AI context is not guaranteed. A terminal recording is not a provider session checkpoint.
 
-Историю ограничивать квотой и ротацией после принятия политики. Невозможность записи из-за диска / прав должна быть видна; не прерывать CLI без явной причины и не имитировать успешное сохранение.
+Limit history with a quota and rotation once the policy is accepted. Inability to write because of disk / permissions must be visible; do not interrupt the CLI without an explicit reason and do not imitate a successful save.
 
 ## Resume
 
-Проверить официальные возможности каждого установленного CLI. Сохранять provider reference и cwd, показывать выбранную историю. Claude: `claude --resume <providerSessionRef>` в исходном cwd; Codex: `codex resume <id>`. Resume создаёт новый Run и не обещает сохранения внешних процессов / незавершённой shell-команды. Не восстанавливать процесс только по старому PID.
+Check the official capabilities of each installed CLI. Save the provider reference and cwd, show the selected history. Claude: `claude --resume <providerSessionRef>` in the original cwd; Codex: `codex resume <id>`. Resume creates a new Run and does not promise to keep external processes / an unfinished shell command. Do not restore a process by an old PID alone.
 
-## Что нельзя считать реализованным заранее
+## What must not be considered implemented in advance
 
-Статусы из HTML-макета, даты примеров, автонаименование задач (до проверки заголовка терминала в 00), точные длительности, сохранность живых процессов после Quit, совместимость всех CLI-версий. Всё это проходит фактическую проверку и фиксируется отчётом.
+Statuses from the HTML mockup, example dates, automatic task naming (until the terminal title is checked in 00), exact durations, survival of live processes after Quit, compatibility of all CLI versions. All of this goes through an actual check and is recorded in a report.

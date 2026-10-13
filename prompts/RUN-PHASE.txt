@@ -1,9 +1,9 @@
-Выполни фазу NN разработки AIDesk.
+Run phase NN of the AIDesk development.
 
-Репозиторий: /Users/macbook/Sites/aidesk (план в корне, код приложения в app/, эксперименты в experiments/).
+Repository: /Users/macbook/Sites/aidesk (the plan in the root, app code in app/, experiments in experiments/).
 
-Действуй строго по START-HERE.md: обязательное чтение, проверка жёстких зависимостей, вопросы пользователю из файла фазы, handoff с таблицей шагов, проверки, perf-smoke, отчёт и итоговый коммит. Если в handoffs/ уже есть отчёт этой фазы, сначала сверь его с git log и файлами и продолжи с первого незавершённого шага.
+Follow START-HERE.md strictly: mandatory reading, hard dependency check, questions for the user from the phase file, handoff with the step table, checks, perf-smoke, report and final commit. If handoffs/ already contains a report of this phase, first compare it with git log and the files and continue from the first unfinished step.
 
-Нужно выполнить реализацию / эксперимент и проверки именно этой фазы, а не написать ещё один общий план. Работай только в этом репозитории и созданных для тестов fixture-каталогах. Не запускай подагентов и параллельные фазы без отдельного запроса. Не выполняй push, публикацию, destructive cleanup, изменение глобальной конфигурации CLI, массовые платные AI-задачи или скрытую установку helper.
+You must carry out the implementation / experiment and the checks of exactly this phase, not write yet another general plan. Work only in this repository and in fixture directories created for tests. Do not start subagents or parallel phases without a separate request. Do not push, publish, do destructive cleanup, change the global CLI configuration, run mass paid AI tasks or install a helper silently.
 
-DONE ставь только по критериям фазы; при прерывании оставь понятный checkpoint в handoff. В ответе кратко сообщи результат, что проверено, ограничения, путь отчёта и следующую готовую фазу.
+Mark DONE only by the phase criteria; on interruption leave a clear checkpoint in the handoff. In the reply briefly state the result, what was checked, the limitations, the report path and the next ready phase. Write all files in English; reply to the user in the user's language.

@@ -1,47 +1,47 @@
-# Риски и решения, требующие проверки
+# Risks and decisions that need verification
 
-| ID | Риск / вопрос | Проверка и решение | Когда |
+| ID | Risk / question | Check and decision | When |
 |---|---|---|---|
-| Q01 | Среда известна по ревью, но не подтверждена фазой | **Закрыт в 00:** M2 Pro, 32 ГБ, macOS 15.7.4, Xcode 26.3, Swift 6.2.4, SDK 26.2, swift-format 6.2.3, Claude 2.1.296, Codex 0.162.1 (`validation/00-feasibility.md`) | — |
-| Q02 | SwiftTerm не выдержит конкретный TUI / поток | **00:** Claude 2.1.296 и Codex 0.162.1 работают в SwiftTerm 1.99.0; скрытый burst 16 МБ разобран без блокировки PTY (Release ≈50 МБ/с). Остаток: 30 PTY и долгий поток — perf-smoke 02, P-B/P-D 09; при регрессии — libghostty (ADR-003) | 02, 09 |
-| Q03 | Нужны живые агенты после полного Quit | **Закрыт в 00:** пользователь выбрал дефолт — приложение владеет процессами, после сбоя provider resume (ADR-002) | — |
-| Q04 | Статусы и task boundaries зависят от CLI | Версионированные adapters, hooks на одну сессию, терминальные сигналы, unknown fallback; не парсить тишину | 00 исследование, 04 реализация, 08 интервалы |
-| Q05 | Сотни процессов не помещаются в RAM | Разделить сохранённые и живые; измерить app + descendants | 00, 02 (perf-smoke), 09 |
-| Q06 | Скрытые PTY блокируются / теряют экран | Drain + headless state + bounded queues; burst/resize/replay tests | 02, 05, 09 |
-| Q07 | Запись терминала содержит секреты | Local-only, не сохранять raw stdin, управляемый export / retention | 05, 10 |
-| Q08 | PATH из Finder отличается от shell — **подтверждено в 00 запуском из Finder**: PATH `/usr/bin:/bin:/usr/sbin:/sbin`, без LANG; `codex` виден после `.zprofile`, `claude` — только после `.zshrc` | Launch profile: PATH из `zsh -l -i -c` (кэш + диагностика), абсолютные пути CLI, LANG из системной локали; запуск CLI через `zsh -l -c 'exec "$@"'` (`CLI-INTEGRATION.md`) | 02 |
-| Q09 | Повторные file watchers / индексация съедят ресурсы | Lazy tree, выборочный watcher, debounce Git refresh | 06, 07, 09 |
-| Q10 | Ошибка сохранения / конфликт стирает файл | Atomic write, external version check, dirty buffer recovery | 06, 10 |
-| Q11 | Git worktree или путь удалён снаружи | Missing state, выбор нового пути, без force-cleanup | 07, 10 |
-| Q12 | App Sandbox / distribution несовместимы с arbitrary shell | Локальный MVP, отдельный ADR канала распространения | 01, 12 |
-| Q13 | Checkpoint engine не переносится между версиями | Version guards, replay fallback, pinned dependency | 05, 10 |
-| Q14 | Авто-название задачи | **00:** Claude без `-n` ставит тему задачи («Ответ OK-B»), Codex — «<тема> \| <каталог>» и спиннер во время работы (~10 смен заголовка в секунду — сглаживать). Использовать как предложение имени; ручное имя приоритетно | 04 |
-| Q15 | Несколько UI view по ошибке владеют одним terminal NSView | Один владелец, attach/detach, ясная split-политика | 02, 03 |
-| Q16 | Готовые продукты закрывают значимую часть требований | **Закрыт в 00:** сравнение cmux / Conductor / Superset; пользователь выбрал своё приложение (ADR-008) | — |
-| Q17 | Ввод в терминале | **00:** Shift+Enter, Option+Enter, `\`+Enter, вставка, Unicode, Meta, изображение (Claude: Ctrl+V / Cmd+V; Codex: Ctrl+V), drop пути PNG — работают в обоих CLI. Дефект: Ctrl+буква при нелатинской раскладке в Codex (kitty-кодирование SwiftTerm) — обход нормализацией проверен (ADR-003). Настоящий жест drag из Finder — ручная проверка 02 | 02 |
-| Q18 | Терминальный движок не отдаёт приложению OSC title / notification / cwd | **Закрыт в 00:** SwiftTerm отдаёт OSC 0/2/7/9/99/133/777/7501 (`observeOscEvents`), BEL (через прокси делегата), заголовок и cwd (делегат) | — |
-| Q19 | Регрессии производительности обнаруживаются поздно | perf-smoke в конце каждой фазы с 02; порог 20% | 02–11 |
-| Q20 | Swift-код пишут агенты, пользователь не Swift-специалист | Swift 6 strict concurrency, `swift format lint`, тесты, самопроверка diff фазы, понятный handoff | 01–12 |
-| Q21 | `claude --settings` с hooks и пользовательские hooks | **Закрыт в 00:** hooks из `--settings` добавляются, пользовательские выполняются тоже (debug-лог). Следствие: в сессиях AIDesk сработают и глобальные hooks пользователя (звук `afplay`, `~/.agentdesk/hooks/send.sh`, iTerm `cc-status`) — учесть в 04 (дубли уведомлений) | 04 |
-| Q22 | Codex после SIGTERM / SIGHUP оставляет MCP-серверы в отдельной process group сиротами | Runtime снимает дерево потомков и их process groups до остановки, после выхода лидера завершает остатки с эскалацией (ADR-002); тест в 02 | 02, 10 |
-| Q23 | SwiftTerm 1.99.0 — preview перед 2.0 | Pinned exact; обновление до 2.0.x отдельным изменением с повтором матриц 00.7 / 00.8 (ADR-003) | 01, 02 |
-| Q24 | Codex hook trust: ключ / формат hash меняются между версиями | Hash всегда берётся у установленного Codex (`hooks/list`); если hooks не `trusted`, статус Codex — unknown, без bypass и без записи в `~/.codex` | 04 |
+| Q01 | The environment is known from the review but not confirmed by a phase | **Closed in 00:** M2 Pro, 32 GB, macOS 15.7.4, Xcode 26.3, Swift 6.2.4, SDK 26.2, swift-format 6.2.3, Claude 2.1.296, Codex 0.162.1 (`validation/00-feasibility.md`) | — |
+| Q02 | SwiftTerm cannot handle a particular TUI / stream | **00:** Claude 2.1.296 and Codex 0.162.1 work in SwiftTerm 1.99.0; a hidden 16 MB burst was parsed without blocking the PTY (Release ≈50 MB/s). Remaining: 30 PTYs and a long stream — perf-smoke 02, P-B/P-D 09; on a regression — libghostty (ADR-003) | 02, 09 |
+| Q03 | Live agents are needed after a full Quit | **Closed in 00:** the user chose the default — the app owns the processes, provider resume after a crash (ADR-002) | — |
+| Q04 | Statuses and task boundaries depend on the CLI | Versioned adapters, per-session hooks, terminal signals, unknown fallback; do not parse silence | 00 research, 04 implementation, 08 intervals |
+| Q05 | Hundreds of processes do not fit into RAM | Separate saved and live ones; measure app + descendants | 00, 02 (perf-smoke), 09 |
+| Q06 | Hidden PTYs block / lose the screen | Drain + headless state + bounded queues; burst/resize/replay tests | 02, 05, 09 |
+| Q07 | The terminal recording contains secrets | Local-only, do not save raw stdin, controlled export / retention | 05, 10 |
+| Q08 | PATH from Finder differs from the shell — **confirmed in 00 by a launch from Finder**: PATH `/usr/bin:/bin:/usr/sbin:/sbin`, no LANG; `codex` is visible after `.zprofile`, `claude` only after `.zshrc` | Launch profile: PATH from `zsh -l -i -c` (cache + diagnostics), absolute CLI paths, LANG from the system locale; launch the CLI via `zsh -l -c 'exec "$@"'` (`CLI-INTEGRATION.md`) | 02 |
+| Q09 | Repeated file watchers / indexing eat resources | Lazy tree, selective watcher, debounced Git refresh | 06, 07, 09 |
+| Q10 | A save error / conflict erases a file | Atomic write, external version check, dirty buffer recovery | 06, 10 |
+| Q11 | A Git worktree or path is deleted externally | Missing state, choice of a new path, no force-cleanup | 07, 10 |
+| Q12 | App Sandbox / distribution are incompatible with an arbitrary shell | Local MVP, a separate ADR for the distribution channel | 01, 12 |
+| Q13 | An engine checkpoint does not carry over between versions | Version guards, replay fallback, pinned dependency | 05, 10 |
+| Q14 | Task auto-title | **00:** Claude without `-n` sets the task topic ("Reply OK-B"), Codex — "<topic> \| <directory>" and a spinner while working (~10 title changes per second — smooth it). Use as a name suggestion; a manual name takes priority | 04 |
+| Q15 | Several UI views by mistake own one terminal NSView | One owner, attach/detach, a clear split policy | 02, 03 |
+| Q16 | Ready-made products cover a significant part of the requirements | **Closed in 00:** comparison of cmux / Conductor / Superset; the user chose an own app (ADR-008) | — |
+| Q17 | Terminal input | **00:** Shift+Enter, Option+Enter, `\`+Enter, paste, Unicode, Meta, image (Claude: Ctrl+V / Cmd+V; Codex: Ctrl+V), drop of a PNG path — work in both CLIs. Defect: Ctrl+letter with a non-Latin keyboard layout in Codex (SwiftTerm kitty encoding) — the normalization workaround is verified (ADR-003). The real drag gesture from Finder is a manual check in 02 | 02 |
+| Q18 | The terminal engine does not hand the OSC title / notification / cwd to the app | **Closed in 00:** SwiftTerm hands over OSC 0/2/7/9/99/133/777/7501 (`observeOscEvents`), BEL (via a delegate proxy), the title and cwd (delegate) | — |
+| Q19 | Performance regressions are found late | perf-smoke at the end of every phase from 02; 20% threshold | 02–11 |
+| Q20 | The Swift code is written by agents; the user is not a Swift specialist | Swift 6 strict concurrency, `swift format lint`, tests, self-review of the phase diff, a clear handoff | 01–12 |
+| Q21 | `claude --settings` with hooks and the user's hooks | **Closed in 00:** hooks from `--settings` are added, the user's hooks run too (debug log). Consequence: in AIDesk sessions the user's global hooks fire as well (`afplay` sound, `~/.agentdesk/hooks/send.sh`, iTerm `cc-status`) — take this into account in 04 (duplicate notifications) | 04 |
+| Q22 | After SIGTERM / SIGHUP Codex leaves MCP servers in a separate process group as orphans | The runtime snapshots the descendant tree and their process groups before stopping; after the leader exits it terminates the rest with escalation (ADR-002); test in 02 | 02, 10 |
+| Q23 | SwiftTerm 1.99.0 is a preview before 2.0 | Pinned exact; the update to 2.0.x is a separate change with a repeat of the 00.7 / 00.8 matrices (ADR-003) | 01, 02 |
+| Q24 | Codex hook trust: the key / hash format changes between versions | The hash is always taken from the installed Codex (`hooks/list`); if the hooks are not `trusted`, the Codex status is unknown, with no bypass and no writes to `~/.codex` | 04 |
 
-## Допущения для продолжения без постоянных вопросов
+## Assumptions for continuing without constant questions
 
-- Только macOS и локальные проекты; синхронизации нет.
-- Названия сессий можно задавать вручную; заголовок терминала — предложение.
-- Настоящий CLI остаётся пользовательским; приложение не хранит его API-ключи отдельно и не меняет его глобальную конфигурацию.
-- Сначала просмотр Git diff; commit / push не входят в UI MVP, пока пользователь не ответил иначе (`PRODUCT.md`).
-- Простое редактирование текста без LSP и PHP-отладчика.
-- Минимум macOS выбирается по целевому Mac и библиотеке после осмотра, а не заранее.
+- macOS and local projects only; there is no sync.
+- Session titles can be set manually; the terminal title is a suggestion.
+- The real CLI stays the user's own; the app does not store its API keys separately and does not change its global configuration.
+- Git diff viewing first; commit / push are not part of the UI MVP until the user answers otherwise (`PRODUCT.md`).
+- Simple text editing without LSP and a PHP debugger.
+- The minimum macOS is chosen from the target Mac and the library after inspection, not in advance.
 
-## Какие вопросы действительно нужно задать
+## Questions that really need to be asked
 
-- **Фаза 00:** живые процессы после Quit (ADR-002, есть предложенный дефолт); своё приложение / форк / готовый продукт по итогам сравнения (ADR-008).
-- **Фаза 03:** горячие клавиши и политика закрытия / архивирования / остановки (предложения в `UX.md`).
-- **Фаза 04:** включать ли hooks для сессий и уведомления macOS (предложение — включить, с выключателем).
-- **До фазы 07:** нужен ли commit из интерфейса (в PhpStorm открыта панель Commit).
-- **Фаза 11:** retention policy и удобство реального workflow.
+- **Phase 00:** live processes after Quit (ADR-002, there is a proposed default); own app / fork / ready-made product based on the comparison (ADR-008).
+- **Phase 03:** hotkeys and the close / archive / stop policy (proposals in `UX.md`).
+- **Phase 04:** whether to enable hooks for sessions and macOS notifications (proposal — enable, with a switch).
+- **Before phase 07:** whether a commit from the interface is needed (PhpStorm has the Commit panel open).
+- **Phase 11:** retention policy and convenience of the real workflow.
 
-Остальное сначала выяснять по среде, коду, документации и обратимому эксперименту. Необязательные улучшения не блокируют базовый terminal MVP. Обязательное требование, для которого нет технического решения, явно возвращается пользователю с результатом эксперимента.
+Everything else is first found out from the environment, the code, the documentation and a reversible experiment. Optional improvements do not block the base terminal MVP. A mandatory requirement without a technical solution is explicitly returned to the user together with the experiment result.

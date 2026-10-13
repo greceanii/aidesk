@@ -1,70 +1,70 @@
-# Масштабирование и измерения
+# Scaling and measurements
 
-## Разделять расходы
+## Separate the costs
 
-1. UI-приложение и renderer.
+1. The UI app and the renderer.
 2. Headless terminal state / PTY runtime / helper.
-3. Дочерние Claude, Codex, shell и их descendants.
-4. Git, поиск, watchers, диск и GPU.
+3. Child Claude, Codex, shell and their descendants.
+4. Git, search, watchers, disk and GPU.
 
-Показывать сумму и состав. Нельзя заявлять низкую RAM по одному PID UI, исключив helper или WebView. Нельзя сравнивать активный IDE workflow с пустой новой оболочкой.
+Show the total and the breakdown. Do not claim low RAM from a single UI PID while excluding a helper or a WebView. Do not compare an active IDE workflow with an empty new shell.
 
-## Сценарии
+## Scenarios
 
-| ID | Нагрузка | Что измеряем |
+| ID | Load | What we measure |
 |---|---|---|
-| P-S | perf-smoke: 30 fixture PTY, 5 выводят, 25 ждут, 1 виден; ≤ 5 минут | Регрессии на каждой фазе с 02 |
-| P-A | 50 проектов, 1000 сохранённых сессий, 0 процессов | Холодный старт, метаданные, поиск, idle |
-| P-B | 30 живых fixture PTY, 25 ждут, 5 выводят, 1 виден | RAM, CPU idle / output, переключение |
-| P-C | То же, 2 видимых терминала | Split, focus, frame responsiveness |
-| P-D | 60 fixture PTY, поток задан и записан | Пределы буферов, disk throughput, backpressure |
-| P-E | 100 циклов create / run / close | Утечки, descriptors, zombies, RSS plateau |
-| P-F | 4–8 часов рабочего профиля | Рост памяти, disk quota, wakeups |
-| P-G | Несколько реальных CLI в контролируемых проектах | Совместимость и пользовательский workflow |
+| P-S | perf-smoke: 30 fixture PTYs, 5 produce output, 25 wait, 1 visible; ≤ 5 minutes | Regressions in every phase from 02 |
+| P-A | 50 projects, 1000 saved sessions, 0 processes | Cold start, metadata, search, idle |
+| P-B | 30 live fixture PTYs, 25 wait, 5 produce output, 1 visible | RAM, CPU idle / output, switching |
+| P-C | The same, 2 visible terminals | Split, focus, frame responsiveness |
+| P-D | 60 fixture PTYs, the stream is defined and recorded | Buffer limits, disk throughput, backpressure |
+| P-E | 100 create / run / close cycles | Leaks, descriptors, zombies, RSS plateau |
+| P-F | 4–8 hours of a working profile | Memory growth, disk quota, wakeups |
+| P-G | Several real CLIs in controlled projects | Compatibility and the user workflow |
 
-P-D не запускает 60 платных AI-задач. Fixtures имитируют stream, интерактивный ввод, silent idle и exit. P-G ограничивается нужным набором реальных smoke-проверок.
+P-D does not run 60 paid AI tasks. Fixtures imitate a stream, interactive input, silent idle and exit. P-G is limited to the necessary set of real smoke checks.
 
 ## perf-smoke (P-S)
 
-Короткий регрессионный замер, чтобы архитектурные проблемы обнаруживались в фазе, которая их внесла, а не в фазе 09.
+A short regression measurement, so that architectural problems are found in the phase that introduced them, not in phase 09.
 
-- Скрипт `app/Scripts/perf-smoke.sh` создаётся в фазе 02 и запускается одной командой на Release-сборке.
-- Профиль фиксирован: 30 fixture PTY, 5 выводят с заданной скоростью, 25 ждут, 1 видимый терминал; прогрев 1 минута.
-- Метрики: RSS приложения + runtime, RSS descendants отдельно, CPU за 60 секунд idle, p95 переключения по 20 переключениям вкладок, число renderer.
-- Каждая фаза с 02 добавляет строку в `validation/perf-smoke.md` перед DONE. Регрессия больше 20% к предыдущей строке по любой метрике разбирается: исправить или записать принятую причину.
-- Порог и профиль пересматриваются в фазе 09; perf-smoke не заменяет P-A…P-F.
+- The script `app/Scripts/perf-smoke.sh` is created in phase 02 and runs with one command on a Release build.
+- The profile is fixed: 30 fixture PTYs, 5 produce output at a defined rate, 25 wait, 1 visible terminal; warm-up 1 minute.
+- Metrics: RSS of the app + runtime, RSS of descendants separately, CPU over 60 seconds of idle, p95 of switching over 20 tab switches, the number of renderers.
+- Every phase from 02 adds a row to `validation/perf-smoke.md` before DONE. A regression of more than 20% against the previous row on any metric is analysed: fix it or record the accepted reason.
+- The threshold and the profile are revised in phase 09; perf-smoke does not replace P-A…P-F.
 
-## Предварительные инженерные цели
+## Preliminary engineering targets
 
-Это **гипотезы для настройки после фазы 00**, не обещанные характеристики:
+These are **hypotheses to be tuned after phase 00**, not promised characteristics:
 
-- Idle CPU оболочки + собственного runtime: около 1% одного ядра или ниже в 60-секундном усреднении при отсутствии output и фоновых сканирований. Зафиксировать, какой инструмент и знаменатель используются.
-- Метаданные 1000 сессий не создают 1000 renderer; renderer count ≤ число видимых панелей + документированный небольшой cache.
-- Переключение на готовую живую сессию: ориентир p95 ≤ 150 мс на целевом Mac после прогрева, без включения старта самого CLI.
-- Popup / поиск по 1000 метаданным: ориентир p95 ≤ 100 мс; debounce и текстовый ввод не блокируются.
-- Нет неограниченного роста RAM с ростом transcript; память scrollback ограничена явной политикой, например начальные 5000 строк на живую сессию, но это только стартовая настройка.
-- После серии create/close нет устойчивого линейного роста retained objects / descriptors. RSS allocator может не вернуться к исходному числу, поэтому проверять allocations и plateau, не один снимок.
-- Бюджет RAM устанавливается после baseline движка: base + N × measured headless state + visible renderers. Число MB до замера не назначать как доказанную цель.
+- Idle CPU of the shell + own runtime: about 1% of one core or lower, averaged over 60 seconds with no output and no background scans. Record which tool and denominator are used.
+- Metadata of 1000 sessions does not create 1000 renderers; renderer count ≤ the number of visible panes + a documented small cache.
+- Switching to a ready live session: target p95 ≤ 150 ms on the target Mac after warm-up, not including the start of the CLI itself.
+- Popup / search over 1000 metadata records: target p95 ≤ 100 ms; debounce and text input are not blocked.
+- No unbounded RAM growth as the transcript grows; scrollback memory is limited by an explicit policy, for example an initial 5000 lines per live session, but this is only a starting setting.
+- After a series of create/close there is no steady linear growth of retained objects / descriptors. The allocator RSS may not return to the initial number, so check allocations and the plateau, not a single snapshot.
+- The RAM budget is set after the engine baseline: base + N × measured headless state + visible renderers. Do not assign an MB number before measuring as a proven target.
 
-## Процедура
+## Procedure
 
-Собирать Release без debugger для численных сравнений; Debug использовать для поиска причин. Фиксировать macOS, чип, RAM, Xcode, CLI и engine, питание, включённые фоновые приложения, размер сетки, output rate, scrollback и количество runs.
+Build Release without a debugger for numeric comparisons; use Debug to look for causes. Record macOS, chip, RAM, Xcode, CLI and engine, power, enabled background apps, grid size, output rate, scrollback and the number of runs.
 
-Прогрев 2 минуты, idle sample 60 секунд, минимум 3 повторения коротких измерений; для latency — достаточно повторений для p95, явно указать count. Сохранять raw measurement в `validation/09-performance/raw/` (локально, вне Git) и краткий итог в `validation/09-performance.md`.
+Warm-up 2 minutes, idle sample 60 seconds, at least 3 repetitions of short measurements; for latency — enough repetitions for p95, state the count explicitly. Save the raw measurement to `validation/09-performance/raw/` (locally, outside Git) and a short summary to `validation/09-performance.md`.
 
-Инструменты: Instruments Time Profiler / Allocations / Leaks / Energy, доступные средства CPU / process-tree accounting, signposts для switch/render. Не сравнивать напрямую разные определения RSS / physical footprint.
+Tools: Instruments Time Profiler / Allocations / Leaks / Energy, available CPU / process-tree accounting tools, signposts for switch/render. Do not directly compare different definitions of RSS / physical footprint.
 
-## Архитектурные меры
+## Architectural measures
 
-- Lazy / virtualized lists, один tree выбранного workspace.
-- Нет View на каждую сохранённую сессию.
-- Батчить UI updates; отдельные bounded I/O queues.
-- Скрытым терминалам не отрисовывать frames, но читать PTY и корректно поддерживать ANSI-state.
-- Архивы на диске, ограниченный scrollback, checkpoints только при подтверждённой совместимости.
-- Watchers / Git refresh не масштабируются линейно на все закрытые проекты.
-- Поиск файлов исключает generated directories и не грузит содержимое всего проекта в RAM.
-- Не маскировать проблему SIGSTOP / kill фоновых агентов.
+- Lazy / virtualized lists, one tree of the selected workspace.
+- No View for every saved session.
+- Batch UI updates; separate bounded I/O queues.
+- Hidden terminals do not render frames, but read the PTY and maintain the ANSI state correctly.
+- Archives on disk, a bounded scrollback, checkpoints only with confirmed compatibility.
+- Watchers / Git refresh do not scale linearly over all closed projects.
+- File search excludes generated directories and does not load the contents of the whole project into RAM.
+- Do not mask the problem with SIGSTOP / kill of background agents.
 
-## Сравнение с текущим workflow
+## Comparison with the current workflow
 
-С согласия пользователя измерить сопоставимый профиль PhpStorm: те же cwd, CLI, процессы, примерно одинаковые output / history. Разделить расход IDE и расход агентов. Фиксировать, какие IDE-функции выключены или отсутствуют в AIDesk. Если сравнение не сделано — не писать «в N раз легче».
+With the user's consent, measure a comparable PhpStorm profile: the same cwd, CLIs, processes, roughly the same output / history. Separate the IDE cost from the agent cost. Record which IDE features are turned off or missing in AIDesk. If the comparison was not made, do not write "N times lighter".

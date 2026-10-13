@@ -1,77 +1,77 @@
-# Архитектурный план
+# Architecture plan
 
-Статус: предложенная основа. Финальные версии, minimum deployment target, выбор terminal engine и lifecycle strategy фиксируются в ADR после фазы 00.
+Status: proposed baseline. Final versions, the minimum deployment target, the terminal engine choice and the lifecycle strategy are recorded in ADRs after phase 00.
 
-## Стек
+## Stack
 
-- Swift: доменная логика, процессы, файлы, Git, хранение.
-- SwiftUI: оболочка, списки проектов, вкладки, попапы, настройки.
-- AppKit: интеграция терминального NSView, split / focus и NSTextView для небольшого редактора.
-- SwiftTerm 1.99.0 — terminal engine (ADR-003, проверен в фазе 00 на Claude / Codex); libghostty — запасной вариант при регрессии. Сессия владеет view SwiftTerm с PTY-процессом; окно только прикрепляет / открепляет его.
-- SQLite: метаданные и события. Конкретный Swift wrapper выбрать в фазе 01 по поддержке миграций и совместимости.
-- Git subprocess с аргументами; не собирать команды из произвольных пользовательских строк.
-- Локальные архивы терминальной записи, отдельные от SQLite.
+- Swift: domain logic, processes, files, Git, storage.
+- SwiftUI: shell, project lists, tabs, popups, settings.
+- AppKit: integration of the terminal NSView, split / focus and NSTextView for a small editor.
+- SwiftTerm 1.99.0 — terminal engine (ADR-003, verified in phase 00 with Claude / Codex); libghostty — fallback in case of a regression. A session owns the SwiftTerm view with the PTY process; a window only attaches / detaches it.
+- SQLite: metadata and events. Choose the concrete Swift wrapper in phase 01 by migration support and compatibility.
+- Git as a subprocess with arguments; do not assemble commands from arbitrary user strings.
+- Local archives of the terminal recording, separate from SQLite.
 
-## Модули
+## Modules
 
-| Модуль | Ответственность | Не делает |
+| Module | Responsibility | Does not |
 |---|---|---|
-| AppShell | Навигация, окна, вкладки, фокус | Не владеет временем жизни CLI |
-| WorkspaceCore | Project, Session, Workspace, события, политики | Не зависит от SwiftUI / AppKit |
-| SessionRuntime | PTY, process groups, resize, stdin/stdout, exit, bounded queues | Не определяет готовность агента по молчанию |
-| TerminalAdapter | Преобразует поток PTY в terminal engine, визуальное представление; передаёт терминальные сигналы (OSC 0/2/7/9/99/133/777, BEL) в AgentAdapters | Не запускает новый CLI при каждом появлении view; не пишет в PTY от имени приложения |
-| AgentAdapters | Проверенные lifecycle events из hooks на одну сессию и терминальных сигналов, provider session references, локальный транспорт событий | Не читает приватные форматы как стабильный контракт; не меняет глобальную конфигурацию CLI |
-| AttentionCenter | Очередь внимания из подтверждённых событий, бейджи, уведомления macOS, счётчик Dock, «прочитано» | Не выводит статус из тишины или ключевых слов |
-| SessionStore | SQLite, миграции, событийный журнал, восстановление | Не хранит полный environment / токены |
-| TranscriptStore | Сегменты вывода, checkpoints, квоты и экспорт | Не называет запись терминала полным контекстом AI |
-| FileWorkspace | Lazy tree, буферы, watcher, атомарное сохранение | Не индексирует все проекты как IDE |
-| GitService | Статус, worktree, diff, безопасный create / attach | Не force-remove / reset пользовательскую работу |
-| Diagnostics | Замеры, версии, локальный диагностический отчёт | Не отправляет телеметрию автоматически |
+| AppShell | Navigation, windows, tabs, focus | Does not own the CLI lifetime |
+| WorkspaceCore | Project, Session, Workspace, events, policies | Does not depend on SwiftUI / AppKit |
+| SessionRuntime | PTY, process groups, resize, stdin/stdout, exit, bounded queues | Does not infer agent readiness from silence |
+| TerminalAdapter | Feeds the PTY stream into the terminal engine, visual representation; passes terminal signals (OSC 0/2/7/9/99/133/777, BEL) to AgentAdapters | Does not start a new CLI every time a view appears; does not write to the PTY on behalf of the app |
+| AgentAdapters | Verified lifecycle events from per-session hooks and terminal signals, provider session references, local event transport | Does not read private formats as a stable contract; does not change the global CLI configuration |
+| AttentionCenter | Attention queue from confirmed events, badges, macOS notifications, Dock counter, "read" | Does not derive status from silence or keywords |
+| SessionStore | SQLite, migrations, event log, recovery | Does not store the full environment / tokens |
+| TranscriptStore | Output segments, checkpoints, quotas and export | Does not call the terminal recording the full AI context |
+| FileWorkspace | Lazy tree, buffers, watcher, atomic save | Does not index all projects like an IDE |
+| GitService | Status, worktree, diff, safe create / attach | Does not force-remove / reset user work |
+| Diagnostics | Measurements, versions, local diagnostic report | Does not send telemetry automatically |
 
-## Время жизни
+## Lifetime
 
-`SessionID` существует до запуска и после завершения процесса. Один запуск — отдельный `RunID`. PTY принадлежит runtime, а не SwiftUI View. View можно скрыть или отсоединить; чтение PTY и bounded parsing продолжаются, пока жив процесс.
+A `SessionID` exists before the launch and after the process ends. One launch is a separate `RunID`. The PTY belongs to the runtime, not to a SwiftUI View. A view can be hidden or detached; PTY reading and bounded parsing continue while the process is alive.
 
-Каждый Run получает в окружении `AIDESK_SESSION_ID`, `AIDESK_RUN_ID` и путь локального сокета событий; hook-команда передаёт их вместе с событием, поэтому события одновременных сессий не смешиваются. Для Claude приложение заранее генерирует UUID и запускает `claude --session-id <uuid>`: providerSessionRef известен до первого события и используется для `claude --resume`. Hooks подключаются только к этому запуску через `claude --settings` (Codex — через `-c`), глобальная конфигурация CLI не меняется.
+Every Run gets `AIDESK_SESSION_ID`, `AIDESK_RUN_ID` and the path of the local event socket in its environment; the hook command passes them along with the event, so events of concurrent sessions do not get mixed. For Claude the app generates a UUID in advance and launches `claude --session-id <uuid>`: the providerSessionRef is known before the first event and is used for `claude --resume`. Hooks are attached only to this launch via `claude --settings` (Codex — via `-c`); the global CLI configuration does not change.
 
-Для невидимой живой сессии нельзя просто прекратить чтение PTY: заполненный pipe / PTY может заблокировать агента. Нельзя бездумно выбросить ANSI-последовательности: после возврата экран станет неверным. Нужен сохраняемый терминальный state и bounded scrollback либо проверенные checkpoints и replay. Количество renderer / GPU surface ограничено видимыми панелями; стоимость headless state проверяется нагрузкой.
+For an invisible live session you cannot simply stop reading the PTY: a full pipe / PTY may block the agent. You cannot thoughtlessly drop ANSI sequences: after returning, the screen would be wrong. A persistent terminal state and a bounded scrollback are needed, or verified checkpoints and replay. The number of renderers / GPU surfaces is limited to the visible panes; the cost of headless state is checked under load.
 
-Уровни восстановления:
+Recovery levels:
 
-1. Окно и метаданные — восстановить из SQLite.
-2. История — открыть запись; это readonly просмотр прошлой работы.
-3. Resume агента — новый процесс через поддерживаемый provider-механизм.
-4. Reattach к живому процессу — только если PTY сохранил отдельный runtime / multiplexer.
+1. Window and metadata — restore from SQLite.
+2. History — open the recording; this is a read-only view of past work.
+3. Agent resume — a new process via a supported provider mechanism.
+4. Reattach to a live process — only if a separate runtime / multiplexer kept the PTY.
 
-Эти уровни нельзя подменять друг другом.
+These levels must not be substituted for one another.
 
-## Процессы и Quit
+## Processes and Quit
 
-Базовый MVP (ADR-002, принят 2026-10-13): приложение владеет runtime; при Quit с живыми задачами сообщает последствия и предлагает отмену или явное завершение. Закрытие главного окна не равно Quit: можно сохранить приложение работающим без окна. Не завершать задачи автоматически при смене проекта. После падения UI процессы теряются, но контекст агента восстанавливается provider resume по сохранённому providerSessionRef — это делает базовый режим приемлемым для ранней beta. Остановка Run завершает не только лидера, но и дерево потомков с их process groups: Codex оставляет MCP-серверы в отдельной группе (фаза 00).
+Base MVP (ADR-002, accepted 2026-10-13): the app owns the runtime; on Quit with live tasks it explains the consequences and offers to cancel or to terminate explicitly. Closing the main window is not Quit: the app can keep running without a window. Do not end tasks automatically when switching projects. After a UI crash the processes are lost, but the agent context is restored by provider resume from the saved providerSessionRef — this makes the base mode acceptable for an early beta. Stopping a Run terminates not only the leader but the whole tree of descendants with their process groups: Codex leaves MCP servers in a separate group (phase 00).
 
-Если нужно переживать падение / полный Quit UI, до реализации долговременного runtime выбрать ADR-002: helper с ownership и локальным IPC либо проверенный multiplexer. Не оставлять «осиротевшие» процессы как механизм сохранения. Runtime PID сам по себе не доказывает принадлежность процесса после PID reuse.
+If the processes must survive a UI crash / full Quit, choose ADR-002 before implementing a long-lived runtime: a helper with ownership and local IPC, or a verified multiplexer. Do not leave "orphaned" processes as a persistence mechanism. A runtime PID by itself does not prove process ownership after PID reuse.
 
-## Поток данных и параллельность
+## Data flow and concurrency
 
-- UI updates на MainActor; PTY I/O, запись архива и Git вне UI-потока.
-- События домена сериализуются; SQLite writer координирует короткие транзакции.
-- Обновление вкладок от поступившего вывода агрегируется; не перерисовывать весь sidebar на каждый байт.
-- Сохранять данные буферами; не fsync на каждый символ. Политику потери последнего хвоста при аварии явно описать и проверить.
-- Bounded queues имеют backpressure / disk strategy. Не допускается бесконечный рост RAM; не допускается неотмеченная потеря вывода.
-- File watcher активен для текущего окружения и открытых файлов, с coalescing событий. Git refresh по изменениям с debounce, не полный poll всех проектов каждую секунду.
+- UI updates on the MainActor; PTY I/O, archive writing and Git off the UI thread.
+- Domain events are serialized; the SQLite writer coordinates short transactions.
+- Tab updates triggered by incoming output are aggregated; do not redraw the whole sidebar for every byte.
+- Save data in buffers; no fsync for every character. Describe and check the policy for losing the last tail on a crash explicitly.
+- Bounded queues have a backpressure / disk strategy. Unbounded RAM growth is not allowed; unmarked loss of output is not allowed.
+- The file watcher is active for the current environment and open files, with event coalescing. Git refresh on changes with debounce, not a full poll of all projects every second.
 
-## Файлы данных
+## Data files
 
-Предлагаемые категории в Application Support: `metadata.sqlite`, `transcripts/<SessionID>/<RunID>/`, `checkpoints/`, `diagnostics/`. Cache — отдельно и действительно восстановим. Не класть пользовательскую историю в очищаемый cache. Путь базы задаётся инъекцией для тестов.
+Proposed categories in Application Support: `metadata.sqlite`, `transcripts/<SessionID>/<RunID>/`, `checkpoints/`, `diagnostics/`. The cache is separate and truly recoverable. Do not put user history into a cache that may be purged. The database path is injected for tests.
 
-Сохранять timestamps в UTC, отображать в выбранной / системной timezone. Входные события содержат provider time при наличии и локальное время получения; elapsed duration измерять монотонными часами во время запуска.
+Store timestamps in UTC, display them in the selected / system timezone. Incoming events contain the provider time when available and the local receive time; measure elapsed duration with monotonic clocks during the launch.
 
-## Распространение
+## Distribution
 
-Сначала локальная сборка на личном Mac. App Store / sandbox не выбраны: произвольные shell и доступ к проектам требуют отдельной оценки. Подпись, notarization, helper, updater — фаза 12 после выбора канала. Нельзя включить sandbox поздно и считать доступ к произвольным проектам автоматически решённым.
+First a local build on the personal Mac. App Store / sandbox are not chosen: arbitrary shells and access to projects need a separate assessment. Signing, notarization, helper, updater — phase 12 after the channel is chosen. You cannot enable the sandbox late and consider access to arbitrary projects automatically solved.
 
-## Предлагаемая структура `app/`
+## Proposed structure of `app/`
 
-`app/` — подкаталог единого репозитория `/Users/macbook/Sites/aidesk` (ADR-007), без собственного `.git`.
+`app/` is a subdirectory of the single repository `/Users/macbook/Sites/aidesk` (ADR-007), without its own `.git`.
 
-`AIDesk/` — приложение и UI; `Packages/AIDeskCore/` — domain / store / runtime abstractions; hook-команда для передачи событий CLI в сокет приложения; `AIDeskTests/`, `AIDeskUITests/`; `Fixtures/`; `Scripts/` (в том числе `perf-smoke.sh`); `docs/BUILD.md`; `.swift-format`. Не дробить на множество Swift packages без причины. Реальная структура и схема документируются в фазе 01.
+`AIDesk/` — the app and UI; `Packages/AIDeskCore/` — domain / store / runtime abstractions; a hook command for passing CLI events to the app socket; `AIDeskTests/`, `AIDeskUITests/`; `Fixtures/`; `Scripts/` (including `perf-smoke.sh`); `docs/BUILD.md`; `.swift-format`. Do not split into many Swift packages without a reason. The real structure and scheme are documented in phase 01.

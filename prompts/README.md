@@ -1,12 +1,12 @@
-# Запуск фаз в новых сессиях
+# Running phases in new sessions
 
-Одно задание на все фазы — отличается только номер.
+One assignment for all phases — only the number differs.
 
-- **Claude Code:** открыть `/Users/macbook/Sites/aidesk`, выполнить `/phase NN` (`.claude/commands/phase.md`). Без номера команда предложит следующую фазу из `STATUS.md`.
-- **Codex и другие агенты:** скопировать весь текст [RUN-PHASE.txt](RUN-PHASE.txt), заменить `NN` на номер фазы и отправить в новую сессию.
+- **Claude Code:** open `/Users/macbook/Sites/aidesk`, run `/phase NN` (`.claude/commands/phase.md`). Without a number the command proposes the next phase from `STATUS.md`.
+- **Codex and other agents:** copy the whole text of [RUN-PHASE.txt](RUN-PHASE.txt), replace `NN` with the phase number and send it to a new session.
 
-Список фаз и их зависимости — в [STATUS.md](../STATUS.md) и [ROADMAP.md](../ROADMAP.md).
+The list of phases and their dependencies is in [STATUS.md](../STATUS.md) and [ROADMAP.md](../ROADMAP.md).
 
-Если фаза прервана, запусти её снова: агент продолжит по таблице шагов в `handoffs/`. Если она DONE, новая сессия подтверждает состояние, а не повторяет реализацию. Приёмка пользователем и внешние доступы не считаются полученными по истечении времени.
+If a phase was interrupted, start it again: the agent continues from the step table in `handoffs/`. If it is DONE, a new session confirms the state instead of repeating the implementation. User acceptance and external access are not considered granted because time has passed.
 
-Правки общего порядка работы вносятся в `START-HERE.md`, а не в текст задания.
+Changes to the general workflow go into `START-HERE.md`, not into the assignment text.

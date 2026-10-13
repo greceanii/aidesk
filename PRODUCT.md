@@ -1,69 +1,69 @@
-# Требования и границы продукта
+# Product requirements and boundaries
 
-## Исходная ситуация
+## Starting point
 
-Пользователь работает с PHP-проектами в PhpStorm. В каждом открывает обычно 3–6 терминалов с Claude CLI / Codex CLI; за день параллельно работает с 5+ проектами. Торможение заметно при множестве открытых проектов, даже когда агенты ждут. Целевой Mac: Apple M2 Pro, 32 ГБ RAM, macOS 15.7.4.
+The user works on PHP projects in PhpStorm. In each one they usually open 3–6 terminals with Claude CLI / Codex CLI; during a day they work on 5+ projects in parallel. Slowdowns are noticeable with many open projects, even when the agents are waiting. Target Mac: Apple M2 Pro, 32 GB RAM, macOS 15.7.4.
 
-По скриншоту рабочего процесса (`references/phpstorm-workflow.jpg`): несколько окон PhpStorm друг над другом, в каждом — панель Terminal с 3+ вкладками Claude; названия вкладок («✳ MR 2370 code review») выставляет сам Claude Code через заголовок терминала; в каждом окне открыта панель Commit и дерево проекта. Главная трудность — понять, в каком окне и какой вкладке агент ждёт ответа.
+From the workflow screenshot (`references/phpstorm-workflow.jpg`): several PhpStorm windows stacked on top of each other, each with a Terminal panel with 3+ Claude tabs; the tab titles ("✳ MR 2370 code review") are set by Claude Code itself via the terminal title; every window has the Commit panel and the project tree open. The main difficulty is figuring out in which window and which tab an agent is waiting for a reply.
 
-Кроме терминалов пользователь просматривает структуру, файлы, поиск, Git и diff; редко редактирует файл вручную. Нужна поддержка как общей рабочей папки для нескольких агентов, так и отдельных Git worktree.
+Besides terminals, the user looks at the structure, files, search, Git and diff; rarely edits a file by hand. Both a shared working folder for several agents and separate Git worktrees must be supported.
 
-## Подтверждённые требования
+## Confirmed requirements
 
-| ID | Требование | Приоритет |
+| ID | Requirement | Priority |
 |---|---|---|
-| R01 | Только десктопное приложение для macOS | P0 |
-| R02 | Настоящие Claude CLI, Codex CLI и обычная shell в окружении проекта | P0 |
-| R03 | Много проектов и много сессий в одном проекте; отсутствие жёсткого продуктового лимита 5 проектов / 6 вкладок | P0 |
-| R04 | Сессии горизонтальными вкладками в одну строку | P0 |
-| R05 | Все вкладки доступны через попап / список; при нехватке места не ломается компоновка | P0 |
-| R06 | Терминал — основная рабочая область | P0 |
-| R07 | Дерево проекта видно рядом с терминалом, его можно скрыть | P0 |
-| R08 | Открытие файла для просмотра и редкое редактирование / сохранение | P1 |
-| R09 | Общая папка и отдельные Git worktree; контекст выбранной сессии однозначен | P0 |
-| R10 | Полная дата и время помогают вспомнить, когда и что выполнялось в сессии | P0 |
-| R11 | Умеренный расход ресурсов; фоновое приложение не создаёт постоянную нагрузку | P0 |
-| R12 | Поиск файлов, просмотр изменений и Git diff | P1 |
+| R01 | macOS desktop app only | P0 |
+| R02 | Real Claude CLI, Codex CLI and a regular shell in the project environment | P0 |
+| R03 | Many projects and many sessions in one project; no hard product limit of 5 projects / 6 tabs | P0 |
+| R04 | Sessions as horizontal tabs in one row | P0 |
+| R05 | All tabs are reachable via a popup / list; the layout does not break when space runs out | P0 |
+| R06 | The terminal is the main work area | P0 |
+| R07 | The project tree is visible next to the terminal and can be hidden | P0 |
+| R08 | Opening a file for viewing and occasional editing / saving | P1 |
+| R09 | A shared folder and separate Git worktrees; the context of the selected session is unambiguous | P0 |
+| R10 | The full date and time help to recall when and what was run in a session | P0 |
+| R11 | Moderate resource usage; the app in the background creates no constant load | P0 |
+| R12 | File search, viewing changes and Git diff | P1 |
 
-## Предлагаемое поведение, принятое как рабочая основа
+## Proposed behaviour adopted as a working basis
 
-Эти детали появились в предложенном макете. Их можно уточнять по реальному использованию; они не являются дополнительными дословными требованиями пользователя.
+These details came from the proposed mockup. They can be refined through real use; they are not additional verbatim user requirements.
 
-- Попап всех сессий: поиск по названию / агенту / окружению, статусы, последняя активность, фильтр истории.
-- Запоминание выбранной сессии отдельно для каждого проекта.
-- Название задачи можно изменить; известны агент и рабочая папка.
-- Закреплённые проекты, группы, общий поиск и список требующих внимания.
-- Агент, ожидающий ввода / разрешения или завершивший задачу, отмечается бейджем вкладки и проекта, уведомлением macOS и счётчиком в Dock; горячая клавиша переводит к следующему ожидающему. Источник — только подтверждённые события (hooks, терминальные сигналы).
-- Название сессии по умолчанию берётся из заголовка терминала, который выставляет CLI; ручное название приоритетно.
-- Два терминала одного проекта рядом; дерево при этом можно скрыть.
-- Файл открывается для просмотра; отдельная кнопка включает редактирование.
-- Начало нового запуска, подтверждённые границы задачи и возобновление имеют отдельные временные записи.
-- В tooltip — точная дата / время; в списке — короткая дата. Timezone по настройкам системы, первоначальный пример Europe/Chisinau.
+- Popup of all sessions: search by title / agent / environment, statuses, last activity, history filter.
+- The selected session is remembered separately for each project.
+- The task title can be changed; the agent and the working folder are known.
+- Pinned projects, groups, global search and a list of items needing attention.
+- An agent waiting for input / permission or one that finished its task is marked with a tab and project badge, a macOS notification and a Dock counter; a hotkey jumps to the next waiting one. The source is confirmed events only (hooks, terminal signals).
+- The default session title is taken from the terminal title set by the CLI; a manual title takes priority.
+- Two terminals of one project side by side; the tree can be hidden then.
+- A file opens for viewing; a separate button enables editing.
+- The start of a new run, confirmed task boundaries and a resume have separate time records.
+- The tooltip shows the exact date / time; the list shows a short date. Timezone from the system settings, initial example Europe/Chisinau.
 
-## Масштаб
+## Scale
 
-Примеры в макете: 32 проекта, 288 сессий, 24 сессии в выбранном проекте. Это демонстрационные данные, не обещание одновременно выполнять 288 агентов на Mac с 32 ГБ.
+Examples in the mockup: 32 projects, 288 sessions, 24 sessions in the selected project. This is demo data, not a promise to run 288 agents at once on a Mac with 32 GB.
 
-Проверочная база: 50 проектов и 1000 записей истории; 30 живых тестовых PTY, из них 5 активно выводят данные, остальные ждут; 1–2 видимых терминала. Расширенная нагрузка — 60 PTY. Числа — проектные сценарии тестирования, уточняемые после фазы 00.
+Test baseline: 50 projects and 1000 history records; 30 live test PTYs, of which 5 actively produce output and the rest wait; 1–2 visible terminals. Extended load — 60 PTYs. The numbers are design test scenarios, refined after phase 00.
 
-## Что входит в личную beta
+## What the personal beta includes
 
-Настоящие терминалы; организация проектов и вкладок; попап; очередь внимания и уведомления о ждущих агентах; хранение названий / путей / дат; bounded scrollback и архив истории; дерево; простой редактор; поиск; Git diff; создание / подключение worktree; достоверные статусы с явным unknown; восстановление списка и истории после рестарта; измеренная производительность.
+Real terminals; organization of projects and tabs; the popup; the attention queue and notifications about waiting agents; storage of titles / paths / dates; bounded scrollback and a history archive; the tree; a simple editor; search; Git diff; creating / attaching worktrees; reliable statuses with an explicit unknown; recovery of the list and history after a restart; measured performance.
 
-## Что пока не входит
+## What is not included yet
 
-Мобильная / Windows / Linux версия, сервер, аккаунты, облачная синхронизация, собственная IDE с PHP-интеллектом, отладчик, LSP-индексация всех проектов, marketplace, агент через собственный API вместо установленного CLI, автоматические коммиты / merge / deploy.
+A mobile / Windows / Linux version, a server, accounts, cloud sync, an own IDE with PHP intelligence, a debugger, LSP indexing of all projects, a marketplace, an agent via an own API instead of the installed CLI, automatic commits / merge / deploy.
 
-## Открытые решения
+## Open decisions
 
-- Строить своё приложение, форкнуть open-source продукт (cmux) или взять готовый (Conductor, Superset)? Решается в фазе 00 по результатам сравнения (ADR-008).
-- Сохранять ли работающие процессы после полного Quit или падения UI? Предложение: личный MVP с явным завершением при Quit; после сбоя — provider resume (`claude --resume` по заранее заданному `--session-id`, `codex resume`), который сохраняет контекст агента; продолжение живых процессов после Quit — отдельный согласованный режим (ADR-002). Ничего не завершать без предупреждения о живых процессах.
-- Нужен ли commit из интерфейса? В PhpStorm панель Commit открыта в каждом окне. Предложение для MVP: только просмотр diff; спросить до фазы 07.
-- Насколько подробный поиск нужен внутри терминальной истории? MVP: метаданные + ограниченный поиск текущего терминала; полный индекс архивов — отдельное расширение.
-- Какой минимум macOS и нужна ли Intel-сборка? Проверить целевой Mac.
-- Нужен ли отдельный shell-профиль / разные окружения проекта? Начать с установленной shell и явно выбранного cwd, не изобретать автоматическое управление Docker.
-- Срок хранения логов и лимит диска — предложить разумный настраиваемый default, подтвердить перед личной beta.
+- Build our own app, fork an open-source product (cmux) or take a ready-made one (Conductor, Superset)? Decided in phase 00 from the comparison results (ADR-008).
+- Keep running processes after a full Quit or a UI crash? Proposal: a personal MVP with explicit termination on Quit; after a crash — provider resume (`claude --resume` with a preset `--session-id`, `codex resume`), which keeps the agent context; keeping live processes after Quit is a separate agreed mode (ADR-002). Do not end anything without a warning about live processes.
+- Is a commit from the interface needed? In PhpStorm the Commit panel is open in every window. Proposal for the MVP: diff viewing only; ask before phase 07.
+- How detailed should search inside the terminal history be? MVP: metadata + limited search of the current terminal; a full index of archives is a separate extension.
+- What is the minimum macOS and is an Intel build needed? Check the target Mac.
+- Is a separate shell profile / different project environments needed? Start with the installed shell and an explicitly chosen cwd; do not invent automatic Docker management.
+- Log retention period and disk limit — propose a reasonable configurable default, confirm before the personal beta.
 
-## Критерий пользы
+## Usefulness criterion
 
-Пользователь проводит реальный рабочий день в приложении на нескольких проектах, быстро находит нужную сессию по названию / дате, может посмотреть diff / файл и не теряет ввод или задачи при переключении. При сопоставимом сценарии расходы оболочки меньше измеренного PhpStorm-подхода. Сравнение записывается с оговоркой: новая оболочка не предоставляет всю функциональность IDE.
+The user spends a real working day in the app on several projects, quickly finds the right session by title / date, can look at a diff / file and does not lose input or tasks when switching. In a comparable scenario the shell overhead is lower than the measured PhpStorm approach. The comparison is recorded with a caveat: the new shell does not provide all IDE functionality.
