@@ -1,0 +1,14 @@
+.DS_Store
+
+# Xcode / SwiftPM build state (фаза 01 уточняет)
+xcuserdata/
+DerivedData/
+.build/
+*.xcresult
+
+# Большие сырые замеры: хранить локально, в Git — сводку в validation/NN-name.md
+validation/**/raw/
+*.trace
+
+# Локальные настройки агентов
+.claude/settings.local.json

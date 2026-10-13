@@ -1,16 +1,14 @@
-# Фаза 02 — PTY, терминальный движок и управление процессами
+# Фаза 02 — PTY, терминальный движок, процессы и perf-smoke
 
-Статус берётся из `../STATUS.md`, а не из этого шаблона. Оценка: 2–4 рабочих дня.
+Объём: 2–4 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
 
 ## Цель
 
-Надёжно запускать shell/Claude/Codex, отделив живой процесс от представления терминала.
+Надёжно запускать shell / Claude / Codex, отделив живой процесс от представления терминала, и получить регрессионный замер производительности, которым пользуются все следующие фазы.
 
-## Зависимости и начало
+## Зависимости
 
-Начинать после DONE: 01-foundation. Прочитать соответствующие отчёты в handoffs/.
-
-Обязательны `../AGENTS.md`, `../START-HERE.md`, `../STATUS.md`, `../PRODUCT.md`, `../decisions/INDEX.md`. При продолжении сначала прочитай `../handoffs/02-terminal-runtime.md`, если он существует, и проверь его соответствие реальному коду.
+Жёсткие: 01.
 
 ## Входные материалы
 
@@ -20,51 +18,50 @@
 - [TESTING.md](../TESTING.md)
 - [PERFORMANCE.md](../PERFORMANCE.md)
 
-## Пошаговая работа
+## Шаги
 
-1. Перенести проверенное решение spike в SessionRuntime и TerminalAdapter, не копируя экспериментальные global state.
-2. Реализовать запуск с cwd/argv/launch profile, process groups, stdin/stdout, resize и exit handling.
-3. Реализовать ограниченные I/O queues, drain невидимых PTY, корректный ANSI state и attach/detach одного renderer.
-4. Запускать UI updates на MainActor; обработку потока и файловый I/O вынести из UI-потока.
-5. Добавить стабильные SessionID/RunID; повторное появление View не создаёт новый Run.
-6. Сделать shell, Claude, Codex launch profiles с диагностикой missing binary/cwd/permissions и Finder PATH.
-7. Реализовать graceful stop отдельным действием, Ctrl-C input, process reaping и освобождение descriptors.
-8. Подготовить runtime interface для выбранного ADR-002; helper реализуется только если входит в эту фазу по ADR, иначе продолжение после Quit не обещать.
-9. Сохранить незавершённый terminal input и terminal grid при переключении; проверить alternate screen.
-10. Добавить понятный run exited/interrupted/failed state и отсутствие фальшивых agent-status выводов.
+- **02.1** Перенести проверенное решение spike в SessionRuntime и TerminalAdapter, не копируя экспериментальный global state.
+- **02.2** Реализовать запуск с cwd / argv / launch profile, process groups, stdin/stdout, resize и exit handling.
+- **02.3** Launch profiles shell / Claude / Codex: обнаружение бинарников вне PATH Finder (`~/.local/bin`, `/opt/homebrew/bin`), диагностика missing binary / cwd / permissions.
+- **02.4** Окружение каждого Run: `AIDESK_SESSION_ID`, `AIDESK_RUN_ID`, `TERM` / `TERM_PROGRAM` по решению ADR-003; для Claude — заранее сгенерированный UUID для `--session-id`, сохраняемый как providerSessionRef.
+- **02.5** Реализовать ограниченные I/O queues, drain невидимых PTY, корректный ANSI state и attach/detach одного renderer.
+- **02.6** Клавиатура и вставка по матрице фазы 00: перенос строки в Claude и Codex, Option как Meta (настройка), вставка изображения и drag-and-drop пути без отправки Enter.
+- **02.7** UI updates на MainActor; обработку потока и файловый I/O вынести из UI-потока.
+- **02.8** Стабильные SessionID / RunID; повторное появление View не создаёт новый Run.
+- **02.9** Graceful stop отдельным действием, Ctrl-C как ввод, process reaping и освобождение descriptors.
+- **02.10** Runtime interface пригоден для выбранного ADR-002; helper реализуется, только если входит в эту фазу по ADR, иначе продолжение после Quit не обещать.
+- **02.11** Сохранять незавершённый terminal input и grid при переключении; проверить alternate screen.
+- **02.12** Понятные состояния run exited / interrupted / failed без фальшивых agent-status выводов.
+- **02.13** Создать `app/Scripts/perf-smoke.sh` по P-S (`PERFORMANCE.md`) и записать первую строку `validation/perf-smoke.md`.
 
 ## Проверки
 
 - PTY fixtures: input, Unicode, alternate screen, resize, burst, silent idle, nonzero exit.
-- Spawn child/grandchild и остановка: только собственная process group, без zombies/descriptors leak.
+- Перенос строки, Option как Meta, вставка изображения и пути — для обоих CLI.
+- Spawn child / grandchild и остановка: только собственная process group, без zombies / descriptors leak.
 - 50 attach/detach циклов без нового PID и потери terminal state.
-- Ограниченные реальные Claude/Codex smoke в fixture проектах и .app запуск из Finder.
-
-Не подменять NOT_RUN статусом PASS. Точные команды зависят от фактической схемы/среды и сохраняются в протоколе. Работать с тестовыми путями, не пользовательскими production-проектами.
+- Ограниченные реальные Claude / Codex smoke в fixture-проектах и запуск .app из Finder.
+- perf-smoke выполняется одной командой и даёт строку журнала.
 
 ## Выходные материалы
 
 - SessionRuntime и TerminalAdapter с реальными CLI
 - Fixtures и интеграционные runtime tests
-- Документированные stop/exit/PATH contracts
-- validation/02-terminal-runtime.md и handoff
+- Документированные stop / exit / PATH / env contracts
+- `app/Scripts/perf-smoke.sh` и первая строка `validation/perf-smoke.md`
+- `validation/02-terminal-runtime.md` и handoff
 
 ## Критерии завершения
 
-- [ ] Shell и оба CLI интерактивно работают через PTY в заданном cwd.
+- [ ] Shell и оба CLI интерактивно работают через PTY в заданном cwd, в том числе при запуске из Finder.
 - [ ] Скрытие renderer не останавливает и не блокирует агент.
-- [ ] Input/resize/selection/Ctrl-C подтверждены, cleanup собственного runtime проверен.
-- [ ] Ошибки запуска/завершения видны и не оставляют phantom running state.
-- [ ] Обновлены STATUS, handoff, validation, затронутые ADR/контракты и строки ACCEPTANCE.
+- [ ] Input / перенос строки / resize / selection / Ctrl-C подтверждены, cleanup собственного runtime проверен.
+- [ ] Ошибки запуска / завершения видны и не оставляют phantom running state.
+- [ ] perf-smoke работает и записан базовой строкой.
 
-Связанные критерии: A01–A04.
+Связанные критерии: A01–A04, A33.
 
 ## Не входит в фазу
 
 - Все UI-вкладки и общий список проектов.
-- Task-completed по parsing output, вставка дат в ANSI stream.
-
-## Передача следующей сессии
-
-Сохрани `handoffs/02-terminal-runtime.md` по TEMPLATE с фактическим revision/dirty files, командами, PASS/FAIL/NOT_RUN и первым следующим действием. Если работа частичная — статус IN_PROGRESS. Не начинай следующую фазу автоматически. Готовое задание: `prompts/02-terminal-runtime.txt`.
-
+- Статусы агентов (фаза 04), task-completed по parsing output, вставка дат в ANSI stream.

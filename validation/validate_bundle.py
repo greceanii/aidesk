@@ -1,26 +1,58 @@
 #!/usr/bin/env python3
-"""Validate documentation links, phase/prompt pairs, and initial package checksums."""
+"""Validate the AIDesk plan: phases, step IDs, links, STATUS, ACCEPTANCE.
+
+Run from anywhere: python3 validation/validate_bundle.py [root]
+Python 3.9 compatible; keep non-ASCII source lines short.
+"""
 from pathlib import Path
 import argparse
-import hashlib
 import json
 import re
 import sys
 from urllib.parse import unquote
 
+PHASE_COUNT = 13
+SKIP_DIRS = {'.git', 'app', 'experiments'}
+REPO_PATH = '/Users/macbook/Sites/aidesk'
+# Old locations, assembled so this file does not match itself.
+STALE = ['brteam-tasks/' + 'aideskdocs', 'aideskdocs-' + 'IMPORTANT']
+SECTIONS = [
+    '## Цель',
+    '## Зависимости',
+    '## Входные материалы',
+    '## Шаги',
+    '## Проверки',
+    '## Выходные материалы',
+    '## Критерии завершения',
+    '## Не входит в фазу',
+]
+REQUIRED = [
+    'AGENTS.md', 'CLAUDE.md', 'START-HERE.md', 'STATUS.md', 'PRODUCT.md',
+    'UX.md', 'ARCHITECTURE.md', 'DATA-MODEL.md', 'CLI-INTEGRATION.md',
+    'PERFORMANCE.md', 'TESTING.md', 'ROADMAP.md', 'RISKS.md',
+    'ACCEPTANCE.md', 'SOURCES.md', 'decisions/INDEX.md',
+    'decisions/TEMPLATE.md', 'handoffs/TEMPLATE.md',
+    'validation/TEMPLATE.md', 'validation/perf-smoke.md',
+    'prompts/RUN-PHASE.txt', '.claude/commands/phase.md',
+    'prototypes/agent-desk-tabs-standalone.html',
+    'prototypes/screenshots/main.png',
+    'prototypes/screenshots/sessions-popup.png',
+    'references/phpstorm-workflow.jpg',
+]
 
-def inspect(root: Path, verify_manifest: bool = False):
-    errors = []
-    files = sorted(p for p in root.rglob('*') if p.is_file())
-    phase_files = sorted((root / 'phases').glob('[0-9][0-9]-*.md'))
-    prompt_files = sorted((root / 'prompts').glob('[0-9][0-9]-*.txt'))
-    if len(phase_files) != 12:
-        errors.append(f'Expected 12 phases, found {len(phase_files)}')
-    if {p.stem for p in phase_files} != {p.stem for p in prompt_files}:
-        errors.append('Phase/prompt identifiers differ')
-    expected = [f'{i:02d}' for i in range(12)]
-    if [p.stem[:2] for p in phase_files] != expected:
-        errors.append('Phase numbering is not 00..11')
+
+def plan_files(root):
+    result = []
+    for path in sorted(root.rglob('*')):
+        rel = path.relative_to(root)
+        if rel.parts and rel.parts[0] in SKIP_DIRS:
+            continue
+        if path.is_file():
+            result.append(path)
+    return result
+
+
+def check_links(root, files, errors):
     for path in files:
         if path.suffix != '.md':
             continue
@@ -29,57 +61,118 @@ def inspect(root: Path, verify_manifest: bool = False):
             target = match.group(1).split('#', 1)[0].strip('<>')
             if not target or re.match(r'^[a-zA-Z]+:', target):
                 continue
-            local_path = (path.parent / unquote(target)).resolve()
-            if not local_path.exists():
-                errors.append(f'{path.relative_to(root)}: missing link {target}')
-    sections = ['## Цель', '## Входные материалы', '## Пошаговая работа',
-                '## Проверки', '## Выходные материалы', '## Критерии завершения',
-                '## Передача следующей сессии']
-    for path in phase_files:
+            if not (path.parent / unquote(target)).resolve().exists():
+                rel = path.relative_to(root)
+                errors.append(f'{rel}: missing link {target}')
+
+
+def check_stale_paths(root, files, errors):
+    for path in files:
+        rel = path.relative_to(root)
+        if path.suffix not in ('.md', '.txt', '.py', '.json'):
+            continue
+        if rel.parts[0] == 'decisions' and path.name.startswith('ADR-'):
+            continue  # ADRs record history, including old locations
         body = path.read_text(encoding='utf-8')
-        for section in sections:
+        for stale in STALE:
+            if stale in body:
+                errors.append(f'{rel}: stale path {stale}')
+
+
+def check_phases(root, errors):
+    phases = sorted((root / 'phases').glob('[0-9][0-9]-*.md'))
+    ids = [p.name[:2] for p in phases]
+    expected = [f'{i:02d}' for i in range(PHASE_COUNT)]
+    if ids != expected:
+        errors.append(f'Phase numbering {ids} != 00..{PHASE_COUNT - 1:02d}')
+    for path in phases:
+        body = path.read_text(encoding='utf-8')
+        for section in SECTIONS:
             if section not in body:
                 errors.append(f'{path.name}: missing section {section}')
-        prompt = root / 'prompts' / (path.stem + '.txt')
-        if prompt.exists():
-            text = prompt.read_text(encoding='utf-8')
-            for required in ['STATUS.md', path.name, 'handoffs/', 'validation/',
-                             '/Users/macbook/Sites/brteam-tasks/aideskdocs']:
-                if required not in text:
-                    errors.append(f'{prompt.name}: missing {required}')
-    for required in ['AGENTS.md', 'CLAUDE.md', 'START-HERE.md', 'STATUS.md',
-                     'PRODUCT.md', 'ARCHITECTURE.md', 'TESTING.md', 'ROADMAP.md',
-                     'ACCEPTANCE.md', 'prototypes/agent-desk-tabs-standalone.html',
-                     'prototypes/source/agent-desk-tabs.html',
-                     'prototypes/screenshots/main.png',
-                     'prototypes/screenshots/sessions-popup.png',
-                     'references/phpstorm-workflow.jpg']:
-        path = root / required
+        nn = path.name[:2]
+        steps = [int(s) for s in re.findall(r'\*\*' + nn + r'\.(\d+)\*\*', body)]
+        if not steps:
+            errors.append(f'{path.name}: no step IDs **{nn}.k**')
+        elif steps != list(range(1, len(steps) + 1)):
+            errors.append(f'{path.name}: step IDs not consecutive: {steps}')
+        foreign = set(re.findall(r'\*\*(\d\d)\.\d+\*\*', body)) - {nn}
+        if foreign:
+            errors.append(f'{path.name}: step IDs of other phases {foreign}')
+    return phases
+
+
+def check_status_and_roadmap(root, phases, errors):
+    status = (root / 'STATUS.md').read_text(encoding='utf-8')
+    roadmap = (root / 'ROADMAP.md').read_text(encoding='utf-8')
+    for path in phases:
+        link = f'phases/{path.name}'
+        if link not in status:
+            errors.append(f'STATUS.md: no link to {link}')
+        if link not in roadmap:
+            errors.append(f'ROADMAP.md: no link to {link}')
+    known = {p.name[:2] for p in phases}
+    row = re.compile(r'^\| (\d\d) \| \[[^\]]+\]\(phases/[^)]+\) \| ([^|]+) \|', re.M)
+    rows = row.findall(status)
+    if len(rows) != len(phases):
+        errors.append(f'STATUS.md: {len(rows)} phase rows, expected {len(phases)}')
+    for nn, deps in rows:
+        for dep in re.findall(r'\d\d', deps):
+            if dep not in known or int(dep) >= int(nn):
+                errors.append(f'STATUS.md: phase {nn} has bad dependency {dep}')
+
+
+def check_acceptance(root, phases, errors):
+    body = (root / 'ACCEPTANCE.md').read_text(encoding='utf-8')
+    ids = set(re.findall(r'^\| (A\d\d) \|', body, re.M))
+    known = {p.name[:2] for p in phases}
+    for aid, cell in re.findall(r'^\| (A\d\d) \| [^|]+ \| ([^|]+) \|', body, re.M):
+        for nn in re.findall(r'\d\d', cell):
+            if nn not in known:
+                errors.append(f'ACCEPTANCE.md: {aid} refers to phase {nn}')
+    for path in phases:
+        text = path.read_text(encoding='utf-8')
+        for aid in set(re.findall(r'\bA\d\d\b', text)) - ids:
+            errors.append(f'{path.name}: unknown acceptance {aid}')
+
+
+def check_launchers(root, errors):
+    for rel in ('prompts/RUN-PHASE.txt', '.claude/commands/phase.md'):
+        path = root / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding='utf-8')
+        for required in ('START-HERE.md', REPO_PATH):
+            if required not in text:
+                errors.append(f'{rel}: missing {required}')
+
+
+def inspect(root):
+    errors = []
+    files = plan_files(root)
+    for rel in REQUIRED:
+        path = root / rel
         if not path.is_file() or path.stat().st_size == 0:
-            errors.append(f'Missing/empty required file: {required}')
-    if verify_manifest:
-        manifest_path = root / 'MANIFEST.json'
-        if not manifest_path.exists():
-            errors.append('MANIFEST.json missing')
-        else:
-            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-            for item in manifest['files']:
-                path = root / item['path']
-                if not path.is_file():
-                    errors.append(f'Manifest file missing: {item["path"]}')
-                elif hashlib.sha256(path.read_bytes()).hexdigest() != item['sha256']:
-                    errors.append(f'Checksum changed: {item["path"]}')
-    return {'status': 'PASS' if not errors else 'FAIL', 'phase_count': len(phase_files),
-            'prompt_count': len(prompt_files), 'file_count': len(files),
-            'total_bytes': sum(p.stat().st_size for p in files), 'errors': errors}
+            errors.append(f'Missing/empty required file: {rel}')
+    check_links(root, files, errors)
+    check_stale_paths(root, files, errors)
+    phases = check_phases(root, errors)
+    check_status_and_roadmap(root, phases, errors)
+    check_acceptance(root, phases, errors)
+    check_launchers(root, errors)
+    return {
+        'status': 'PASS' if not errors else 'FAIL',
+        'phase_count': len(phases),
+        'file_count': len(files),
+        'errors': errors,
+    }
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('root', nargs='?', type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument('--verify-manifest', action='store_true',
-                        help='Verify initial snapshot; expected to change after development edits')
+    default_root = Path(__file__).resolve().parents[1]
+    parser.add_argument('root', nargs='?', type=Path, default=default_root)
     args = parser.parse_args()
-    result = inspect(args.root.resolve(), args.verify_manifest)
+    result = inspect(args.root.resolve())
     print(json.dumps(result, ensure_ascii=False, indent=2))
     sys.exit(0 if result['status'] == 'PASS' else 1)

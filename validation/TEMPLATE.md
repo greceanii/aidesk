@@ -1,6 +1,6 @@
 # Протокол проверки NN — название
 
-Дата / revision:
+Дата / коммит:
 Среда: macOS, CPU, RAM, Xcode, SDK, Swift, build configuration.
 Engine / CLI versions:
 Использованные fixture paths:
@@ -11,7 +11,15 @@ Engine / CLI versions:
 
 ## Производительность, если измерялась
 
-Количество sessions / runs / renderers, output rate, размеры history, длительность, warmup, повторения, p50/p95, CPU convention, RAM metric, сумма process tree и состав. Путь raw measurements.
+Количество sessions / runs / renderers, output rate, размеры history, длительность, warmup, повторения, p50/p95, CPU convention, RAM metric, сумма process tree и состав. Путь raw measurements (`validation/NN-name/raw/`, вне Git).
+
+## perf-smoke (с фазы 02)
+
+Строка добавлена в `validation/perf-smoke.md`: да / нет. Сравнение с предыдущей строкой; регрессии больше 20% и их разбор.
+
+## Качество кода
+
+`swift format lint`: результат. Новые предупреждения компилятора: нет / список. Самопроверка diff фазы: выполнена, найденное исправлено.
 
 ## Ручные проверки
 

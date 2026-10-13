@@ -1,16 +1,14 @@
-# Фаза 01 — Структура приложения, сборка и тестовая основа
+# Фаза 01 — Структура приложения, сборка и качество кода
 
-Статус берётся из `../STATUS.md`, а не из этого шаблона. Оценка: 1–2 рабочих дня.
+Объём: 1–2 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
 
 ## Цель
 
-Создать независимый нативный проект, который воспроизводимо собирается и проверяется в новых сессиях.
+Создать нативный проект в `app/`, который воспроизводимо собирается, проверяется линтером и тестами в новых сессиях.
 
-## Зависимости и начало
+## Зависимости
 
-Начинать после DONE: 00-feasibility. Прочитать соответствующие отчёты в handoffs/.
-
-Обязательны `../AGENTS.md`, `../START-HERE.md`, `../STATUS.md`, `../PRODUCT.md`, `../decisions/INDEX.md`. При продолжении сначала прочитай `../handoffs/01-foundation.md`, если он существует, и проверь его соответствие реальному коду.
+Жёсткие: 00 (GO или условный GO; ADR-008 — «своё приложение» или «форк»).
 
 ## Входные материалы
 
@@ -19,42 +17,40 @@
 - [TESTING.md](../TESTING.md)
 - [decisions/INDEX.md](../decisions/INDEX.md)
 
-## Пошаговая работа
+## Шаги
 
-1. Проверить GO фазы 00, прочитать ADR и реальные требования SDK. Не начинать при NO-GO.
-2. Создать app/ как самостоятельный Git-репозиторий, проверить отсутствие существующего кода прежде инициализации. Не выполнять Git в соседних продуктах.
-3. Создать Xcode project/scheme и небольшое Core-разделение по ARCHITECTURE. Настроить bundle identifier, deployment target и pinned dependencies.
-4. Определить domain IDs и независимые интерфейсы SessionRuntime, TerminalAdapter, SessionStore, AgentAdapter, FileWorkspace, GitService; не реализовывать пустые слои ради количества пакетов.
-5. Создать базовое окно SwiftUI и мост AppKit с устойчивым ownership для terminal host.
-6. Добавить test targets для domain и UI, fixture process runner, dependency injection для часов/путей и данных.
-7. Выбрать SQLite wrapper на основании migration/compatibility потребностей; оформить ADR-004. Не писать все миграции до фазы 04.
-8. Сделать Debug/Release build и минимальный запуск .app. Зафиксировать фактические команды, scheme и destination в app/docs/BUILD.md.
-9. Добавить app/AGENTS.md и CLAUDE.md со ссылкой на внешний комплект и локальными командами; записать scope репозитория и logs исключения.
-10. Проверить .gitignore для build artifacts, пользовательских данных и секретов. Обновить STATUS с реальными путями и версиями.
+- **01.1** Проверить GO фазы 00, прочитать ADR и реальные требования SDK. Не начинать при NO-GO. При ADR-008 «форк» — адаптировать шаги под структуру форка и записать отличия в handoff.
+- **01.2** Создать `app/` внутри репозитория (ADR-007; без отдельного `git init`). Перенести из `experiments/phase-00/` только проверенные решения, без экспериментального global state.
+- **01.3** Создать Xcode project / scheme и небольшое Core-разделение по `ARCHITECTURE.md`. Настроить bundle identifier, deployment target (ADR-006) и pinned dependencies.
+- **01.4** Включить Swift 6 language mode со строгой проверкой конкурентности; настроить `swift format` (конфигурация в `app/.swift-format`) и команду `swift format lint`.
+- **01.5** Определить domain IDs и независимые интерфейсы SessionRuntime, TerminalAdapter, SessionStore, AgentAdapter, AttentionCenter, FileWorkspace, GitService; не реализовывать пустые слои ради количества пакетов.
+- **01.6** Создать базовое окно SwiftUI и мост AppKit с устойчивым ownership для terminal host.
+- **01.7** Добавить test targets для domain и UI, fixture process runner, dependency injection для часов / путей / данных.
+- **01.8** Выбрать SQLite wrapper по migration / compatibility потребностям; оформить ADR-004. Не писать все миграции до фазы 05.
+- **01.9** Сделать Debug / Release build и минимальный запуск .app. Зафиксировать фактические команды build / test / lint / run, scheme и destination в `app/docs/BUILD.md` и `STATUS.md`.
+- **01.10** Добавить `app/AGENTS.md` и `app/CLAUDE.md`: ссылка на корневые правила, локальные команды, scope каталога, исключения логов.
+- **01.11** Дополнить корневой `.gitignore` для build artifacts, пользовательских данных и секретов; проверить `git status` после сборки.
 
 ## Проверки
 
-- Сборка Debug и Release фактической схемы.
-- Unit test core identifiers/state и UI smoke запуска окна.
+- Сборка Debug и Release фактической схемы; `swift format lint` без замечаний; без предупреждений компилятора.
+- Unit test core identifiers / state и UI smoke запуска окна.
 - Чистая проверка dependency resolution по pinned versions.
 - Запуск приложения из Finder без IDE; первоначальная shell-диагностика без секретов.
 
-Не подменять NOT_RUN статусом PASS. Точные команды зависят от фактической схемы/среды и сохраняются в протоколе. Работать с тестовыми путями, не пользовательскими production-проектами.
-
 ## Выходные материалы
 
-- app/ с воспроизводимым Xcode-проектом, dependency lock и test targets
-- app/docs/BUILD.md и инструкции агентов
-- ADR-004 и обновлённые STATUS/ARCHITECTURE
-- validation/01-foundation.md и handoff
+- `app/` с воспроизводимым Xcode-проектом, dependency lock, test targets и конфигурацией форматтера
+- `app/docs/BUILD.md` и инструкции агентов в `app/`
+- ADR-004 и обновлённые `STATUS.md` / `ARCHITECTURE.md`
+- `validation/01-foundation.md` и handoff
 
 ## Критерии завершения
 
-- [ ] Новая сессия может собрать приложение по сохранённой инструкции.
+- [ ] Новая сессия может собрать, проверить линтером и протестировать приложение по сохранённой инструкции.
 - [ ] Tests запускаются и имеют фактический результат.
 - [ ] Домен не зависит от UI, runtime ownership совместим с ADR-002.
-- [ ] Нет реальных пользовательских данных/токенов в репозитории.
-- [ ] Обновлены STATUS, handoff, validation, затронутые ADR/контракты и строки ACCEPTANCE.
+- [ ] Нет реальных пользовательских данных / токенов в репозитории; `git status` после сборки чистый.
 
 Связанные критерии: A01 (первичная сборка).
 
@@ -62,8 +58,3 @@
 
 - Функциональная terminal runtime реализация следующей фазы.
 - Подпись для распространения, updater, сервер или мобильный target.
-
-## Передача следующей сессии
-
-Сохрани `handoffs/01-foundation.md` по TEMPLATE с фактическим revision/dirty files, командами, PASS/FAIL/NOT_RUN и первым следующим действием. Если работа частичная — статус IN_PROGRESS. Не начинай следующую фазу автоматически. Готовое задание: `prompts/01-foundation.txt`.
-

@@ -1,6 +1,6 @@
 # Модель данных и контракт состояний
 
-Это логическая модель; миграции создаются в фазе 04. Не считать таблицы уже существующими.
+Это логическая модель; миграции создаются в фазе 05. Не считать таблицы уже существующими.
 
 ## Основные сущности
 
@@ -8,8 +8,8 @@
 |---|---|
 | Project | id, name, rootPath, group, favorite, sortOrder, createdAt, lastOpenedAt |
 | Workspace | id, projectId, type(shared/worktree), cwd, gitCommonDir?, worktreeBranch?, availability |
-| Session | id, projectId, workspaceId, title, provider(claude/codex/shell), lifecycle, createdAt, archivedAt?, providerSessionRef?, lastOutputAt?, lastInteractionAt?, lastEventAt? |
-| Run | id, sessionId, startedAt, endedAt?, exitCode?, terminationReason?, runtimeIdentity?, launchProfileRef, cols, rows, cliVersion? |
+| Session | id, projectId, workspaceId, title, titleSource(user/terminal/default), terminalTitle?, provider(claude/codex/shell), lifecycle, createdAt, archivedAt?, providerSessionRef?, lastOutputAt?, lastInteractionAt?, lastEventAt?, attentionSince?, attentionReadAt? |
+| Run | id, sessionId, startedAt, endedAt?, exitCode?, terminationReason?, runtimeIdentity?, launchProfileRef, cols, rows, cliVersion?, providerSessionRef? (если отличается от сессии, например после fork) |
 | SessionEvent | id, sessionId, runId?, sequence, type, occurredAt, receivedAt, source, confidence, taskId?, metadata |
 | TaskInterval | id, sessionId, runId, startedEventId, endedEventId?, result?, duration?, reliability |
 | TranscriptSegment | id, runId, index, relativePath, byteCount, firstSequence, lastSequence, formatVersion, checksum? |
@@ -29,16 +29,17 @@
 
 ## События
 
-`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `workspaceUnavailable`.
+`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `terminalTitleObserved`, `attentionSignal`, `attentionRead`, `cwdReported`, `workspaceUnavailable`.
 
-Источник: `runtime / providerHook / providerStructuredEvent / user / heuristic`. Надёжность: `confirmed / inferred / unknown`. Inferred события не должны притворяться точными границами задач. `outputObserved` агрегируется и не записывается каждый символ.
+Источник: `runtime / providerHook / providerStructuredEvent / terminalSignal / user / heuristic`. `terminalSignal` — последовательности OSC / BEL, полученные от движка (`CLI-INTEGRATION.md`, «Терминальные сигналы»). Надёжность: `confirmed / inferred / unknown`. Inferred события не должны притворяться точными границами задач. `outputObserved` агрегируется и не записывается каждый символ.
 
 ## Контракты
 
 - ID стабильны; переименование проекта / сессии не меняет связь истории.
 - Работа в общей папке и worktree — разные WorkspaceID. Открытый файл и diff привязаны к WorkspaceID и canonicalPath.
 - Launch cwd фиксируется в Run; смена shell cwd может отслеживаться через поддержанный протокол, но не угадывается из произвольного prompt.
-- Provider session ref сохраняется только если получен через проверенный механизм; это не внутренний SessionID приложения.
+- Provider session ref сохраняется только если получен через проверенный механизм; это не внутренний SessionID приложения. Для Claude он генерируется приложением и передаётся `--session-id`; `--fork-session` при resume создаёт новый ref, который записывается в Run.
+- Заголовок терминала (`terminalTitle`) — предложение названия; при `titleSource = user` он не меняет `title`.
 - UTC ISO8601 или Unix epoch с определённой точностью в БД; timezone не приклеивать к хранимой дате как единственный источник.
 - Elapsed duration не вычислять слепо из wall clock при переводе часов. Старую длительность маркировать как оценочную, если монотонное измерение не сохранилось.
 - Если UI сообщает «последний вывод», использовать lastOutputAt; «последний ввод» — lastInteractionAt. Не объединять их в неясное доказательство активности агента.
