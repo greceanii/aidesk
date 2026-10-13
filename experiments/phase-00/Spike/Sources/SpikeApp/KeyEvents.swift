@@ -2,6 +2,7 @@ import AppKit
 
 /// Builds the same NSEvent objects AppKit creates for a physical key press on
 /// a US keyboard layout, so a test exercises the terminal's real keyDown path.
+@MainActor
 enum KeyEvents {
     private struct Key {
         let code: UInt16

@@ -206,3 +206,57 @@ Hook-команда `AIDeskHook <provider> <event>` (часть bundle) чита
 | Все события за прогон | 18 из 18 приняты, отвергнутых нет (`raw/hook-events.json`) | PASS |
 | События Claude | SessionStart (startup / resume), UserPromptSubmit, PermissionRequest (≈2 с после отправки), Notification `permission_prompt` (≈6 с после PermissionRequest, по debug-логу), Stop, Notification `idle_prompt` (через 60 с простоя), SessionEnd | PASS |
 | События Codex | SessionStart (на первом ходе, не при запуске), UserPromptSubmit, Stop, SessionEnd | PASS |
+
+## 00.11 Запуск из Finder и из Xcode, PATH
+
+| ID | Проверка | Результат | Статус |
+|---|---|---|---|
+| L01 | `open -n AIDeskSpike.app` из терминала (iTerm2 / Claude Code) | Приложение получило **всё окружение терминала** (PATH пользователя, `CLAUDECODE`, `CLAUDE_CODE_*`, `ITERM_*`, `TERM_PROGRAM`). Запуск из терминала не моделирует Finder | наблюдение |
+| L02 | Настоящий запуск двойным щелчком в Finder (выполнил пользователь), `spikectl.py ping` | PATH `/usr/bin:/bin:/usr/sbin:/sbin`, LANG отсутствует, cwd `/`, SHELL `/bin/zsh`; 12 переменных (`COMMAND_MODE, HOME, LOGNAME, PATH, SHELL, SSH_AUTH_SOCK, TMPDIR, USER, XPC_FLAGS, XPC_SERVICE_NAME, __CFBundleIdentifier, __CF_USER_TEXT_ENCODING`), ppid 1 (`raw/finder-ping.json`) | PASS |
+| L03 | `scripts/launch-clean.sh` (`env -i HOME USER LOGNAME SHELL TMPDIR PATH=/usr/bin:/bin:/usr/sbin:/sbin open -n`) | Тот же набор из 12 переменных, что и из Finder — используется для автоматических проверок | PASS |
+| L04 | Обнаружение CLI из окружения Finder: `zsh -f -c`, `zsh -l -c`, `zsh -l -i -c` + `command -v` | без init: claude — нет, codex — нет (0,15 с); `-l`: claude — нет, codex — есть (0,55 с); `-l -i`: оба есть (1,47 с). `~/.local/bin` добавляется в `.zshrc`, Homebrew — в `.zprofile`. Одинаково при запуске из Finder и через `launch-clean.sh` | PASS |
+| L05 | Запуск CLI через login shell: `zsh -l -c 'exec "$@"' zsh /abs/path/claude …` | Аргументы передаются отдельными словами, PID shell = PID CLI; так запускались все сессии Claude / Codex фазы | PASS |
+| L06 | Запуск из Xcode | Spike — SwiftPM без Xcode-схемы, у агента нет GUI-доступа. Xcode передаёт приложению своё окружение (как L01 для терминала), поэтому приложение не должно полагаться на унаследованный PATH. Проверка — фаза 01 (схема) / 02 (A01) | NOT_RUN |
+
+Выбранный способ обнаружения (ADR-006, `CLI-INTEGRATION.md`): PATH однократно получить из `zsh -l -i -c 'printf %s "$PATH"'` с кэшем и диагностикой; абсолютные пути CLI из `command -v` в том же shell с запасными путями (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`); LANG — из системной локали (у пользователя в iTerm2 `pt_BR.UTF-8`, spike по умолчанию `en_US.UTF-8`); переменные внешнего агента / терминала из окружения детей удалять.
+
+## 00.12 Release baseline
+
+Команда: `scripts/make-app.sh release && scripts/launch-clean.sh && python3 tests/baseline.py raw/baseline-release-N.json 30 60`, 3 прогона с перезапуском приложения (`raw/baseline-release-1..3.json`, `raw/baseline-repeats.log`). Среда: M2 Pro, macOS 15.7.4, питание от сети, обычные фоновые приложения пользователя запущены. Окно 1100×700 pt, видимый pane ≈68×43 ячеек, scrollback SwiftTerm по умолчанию. Прогрев 30 с, выборка 60 с. CPU = прирост CPU-времени процесса (`ps -o time`) / длительность выборки, 100% = одно ядро. RSS — `ps -o rss`; footprint — `task_info(TASK_VM_INFO).phys_footprint`. «Потомки» — сумма RSS всех дочерних процессов приложения.
+
+| Этап | RSS приложения, МБ | Footprint, МБ | CPU приложения, % ядра | Потомки: число / RSS, МБ / CPU | Renderers (view в окне) |
+|---|---|---|---|---|---|
+| Пустое окно | 51,4 / 51,6 / 50,6 | 18,8 / 19,6 / 18,2 | 0,25 / 0,00 / 0,00 | 0 | 0 |
+| 1 видимый zsh | 57,8 / 60,5 / 59,6 | 35,5 / 33,2 / 35,4 | 0,00 / 0,25 / 0,00 | 1 / 1,1 / 0 | 1 |
+| 1 видимый + 10 скрытых `silent.sh` | 58,1 / 60,8 / 60,0 | 37,5 / 34,9 / 38,0 | 0,02 / 0,00 / 0,03 | 11 / 10,6–10,8 / 0 | 1 |
+
+| Замер | Прогон 1 | Прогон 2 | Прогон 3 |
+|---|---|---|---|
+| Переключение (show + snapshot через control socket, 20 раз): p50 / p95 / max, мс | 2,3 / 9,8 / 40,5 | 3,3 / 17,0 / 25,0 | 3,3 / 8,1 / 20,9 |
+| Скрытый burst 16,4 МБ (200 000 строк): время, МБ/с | 0,33 с, 50,3 | 0,44 с, 37,4 | 0,43 с, 37,9 |
+| RSS приложения после burst, МБ | 72,5 | 75,3 | 73,1 |
+
+Выводы: 10 скрытых живых PTY без вывода добавляют к приложению ≈0–3 МБ footprint и не дают измеримой CPU-нагрузки; каждый процесс shell — ≈1 МБ RSS. Для сравнения из 00.9: процесс Claude Code в простое ≈210–220 МБ RSS, т.е. расходы определяются CLI, а не оболочкой. Время переключения — круговой путь команды, не время отрисовки кадра (signposts — фаза 02/09). Debug-сборка разбирает поток в ~25 раз медленнее (1,7 МБ/с) — численные сравнения только на Release. Не измерено: 30 PTY, растущий scrollback, долгий поток (perf-smoke 02, P-B / P-D 09).
+
+## Итог фазы 00
+
+**Условный GO.** Своё приложение на SwiftTerm 1.99.0 технически реализуемо с настоящими Claude Code 2.1.296 и Codex CLI 0.162.1. Условия:
+
+1. Нормализация Ctrl+буква при нелатинской раскладке в kitty-режиме (иначе Ctrl+C / Ctrl+V / Ctrl+J в Codex не работают) — фаза 02.6.
+2. Завершение дерева потомков и process groups при остановке Run; `FD_CLOEXEC` на всех дескрипторах приложения — 02.9.
+3. Launch profile по 00.11 (PATH из `zsh -l -i`, абсолютные пути, LANG, очистка переменных внешнего агента) — 02.3.
+4. SwiftTerm 1.99.0 — preview перед 2.0: pinned exact, обновление отдельным изменением с повтором матриц 00.7 / 00.8.
+5. Codex: вставка изображения только Ctrl+V; hooks доверяются через session flags — при изменении формата trust статус Codex становится unknown (ADR-005).
+
+## Ограничения и NOT_RUN
+
+- Запуск из Xcode — NOT_RUN (нет схемы и GUI-доступа); фаза 01 / 02.
+- Настоящий жест drag-and-drop из Finder и выделение мышью — NOT_RUN (автотест вызывает тот же обработчик / пункт меню); ручная проверка в 02.
+- Resize в TUI Claude / Codex проверен только отсутствием ошибок, без визуального осмотра.
+- Стабильный idle cmux — не измерен (окно приветствия с видео).
+- OSC 99 / 777 от реальных CLI не наблюдались (CLI их не выдают); движок их принимает (fixture R09).
+- Все реальные CLI-проверки — на одной версии каждого CLI; фаза 04 перепроверяет.
+
+## Повтор на финальном коде
+
+Release-сборка финального коммита spike (с `ControlKeyNormalizer`, `FD_CLOEXEC`, `@MainActor KeyEvents`): `tests/test_runtime.py` — R01–R10 PASS (`raw/runtime-final-release.json`; скрытый burst 39,4 МБ/с); `tests/test_keybytes.py` (`raw/keybytes-final.json`) — при русской раскладке Ctrl+C в kitty-режиме теперь `CSI 99;5u` (без нормализации было `CSI 1089::99;5u`), остальные байты совпадают с таблицей 00.7. `swift format lint` — 0 замечаний; `swift build` debug и release — без предупреждений в коде spike.

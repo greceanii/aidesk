@@ -1,19 +1,19 @@
 # Состояние разработки
 
-Обновлено: 2026-10-13. **Фаза 00-feasibility — IN_PROGRESS.**
+Обновлено: 2026-10-13. **Фаза 00 — DONE (условный GO). Следующая фаза: 01-foundation.**
 
 ## Пути и среда
 
-- Репозиторий: `/Users/macbook/Sites/aidesk` (локальный Git, ветка `main`, без remote). План в корне, код — `app/` (ещё не создан), spike — `experiments/`.
-- Целевой Mac (проверено 2026-10-13 при ревью, фаза 00 подтверждает): Apple M2 Pro, 32 ГБ RAM, macOS 15.7.4 (24G517), shell zsh.
-- Xcode 26.3 (17C529), Apple Swift 6.2.4, target `arm64-apple-macosx15.0`. SDK и схема сборки — фаза 01.
-- Claude Code 2.1.296: `~/.local/bin/claude`. Codex CLI 0.162.1: `/opt/homebrew/bin/codex`. **Оба каталога отсутствуют в PATH приложения, запущенного из Finder** — launch profile обязателен (Q08).
+- Репозиторий: `/Users/macbook/Sites/aidesk` (локальный Git, ветка `main`, без remote). План в корне, код — `app/` (ещё не создан), spike фазы 00 — `experiments/phase-00/`.
+- Целевой Mac (подтверждено фазой 00): Apple M2 Pro, 12 ядер, 32 ГБ RAM, macOS 15.7.4 (24G517), shell zsh.
+- Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Схема сборки — фаза 01.
+- Claude Code 2.1.296: `~/.local/bin/claude` (виден только после `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (после `.zprofile`). Из Finder PATH `/usr/bin:/bin:/usr/sbin:/sbin`, без LANG — launch profile обязателен (Q08, `CLI-INTEGRATION.md`).
 - tmux не установлен.
-- Минимальная macOS: выбрать в фазе 00 (ADR-006); целевой Mac на 15.7.
-- Терминальный движок / pinned version: TBD (ADR-003), SwiftTerm — кандидат, libghostty — альтернатива.
+- Минимальная macOS: 15.0, только arm64, без App Sandbox — предварительно (ADR-006), подтвердить в 01.
+- Терминальный движок: SwiftTerm 1.99.0, exact, commit `2dad6a1` (ADR-003). Обязательны нормализация Ctrl+буква при нелатинской раскладке и drop файлов силами приложения.
 - Схема приложения / команды build и test: TBD в фазе 01 (`app/docs/BUILD.md`).
-- Политика процессов при Quit: предложен дефолт, не согласован (ADR-002).
-- Своё приложение / форк / готовый продукт: не решено (ADR-008, фаза 00).
+- Политика процессов при Quit: приложение владеет процессами и деревом потомков, Quit предупреждает, после сбоя — provider resume (ADR-002, accepted).
+- Своё приложение / форк / готовый продукт: своё приложение (ADR-008, accepted). Источники событий агентов — ADR-005 (proposed, финал в 04).
 
 ## Фазы
 
@@ -21,7 +21,7 @@
 
 | ID | Фаза | Жёсткие зависимости | Статус | Отчёт / коммит | Факт. сессии / дни |
 |---|---|---|---|---|---|
-| 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | IN_PROGRESS | [handoff](handoffs/00-feasibility.md) | 1 / 1 (идёт) |
+| 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | DONE (условный GO) | [handoff](handoffs/00-feasibility.md), [протокол](validation/00-feasibility.md) | 1 / 1 |
 | 01 | [Структура приложения и сборка](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
 | 02 | [PTY, процессы, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Проекты, вкладки, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
@@ -38,6 +38,8 @@
 Статусы: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED требует причины и изменения приёмки; это не DONE.
 
 ## Последние результаты
+
+- 2026-10-13, фаза 00 — **условный GO**. Своё приложение (ADR-008); SwiftTerm 1.99.0 работает с Claude Code 2.1.296 и Codex 0.162.1: перенос строки, вставка изображений, drop путей, сигналы OSC 0/2/7/9/133/7501 и BEL; hooks на один запуск для обоих CLI без изменения глобальных конфигов, две одновременные сессии не смешиваются; Release baseline — пустое окно ≈51 МБ RSS, 1 видимый + 10 скрытых PTY ≈58 МБ RSS, простой ≤0,25% ядра. Условия: нормализация Ctrl при нелатинской раскладке (Codex), завершение дерева потомков (Codex оставляет MCP-серверы), pinned preview-версия SwiftTerm. Отчёт — `handoffs/00-feasibility.md`.
 
 - 2026-10-13: план реструктурирован по ревью — единый Git-репозиторий, единое задание запуска, шаги с ID, граф зависимостей, новая фаза 04 «Внимание», perf-smoke с фазы 02, готовые продукты и возможности CLI в фазе 00. Исходный комплект — первый коммит репозитория.
 - Макет вкладок ранее проверен в браузере (`validation/prototype-checks.md`). Это не тесты нативного приложения.
