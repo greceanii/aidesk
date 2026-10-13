@@ -22,7 +22,7 @@
 | ID | Фаза | Жёсткие зависимости | Статус | Отчёт / коммит | Факт. сессии / дни |
 |---|---|---|---|---|---|
 | 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | DONE (условный GO) | [handoff](handoffs/00-feasibility.md), [протокол](validation/00-feasibility.md) | 1 / 1 |
-| 13 | [Translate the project to English](phases/13-english-translation.md) | — | TODO · recommended before 01 | — | — |
+| 13 | [Translate the project to English](phases/13-english-translation.md) | — | IN_PROGRESS | [handoff](handoffs/13-english-translation.md) | 1 / 1 |
 | 01 | [Структура приложения и сборка](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
 | 02 | [PTY, процессы, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Проекты, вкладки, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
