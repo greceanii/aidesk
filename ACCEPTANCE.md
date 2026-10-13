@@ -1,6 +1,6 @@
 # Acceptance of requirements
 
-None of the rows below are met yet. Mark them after actual checks, with a link to `validation/` and the commit.
+Mark a row as met only after actual checks, with a link to `validation/` and the commit. So far only A34 (phase 13) is met; no app implementation row is.
 
 | ID | Verifiable result | Phase | Status / evidence |
 |---|---|---|---|
@@ -37,6 +37,6 @@ None of the rows below are met yet. Mark them after actual checks, with a link t
 | A31 | An agent waiting for input / permission or one that finished its task is visible in any project: tab and project badge, macOS notification, Dock counter, jump to the next waiting one from the keyboard; the event source is confirmed | 04 | TODO |
 | A32 | The session title is suggested from the terminal title (OSC 0/2) without reading a private transcript; a manual name takes priority and is not overwritten | 04 | TODO |
 | A33 | perf-smoke was run at the end of every phase starting from 02; regressions of more than 20% were analysed | 02–11 | TODO |
-| A34 | All project materials are in English; Cyrillic remains only in the agreed Unicode test data; agent instructions require English-only writing | 13 | TODO |
+| A34 | All project materials are in English; Cyrillic remains only in the agreed Unicode test data; agent instructions require English-only writing | 13 | DONE · `validation/13-english-translation.md` (T01–T05), phase 13 commit |
 
 Screenshots of the HTML mockup do not close any implementation row. An unknown status is acceptable with a documented provider limitation; invented precision is a defect.

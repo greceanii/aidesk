@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-13. **Phase 00 — DONE (conditional GO). Next phase: 13-english-translation (user decision: before 01), then 01-foundation.**
+Updated: 2026-10-13. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Next phase: 01-foundation.**
 
 ## Paths and environment
 
@@ -22,7 +22,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | ID | Phase | Hard dependencies | Status | Report / commit | Actual sessions / days |
 |---|---|---|---|---|---|
 | 00 | [Environment, terminal, CLI, ready-made products](phases/00-feasibility.md) | — | DONE (conditional GO) | [handoff](handoffs/00-feasibility.md), [report](validation/00-feasibility.md) | 1 / 1 |
-| 13 | [Translate the project to English](phases/13-english-translation.md) | — | IN_PROGRESS | [handoff](handoffs/13-english-translation.md) | 1 / 1 |
+| 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
@@ -39,6 +39,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-13, phase 13 — **DONE**, run right after 00 by user decision. All tracked text is in English; Cyrillic stays only in the Unicode test data of the phase 00 spike (exception list and glossary — `validation/13-english-translation.md`). Mockup UI and demo data in English, screenshots regenerated. `validation/check_translation.py` checks for new Cyrillic; `validate_bundle.py` now checks 14 phases and link anchors. Chat replies stay in the user's language. Report — `handoffs/13-english-translation.md`.
 
 - 2026-10-13, plan change (user request): new phase 13 — translate everything in the project to English, recommended right after 00 and before 01; from now on everything is written in English only (`AGENTS.md`, rule 2).
 

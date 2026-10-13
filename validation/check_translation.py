@@ -5,11 +5,14 @@ Run from the repository root:
   python3 validation/check_translation.py scan            # Cyrillic left in tracked files
   python3 validation/check_translation.py tokens 732256c  # tokens vs the phase start commit
 
-scan    -- every Cyrillic word in `git ls-files` must be in KEEP (test data).
+scan    -- every Cyrillic word in `git ls-files` must be in KEEP (test data)
+           or QUOTES (documents quoting that test data).
 tokens  -- per file changed since BASE, the sets of IDs, numbers, versions,
            inline code, paths, URLs and link targets must match. Code-like
            files (HTML, Python, Swift, shell) may change only lines that
            contained Cyrillic, and each changed line keeps its numbers.
+           Changes listed in INTENDED are reported but do not fail the check;
+           added tokens are printed for review.
 Python 3.9 compatible; the script itself contains no Cyrillic literals.
 """
 import difflib
@@ -17,15 +20,15 @@ import re
 import subprocess
 import sys
 
-CYR = re.compile('[Ѐ-ӿ]+')
+CYR = re.compile('[\u0400-\u04ff]+')
 
 # Cyrillic that stays: test data that checks Cyrillic / Unicode input, and the
 # documents that quote this test data. Keys are paths, values are allowed words
 # (None = the whole file is test data).
-KADR = 'кадр'  # the drop path "<kadr> 1.png"
-SAMPLE = 'съешь же ещё'
-PRIVET = 'Привет'
-ES = 'с'  # Cyrillic "es", the key in the Ctrl+letter example
+KADR = '\u043a\u0430\u0434\u0440'  # the drop path "<kadr> 1.png"
+SAMPLE = '\u0441\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451'
+PRIVET = '\u041f\u0440\u0438\u0432\u0435\u0442'
+ES = '\u0441'  # Cyrillic "es", the key in the Ctrl+letter example
 KEEP = {
     'experiments/phase-00/fixtures/unicode.txt': None,
     'experiments/phase-00/tests/test_runtime.py': set(SAMPLE.split()),
@@ -33,8 +36,27 @@ KEEP = {
     'experiments/phase-00/Spike/Sources/SpikeApp/ControlKeyNormalizer.swift': {ES},
     'phases/13-english-translation.md': {KADR},
 }
-# Documents may quote the test data (filled in after the translation pass).
-QUOTES = {}
+# Documents that quote the test data.
+QUOTES = {
+    'handoffs/00-feasibility.md': {KADR},  # the fixture path of the drop test
+}
+
+# Intended changes that are not translation, reviewed by hand. A missing token
+# is accepted when its kind matches and the substring occurs in its value.
+LOCALE = ('non-cyrillic line changed', 'ru-RU')
+INTENDED = {
+    'validation/BUNDLE-CHECK.md': (
+        [('num', '13'), ('span', '00' + chr(0x2026) + '12')],
+        'phase count 13 -> 14: phase 13 was added in 732256c'),
+    'validation/validate_bundle.py': (
+        None, 'English section names, PHASE_COUNT 14, anchor check (diff reviewed)'),
+    'prototypes/agent-desk-tabs-standalone.html': (
+        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
+    'prototypes/source/agent-desk-desktop.html': (
+        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
+    'prototypes/source/agent-desk-tabs.html': (
+        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
+}
 
 CODE_LIKE = ('.html', '.py', '.swift', '.sh', '.gitignore', '.json')
 
@@ -130,7 +152,7 @@ def md_tokens(text, russian):
         tokens.add(('id', ident))
     if russian:  # decimal comma, thin-space thousands
         prose = re.sub(r'(?<=\d),(?=\d)', '.', prose)
-        prose = re.sub('(?<=\\d)[   ](?=\\d{3}\\b)', '', prose)
+        prose = re.sub('(?<=\\d)[ \u00a0\u202f](?=\\d{3}\\b)', '', prose)
     else:  # English thousands separator
         prose = re.sub(r'(?<=\d),(?=\d{3}\b)', '', prose)
     for number in NUM.findall(prose):
@@ -178,9 +200,13 @@ def tokens(base):
         checked += 1
         compare = compare_code if path.endswith(CODE_LIKE) else compare_md
         missing, added = compare(path, old, new)
+        allowed, reason = INTENDED.get(path, ([], ''))
+        unexpected = [m for m in missing if allowed is not None and not any(
+            m[0] == kind and part in m[1] for kind, part in allowed)]
         if missing or added:
-            failures += bool(missing)
-            print(f'{path}:')
+            failures += bool(unexpected)
+            note = f'  (intended: {reason})' if missing and not unexpected else ''
+            print(f'{path}:{note}')
             for kind, value in missing:
                 print(f'  - {kind}: {value}')
             for kind, value in added:
