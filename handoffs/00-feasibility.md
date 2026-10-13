@@ -16,9 +16,9 @@
 | 00.1 | DONE | `validation/00-feasibility.md` § 00.1 | Среда подтверждена; SDK 26.2, swift-format 6.2.3; у обоих CLI есть глобальные пользовательские hooks |
 | 00.2 | DONE | `validation/00-feasibility.md` § 00.2 | cmux запущен из временного каталога (RSS/CPU, checksum конфигов); Conductor / Superset — по документации |
 | 00.3 | DONE | `decisions/ADR-008-build-vs-adopt.md` | Пользователь выбрал «своё приложение» |
-| 00.4 | TODO | | Spike AppKit + PTY |
-| 00.5 | TODO | | SwiftTerm pinned, attach/detach |
-| 00.6 | TODO | | Shell fixtures |
+| 00.4 | DONE | `experiments/phase-00/Spike` | AppKit-приложение SwiftPM, 2 pane, сессии владеют PTY + view; управляющий unix-socket для автоматизации |
+| 00.5 | DONE | `tests/test_runtime.py` R01; raw `runtime-1.json` | SwiftTerm 1.99.0 (2dad6a1), MIT; 50 переключений: тот же PID/RunID, вывод без пропусков |
+| 00.6 | DONE | `tests/test_runtime.py` R02–R10; raw `runtime-1..3.json` | Unicode, paste, alt screen, resize, Ctrl-C, copy, OSC, дерево процессов — PASS (Debug) |
 | 00.7 | TODO | | Матрица ввода Claude / Codex |
 | 00.8 | TODO | | Терминальные сигналы |
 | 00.9 | TODO | | Интерактивные CLI, флаги |

@@ -12,3 +12,7 @@ validation/**/raw/
 
 # Локальные настройки агентов
 .claude/settings.local.json
+
+# Сборка spike фазы 00 (воспроизводится scripts/make-app.sh)
+experiments/*/build/
+__pycache__/
