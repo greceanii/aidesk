@@ -1,4 +1,5 @@
 import AppKit
+import SwiftTerm
 
 /// Command-line options. Tests launch the app with `open -n AIDeskSpike.app --args ...`,
 /// which gives it the same launchd environment as a launch from Finder.
@@ -43,6 +44,7 @@ final class SpikeAppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
     private var controller: SpikeController?
     private var servers: [UnixSocketServer] = []
+    private var keyMonitor: Any?
 
     init(options: SpikeOptions) {
         self.options = options
@@ -67,6 +69,15 @@ final class SpikeAppDelegate: NSObject, NSApplicationDelegate {
         // Shown without activating: the spike must not take focus from the user.
         window.orderFrontRegardless()
         self.window = window
+
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if let view = event.window?.firstResponder as? TerminalView,
+                ControlKeyNormalizer.handle(event, in: view)
+            {
+                return nil
+            }
+            return event
+        }
 
         let controller = SpikeController(options: options, window: window, panes: panes)
         self.controller = controller
@@ -111,9 +122,9 @@ final class SpikeAppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(appItem)
         let editItem = NSMenuItem()
         let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(withTitle: "Copy", action: Selector(("copy:")), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: Selector(("paste:")), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: Selector(("selectAll:")), keyEquivalent: "a")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = editMenu
         main.addItem(editItem)
         return main

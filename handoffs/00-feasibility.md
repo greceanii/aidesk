@@ -19,10 +19,10 @@
 | 00.4 | DONE | `experiments/phase-00/Spike` | AppKit-приложение SwiftPM, 2 pane, сессии владеют PTY + view; управляющий unix-socket для автоматизации |
 | 00.5 | DONE | `tests/test_runtime.py` R01; raw `runtime-1.json` | SwiftTerm 1.99.0 (2dad6a1), MIT; 50 переключений: тот же PID/RunID, вывод без пропусков |
 | 00.6 | DONE | `tests/test_runtime.py` R02–R10; raw `runtime-1..3.json` | Unicode, paste, alt screen, resize, Ctrl-C, copy, OSC, дерево процессов — PASS (Debug) |
-| 00.7 | TODO | | Матрица ввода Claude / Codex |
-| 00.8 | TODO | | Терминальные сигналы |
-| 00.9 | TODO | | Интерактивные CLI, флаги |
-| 00.10 | TODO | | Привязка hooks к сессии |
+| 00.7 | DONE | validation § 00.7; `tests/test_keybytes.py`, `tests/cli_input.py` | Найден дефект Ctrl+буква при русской раскладке в Codex; обход `ControlKeyNormalizer` проверен |
+| 00.8 | DONE | validation § 00.8 | OSC 0/2/7/9/99/133/777/7501 и BEL доступны через API SwiftTerm |
+| 00.9 | DONE | validation § 00.9; raw `claude-A-debug.log` | 5+5 запросов; hooks Codex доверены через `-c` без записи в config.toml |
+| 00.10 | DONE | validation § 00.10; raw `hook-events.json` | Две одновременные сессии каждого CLI — события не смешиваются |
 | 00.11 | TODO | | Запуск из Xcode / Finder, PATH |
 | 00.12 | TODO | | Release baseline |
 | 00.13 | TODO | | libghostty — только при блокирующем дефекте SwiftTerm |

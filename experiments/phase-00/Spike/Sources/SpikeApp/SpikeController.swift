@@ -278,9 +278,17 @@ final class SpikeController {
             throw SpikeError("unknown key \(key)")
         }
         window.makeFirstResponder(session.terminalView)
-        window.sendEvent(down)
-        window.sendEvent(up)
-        return ["pane": pane.index, "firstResponder": window.firstResponder === session.terminalView]
+        // The same normalization the app's key monitor applies to real key presses.
+        let bypass = request["raw"] as? Bool ?? false
+        let normalized = !bypass && ControlKeyNormalizer.handle(down, in: session.terminalView)
+        if !normalized {
+            window.sendEvent(down)
+            window.sendEvent(up)
+        }
+        return [
+            "pane": pane.index, "firstResponder": window.firstResponder === session.terminalView,
+            "normalized": normalized,
+        ]
     }
 
     private func insertDroppedFiles(_ session: TerminalSession, _ urls: [URL]) {

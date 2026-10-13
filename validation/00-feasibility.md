@@ -86,3 +86,123 @@ Release v0.65.1, `open -n` из временного каталога, 2 workspa
 После завершения (`kill -TERM` тестового процесса) все процессы cmux, включая helper, завершились. Checksum `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` до и после — совпадают. Созданы собственные данные cmux (не удалялись, можно удалить вручную): `~/.cmuxterm`, `~/.config/cmux`, `~/Library/Application Support/cmux` (13 МБ, включая helper), `~/Library/Preferences/com.cmuxterm.app.plist`.
 
 Итог 00.2: таблица готова. cmux закрывает главную боль и большую часть R01–R12 при близкой компоновке; Conductor и Superset противоречат R09 (только worktree) и частично R06 / R01. Решение — ADR-008.
+
+## 00.4–00.6 Spike и shell fixtures
+
+Spike: `experiments/phase-00/` (инструкция — `experiments/phase-00/README.md`). SwiftPM-приложение AppKit (Swift 6 language mode, strict concurrency), окно с двумя pane. `TerminalSession` владеет `LocalProcessTerminalView` SwiftTerm (PTY-процесс + состояние терминала); pane только прикрепляет / открепляет view. Управление тестами — unix-socket `/private/tmp/aidesk-spike-<uid>/control.sock` (0600, JSON-строки), hook-события — `events.sock`. Сборка: `scripts/make-app.sh [debug|release]` → `build/AIDeskSpike.app` (ad-hoc подпись). Запуск для тестов — `scripts/launch-clean.sh` (`env -i … open -n`), см. 00.11.
+
+Engine: **SwiftTerm 1.99.0** (тег, commit `2dad6a1e516f755bed77cf9bbd09455062f54758`, 2026-10-08), MIT. Это «preview before 2.0»: новый IO-конвейер (разбор вывода на фоновом потоке), kitty keyboard protocol, `observeOscEvents`, OSC 133, OSC 7501, bracketed paste. API 2.0 (без прямого доступа к `Terminal` из view) выбран сознательно, чтобы не мигрировать после фазы 01.
+
+Команды: `python3 tests/test_runtime.py <out.json> [ids]` при запущенном spike. Сырые результаты: `raw/runtime-1.json` … `runtime-3.json`. Все прогоны — Debug-сборка.
+
+| ID | Проверка | Результат | Статус |
+|---|---|---|---|
+| R01 | 50 переключений view (pane 0 ↔ 1, периодически полностью скрыт) у `ticker.py` (строка каждые 100 мс) | PID и RunID не менялись; тики 1…48 без пропусков; view в окне после каждого шага | PASS |
+| R02 | `burst.py 200000` (16,4 МБ) в никогда не показанной сессии, затем показать | PTY не блокировался: вывод разобран за 9,8 с (1,7 МБ/с, Debug); после показа на экране последние строки и `BURST-DONE`; Enter завершил процесс | PASS (скорость — см. 00.12) |
+| R03 | `cat unicode.txt`: кириллица, CJK, emoji с ZWJ и флагом, combining, RTL, box drawing | Все строки на экране | PASS |
+| R04 | Вставка многострочного текста при bracketed paste (`keybytes.py --bracketed`) | `ESC[200~ … ESC[201~`, перевод строки внутри — `0a` (LF) | PASS |
+| R05 | Alternate screen (`altscreen.py`), скрыть / показать во время alt screen, выйти | Alt screen виден после повторного прикрепления; после выхода восстановлен normal buffer | PASS |
+| R06 | Resize окна и явный `resize(cols:rows:)` при `winch.sh` | SIGWINCH доходит: 68×43 → 87×50 → 100×30 | PASS |
+| R07 | Ctrl-C при `sleep 100` в zsh | Прерван только foreground-процесс, shell жив; `exit 3` → код 3 | PASS |
+| R08 | Cmd+A, Cmd+C через меню Edit | Текст скопирован. Меню работает только при активном приложении (как у пользователя); тест активирует окно | PASS |
+| R09 | `osc-emitter.sh`: OSC 0/2/7/9/99/777/133, BEL; те же коды внутри `cat` файла | Все коды получены через `observeOscEvents`; заголовок и cwd — через делегат; BEL — через прокси делегата. Коды из `cat` файла тоже приходят (источник `terminalSignal`, не provider) | PASS |
+| R10 | `spawn-tree.sh` (child + grandchild), затем terminate | После SIGTERM лидеру все три процесса завершились (SIGHUP при закрытии PTY) | PASS |
+
+Найдено и исправлено в spike: дескрипторы управляющих socket-ов наследовались дочерними процессами (у Codex в `lsof` были `control.sock` / `events.sock`) — добавлен `FD_CLOEXEC`. В фазе 02 все дескрипторы приложения должны быть CLOEXEC.
+
+## 00.7 Ввод
+
+### Байты клавиш (fixture `keybytes.py`, SwiftTerm 1.99.0)
+
+Команда: `python3 tests/test_keybytes.py raw/keybytes.json`. События клавиш — настоящие `NSEvent` через `window.sendEvent` (путь AppKit → `TerminalView.keyDown`).
+
+| Клавиши | Legacy (kitty выкл.) | kitty flags 1 | kitty flags 31 (с release) |
+|---|---|---|---|
+| Enter | `0d` | `0d` | `CSI 13u` |
+| Shift+Enter | `0d` (неотличим от Enter) | `CSI 13;2u` | `CSI 13;2u` |
+| Option+Enter | `ESC 0d` | `CSI 13;3u` | `CSI 13;3u` |
+| Ctrl+J | `0a` | `CSI 106;5u` | то же |
+| Tab / Shift+Tab | `09` / `CSI Z` | `09` / `CSI 9;2u` | — |
+| Option+b (Meta) | `ESC b` | `CSI 98;3u` | — |
+| Ctrl+C / Ctrl+V | `03` / `16` | `CSI 99;5u` / `CSI 118;5u` (латинская раскладка) | — |
+
+Option как Meta включён по умолчанию (`optionAsMetaKey = true`). Claude Code включает kitty flags **5**, Codex — **7** (`keyboardEnhancementFlags` во время работы). SwiftTerm отвечает на XTVERSION строкой `SwiftTerm 1.99.0` (Claude определяет терминал по ней).
+
+**Дефект нелатинской раскладки.** При активной русской раскладке SwiftTerm в kitty-режиме с флагом 4 (report alternate keys) кодирует Ctrl+C как `CSI 1089::99;5u` (1089 — кириллическая «с», 99 — base layout key). Это соответствует спецификации kitty, но Codex 0.162.1 не использует base layout key: Ctrl+C, Ctrl+U, Ctrl+J, Ctrl+V в Codex не работают. Claude Code base key понимает. Обход в spike — `ControlKeyNormalizer`: при Ctrl+буква, нелатинской текущей раскладке и включённом kitty-режиме приложение отправляет код латинской клавиши (`CSI 99;5u`, при флаге 2 — и release). Проверено: после обхода в Codex Ctrl+C очищает поле, Ctrl+J переносит строку, Ctrl+V вставляет изображение. Решение — ADR-003.
+
+### Матрица Claude Code 2.1.296 и Codex CLI 0.162.1 в spike
+
+Команда: `python3 tests/cli_input.py <session> raw/<cli>-input.json` (текст набирается в поле ввода CLI без отправки). Fixture-каталог `/private/tmp/aidesk-fixtures/phase-00/proj-a`. Русская раскладка активна; для Codex — с `ControlKeyNormalizer`.
+
+| Ввод | Claude | Codex |
+|---|---|---|
+| Shift+Enter | перенос строки — PASS | перенос строки — PASS |
+| Option+Enter | перенос — PASS | перенос — PASS |
+| `\` + Enter | перенос, `\` удаляется — PASS | перенос, `\` остаётся в тексте — PASS |
+| Ctrl+J | перенос — PASS | без обхода — FAIL (раскладка); с обходом — PASS |
+| Вставка многострочного текста | 3 строки — PASS | 3 строки — PASS |
+| Unicode (кириллица, emoji, CJK, combining) | PASS | PASS |
+| Option+b (слово назад, Meta) | PASS | PASS |
+| Изображение из буфера, Ctrl+V | `[Image #1]` — PASS | без обхода — FAIL (раскладка); с обходом — `[Image #1]` PASS |
+| Изображение из буфера, Cmd+V (paste без текста) | `[Image #2]` — PASS | ничего не вставлено — FAIL (Codex не читает буфер при пустой вставке; использовать Ctrl+V) |
+| Drag-and-drop PNG (путь с пробелом и кириллицей) | `[Image #3]` — PASS | `[Image #1]` — PASS |
+| Drag-and-drop текстового файла | путь вставлен — PASS | путь вставлен — PASS |
+| Shift+Tab | цикл режимов auto → manual → accept edits → plan — PASS | — |
+| Ctrl+C | 1-й — очистка / подсказка, 2-й — выход, код 0 — PASS | с обходом: очистка, 2× — выход, код 0 — PASS |
+| Resize | перерисовка без ошибок (R06 для shell; для CLI — визуально не проверено) | то же |
+
+Drag-and-drop: SwiftTerm сам drop не принимает. Spike регистрирует `.fileURL` на pane и вставляет экранированные пути через `pasteText` (как Terminal.app / iTerm2: обратный слеш перед пробелом и спецсимволами, пробел в конце). Автоматический тест вызывает тот же обработчик напрямую; настоящий жест перетаскивания из Finder — NOT_RUN (нет GUI-доступа у агента), переносится в ручную проверку фазы 02.
+
+`TERM` / `TERM_PROGRAM`: spike задаёт `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDeskSpike`. Влияние: (а) Codex выбирает канал уведомлений по имени терминала (OSC 9 только для Ghostty / iTerm2 / Kitty / Warp / WezTerm, иначе BEL) — переопределяется на сессию `-c tui.notification_method="osc9"` без подмены `TERM_PROGRAM`; (б) Claude при `TERM_PROGRAM=iTerm.app` шлёт OSC 9 «Claude is waiting for your input», с `AIDeskSpike` — не шлёт ни OSC 9, ни BEL (канал — глобальная настройка `preferredNotifChannel` в `~/.claude.json`, через `--settings` не задаётся). На перенос строки `TERM_PROGRAM` не влияет: оба CLI сами включают kitty protocol.
+
+Нужный keyboard protocol: kitty (CSI u) — поддержан SwiftTerm 1.99.0, оба CLI его включают. Legacy-режим тоже работает для переноса (Option+Enter, `\`+Enter), но Shift+Enter в legacy неотличим от Enter.
+
+## 00.8 Терминальные сигналы
+
+| Сигнал | Claude Code 2.1.296 | Codex 0.162.1 | Доступ приложения |
+|---|---|---|---|
+| OSC 0 / 2 (заголовок) | `-n <name>` → заголовок = имя; без `-n` — тема задачи («Ответ OK-B»), до первой задачи «Claude Code»; при выходе — пустой | имя каталога со спиннером (~10 смен в секунду во время работы, 48 смен за ход), после хода — «<тема> \| proj-a» | `setTerminalTitle` делегата + `observeOscEvents` |
+| OSC 7501 (program status) | `state=idle` → `working` → `blocked:kind=permission:msg=<base64>` → `working` → `done`; при выходе `state=clear` | не выдаёт | `observeOscEvents` (код 7501), также `programStatusChanged` |
+| OSC 9 | только при `TERM_PROGRAM=iTerm.app`: «Claude is waiting for your input» (idle_prompt) | при `-c tui.notification_method="osc9"`: в конце хода, текст = ответ агента | `observeOscEvents` |
+| OSC 99 / 777 | не наблюдались | не наблюдались | fixture R09 — получены |
+| BEL | не наблюдался | в конце хода при методе по умолчанию (BEL) | прокси делегата; SwiftTerm склеивает BEL в пределах 100 мс |
+| OSC 7 (cwd) | не выдаёт | не выдаёт | для shell — `hostCurrentDirectoryUpdate` (fixture) |
+| OSC 133 | не выдаёт | не выдаёт | fixture R09 — получены A/B/C/D |
+| Запросы терминала | OSC 7501 `?`, XTVERSION | OSC 10/11 `?` (цвета) | SwiftTerm отвечает сам |
+
+Вывод: приложение получает все нужные сигналы через API SwiftTerm. Для статуса Claude есть машинно-читаемый OSC 7501 (`working` / `blocked` / `done`) — это `terminalSignal`, а не provider hook. Текст OSC 9 Codex и `msg` OSC 7501 содержат пользовательские данные: хранить только факт события.
+
+## 00.9 Интерактивные CLI и флаги
+
+Fixture: `/private/tmp/aidesk-fixtures/phase-00/proj-a` (git, 1 изменённый и 1 неотслеживаемый файл). Запуск через login shell: `/bin/zsh -l -c 'exec "$@"' zsh <cli> <args…>` (PID shell = PID CLI). Реальных запросов: Claude — 5, Codex — 5 (лимит пользователя ~10).
+
+| Флаг / возможность | Результат | Статус |
+|---|---|---|
+| `claude --session-id <uuid>` | `session_id` во всех hook payload = заданный UUID; providerSessionRef известен до запуска | PASS |
+| `claude --resume <uuid>` | новый Run, SessionStart `source=resume`, тот же `session_id`; ответ «OK-A» из прошлого хода — контекст сохранён | PASS |
+| `claude --settings <file>` (hooks) | hooks из файла **добавляются** к пользовательским: для каждого события выполнились и пользовательские (`~/.config/iterm2/cc-status`, `~/.agentdesk/hooks/send.sh`, `afplay`, плагин superpowers), и наш (debug-лог `raw/claude-A-debug.log`). Пользовательские hooks не отключаются (Q21) | PASS |
+| `claude -n <name>` | имя в рамке ввода и в заголовке (OSC 0); переживает resume | PASS |
+| Диалог доверия Claude | по умолчанию выбран «No, exit»; ответ записан в `~/.claude.json` (`projects["/private/tmp/aidesk-fixtures/phase-00/proj-a"].hasTrustDialogAccepted = true`) — с разрешения пользователя | PASS |
+| `codex -c key=value` | hooks и доверие на один запуск: `-c hooks.<Event>=[{hooks=[{type="command",command=…}]}]` | PASS |
+| Модель trust hooks Codex | доверие хранится как `hooks.state."<ключ>".trusted_hash`; Codex читает его и из `-c` (session flags). Hash вычисляет сам Codex: `codex app-server` → `hooks/list` (`scripts/codex_hooks.py`). Inline-таблица `-c 'hooks.state={…}'` обязательна: ключ содержит точку (`config.toml`), dotted-путь `-c` её режет. Итог — все наши hooks `trusted` без `--dangerously-bypass-hook-trust` и без записи в `config.toml` | PASS |
+| Доверие проекту Codex | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` — диалог не показан, `config.toml` не изменён | PASS |
+| `codex resume <id>` | SessionStart `source=resume`, тот же id, ответ «OK-N» из прошлого хода | PASS |
+| Codex daemon | у пользователя работает общий app-server daemon. С нашими `-c` агент и MCP-серверы — потомки процесса TUI, hooks получают окружение PTY в обоих режимах (по умолчанию и `--no-daemon`) | PASS |
+| SessionEnd | Claude (Ctrl+C×2) и Codex (Ctrl+C×2): hook приходит до exit | PASS |
+| Ресурсы | Claude в простое ≈210–220 МБ RSS на сессию, потомок `caffeinate`; Codex — потомки `node_repl`, `cua_node`, MCP-сервер mysql пользователя (`npm exec … mcp-server-mysql`) | замер |
+
+**Сироты после SIGTERM / SIGHUP.** Claude после SIGTERM завершает всех потомков. Codex после SIGTERM (и после SIGHUP при выходе приложения) оставляет MCP-сервер пользователя в отдельной process group (`npm exec …` + `node`, ppid 1). При штатном выходе (Ctrl+C×2) Codex потомков завершает. Сироты, созданные тестами, завершены `kill -TERM -<pgid>`. Требование к фазе 02: перед остановкой снимать дерево потомков и их process groups, после выхода лидера завершать оставшиеся группы (с эскалацией).
+
+Глобальная конфигурация: checksum `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` до фазы и после всех запусков совпадают.
+
+## 00.10 Привязка событий к сессии
+
+Hook-команда `AIDeskHook <provider> <event>` (часть bundle) читает JSON со stdin, добавляет `AIDESK_SESSION_ID` / `AIDESK_RUN_ID` из окружения PTY, отправляет одну строку в `AIDESK_EVENTS_SOCKET` (0600), ничего не пишет в stdout и всегда выходит с 0. Приложение принимает событие, только если пара SessionID / RunID существует и Run жив.
+
+| Проверка | Результат | Статус |
+|---|---|---|
+| Claude A (resume) и Claude B одновременно, запросы отправлены одновременно | UserPromptSubmit / Stop каждой сессии пришли со своими SessionID, RunID и provider `session_id` (4211e31f… / 907d7b52…) | PASS |
+| Codex N (`--no-daemon`) и Codex M (по умолчанию) одновременно | SessionStart / UserPromptSubmit / Stop со своими ID; id Codex — UUIDv7 с общим префиксом (01a1359a… / 01a1359b…), сравнивать целиком | PASS |
+| Все события за прогон | 18 из 18 приняты, отвергнутых нет (`raw/hook-events.json`) | PASS |
+| События Claude | SessionStart (startup / resume), UserPromptSubmit, PermissionRequest (≈2 с после отправки), Notification `permission_prompt` (≈6 с после PermissionRequest, по debug-логу), Stop, Notification `idle_prompt` (через 60 с простоя), SessionEnd | PASS |
+| События Codex | SessionStart (на первом ходе, не при запуске), UserPromptSubmit, Stop, SessionEnd | PASS |

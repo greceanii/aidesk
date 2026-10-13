@@ -61,6 +61,11 @@ enum KeyEvents {
             return nil
         }
         var text = unmodified
+        if key == "tab" && flags.contains(.shift) {
+            // AppKit reports Shift+Tab as the BackTab character (0x19).
+            text = "\u{19}"
+            unmodified = "\u{19}"
+        }
         if key.count == 1, let character = key.first {
             if flags.contains(.control), let ascii = character.asciiValue, character.isLetter {
                 text = String(UnicodeScalar(ascii & 0x1F))
