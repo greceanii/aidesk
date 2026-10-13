@@ -85,9 +85,6 @@ final class SpikeAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startServers(_ controller: SpikeController) {
-        let directory = (options.controlSocket as NSString).deletingLastPathComponent
-        try? FileManager.default.createDirectory(
-            atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let control = UnixSocketServer(path: options.controlSocket) { line in
             DispatchQueue.main.sync { MainActor.assumeIsolated { controller.handleControl(line) } }
         }
@@ -100,12 +97,28 @@ final class SpikeAppDelegate: NSObject, NSApplicationDelegate {
         }
         for server in servers {
             do {
+                try Self.prepareSocketDirectory(for: server.path)
                 try server.start()
             } catch {
                 FileHandle.standardError.write(Data("socket \(server.path): \(error)\n".utf8))
             }
         }
         self.servers = servers
+    }
+
+    /// Creates the socket's directory, or checks an existing one: it must be
+    /// a real directory owned by this user and closed to everyone else. The
+    /// default path is predictable and /private/tmp is shared, so another
+    /// user could create the directory first and replace the sockets in it.
+    private static func prepareSocketDirectory(for socketPath: String) throws {
+        let directory = (socketPath as NSString).deletingLastPathComponent
+        try? FileManager.default.createDirectory(
+            atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var info = stat()
+        guard lstat(directory, &info) == 0 else { throw SpikeError("\(directory): cannot stat") }
+        guard info.st_mode & S_IFMT == S_IFDIR else { throw SpikeError("\(directory): not a directory") }
+        guard info.st_uid == getuid() else { throw SpikeError("\(directory): owned by another user") }
+        guard info.st_mode & 0o077 == 0 else { throw SpikeError("\(directory): open to other users") }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

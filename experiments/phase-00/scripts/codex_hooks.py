@@ -10,9 +10,10 @@ we start `codex app-server` (stdio) with the same hook overrides and ask
 
 Usage: codex_hooks.py <codex-binary> <cwd>   -> prints JSON list of argv items
 """
-import json, subprocess, sys
+import json, subprocess, sys, threading
 
 EVENTS = ["SessionStart", "UserPromptSubmit", "PermissionRequest", "Stop", "SessionEnd", "Interrupt"]
+TIMEOUT_SEC = 20
 
 
 def hook_overrides():
@@ -45,6 +46,9 @@ def trusted_overrides(codex, cwd):
     overrides = hook_overrides()
     proc = subprocess.Popen([codex, "app-server"] + overrides, cwd=cwd, text=True,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    # readline() has no timeout: killing a silent app-server ends it with EOF.
+    watchdog = threading.Timer(TIMEOUT_SEC, proc.kill)
+    watchdog.start()
     try:
         rpc(proc, {"id": 1, "method": "initialize",
                    "params": {"clientInfo": {"name": "aidesk-spike", "version": "0.0.1"}}})
@@ -52,7 +56,12 @@ def trusted_overrides(codex, cwd):
         rpc(proc, {"method": "initialized"})
         rpc(proc, {"id": 2, "method": "hooks/list", "params": {"cwds": [cwd]}})
         result = read_response(proc, 2)
+    except RuntimeError:
+        if not watchdog.is_alive():
+            raise RuntimeError(f"app-server did not answer within {TIMEOUT_SEC} s")
+        raise
     finally:
+        watchdog.cancel()
         proc.stdin.close()
         proc.terminate()
         proc.wait(timeout=5)

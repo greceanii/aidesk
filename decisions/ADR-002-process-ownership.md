@@ -31,7 +31,7 @@
 
 ## Доказательства
 
-`validation/00-feasibility.md`: 00.9 (resume обоих CLI, сироты Codex, выход по Ctrl+C×2), R10 (дерево fixture-процессов завершается по SIGHUP), проверка выхода приложения с живым Codex (MCP-сервер остался, завершён вручную по pgid).
+`validation/00-feasibility.md`: 00.9 (resume обоих CLI, сироты Codex, выход по Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), проверка выхода приложения с живым Codex (MCP-сервер остался, завершён вручную по pgid).
 
 ## Затронутые контракты
 

@@ -63,6 +63,11 @@ final class TerminalPane: NSView {
 
 /// Shell-escapes a path the way Terminal.app and iTerm2 insert dropped files.
 func shellEscapedPath(_ path: String) -> String {
+    // A raw newline would reach the program as Enter (outside bracketed paste
+    // the terminal sends LF as CR), and the rest of the name would run as input.
+    if path.unicodeScalars.contains(where: isControlCharacter) {
+        return ansiCQuoted(path)
+    }
     let special = Set(" \t\\'\"`$&|;<>()[]{}*?!#~^,=")
     var result = ""
     for character in path {
@@ -70,4 +75,30 @@ func shellEscapedPath(_ path: String) -> String {
         result.append(character)
     }
     return result
+}
+
+/// `$'...'` quoting: control characters are written as escapes, so the text
+/// sent to the terminal contains none of them.
+private func ansiCQuoted(_ text: String) -> String {
+    var result = "$'"
+    for scalar in text.unicodeScalars {
+        switch scalar {
+        case "\\": result += "\\\\"
+        case "'": result += "\\'"
+        case "\n": result += "\\n"
+        case "\t": result += "\\t"
+        case "\r": result += "\\r"
+        default:
+            if isControlCharacter(scalar) {
+                result += String(format: "\\x%02x", scalar.value)
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+    }
+    return result + "'"
+}
+
+private func isControlCharacter(_ scalar: Unicode.Scalar) -> Bool {
+    scalar.value < 0x20 || scalar.value == 0x7F
 }

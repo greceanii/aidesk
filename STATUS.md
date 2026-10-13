@@ -4,7 +4,7 @@
 
 ## Пути и среда
 
-- Репозиторий: `/Users/macbook/Sites/aidesk` (локальный Git, ветка `main`, без remote). План в корне, код — `app/` (ещё не создан), spike фазы 00 — `experiments/phase-00/`.
+- Репозиторий: `/Users/macbook/Sites/aidesk` (локальный Git, ветка `main`, remote `origin` — GitHub `greceanii/aidesk`). План в корне, код — `app/` (ещё не создан), spike фазы 00 — `experiments/phase-00/`.
 - Целевой Mac (подтверждено фазой 00): Apple M2 Pro, 12 ядер, 32 ГБ RAM, macOS 15.7.4 (24G517), shell zsh.
 - Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Схема сборки — фаза 01.
 - Claude Code 2.1.296: `~/.local/bin/claude` (виден только после `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (после `.zprofile`). Из Finder PATH `/usr/bin:/bin:/usr/sbin:/sbin`, без LANG — launch profile обязателен (Q08, `CLI-INTEGRATION.md`).

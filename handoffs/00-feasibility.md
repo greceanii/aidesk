@@ -65,7 +65,7 @@
 Протокол: `validation/00-feasibility.md` (сырые данные `validation/00-feasibility/raw/`, вне Git).
 
 - 00.2: таблица R01–R12 для cmux / Conductor / Superset; cmux — RSS / CPU, checksum глобальных конфигов до и после — PASS.
-- 00.5–00.6: `python3 tests/test_runtime.py` — R01–R10 PASS (Debug).
+- 00.5–00.6: `python3 tests/test_runtime.py` — R01–R10 PASS (Debug). After the PR #1 review fixes: R01–R12 PASS with asserting R09 / R10 (validation § "PR #1 review fixes").
 - 00.7: `python3 tests/test_keybytes.py`, `python3 tests/cli_input.py <session>` — матрица в протоколе; Codex Ctrl+буква — FAIL без обхода, PASS с `ControlKeyNormalizer`; Codex Cmd+V с изображением — FAIL (использовать Ctrl+V).
 - 00.8–00.10: сигналы, флаги, hooks двух одновременных сессий каждого CLI — PASS (18/18 событий приняты).
 - 00.11: запуск из Finder — PASS (ручной двойной щелчок пользователя); из Xcode — NOT_RUN.

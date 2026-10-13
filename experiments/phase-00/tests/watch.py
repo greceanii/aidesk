@@ -18,12 +18,16 @@ class Watch:
     def poll(self):
         sig = s.call("signals", name=self.name, since=self.sig_next)
         self.sig_next = sig["next"]
+        if sig["dropped"]:
+            self.log.append((round(time.time() - self.t0, 2), "sig", "lost", f'{sig["dropped"]} dropped before read'))
         for x in sig["signals"]:
             if x["kind"] == "osc" and x["detail"].startswith(("0;", "2;")):
                 continue  # titles are also recorded as "title"
             self.log.append((round(x["t"] - self.t0, 2), "sig", x["kind"], x["detail"][:90]))
         ev = s.call("events", since=self.ev_next)
         self.ev_next = ev["next"]
+        if ev["dropped"]:
+            self.log.append((round(time.time() - self.t0, 2), "hook", "lost", f'{ev["dropped"]} dropped before read'))
         for e in ev["events"]:
             sm = e["summary"]
             self.log.append((round(e["t"] - self.t0, 2), "hook", f'{e["provider"]}:{e["event"]}',

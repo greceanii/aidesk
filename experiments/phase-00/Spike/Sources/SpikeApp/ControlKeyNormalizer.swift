@@ -27,7 +27,8 @@ enum ControlKeyNormalizer {
         else { return false }
         var modifiers = 1 + 4
         if flags.contains(.shift) { modifiers += 1 }
-        if flags.contains(.option) { modifiers += 2 }
+        // Option counts as Alt only when it is Meta, as in SwiftTerm's own encoder.
+        if flags.contains(.option) && view.optionAsMetaKey { modifiers += 2 }
         view.send(txt: "\u{1b}[\(code);\(modifiers)u")
         if kittyFlags.contains(.reportEvents) {
             view.send(txt: "\u{1b}[\(code);\(modifiers):3u")
@@ -56,7 +57,7 @@ enum ControlKeyNormalizer {
             guard let layoutData = raw.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return -1 }
             return UCKeyTranslate(
                 layoutData, keyCode, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
-                OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, characters.count, &length, &characters)
+                OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeyState, characters.count, &length, &characters)
         }
         guard status == noErr, length > 0 else { return nil }
         return String(utf16CodeUnits: characters, count: length).first
