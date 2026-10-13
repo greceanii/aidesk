@@ -5,8 +5,8 @@
 | ID | Проверяемый результат | Фаза | Статус / доказательство |
 |---|---|---|---|
 | A01 | Локальная macOS-сборка запускается из Finder и из Xcode | 01, 02 | TODO |
-| A02 | Claude, Codex и shell работают через PTY в заданном cwd, в том числе при запуске .app из Finder | 00, 02 | TODO |
-| A03 | Ввод / вставка / Unicode / resize / Ctrl-C / selection корректны; перенос строки в Claude и Codex (Shift+Enter / Option+Enter), Option как Meta, вставка изображения и drag-and-drop пути работают | 00, 02 | TODO |
+| A02 | Claude, Codex и shell работают через PTY в заданном cwd, в том числе при запуске .app из Finder | 00, 02 | TODO · техническое доказательство 00 (spike): shell, Claude, Codex через PTY в fixture-cwd при окружении запуска из Finder — `validation/00-feasibility.md` § 00.4–00.11; приёмка — 02 |
+| A03 | Ввод / вставка / Unicode / resize / Ctrl-C / selection корректны; перенос строки в Claude и Codex (Shift+Enter / Option+Enter), Option как Meta, вставка изображения и drag-and-drop пути работают | 00, 02 | TODO · техническое доказательство 00 (spike): матрица ввода обоих CLI, Unicode, resize, Ctrl-C, paste, изображение, drop пути — § 00.6–00.7; открыто: жест drag из Finder, выделение мышью, Codex Cmd+V; приёмка — 02 |
 | A04 | Переключение view не рестартует и не блокирует CLI | 02, 03 | TODO |
 | A05 | 24+ сессии представлены одной строкой вкладок без потери доступа | 03 | TODO |
 | A06 | Popup содержит все сессии, поиск / фильтры / Escape / outside работают | 03 | TODO |

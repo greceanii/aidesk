@@ -22,13 +22,13 @@
 
 - **02.1** Перенести проверенное решение spike в SessionRuntime и TerminalAdapter, не копируя экспериментальный global state.
 - **02.2** Реализовать запуск с cwd / argv / launch profile, process groups, stdin/stdout, resize и exit handling.
-- **02.3** Launch profiles shell / Claude / Codex: обнаружение бинарников вне PATH Finder (`~/.local/bin`, `/opt/homebrew/bin`), диагностика missing binary / cwd / permissions.
+- **02.3** Launch profiles shell / Claude / Codex: обнаружение бинарников вне PATH Finder (`~/.local/bin`, `/opt/homebrew/bin`), диагностика missing binary / cwd / permissions. По фазе 00: PATH из `zsh -l -i -c` (кэш), LANG из системной локали, запуск CLI через `zsh -l -c 'exec "$@"'` с абсолютным путём, Codex с `--no-daemon`; удалять из окружения переменные внешнего агента и терминала (`CLI-INTEGRATION.md`).
 - **02.4** Окружение каждого Run: `AIDESK_SESSION_ID`, `AIDESK_RUN_ID`, `TERM` / `TERM_PROGRAM` по решению ADR-003; для Claude — заранее сгенерированный UUID для `--session-id`, сохраняемый как providerSessionRef.
 - **02.5** Реализовать ограниченные I/O queues, drain невидимых PTY, корректный ANSI state и attach/detach одного renderer.
-- **02.6** Клавиатура и вставка по матрице фазы 00: перенос строки в Claude и Codex, Option как Meta (настройка), вставка изображения и drag-and-drop пути без отправки Enter.
+- **02.6** Клавиатура и вставка по матрице фазы 00: перенос строки в Claude и Codex, Option как Meta (настройка), вставка изображения и drag-and-drop пути без отправки Enter. Обязательно: нормализация Ctrl+буква при нелатинской раскладке в kitty-режиме (ADR-003, spike `ControlKeyNormalizer`); drop файлов реализует приложение (SwiftTerm не принимает drop); ручная проверка настоящего перетаскивания из Finder.
 - **02.7** UI updates на MainActor; обработку потока и файловый I/O вынести из UI-потока.
 - **02.8** Стабильные SessionID / RunID; повторное появление View не создаёт новый Run.
-- **02.9** Graceful stop отдельным действием, Ctrl-C как ввод, process reaping и освобождение descriptors.
+- **02.9** Graceful stop отдельным действием, Ctrl-C как ввод, process reaping и освобождение descriptors. По ADR-002: снимок дерева потомков и их process groups до остановки, завершение оставшихся групп после выхода лидера (Codex оставляет MCP-серверы); все дескрипторы приложения с `FD_CLOEXEC`.
 - **02.10** Runtime interface пригоден для выбранного ADR-002; helper реализуется, только если входит в эту фазу по ADR, иначе продолжение после Quit не обещать.
 - **02.11** Сохранять незавершённый terminal input и grid при переключении; проверить alternate screen.
 - **02.12** Понятные состояния run exited / interrupted / failed без фальшивых agent-status выводов.
