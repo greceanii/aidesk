@@ -25,7 +25,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 00 | [Environment, terminal, CLI, ready-made products](phases/00-feasibility.md) | — | DONE (conditional GO) | [handoff](handoffs/00-feasibility.md), [report](validation/00-feasibility.md) | 1 / 1 |
 | 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
-| 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
+| 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | IN_PROGRESS | [handoff](handoffs/02-terminal-runtime.md) | — |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |

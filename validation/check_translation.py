@@ -38,6 +38,7 @@ PRIVET = '\u041f\u0440\u0438\u0432\u0435\u0442'
 KEEP = {
     # Test data that checks Cyrillic / Unicode input.
     'experiments/phase-00/fixtures/unicode.txt': None,
+    'app/Fixtures/unicode.txt': None,  # the same fixture, used by the app's PTY tests (phase 02)
     'experiments/phase-00/tests/test_runtime.py': set(SAMPLE.split()),
     'experiments/phase-00/tests/cli_input.py': {PRIVET, KADR},
     # Documents that quote this test data.

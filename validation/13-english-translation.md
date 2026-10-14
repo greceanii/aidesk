@@ -136,6 +136,7 @@ Only test data that checks Cyrillic / Unicode input, and lines that quote it:
 | File:line | What | Why it stays |
 |---|---|---|
 | `experiments/phase-00/fixtures/unicode.txt:1` | The Cyrillic sample row of the Unicode fixture | Input test data (R03) |
+| `app/Fixtures/unicode.txt:1` | The same row, copied with the fixture into the app (phase 02) | Input test data of the app's PTY tests |
 | `experiments/phase-00/tests/test_runtime.py:106` | The expected Cyrillic row of R03 | Must match the fixture |
 | `experiments/phase-00/tests/cli_input.py:49` | The Cyrillic word typed into the CLI input | Unicode input test (00.7) |
 | `experiments/phase-00/tests/cli_input.py:68` | The drop path with a Cyrillic file name | Drop-path test (00.7) |
