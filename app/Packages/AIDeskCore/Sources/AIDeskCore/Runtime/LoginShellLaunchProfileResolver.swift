@@ -5,9 +5,10 @@ import Foundation
 ///
 /// - The shell is the user's login shell, `-l` (interactive, because its
 ///   stdin is the PTY).
-/// - A CLI runs through the login shell, `zsh -l -c 'exec "$@"' zsh <cli> …`,
-///   with the CLI's absolute path, so `.zprofile` applies and the shell PID is
-///   the CLI PID (phase 00, 00.11).
+/// - A CLI runs through the login shell (`LoginShell.wrapperArguments`), with
+///   the CLI's absolute path, so `.zprofile` applies and the shell PID is the
+///   CLI PID (phase 00, 00.11). The wrapper then sets the probed PATH and the
+///   session directory again, because the login startup files may change both.
 /// - Claude Code gets `--session-id <uuid>` generated in advance (ADR-002,
 ///   phase 02.4) unless the arguments already name a session; Codex gets
 ///   `--no-daemon`, so its agent stays a descendant of the PTY (ADR-002).
@@ -99,7 +100,8 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
                 arguments = ["--no-daemon"] + arguments
             }
             return ResolvedLaunch(
-                executable: shell.commandWrapper, arguments: shell.wrapperArguments(running: cli, arguments),
+                executable: shell.commandWrapper,
+                arguments: shell.wrapperArguments(running: cli, arguments, in: request.workingDirectory, path: path),
                 workingDirectory: request.workingDirectory, environment: environment(request, path: path, run: run),
                 providerSessionRef: reference, gracefulStop: .interruptKeys(times: 3))
         }
@@ -122,7 +124,7 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
 
     /// The directory must exist and be searchable; the child would otherwise
     /// start somewhere else or not at all.
-    static func checkWorkingDirectory(_ path: String) throws(LaunchProblem) {
+    public static func checkWorkingDirectory(_ path: String) throws(LaunchProblem) {
         var isDirectory: ObjCBool = false
         guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
             isDirectory.boolValue

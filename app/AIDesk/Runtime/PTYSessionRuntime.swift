@@ -14,6 +14,11 @@ import SwiftTerm
 /// after the last output was parsed but has only an exit code, and the
 /// kernel's wait status from `ProcessExitWatcher`, which also names the
 /// signal. The run is final when both arrived (02.12).
+///
+/// A run whose leader ended by itself may leave processes of its tree
+/// running, such as MCP servers in their own group after the agent crashed.
+/// They stay the run's leftovers until they end or the user stops them: the
+/// run counts as live for Quit, and Stop ends them (ADR-002).
 @MainActor
 final class PTYSessionRuntime: SessionRuntime {
     private struct Entry {
@@ -25,6 +30,9 @@ final class PTYSessionRuntime: SessionRuntime {
         /// Set when SwiftTerm reported the end: the exit code, or nil for a signal.
         var engineExit: Int32??
         var stopRequested = false
+        /// The tree as last seen after the leader ended; `leftovers(of:)`
+        /// reports the members still running.
+        var leftovers: ProcessTreeSnapshot?
     }
 
     private var entries: [RunIdentity: Entry] = [:]
@@ -58,12 +66,17 @@ final class PTYSessionRuntime: SessionRuntime {
     // MARK: SessionRuntime
 
     var liveRuns: [RunIdentity] {
-        order.filter { entries[$0]?.lifecycle.state.isLive == true }
+        order.filter { entries[$0]?.lifecycle.state.isLive == true || !leftovers(of: $0).isEmpty }
     }
 
     func start(_ launch: ResolvedLaunch, as run: RunIdentity, size: TerminalSize) throws(LaunchProblem) {
         // One start per run: a view that appears again attaches to the run it has (02.8).
         guard entries[run] == nil else { throw .spawnFailed(errno: EBUSY) }
+        // The launch was resolved before an await (the PATH probe), so the
+        // directory may be gone. The engine ignores a failed chdir and would
+        // start the program in the app's directory; a CLI's wrapper also
+        // changes to the directory again and fails if it is gone.
+        try LoginShellLaunchProfileResolver.checkWorkingDirectory(launch.workingDirectory)
         let terminal = RunTerminal(run: run, size: size, optionAsMeta: optionAsMeta)
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
@@ -98,7 +111,9 @@ final class PTYSessionRuntime: SessionRuntime {
         runsByPID[pid] = run
         // The engine reaps the child only after its exit event reaches the
         // main queue, so the child cannot be reaped before this watch.
-        exitWatcher?.watch(pid)
+        if exitWatcher?.watch(pid) != true {
+            logger.error("run \(run.run, privacy: .public): the exit of pid \(pid, privacy: .public) is not watched")
+        }
         terminal.onTerminated = { [weak self] exitCode in self?.engineFinished(run, exitCode: exitCode) }
         if let identity = ProcessInspector.identity(of: pid) {
             apply(.started(identity), to: run)
@@ -117,8 +132,11 @@ final class PTYSessionRuntime: SessionRuntime {
     }
 
     func stop(_ run: RunIdentity, mode: StopMode) async -> StopOutcome {
-        guard let entry = entries[run], entry.lifecycle.state.isLive else {
-            return StopOutcome(lifecycle: entries[run]?.lifecycle ?? RunLifecycle(), survivors: [])
+        guard let entry = entries[run] else { return StopOutcome(lifecycle: RunLifecycle(), survivors: []) }
+        guard entry.lifecycle.state.isLive else {
+            // The leader already ended; what it left of its tree is stopped now.
+            let survivors = await stopLeftovers(of: run, policy: mode.escalation)
+            return StopOutcome(lifecycle: entry.lifecycle, survivors: survivors)
         }
         entries[run]?.stopRequested = true
         let terminal = entry.terminal
@@ -131,21 +149,21 @@ final class PTYSessionRuntime: SessionRuntime {
         }
         // Before the leader is signalled: once it exits, its children are
         // re-parented and only the session still finds them (ADR-002).
-        var snapshot = snapshotOrEmpty(leader)
+        var snapshot = await snapshotOrEmpty(leader)
 
-        let policy: EscalationPolicy
+        let policy = mode.escalation
         var needsForce: Bool
         switch mode {
-        case .graceful(let timeout, let then):
-            policy = then
-            await askToExit(entry.gracefulStop, leader: leader, terminal: terminal)
-            needsForce = !(await waitUntilGone(leader, within: timeout))
-        case .forced(let given):
-            policy = given
+        case .graceful(let timeout, _):
+            // The timeout covers the whole graceful part, the Ctrl+C presses included.
+            let deadline = ContinuousClock.now.advanced(by: timeout)
+            await askToExit(entry.gracefulStop, leader: leader, terminal: terminal, before: deadline)
+            needsForce = !(await waitUntilGone(leader, before: deadline))
+        case .forced:
             needsForce = true
         }
         if needsForce {
-            snapshot = snapshot.merging(snapshotOrEmpty(leader))
+            snapshot = snapshot.merging(await snapshotOrEmpty(leader))
             // SIGHUP ends an interactive shell, which ignores SIGTERM; SIGTERM
             // ends the rest. The leader is the app's unreaped child, and the
             // engine reaps it only after its exit reaches the main actor, so
@@ -159,8 +177,10 @@ final class PTYSessionRuntime: SessionRuntime {
         }
         // What the leader left behind: Codex leaves MCP servers in their own
         // group after a signal (phase 00, 00.9).
-        snapshot = snapshot.merging(snapshotOrEmpty(leader))
+        snapshot = snapshot.merging(await snapshotOrEmpty(leader))
         let survivors = await processTree.terminate(snapshot, policy: policy)
+        // Survivors stay the run's: Quit still asks about them, Stop tries again.
+        entries[run]?.leftovers = snapshot
         if !survivors.isEmpty {
             logger.error(
                 "run \(run.run, privacy: .public): \(survivors.count, privacy: .public) processes survived the stop")
@@ -189,16 +209,24 @@ final class PTYSessionRuntime: SessionRuntime {
         entries[run]?.lifecycle
     }
 
+    /// Processes of the run's tree still running after its leader ended.
+    func leftovers(of run: RunIdentity) -> [ProcessIdentity] {
+        entries[run]?.leftovers?.descendants.filter(processTree.isAlive) ?? []
+    }
+
     /// Runs whose terminal is in a window: the renderers (`PERFORMANCE.md`).
     var renderingTerminalCount: Int {
         entries.values.filter { $0.terminal.view.window != nil }.count
     }
 
     /// Releases the terminal of a finished run: its view, grid and scrollback.
-    /// A live run is never discarded; stopping it is a separate action.
+    /// A live run, or one with leftovers, is never discarded: it would lose
+    /// track of its processes, and stopping them is a separate action.
     @discardableResult
     func discard(_ run: RunIdentity) -> Bool {
-        guard let entry = entries[run], !entry.lifecycle.state.isLive else { return false }
+        guard let entry = entries[run], !entry.lifecycle.state.isLive, leftovers(of: run).isEmpty else {
+            return false
+        }
         entry.terminal.finishSignals()
         entries[run] = nil
         order.removeAll { $0 == run }
@@ -260,6 +288,39 @@ final class PTYSessionRuntime: SessionRuntime {
         apply(event, to: run)
         runsByPID[entry.leaderPID] = nil
         logger.notice("run \(run.run, privacy: .public) ended: \(String(describing: event), privacy: .public)")
+        // A stop ends the tree itself and records what survived.
+        if !entry.stopRequested, let leader = entry.lifecycle.leader {
+            recordLeftovers(of: run, leader: leader)
+        }
+    }
+
+    /// What a leader that ended by itself left running in its session. One
+    /// scan of the process table, on the main actor, so Quit right after the
+    /// end already counts the run.
+    private func recordLeftovers(of run: RunIdentity, leader: ProcessIdentity) {
+        guard let snapshot = try? processTree.snapshot(leader: leader), !snapshot.descendants.isEmpty else { return }
+        entries[run]?.leftovers = snapshot
+        logger.notice(
+            "run \(run.run, privacy: .public) ended with \(snapshot.descendants.count, privacy: .public) processes of its tree"
+        )
+    }
+
+    private func stopLeftovers(of run: RunIdentity, policy: EscalationPolicy) async -> [ProcessIdentity] {
+        guard var snapshot = entries[run]?.leftovers else { return [] }
+        let running = leftovers(of: run)
+        guard !running.isEmpty else { return [] }
+        // While a recorded member is still in the leader's session, no other
+        // session can have its ID, so a new scan safely adds what the
+        // leftovers started since.
+        let session = snapshot.leader.pid
+        if running.contains(where: { ProcessInspector.record(of: $0.pid)?.session == session }) {
+            snapshot = snapshot.merging(await snapshotOrEmpty(snapshot.leader))
+        }
+        let survivors = await processTree.terminate(snapshot, policy: policy)
+        entries[run]?.leftovers = snapshot
+        logger.notice(
+            "run \(run.run, privacy: .public): stopped its leftovers, \(survivors.count, privacy: .public) survived")
+        return survivors
     }
 
     // MARK: Helpers
@@ -279,29 +340,41 @@ final class PTYSessionRuntime: SessionRuntime {
         }
     }
 
-    private func askToExit(_ graceful: GracefulStop, leader: ProcessIdentity, terminal: RunTerminal) async {
+    private func askToExit(
+        _ graceful: GracefulStop, leader: ProcessIdentity, terminal: RunTerminal,
+        before deadline: ContinuousClock.Instant
+    ) async {
         switch graceful {
         case .interruptKeys(let times):
             // With text in the input field the first Ctrl+C clears it; the
             // next ones exit (Claude Code, Codex).
             for _ in 0..<times {
-                guard processTree.isAlive(leader) else { return }
+                guard processTree.isAlive(leader), ContinuousClock.now < deadline else { return }
                 terminal.sendInterrupt()
-                if await waitUntilGone(leader, within: .milliseconds(700)) { return }
+                let pause = min(ContinuousClock.now.advanced(by: .milliseconds(700)), deadline)
+                if await waitUntilGone(leader, before: pause) { return }
             }
         case .hangUp:
             if processTree.isAlive(leader) { kill(leader.pid, SIGHUP) }
         }
     }
 
-    private func snapshotOrEmpty(_ leader: ProcessIdentity) -> ProcessTreeSnapshot {
-        (try? processTree.snapshot(leader: leader))
-            ?? ProcessTreeSnapshot(leader: leader, descendants: [], processGroups: [])
+    /// A scan reads the whole process table, so it runs off the main actor:
+    /// Quit stops every run at once, and each stop scans up to three times.
+    private func snapshotOrEmpty(_ leader: ProcessIdentity) async -> ProcessTreeSnapshot {
+        let processTree = processTree
+        return await Task.detached {
+            (try? processTree.snapshot(leader: leader))
+                ?? ProcessTreeSnapshot(leader: leader, descendants: [], processGroups: [])
+        }.value
     }
 
     /// True when the process ended within the time (a zombie counts as ended).
     private func waitUntilGone(_ process: ProcessIdentity, within limit: Duration) async -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: limit)
+        await waitUntilGone(process, before: ContinuousClock.now.advanced(by: limit))
+    }
+
+    private func waitUntilGone(_ process: ProcessIdentity, before deadline: ContinuousClock.Instant) async -> Bool {
         while processTree.isAlive(process) {
             if ContinuousClock.now >= deadline { return false }
             try? await Task.sleep(for: .milliseconds(25))
@@ -324,6 +397,16 @@ final class PTYSessionRuntime: SessionRuntime {
         case .writeFailed(let code, _): code
         case .alreadyRunning: EBUSY
         case .notRunning: ESRCH
+        }
+    }
+}
+
+extension StopMode {
+    /// How the forced part of a stop escalates.
+    fileprivate var escalation: EscalationPolicy {
+        switch self {
+        case .graceful(_, let then): then
+        case .forced(let policy): policy
         }
     }
 }

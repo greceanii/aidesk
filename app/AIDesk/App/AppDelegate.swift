@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
             Task {
-                await model.runtime.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
+                await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater

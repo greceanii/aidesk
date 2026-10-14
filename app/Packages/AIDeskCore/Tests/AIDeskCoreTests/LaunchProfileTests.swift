@@ -20,6 +20,10 @@ struct ChildEnvironmentTests {
             "DYLD_INSERT_LIBRARIES": "/x/libMainThreadChecker.dylib", "__XPC_DYLD_LIBRARY_PATH": "/x",
             "XCTestConfigurationFilePath": "/x", "NSUnbufferedIO": "YES",
             "CODEX_HOME": "/Users/u/.codex", "CLAUDE_CODE_USE_BEDROCK": "1", "SSH_AUTH_SOCK": "/s",
+            "TMUX": "/tmp/tmux-501/default,1,0", "TMUX_PANE": "%1", "ZELLIJ_SESSION_NAME": "z",
+            "VSCODE_GIT_IPC_HANDLE": "/v.sock", "GIT_ASKPASS": "/v/askpass.sh", "KITTY_WINDOW_ID": "1",
+            "WEZTERM_PANE": "0", "GHOSTTY_RESOURCES_DIR": "/g", "INSIDE_EMACS": "29,vterm",
+            "TERMINAL_EMULATOR": "JetBrains-JediTerm", "GIT_AUTHOR_NAME": "u",
         ]
         let environment = ChildEnvironment.make(
             appEnvironment: app, path: "/login/bin:/usr/bin", lang: "ru_RU.UTF-8", run: run)
@@ -27,11 +31,13 @@ struct ChildEnvironmentTests {
         for removed in [
             "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_SANDBOX", "CODEX_MANAGED_BY_NPM", "ITERM_SESSION_ID",
             "TERM_SESSION_ID", "LC_TERMINAL", "PWD", "SHLVL", "DYLD_INSERT_LIBRARIES", "__XPC_DYLD_LIBRARY_PATH",
-            "XCTestConfigurationFilePath", "NSUnbufferedIO",
+            "XCTestConfigurationFilePath", "NSUnbufferedIO", "TMUX", "TMUX_PANE", "ZELLIJ_SESSION_NAME",
+            "VSCODE_GIT_IPC_HANDLE", "GIT_ASKPASS", "KITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR",
+            "INSIDE_EMACS", "TERMINAL_EMULATOR",
         ] {
             #expect(environment[removed] == nil, "\(removed) reached the child")
         }
-        for kept in ["HOME", "SHELL", "CODEX_HOME", "CLAUDE_CODE_USE_BEDROCK", "SSH_AUTH_SOCK"] {
+        for kept in ["HOME", "SHELL", "CODEX_HOME", "CLAUDE_CODE_USE_BEDROCK", "SSH_AUTH_SOCK", "GIT_AUTHOR_NAME"] {
             #expect(environment[kept] == app[kept], "\(kept) was dropped")
         }
         #expect(environment["PATH"] == "/login/bin:/usr/bin")
@@ -156,7 +162,11 @@ struct LaunchProfileResolverTests {
         let claude = sandbox.home.appending(path: ".local/bin/claude").path
         let id = "00000000-0000-0000-0000-000000000001"
         #expect(launch.executable == "/bin/zsh")
-        #expect(launch.arguments == ["-l", "-c", "exec \"$@\"", "zsh", claude, "--session-id", id, "-n", "a b"])
+        #expect(
+            launch.arguments == [
+                "-l", "-c", LoginShell.wrapperScript, "zsh", sandbox.project.path, "\(sandbox.bin.path):/usr/bin:/bin",
+                claude, "--session-id", id, "-n", "a b",
+            ])
         #expect(launch.providerSessionRef == ProviderSessionRef(provider: .claude, value: id))
         #expect(launch.gracefulStop == .interruptKeys(times: 3))
         #expect(launch.workingDirectory == sandbox.project.path)
@@ -182,7 +192,8 @@ struct LaunchProfileResolverTests {
             LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path), for: run)
         #expect(
             launch.arguments == [
-                "-l", "-c", "exec \"$@\"", "zsh", sandbox.bin.appending(path: "codex").path, "--no-daemon",
+                "-l", "-c", LoginShell.wrapperScript, "zsh", sandbox.project.path,
+                "relative/bin:\(sandbox.bin.path):/usr/bin", sandbox.bin.appending(path: "codex").path, "--no-daemon",
             ])
         #expect(launch.providerSessionRef == nil)
     }
@@ -257,9 +268,43 @@ struct LaunchProfileResolverTests {
         #expect(LoginShell(path: "/opt/homebrew/bin/fish").commandWrapper == "/bin/zsh")
         #expect(LoginShell(path: "/bin/bash").commandWrapper == "/bin/bash")
         #expect(
-            LoginShell(path: "/bin/bash").wrapperArguments(running: "/x/codex", ["a"]) == [
-                "-l", "-c", "exec \"$@\"", "bash", "/x/codex", "a",
+            LoginShell(path: "/bin/bash").wrapperArguments(running: "/x/codex", ["a"], in: "/p", path: "/b") == [
+                "-l", "-c", LoginShell.wrapperScript, "bash", "/p", "/b", "/x/codex", "a",
             ])
+    }
+
+    /// The wrapper runs the login startup files of the system, where
+    /// `/etc/zprofile` reorders PATH with `path_helper`; the CLI still gets the
+    /// probed PATH and the session directory. ZDOTDIR points at an empty
+    /// directory, so no startup file of the user is read.
+    @Test(arguments: ["/bin/zsh", "/bin/bash"])
+    func wrapperKeepsTheProbedPathAndTheDirectory(shell: String) async throws {
+        let sandbox = try Sandbox()
+        let path = "\(sandbox.bin.path):/usr/bin:/bin"
+        let wrapper = LoginShell(path: shell)
+        let result = try await ProcessRunner.run(
+            wrapper.commandWrapper,
+            wrapper.wrapperArguments(
+                running: "/bin/sh", ["-c", "/bin/pwd -P; printf '%s\\n' \"$PATH\""], in: sandbox.project.path,
+                path: path),
+            environment: ["HOME": sandbox.home.path, "ZDOTDIR": sandbox.home.path, "PATH": path])
+        #expect(result.termination == .exited(code: 0))
+        // `pwd -P` names the real directory: /var is a symlink to /private/var.
+        let directory = try #require(realpath(sandbox.project.path, nil))
+        defer { free(directory) }
+        #expect(result.output == "\(String(cString: directory))\n\(path)\n")
+    }
+
+    @Test func wrapperDoesNotStartTheCLIOutsideTheDirectory() async throws {
+        let sandbox = try Sandbox()
+        let gone = sandbox.root.appending(path: "gone").path
+        let wrapper = LoginShell(path: "/bin/zsh")
+        let result = try await ProcessRunner.run(
+            wrapper.commandWrapper,
+            wrapper.wrapperArguments(running: "/bin/echo", ["STARTED"], in: gone, path: "/usr/bin:/bin"),
+            environment: ["HOME": sandbox.home.path, "ZDOTDIR": sandbox.home.path, "PATH": "/usr/bin:/bin"])
+        #expect(result.termination != .exited(code: 0))
+        #expect(!result.output.contains("STARTED"))
     }
 
     @Test func problemsHaveMessages() {
@@ -311,6 +356,22 @@ struct LoginShellPathProbeTests {
         #expect(files.probeCount == 1)
         await probe.forget()
         _ = try await probe.loginPath()
+        #expect(files.probeCount == 2)
+    }
+
+    /// A refresh while a probe runs is not answered by that older probe.
+    @Test func forgetDuringAProbeStartsANewOne() async throws {
+        let files = try StartupFiles(zshrc: "sleep 1\nexport PATH=/before:$PATH\necho probe >> $LOG\n")
+        let probe = LoginShellPathProbe(shell: "/bin/zsh", environment: files.environment)
+        async let early = probe.loginPath()
+        try await Task.sleep(for: .milliseconds(300))
+        try "export PATH=/after:$PATH\necho probe >> \(files.log.path)\n".write(
+            to: files.directory.appending(path: ".zshrc"), atomically: true, encoding: .utf8)
+        await probe.forget()
+        let refreshed = try await probe.loginPath()
+        #expect(refreshed.hasPrefix("/after:"))
+        #expect(try await early.hasPrefix("/before:"))
+        #expect(try await probe.loginPath() == refreshed)
         #expect(files.probeCount == 2)
     }
 

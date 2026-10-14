@@ -59,16 +59,24 @@ public final class ProcessExitWatcher: Sendable {
     /// Starts watching a child of this process. Call it before the child can
     /// be reaped: for a run, right after the launch, on the main actor, where
     /// the engine's own exit handling also runs.
-    public func watch(_ pid: Int32) {
+    ///
+    /// Returns false when the end of the process will not be reported: the
+    /// kqueue could not be created or the kernel refused the watch of a live
+    /// process (out of memory). The caller then has only its own report of
+    /// the end, without the signal.
+    @discardableResult
+    public func watch(_ pid: Int32) -> Bool {
         var change = kevent(
             ident: UInt(pid), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT),
             fflags: NOTE_EXIT | UInt32(NOTE_EXITSTATUS), data: 0, udata: nil)
-        if descriptor >= 0, kevent(descriptor, &change, 1, nil, 0, nil) == 0 { return }
-        // The process already exited: a zombie cannot be watched, but its
-        // status can still be read without reaping it.
-        let status = Self.statusOfExitedChild(pid)
+        if descriptor >= 0, kevent(descriptor, &change, 1, nil, 0, nil) == 0 { return true }
+        // A process that already exited cannot be watched, but its status
+        // can still be read without reaping it. A failed watch of a live
+        // process is not an exit.
+        guard let status = Self.statusOfEndedChild(pid) else { return false }
         let handler = handler
         queue.async { handler(pid, status) }
+        return true
     }
 
     private static func drain(_ descriptor: Int32, handler: Handler) {
@@ -86,11 +94,15 @@ public final class ProcessExitWatcher: Sendable {
         }
     }
 
-    private static func statusOfExitedChild(_ pid: Int32) -> ProcessExitStatus {
+    /// How the child ended, or nil while it is still running. A child that
+    /// was already reaped ended in an unknown way.
+    private static func statusOfEndedChild(_ pid: Int32) -> ProcessExitStatus? {
         var info = siginfo_t()
-        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT | WNOHANG) == 0, info.si_pid == pid else {
-            return .unknown
+        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT | WNOHANG) == 0 else {
+            return errno == ECHILD ? .unknown : nil
         }
+        // WNOHANG with a running child succeeds and leaves si_pid zero.
+        guard info.si_pid == pid else { return nil }
         switch info.si_code {
         case CLD_EXITED: return .exited(code: info.si_status)
         case CLD_KILLED, CLD_DUMPED: return .signaled(info.si_status)

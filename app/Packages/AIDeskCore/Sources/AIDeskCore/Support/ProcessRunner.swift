@@ -4,12 +4,7 @@ import Synchronization
 
 /// How a run of `ProcessRunner` ended and what it printed.
 public struct ProcessRunResult: Sendable {
-    public enum Termination: Hashable, Sendable {
-        case exited(Int32)
-        case signaled(Int32)
-    }
-
-    public let termination: Termination
+    public let termination: ProcessExitStatus
     public let output: String
     public let errorOutput: String
     /// The program was killed because it ran longer than the timeout.
@@ -81,7 +76,7 @@ public enum ProcessRunner {
         let status = try await waitForExit(pid, state)
 
         return ProcessRunResult(
-            termination: decode(status),
+            termination: ProcessExitStatus(waitStatus: status),
             output: readText(outputPath),
             errorOutput: readText(errorPath),
             timedOut: state.timedOut,
@@ -162,12 +157,6 @@ public enum ProcessRunner {
                     with: result == 0 ? state.killGroupAndReap(pid) : state.giveUp(error: errno))
             }
         }
-    }
-
-    private static func decode(_ status: Int32) -> ProcessRunResult.Termination {
-        // The C macros WIFEXITED / WEXITSTATUS / WTERMSIG are not available in Swift.
-        let signal = status & 0x7F
-        return signal == 0 ? .exited((status >> 8) & 0xFF) : .signaled(signal)
     }
 
     private static func readText(_ path: String) -> String {

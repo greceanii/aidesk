@@ -18,7 +18,7 @@ public struct LoginShell: Hashable, Sendable {
         return path.isEmpty ? nil : LoginShell(path: path)
     }
 
-    /// The shell that starts a CLI: `<shell> -l -c 'exec "$@"' <name> <cli> <args…>`.
+    /// The shell that starts a CLI: `<shell> -l -c '<script>' <name> <directory> <PATH> <cli> <args…>`.
     /// zsh, bash and sh treat this the same way: login startup files, then the
     /// CLI replaces the shell, so the shell PID is the CLI PID. Other login
     /// shells (fish, nushell) quote differently, so they use `/bin/zsh`.
@@ -28,11 +28,25 @@ public struct LoginShell: Hashable, Sendable {
         return compatible && FileManager.default.isExecutableFile(atPath: path) ? path : "/bin/zsh"
     }
 
-    /// Arguments of `commandWrapper` that run `command` with `arguments`, each
-    /// a separate word (`CLI-INTEGRATION.md`, item 5: no string concatenation).
-    public func wrapperArguments(running command: String, _ arguments: [String]) -> [String] {
+    /// What the wrapper does after the login startup files, before the CLI
+    /// replaces it:
+    /// - goes to the session directory again: a startup file may `cd`, and a
+    ///   directory removed since the launch was resolved ends the launch with
+    ///   the shell's error instead of starting the CLI somewhere else;
+    /// - sets PATH back to the probed one. The login startup files run again
+    ///   here, and `/etc/zprofile` runs `path_helper`, which moves the system
+    ///   directories in front of the user's; `.zshrc`, which would put them
+    ///   back, is not read by a non-interactive shell.
+    public static let wrapperScript = #"cd -- "$1" && export PATH="$2" && shift 2 && exec "$@""#
+
+    /// Arguments of `commandWrapper` that run `command` with `arguments` in
+    /// `directory` with `path`, each a separate word (`CLI-INTEGRATION.md`,
+    /// item 5: no string concatenation).
+    public func wrapperArguments(running command: String, _ arguments: [String], in directory: String, path: String)
+        -> [String]
+    {
         let name = (commandWrapper as NSString).lastPathComponent
-        return ["-l", "-c", "exec \"$@\"", name, command] + arguments
+        return ["-l", "-c", Self.wrapperScript, name, directory, path, command] + arguments
     }
 }
 
@@ -60,6 +74,8 @@ public actor LoginShellPathProbe: LoginShellPathSource {
     private let environment: [String: String]
     private let timeout: Duration
     private var cached: Result?
+    /// The probe callers wait for; `forget()` drops it, so a probe started
+    /// before a refresh is neither joined nor cached after it.
     private var inFlight: Task<Result, any Error>?
 
     /// - Parameter environment: what the probe shell gets; the same variables
@@ -87,22 +103,25 @@ public actor LoginShellPathProbe: LoginShellPathSource {
         }
         do {
             let result = try await task.value
-            cached = result
-            inFlight = nil
+            // Only the current probe settles the state: after `forget()`, or
+            // once a newer probe started, this result is out of date.
+            if inFlight == task {
+                cached = result
+                inFlight = nil
+            }
             return result
-        } catch let problem as LaunchProblem {
-            inFlight = nil
-            throw problem
         } catch {
-            inFlight = nil
+            if inFlight == task { inFlight = nil }
+            if let problem = error as? LaunchProblem { throw problem }
             throw .shellEnvironmentUnavailable(reason: "\(error)")
         }
     }
 
-    /// Drops the cached PATH: the next session probes again (a refresh after
-    /// the user changed the startup files).
+    /// Drops the cached PATH and any probe in progress: the next session
+    /// probes again (a refresh after the user changed the startup files).
     public func forget() {
         cached = nil
+        inFlight = nil
     }
 
     static let marker = "__AIDESK_PATH__="

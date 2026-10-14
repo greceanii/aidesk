@@ -47,11 +47,12 @@ public enum ChildEnvironment {
         excludedNames.contains(key) || excludedPrefixes.contains { key.hasPrefix($0) }
     }
 
-    /// Variables an outer agent, terminal, debugger or shell sets for its own
-    /// children. They reach the app when it is started from a terminal or from
-    /// Xcode (`open` and the debugger pass their environment on) and would mark
-    /// the CLI as nested in another agent, point it at that agent's sockets,
-    /// name a different terminal or inject debugging libraries. User settings
+    /// Variables an outer agent, terminal, multiplexer, editor, debugger or
+    /// shell sets for its own children. They reach the app when it is started
+    /// from a terminal or from Xcode (`open` and the debugger pass their
+    /// environment on) and would mark the CLI as nested in another agent or in
+    /// tmux, point it at sockets of that agent or editor (VS Code's Git
+    /// askpass), name a different terminal or inject debugging libraries. User settings
     /// that share a prefix (`CODEX_HOME`, `CLAUDE_CODE_USE_BEDROCK`,
     /// `CLAUDE_CODE_OAUTH_TOKEN`, ...) are kept, so agents are matched by exact
     /// name only. The agent names are the spike's `InheritedEnvironment`
@@ -66,6 +67,10 @@ public enum ChildEnvironment {
         "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_CI",
         // Terminal identity of iTerm2 and Terminal.app
         "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "TERM_FEATURES", "LC_TERMINAL", "LC_TERMINAL_VERSION",
+        // Terminals inside editors (JetBrains, Emacs) and VS Code's Git askpass
+        "TERMINAL_EMULATOR", "INSIDE_EMACS", "GIT_ASKPASS",
+        // Multiplexers: tmux and screen refuse to nest when they see these.
+        "TMUX", "TMUX_PANE", "STY",
         // State of the shell the app was started from; the child's shell sets its own.
         "PWD", "OLDPWD", "SHLVL", "_",
         // What Xcode and the debugger add to a launched app.
@@ -74,7 +79,8 @@ public enum ChildEnvironment {
     ]
 
     private static let excludedPrefixes = [
-        "ITERM_",
+        // Other terminals, the Zellij multiplexer and VS Code's terminal
+        "ITERM_", "KITTY_", "WEZTERM_", "GHOSTTY_", "ALACRITTY_", "ZELLIJ", "VSCODE_",
         // Set by the package-manager launcher of an outer Codex.
         "CODEX_MANAGED_BY_",
         // The app's own variables from an outer AIDesk session.

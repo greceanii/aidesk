@@ -109,6 +109,21 @@ Recorded with `Scripts/perf-smoke.sh --phase 02 --note baseline --record`: the f
 
 Done by the user on 2026-10-14 with the instructions of the handoff ("Running and manual checks"): T09 UI tests with the Automation Mode approval, T10 the Finder launch with Shell / Claude / Codex and the Quit dialog, T11 the drag of a PNG from Finder onto both CLIs, T12 the mouse selection and Cmd+C — all PASS (table above). Each used one short request per CLI.
 
+## Review fixes (PR #4)
+
+After two reviews of 42a7220 (problems and fixes: `handoffs/02-terminal-runtime.md`, "Review fixes"). Commands from `app/`, 2026-10-14, the same Mac and Xcode as above:
+
+| Check | Command | Result | Status |
+|---|---|---|---|
+| Lint | `Scripts/lint.sh` | no findings; AIDeskCore imports no UI framework | PASS |
+| Core | `Scripts/test.sh core` | 79 tests in 13 suites passed (new: the CLI wrapper keeps the probed PATH and the directory under `/bin/zsh` and `/bin/bash` with the system's `/etc/zprofile`, refuses a missing directory; `forget()` during a probe) | PASS |
+| App | `Scripts/test.sh unit` | 52 tests in 7 suites: 47 passed, 5 real-CLI tests skipped by design (new: leftovers of a leader killed from outside are counted, kept from Close and stopped; a missing directory is refused at the start; the graceful timeout includes the key presses; Stop while resolving; Close right after the start; a failed start) | PASS |
+| The other reviewer's reproduction tests | `app/build/review/ReviewRegressionTests.swift`, copied into `AIDeskTests` for one run (`-only-testing:AIDeskTests/ReviewRegressionTests`), then removed | 3 of 3 passed: missing cwd, Stop while resolving, Stop after the leader's exit | PASS |
+| Builds | `Scripts/build.sh Debug`, `Scripts/build.sh Release` | succeeded, no warnings | PASS |
+| `Scripts/check.sh` | full run | lint and core passed; the unit step failed once in `hiddenBurstDoesNotBlockTheProgramOrTheMainThread` (main-thread gap 1.02 s, limit 0.5 s), then passed once and failed once (0.52 s) alone, while the Mac had a load average of 12–20 (an IDE, Spotlight indexing, a VM and Docker). The measured burst runs no code these fixes changed; the same suite passed in the run above | FLAKY under load |
+
+Not re-run: UI tests, real CLIs, perf-smoke (the stop and launch paths changed, the rendering path did not). Run `Scripts/test.sh cli` and `Scripts/test.sh ui` before the merge to see Claude and Codex through the new wrapper.
+
 ## Limitations
 
 - Sleep / wake and a UI crash with live PTYs are not checked (phase 10).

@@ -37,11 +37,15 @@ final class AppModel {
     @ObservationIgnored private let ids: any IDSource
     @ObservationIgnored private let time: any TimeSource
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
+    /// Runs whose leftovers are being followed (`followLeftovers`).
+    @ObservationIgnored private var followedLeftovers: Set<RunIdentity> = []
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "sessions")
 
     private static let optionAsMetaKey = "optionAsMeta"
 
-    var liveRunCount: Int { runtime.liveRuns.count }
+    /// What Quit asks about: the runs the runtime holds, including finished
+    /// runs with leftovers, and the launches still being resolved.
+    var liveRunCount: Int { runtime.liveRuns.count + sessions.filter(\.isResolving).count }
 
     var selectedSession: SessionItem? {
         sessions.first { $0.id == selectedSessionID }
@@ -101,10 +105,13 @@ final class AppModel {
     private func launch(_ item: SessionItem, _ request: LaunchRequest) async {
         do throws(LaunchProblem) {
             let launch = try await resolver.resolve(request, for: item.run)
+            // Stopped while the launch was resolved. No await from here to
+            // the start, so a Stop cannot slip in between.
+            guard item.isResolving else { return }
             item.providerSessionRef = launch.providerSessionRef
-            if profileDiagnostics.isEmpty { await refreshProfileDiagnostics() }
             try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
             item.isResolving = false
+            copyLifecycle(to: item)
             if let terminal = runtime.terminal(for: item.run) {
                 let signals = terminal.signals()
                 Task { [weak item] in
@@ -114,6 +121,7 @@ final class AppModel {
                 }
             }
         } catch {
+            guard item.isResolving else { return }
             // The run never started; nothing pretends that it runs (02.12).
             item.isResolving = false
             item.problem = error.description
@@ -134,26 +142,61 @@ final class AppModel {
         let resolved = launch(run)
         let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
         sessions.append(item)
-        try runtime.start(resolved, as: run, size: TerminalSize(columns: 100, rows: 30))
+        do throws(LaunchProblem) {
+            try runtime.start(resolved, as: run, size: TerminalSize(columns: 100, rows: 30))
+        } catch {
+            item.isResolving = false
+            item.problem = error.description
+            throw error
+        }
         item.isResolving = false
+        copyLifecycle(to: item)
         return item
     }
 
     /// The graceful stop: the program's own exit, then the forced stop if it
     /// is still alive after a few seconds (ADR-002).
     func stop(_ item: SessionItem) {
-        Task { _ = await runtime.stop(item.run, mode: .graceful(timeout: .seconds(4), then: .standard)) }
+        stop(item, mode: .graceful(timeout: .seconds(4), then: .standard))
     }
 
     func forceStop(_ item: SessionItem) {
-        Task { _ = await runtime.stop(item.run, mode: .forced(.standard)) }
+        stop(item, mode: .forced(.standard))
+    }
+
+    private func stop(_ item: SessionItem, mode: StopMode) {
+        if item.isResolving {
+            cancelLaunch(item)
+            return
+        }
+        Task {
+            _ = await runtime.stop(item.run, mode: mode)
+            // What survived the stop stays visible.
+            followLeftovers(of: item)
+        }
+    }
+
+    /// Stops every live session, for Quit after the user confirmed it:
+    /// launches being resolved never start, runs and their leftovers stop.
+    func stopAll(mode: StopMode) async {
+        for item in sessions where item.isResolving {
+            cancelLaunch(item)
+        }
+        await runtime.stopAll(mode: mode)
+    }
+
+    private func cancelLaunch(_ item: SessionItem) {
+        item.isResolving = false
+        item.launchWasCancelled = true
+        logger.notice("launch of run \(item.run.run, privacy: .public) cancelled before the start")
     }
 
     /// Removes a finished session from the list and releases its terminal.
     /// A live session is never closed this way: stopping it is a separate action.
     func close(_ item: SessionItem) {
         guard !item.isLive else { return }
-        runtime.discard(item.run)
+        // The runtime decides: the item's copy of the state may lag behind it.
+        if runtime.lifecycle(of: item.run) != nil, !runtime.discard(item.run) { return }
         sessions.removeAll { $0 === item }
         if selectedSessionID == item.id { selectedSessionID = sessions.last?.id }
     }
@@ -179,7 +222,30 @@ final class AppModel {
 
     private func handle(_ event: RunEvent) {
         guard let item = sessions.first(where: { $0.run == event.run }) else { return }
-        try? item.lifecycle.apply(event.change)
+        copyLifecycle(to: item)
+        if !item.lifecycle.state.isLive { followLeftovers(of: item) }
+    }
+
+    private func copyLifecycle(to item: SessionItem) {
+        if let lifecycle = runtime.lifecycle(of: item.run) { item.lifecycle = lifecycle }
+    }
+
+    /// Shows what a finished run left running and follows it until it ends,
+    /// so the session offers Stop instead of Close meanwhile.
+    private func followLeftovers(of item: SessionItem) {
+        item.leftoverProcesses = runtime.leftovers(of: item.run).count
+        guard item.leftoverProcesses > 0, followedLeftovers.insert(item.run).inserted else { return }
+        Task { [weak self, weak item] in
+            while true {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, let item else { return }
+                item.leftoverProcesses = runtime.leftovers(of: item.run).count
+                if item.leftoverProcesses == 0 {
+                    followedLeftovers.remove(item.run)
+                    return
+                }
+            }
+        }
     }
 
     private static func defaultTitle(_ provider: SessionProvider) -> String {

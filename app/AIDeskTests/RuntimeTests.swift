@@ -398,6 +398,75 @@ struct RuntimeTests {
         await harness.finish()
     }
 
+    /// A leader that ends by itself (here killed from outside, like a crash)
+    /// can leave a process in its own group running, as Codex does with MCP
+    /// servers. The run keeps it: Quit counts it, Close refuses, Stop ends it.
+    @Test func leftoversOfALeaderThatEndedStayTheRunsUntilStopped() async throws {
+        let harness = RuntimeHarness()
+        let (run, terminal) = try harness.start { FixtureLaunch.zsh("own-group-tree.sh", run: $0) }
+        #expect(await eventually { terminal.lines.contains("TREE-READY") })
+        let ownGroupPID = try #require(Self.printedPID("OWN-GROUP", in: terminal))
+        let ownGroup = try #require(ProcessInspector.identity(of: ownGroupPID))
+        defer { if ProcessInspector.isAlive(ownGroup) { kill(ownGroupPID, SIGKILL) } }
+        let leader = try #require(harness.runtime.lifecycle(of: run)?.leader)
+
+        kill(leader.pid, SIGKILL)
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+        #expect(harness.runtime.lifecycle(of: run)?.stopWasRequested == false)
+        #expect(harness.runtime.leftovers(of: run).contains(ownGroup))
+        #expect(harness.runtime.liveRuns == [run])
+        #expect(!harness.runtime.discard(run))
+
+        let outcome = await harness.runtime.stop(
+            run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(2), killGrace: .seconds(1))))
+        #expect(outcome.survivors.isEmpty)
+        #expect(outcome.lifecycle.terminationSignal == SIGKILL)
+        #expect(!ProcessInspector.isAlive(ownGroup))
+        #expect(harness.runtime.liveRuns.isEmpty)
+        #expect(harness.runtime.discard(run))
+        await harness.finish()
+    }
+
+    /// The directory is checked again at the start: the engine ignores a
+    /// failed chdir and would run the program in the app's directory.
+    @Test func aMissingDirectoryIsNotReplacedByAnother() async throws {
+        let harness = RuntimeHarness()
+        let missing = NSTemporaryDirectory() + "aidesk-missing-\(UUID().uuidString)"
+        let run = RunIdentity.make()
+        #expect(throws: LaunchProblem.workingDirectoryMissing(path: missing)) {
+            try harness.runtime.start(
+                FixtureLaunch.zsh("silent.sh", in: missing, run: run), as: run, size: .init(columns: 80, rows: 24))
+        }
+        #expect(harness.runtime.terminal(for: run) == nil)
+        #expect(harness.runtime.liveRuns.isEmpty)
+        await harness.finish()
+    }
+
+    /// The graceful timeout counts from the start of the stop, so Ctrl+C
+    /// presses the program ignores do not stretch it.
+    @Test func gracefulTimeoutIncludesTheKeyPresses() async throws {
+        let harness = RuntimeHarness()
+        let script =
+            "trap 'echo INT-IGNORED' INT; echo IGNORES-INT; zmodload zsh/zselect; while true; do zselect -t 100; done"
+        let (run, terminal) = try harness.start {
+            ResolvedLaunch(
+                executable: "/bin/zsh", arguments: ["-f", "-c", script], workingDirectory: NSTemporaryDirectory(),
+                environment: FixtureLaunch.environment(for: $0), gracefulStop: .interruptKeys(times: 3))
+        }
+        #expect(await eventually { terminal.lines.contains("IGNORES-INT") })
+        let clock = ContinuousClock()
+        let start = clock.now
+        let outcome = await harness.runtime.stop(
+            run,
+            mode: .graceful(
+                timeout: .seconds(1), then: EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        // Three presses 700 ms apart and then the timeout would take 3.1 s.
+        #expect(clock.now - start < .milliseconds(2500))
+        #expect(outcome.lifecycle.state == .interrupted)
+        #expect(terminal.text.contains("INT-IGNORED"))
+        await harness.finish()
+    }
+
     // MARK: Terminal signals
 
     @Test func terminalSignalsReachTheAdapterAndClipboardAccessIsDenied() async throws {

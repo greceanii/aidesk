@@ -13,14 +13,19 @@ final class SessionItem: Identifiable {
     private(set) var session: Session
     let run: RunIdentity
     let workingDirectory: String
-    /// Mirrors the runtime's lifecycle events of `run`.
+    /// The runtime's lifecycle of `run`, copied right after the start and on
+    /// each of its events.
     var lifecycle = RunLifecycle()
     /// Set while the launch profile is being resolved (the first one probes
     /// the login shell, about 1.5 s).
     var isResolving = true
+    /// Stop was pressed while the launch was being resolved: it never starts.
+    var launchWasCancelled = false
     /// Why the launch did not start, as shown to the user.
     var problem: String?
     var providerSessionRef: ProviderSessionRef?
+    /// Processes of the run's tree still running after its leader ended.
+    var leftoverProcesses = 0
 
     nonisolated var id: SessionID { run.session }
 
@@ -38,7 +43,14 @@ final class SessionItem: Identifiable {
     /// own state (working, waiting) is unknown until phase 04 (02.12).
     var stateDescription: String {
         if isResolving { return "starting…" }
+        if launchWasCancelled { return "stopped before it started" }
         if let problem { return "failed: \(problem)" }
+        guard leftoverProcesses > 0 else { return processDescription }
+        let processes = leftoverProcesses == 1 ? "1 process" : "\(leftoverProcesses) processes"
+        return "\(processDescription) · \(processes) it started still running"
+    }
+
+    private var processDescription: String {
         switch lifecycle.state {
         case .notStarted, .starting:
             return "starting…"
@@ -56,7 +68,8 @@ final class SessionItem: Identifiable {
         }
     }
 
-    var isLive: Bool { isResolving || lifecycle.state.isLive }
+    /// Something of the session may still run: Stop is offered instead of Close.
+    var isLive: Bool { isResolving || lifecycle.state.isLive || leftoverProcesses > 0 }
 
     static func signalName(_ signal: Int32) -> String {
         let names: [Int32: String] = [

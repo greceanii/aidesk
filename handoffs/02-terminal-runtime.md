@@ -89,6 +89,27 @@ Side effects: none on the global CLI configuration (checksums of `~/.claude/sett
 
 Known issues: Q25 (no terminal accessibility), Q27 (drawing cost of a streaming terminal on Retina); Codex pastes an image only with Ctrl+V; zsh exits with code 1 on SIGHUP (shown as "exited with code 1" after Stop / Quit).
 
+## Review fixes (PR #4)
+
+Two reviews of commit 42a7220 (a Claude review and another agent's review with reproduction tests) found these problems; fixed on the same branch:
+
+- CLI wrapper: `/etc/zprofile` (`path_helper`) reordered the probed PATH, so a CLI saw `/usr/bin` before the user's directories; the wrapper now sets the probed PATH again after the login startup files and changes to the session directory again (`LoginShell.wrapperScript`).
+- A working directory removed during the PATH probe started the program in `/` (SwiftTerm ignores a failed `chdir`): the runtime checks the directory right before the start, and the CLI wrapper fails on a missing directory.
+- A leader that ended by itself left its tree untracked (P1): the runtime records the leftovers from the leader's session, `liveRuns` counts the run, `discard` refuses, `stop` ends them; the session shows "N processes it started still running" with Stop.
+- Stop while the launch was resolved did nothing and the process started anyway: the launch is cancelled and never starts; Quit counts and cancels launches being resolved (`AppModel.stopAll`).
+- A failed kqueue watch was reported as an exit of a live process; it is now logged and only SwiftTerm's report ends the run.
+- `close()` could drop a just-started run (the item's state lagged): the item copies the runtime's lifecycle right after the start, and Close obeys `discard`. A failed `addResolvedSession` start no longer leaves the item "starting…" forever.
+- The launch probed the login shell a second time after a failed probe (diagnostics refresh): removed; diagnostics come from the prefetch and the refresh.
+- `LoginShellPathProbe.forget()` during a probe let the old probe answer and be cached: `forget` drops the probe in progress, and only the current probe settles the cache.
+- The graceful timeout started after the Ctrl+C presses (up to 6.1 s instead of 4 s): it now counts from the start of the stop.
+- Process-table scans of a stop run off the main actor.
+- The child environment also drops other terminals', multiplexers' and editor terminals' variables (tmux, screen, Zellij, VS Code incl. `GIT_ASKPASS`, kitty, WezTerm, Ghostty, Alacritty, JetBrains, Emacs).
+- `SessionFixture.cleanUp()` runs once and spares sessions that started after the leader was reaped; a failed `init` cleans up. `ProcessRunResult.termination` is `ProcessExitStatus` (one wait-status decoder). `app/AGENTS.md` allows Dispatch and Synchronization in `AIDeskCore`.
+
+Checks: `validation/02-terminal-runtime.md`, "Review fixes (PR #4)" — lint, 79 core and 52 app tests (47 run, 5 opt-in), the other reviewer's 3 reproduction tests, Debug and Release builds; UI tests, real CLIs and perf-smoke not re-run.
+
+Not fixed: the descriptor sweep before `forkpty` still races with a descriptor another thread opens without `O_CLOEXEC` in the microseconds before the fork. Closing descriptors in the child needs a change in SwiftTerm's `fork(andExec:)` or a launch helper (ADR-003 scope); the sweep remains (Q26).
+
 ## Next actions
 
 Phase 02 is DONE. The next ready phase is **03 projects-tabs** (hard dependency 02 met): projects, horizontal tabs over `PTYSessionRuntime` sessions, the popup of all sessions, split; re-check A04 with tabs; run perf-smoke on the same primary screen and compare with the baseline row. The branch `phase-02` is not pushed: the user pushes it and opens the PR.

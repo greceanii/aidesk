@@ -28,8 +28,7 @@ public struct LaunchRequest: Hashable, Sendable {
 /// working directory and the complete child environment.
 public struct ResolvedLaunch: Hashable, Sendable {
     /// Absolute path. For a CLI this is usually the login shell that `exec`s
-    /// the CLI (`zsh -l -c 'exec "$@"' zsh <cli> <args…>`), so the shell PID
-    /// is the CLI PID.
+    /// the CLI (`LoginShell.wrapperArguments`), so the shell PID is the CLI PID.
     public var executable: String
     public var arguments: [String]
     public var workingDirectory: String
