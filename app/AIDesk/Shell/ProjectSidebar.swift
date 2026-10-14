@@ -41,7 +41,7 @@ struct ProjectSidebar: View {
 
     private var selection: Binding<ProjectID?> {
         Binding(
-            get: { model.selectedProjectID },
+            get: { model.currentProjectID },
             set: { id in if let id { model.selectProject(id) } })
     }
 

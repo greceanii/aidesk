@@ -10,5 +10,6 @@
 | [ADR-006](ADR-006-platform-distribution.md) | Minimum macOS, CPU architectures, distribution / sandbox | ACCEPTED 2026-10-14 (01): macOS 15.0, arm64 only, no App Sandbox, a local ad-hoc build — confirmed by the app build | 12 (channel, signing) |
 | [ADR-007](ADR-007-single-repository.md) | A single Git repository for the plan and the code | ACCEPTED 2026-10-13 | — |
 | [ADR-008](ADR-008-build-vs-adopt.md) | Own app / fork of an open-source product / ready-made product | ACCEPTED 2026-10-13: own app; cmux is a source of solutions, Conductor / Superset do not fit (R09) | — |
+| [ADR-009](ADR-009-project-list-before-sqlite.md) | The project list before SQLite | ACCEPTED 2026-10-14 (03, user decision): `projects.json` in `~/Library/Application Support/dev.aidesk.AIDesk/`, atomic writes, behind `ProjectStore` (part of `SessionStore`); phase 05 imports it (05.12) | 05 (import) |
 
 Create a separate ADR from `TEMPLATE.md` once a decision is made. Do not treat a row of this register as a finished ADR with evidence.

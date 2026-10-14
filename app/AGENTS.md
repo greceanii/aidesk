@@ -27,5 +27,5 @@ Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 
 - `app/build/` — derived data, cloned packages, build and test logs. Summarize results in `validation/NN-name.md`; large raw output goes to `validation/NN-name/raw/` (ignored).
 - The app's launch diagnostics are allow-listed, but build and test logs contain local paths: quote only the lines needed.
-- Never read, print or commit the user's app data (`~/Library/Application Support/AIDesk`), CLI histories and configs (`~/.claude`, `~/.claude.json`, `~/.codex`) or shell startup files.
+- Never read, print or commit the user's app data (`~/Library/Application Support/dev.aidesk.AIDesk`, the project list `projects.json` since phase 03); tests and UI tests use their own data directory (`--data-root`), CLI histories and configs (`~/.claude`, `~/.claude.json`, `~/.codex`) or shell startup files.
 - Tests create their own temporary directories and processes (`AIDeskTestSupport`) and clean them up; real CLIs run only in fixture directories from a phase assignment.

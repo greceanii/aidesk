@@ -8,7 +8,14 @@ import Foundation
 /// stay in the runtime and only their views move (`ARCHITECTURE.md`,
 /// "Lifetime").
 extension AppModel {
-    var selectedProject: Project? { projects.project(selectedProjectID) }
+    /// The selected project's ID for views: reading it also watches
+    /// `navigationRevision`.
+    var currentProjectID: ProjectID? {
+        _ = navigationRevision
+        return selectedProjectID
+    }
+
+    var selectedProject: Project? { projects.project(currentProjectID) }
 
     /// The project's sessions in creation order, archived ones included.
     func sessions(of project: ProjectID) -> [SessionItem] {
@@ -17,6 +24,7 @@ extension AppModel {
 
     /// The tab row of a project: its visible sessions in creation order.
     func tabs(of project: ProjectID?) -> [SessionItem] {
+        _ = navigationRevision
         guard let project else { return [] }
         return sessions.filter { $0.projectID == project && $0.hasTab }
     }
@@ -30,16 +38,17 @@ extension AppModel {
     var activeSession: SessionItem? { activeSession(of: selectedProjectID) }
 
     func activeSession(of project: ProjectID?) -> SessionItem? {
+        _ = navigationRevision
         guard let project, let item = session(activeSessionByProject[project]), item.hasTab else { return nil }
         return item
     }
 
-    var isSplitOpen: Bool { selectedProjectID.map { splitProjects.contains($0) } ?? false }
+    var isSplitOpen: Bool { currentProjectID.map { splitProjects.contains($0) } ?? false }
 
     /// The session in the second pane of the selected project; nil while
     /// the pane is empty or the split is closed.
     var secondarySession: SessionItem? {
-        guard let project = selectedProjectID, splitProjects.contains(project),
+        guard let project = currentProjectID, splitProjects.contains(project),
             let item = session(secondarySessionByProject[project]), item.hasTab
         else { return nil }
         return item
@@ -58,6 +67,7 @@ extension AppModel {
     // MARK: Projects
 
     func selectProject(_ id: ProjectID) {
+        defer { navigationChanged() }
         guard projects.project(id) != nil, selectedProjectID != id else { return }
         selectedProjectID = id
         shell.focusedPane = .primary
@@ -89,6 +99,7 @@ extension AppModel {
     /// second pane showed it, the panes swap, so one terminal is never in
     /// two places (03.9).
     func activate(_ item: SessionItem) {
+        defer { navigationChanged() }
         let project = item.projectID
         if item.visibility != .visible { item.setVisibility(.visible, at: time.now().wall) }
         let previous = activeSessionByProject[project]
@@ -119,6 +130,7 @@ extension AppModel {
     /// Cmd+W: the tab leaves the row, the process keeps running; the session
     /// stays in "All N" (`UX.md`, "Closing, archiving, stopping").
     func closeTab(_ item: SessionItem) {
+        defer { navigationChanged() }
         guard item.hasTab else { return }
         leaveNavigation(item)
         item.setVisibility(.hidden, at: time.now().wall)
@@ -129,6 +141,7 @@ extension AppModel {
     /// stopped first.
     @discardableResult
     func archive(_ item: SessionItem) -> Bool {
+        defer { navigationChanged() }
         guard !item.isLive else { return false }
         leaveNavigation(item)
         item.setVisibility(.archived, at: time.now().wall)
@@ -154,6 +167,7 @@ extension AppModel {
     }
 
     func rename(_ item: SessionItem, to title: String) {
+        defer { navigationChanged() }
         item.rename(to: title)
     }
 
@@ -163,6 +177,7 @@ extension AppModel {
     /// With no other session the pane stays empty and offers new sessions;
     /// nothing is started by the split itself.
     func openSplit() {
+        defer { navigationChanged() }
         guard let project = selectedProjectID else { return }
         splitProjects.insert(project)
         if secondarySession == nil {
@@ -178,6 +193,7 @@ extension AppModel {
     /// Cmd+Shift+D: the second pane goes away; its session keeps running and
     /// keeps its tab.
     func closeSplit() {
+        defer { navigationChanged() }
         guard let project = selectedProjectID, splitProjects.contains(project) else { return }
         splitProjects.remove(project)
         shell.focusedPane = .primary
@@ -188,6 +204,7 @@ extension AppModel {
     /// The session in the main pane cannot be chosen: one terminal view has
     /// one place (03.9).
     func showInSecondPane(_ item: SessionItem) {
+        defer { navigationChanged() }
         let project = item.projectID
         if selectedProjectID != project { selectProject(project) }
         if activeSessionByProject[project] == item.id {

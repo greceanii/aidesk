@@ -102,6 +102,37 @@ struct WindowLayoutTests {
         await stopAll(model)
     }
 
+    /// Many quick switches of tabs and of the second pane: after each one the
+    /// panes show exactly the model's sessions (a stale pane would show a
+    /// terminal of another tab).
+    @Test func panesFollowEverySwitch() async throws {
+        let model = AppModel()
+        let project = model.addProject(directory: NSTemporaryDirectory()).id
+        let items = try (1...4).map { number in
+            try model.addResolvedSession(title: "silent \(number)", in: project) {
+                FixtureLaunch.zsh("silent.sh", run: $0)
+            }
+        }
+        let host = HostedWindow(model: model)
+        defer { host.close() }
+        model.activate(items[0])
+        model.openSplit()
+        var generator = SystemRandomNumberGenerator()
+        for step in 0..<100 {
+            let item = items.randomElement(using: &generator)!
+            if Bool.random(using: &generator) { model.activate(item) } else { model.showInSecondPane(item) }
+            let expected = [model.activeSession, model.secondarySession].map { $0.flatMap(model.surface(for:)) }
+            let converged = await eventually(.seconds(3)) {
+                host.update()
+                let shown = host.containers.map(\.surface)
+                return shown.count == 2 && zip(shown, expected).allSatisfy { $0 === $1 }
+            }
+            #expect(converged, "step \(step): the panes do not show the model's sessions")
+            if !converged { break }
+        }
+        await stopAll(model)
+    }
+
     /// 1000 session records and two runs: the popup's data never becomes
     /// terminals; at most the visible panes draw.
     @Test func aThousandRecordsCreateNoTerminal() async throws {

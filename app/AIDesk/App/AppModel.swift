@@ -39,6 +39,14 @@ final class AppModel {
     }
 
     // Navigation (`AppModel+Navigation.swift`).
+    /// Changed last by every navigation action, and read by every navigation
+    /// query. SwiftUI was seen to update a view in the middle of an action
+    /// (between two of these properties' changes) and then to miss the rest
+    /// of it, leaving a pane on another tab's terminal or the split closed
+    /// (`WindowLayoutTests.panesFollowEverySwitch`). A view that read the
+    /// state too early still watches this value, so the final change brings
+    /// it up to date.
+    private(set) var navigationRevision = 0
     var selectedProjectID: ProjectID?
     /// The session each project shows in its main pane, kept while another
     /// project is selected (03.7).
@@ -94,9 +102,16 @@ final class AppModel {
         }
     }
 
+    /// Ends every navigation action (`navigationRevision`); call it in a
+    /// `defer` at the start, so it is the action's last change.
+    func navigationChanged() {
+        navigationRevision &+= 1
+    }
+
     /// Loads the saved project list and selects the project opened last.
     func loadProjects() async {
         await projects.load()
+        defer { navigationChanged() }
         if selectedProjectID == nil {
             let opened = projects.projects.filter { $0.lastOpenedAt != nil }
                 .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
@@ -113,6 +128,7 @@ final class AppModel {
         _ provider: SessionProvider, in projectID: ProjectID? = nil, pane: TerminalPaneRole = .primary,
         arguments: [String] = []
     ) -> SessionItem? {
+        defer { navigationChanged() }
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
         let session = makeSession(provider, title: Self.defaultTitle(provider), in: project.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
@@ -163,6 +179,7 @@ final class AppModel {
     func addResolvedSession(title: String, in projectID: ProjectID, launch: (RunIdentity) -> ResolvedLaunch)
         throws(LaunchProblem) -> SessionItem
     {
+        defer { navigationChanged() }
         let session = makeSession(.shell, title: title, in: projectID)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
@@ -267,6 +284,7 @@ final class AppModel {
     /// archiving, stopping"). Returns false when nothing was deleted.
     @discardableResult
     func delete(_ item: SessionItem) -> Bool {
+        defer { navigationChanged() }
         guard !item.isLive else { return false }
         // The runtime decides: the item's copy of the state may lag behind it.
         if runtime.lifecycle(of: item.run) != nil, !runtime.discard(item.run) { return false }
@@ -279,6 +297,7 @@ final class AppModel {
     /// while any of its sessions is live. The directory is not touched.
     @discardableResult
     func removeProject(_ id: ProjectID) -> Bool {
+        defer { navigationChanged() }
         let own = sessions(of: id)
         guard !own.contains(where: \.isLive) else { return false }
         for item in own { delete(item) }

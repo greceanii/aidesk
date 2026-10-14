@@ -1,6 +1,6 @@
 # Building, testing and running AIDesk
 
-Verified on 2026-10-14 (phases 01 and 02) on the target Mac: Apple M2 Pro, macOS 15.7.4 (24G517), Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3 (part of the Xcode toolchain). Commands run from `app/`; Git runs from the repository root.
+Verified on 2026-10-14 (phases 01–03) on the target Mac: Apple M2 Pro, macOS 15.7.4 (24G517), Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3 (part of the Xcode toolchain). Commands run from `app/`; Git runs from the repository root.
 
 ## Layout
 
@@ -24,7 +24,8 @@ Verified on 2026-10-14 (phases 01 and 02) on the target Mac: Apple M2 Pro, macOS
 | Build | `Scripts/build.sh Debug` / `Scripts/build.sh Release` | Prints the `.app` path: `build/DerivedData/Build/Products/<configuration>/AIDesk.app` |
 | Core tests | `Scripts/test.sh core` | `swift test -Xswiftc -warnings-as-errors` in `Packages/AIDeskCore` |
 | App unit tests | `Scripts/test.sh unit` | `xcodebuild test … -only-testing:AIDeskTests` |
-| UI tests | `Scripts/test.sh ui` | Needs Automation Mode, see below |
+| UI tests | `Scripts/test.sh ui` | Needs Automation Mode, see below. Each test gives the app its own data directory (`--data-root`) with temporary project folders; seeded sessions run `Fixtures/silent.sh` |
+| Window pictures | `Scripts/test.sh snapshots` | Opt-in: renders the window (light / dark, default and minimum size, split, popup) from the views in memory into `validation/03-projects-tabs/raw/snapshots/` (not in Git); no screen recording permission needed. For the visual comparison with the mockup, not a behaviour test |
 | Real CLI smoke | `Scripts/test.sh cli` | Opt-in: runs the login shell startup files, the installed Claude Code and Codex and one short paid request per CLI in `AIDESK_CLI_FIXTURE` (default `/private/tmp/aidesk-fixtures/phase-00/proj-a`, whose Claude trust exists). Never part of `check.sh`. Screens of each step go to `validation/02-terminal-runtime/raw/cli-screens/` (not in Git) |
 | perf-smoke | `Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]` | P-S of `PERFORMANCE.md`: builds Release, launches it like Finder with `--perf-smoke`; the app puts its window on the primary screen at a fixed size and runs about 2.5 min — do not cover it or use the Mac meanwhile; prints the `validation/perf-smoke.md` row, `--record` appends it; the JSON stays in `build/perf-smoke/`. For analysis the app also takes `--warmup s`, `--sample s`, `--visible n` (see `AIDesk/Diagnostics/PerfSmoke.swift`) |
 | Pins, clean | `Scripts/verify-dependencies.sh` | Resolves into an empty directory from `Package.resolved` only; checks SwiftTerm `1.99.0` at `2dad6a1`; needs GitHub access |
@@ -61,7 +62,7 @@ macOS enables Automation Mode for UI tests only after the user's password or Tou
 ## Running
 
 - From Finder: build Release, `open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click `AIDesk.app` in the Finder window. `open` from a terminal passes the terminal's environment to the app, so it is not a Finder launch.
-- The sidebar starts a Shell, Claude Code or Codex session in the working directory chosen with "Choose…"; the list shows each run's process state, the status bar has Stop (the program's own exit, forced after 4 s), Force Stop and, for a finished run, Close. Terminal → Use Option as Meta Key is the Option setting. Quit with live sessions asks first.
+- Projects (phase 03): "Add Project…" (sidebar +, File or Project menu) adds a folder; the list is saved in `projects.json` (ADR-009). A session (Shell, Claude Code, Codex: "+ Session", Cmd+T, or the buttons of an empty project) starts in the project's folder and becomes a tab. Tabs: click, Cmd+1…9, Cmd+Shift+[ / ]; "All N" / Cmd+E lists the project's sessions, Cmd+K searches every project; Cmd+W hides a tab (the process keeps running); Cmd+D / Cmd+Shift+D open / close the split; Cmd+Option+↑ / ↓ switch projects; Cmd+B the side panel. Stop, Force Stop, Archive, Rename and Delete are in the Session menu, the tab's context menu and the pane's ⋯ menu; Stop asks first. Terminal → Use Option as Meta Key is the Option setting. Quit with live sessions asks first.
 - The window shows the launch diagnostics (allow-listed values only; the rest of the environment is only counted) and, after the login shell probe, the launch profile: session PATH, probe time, the `claude` / `codex` paths and the session LANG. The same values are in the unified log:
 
   ```sh
@@ -75,7 +76,8 @@ macOS enables Automation Mode for UI tests only after the user's password or Tou
 
 - Bundle identifier `dev.aidesk.AIDesk` (tests: `dev.aidesk.AIDeskTests`, `dev.aidesk.AIDeskUITests`); version `0.1.0 (1)`.
 - Deployment target macOS 15.0, `ARCHS = arm64`, no App Sandbox, no Hardened Runtime, ad-hoc signature (ADR-006). Both configurations keep `get-task-allow`, so Instruments can attach to the Release build; distribution signing is phase 12.
-- Data locations (none are created yet): `~/Library/Application Support/AIDesk/` (`AppPaths`: `metadata.sqlite`, `transcripts/`, `checkpoints/`, `diagnostics/`) and `~/Library/Caches/dev.aidesk.AIDesk/`.
+- Data locations: `~/Library/Application Support/dev.aidesk.AIDesk/` (`AppPaths`): `projects.json` since phase 03 (ADR-009; the only file created so far), later `metadata.sqlite`, `transcripts/`, `checkpoints/`, `diagnostics/`; caches in `~/Library/Caches/dev.aidesk.AIDesk/`. Tests, the unit-test host and perf-smoke keep the list in memory or in their own directory.
+- Launch options for tests and measurements (`AIDesk/Diagnostics/LaunchOptions.swift`, `PerfSmoke.swift`): `--data-root <dir>` (the list in `<dir>/projects.json`), with it `--fixtures <dir>`, `--seed-fixture-sessions <n>`, `--seed-records <n>`, `--window-size <w>x<h>`; `--perf-smoke <result.json> --fixtures <dir>`.
 
 ## Dependencies
 

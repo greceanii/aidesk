@@ -35,9 +35,9 @@ struct AppCommands: Commands {
                 .keyboardShortcut("w", modifiers: [.command, .shift])
         }
         CommandMenu("Session") {
-            Button("Show All Sessions") { toggleList(model.selectedProjectID.map { .project($0) }) }
+            Button("Show All Sessions") { toggleList(model.currentProjectID.map { .project($0) }) }
                 .keyboardShortcut("e", modifiers: .command)
-                .disabled(model.selectedProjectID == nil)
+                .disabled(model.currentProjectID == nil)
             Button("Search Projects and Sessions") { toggleList(.everything) }
                 .keyboardShortcut("k", modifiers: .command)
             Divider()
