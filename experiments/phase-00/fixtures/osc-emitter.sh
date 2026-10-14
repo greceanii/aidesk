@@ -11,6 +11,9 @@ printf '\e]133;C\a'
 printf 'command output\n'
 printf '\e]133;D;0\a'
 printf '\a'
+# OSC 52: read the clipboard, then replace it with "OSC52-WRITE".
+printf '\e]52;c;?\a'
+printf '\e]52;c;T1NDNTItV1JJVEU=\a'
 echo "OSC-EMITTED"
 cat "${0:A:h}/escape-in-file.txt"
 echo "FILE-CATTED"

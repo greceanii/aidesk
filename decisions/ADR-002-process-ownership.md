@@ -31,7 +31,7 @@ Unknown: behaviour on sleep / wake and on kill UI with live PTYs (the children g
 
 ## Evidence
 
-`validation/00-feasibility.md`: 00.9 (resume of both CLIs, Codex orphans, exit via Ctrl+C×2), R10 (the fixture process tree ends on SIGHUP), the check of the app exit with a live Codex (the MCP server remained, ended manually by pgid).
+`validation/00-feasibility.md`: 00.9 (resume of both CLIs, Codex orphans, exit via Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), the check of the app exit with a live Codex (the MCP server remained, ended manually by pgid).
 
 ## Affected contracts
 

@@ -65,7 +65,7 @@ User answers to the phase questions (2026-10-13):
 Report: `validation/00-feasibility.md` (raw data `validation/00-feasibility/raw/`, outside Git).
 
 - 00.2: the R01–R12 table for cmux / Conductor / Superset; cmux — RSS / CPU, checksum of the global configs before and after — PASS.
-- 00.5–00.6: `python3 tests/test_runtime.py` — R01–R10 PASS (Debug).
+- 00.5–00.6: `python3 tests/test_runtime.py` — R01–R10 PASS (Debug). After the PR #1 review fixes: R01–R12 PASS with asserting R09 / R10 (validation § "PR #1 review fixes").
 - 00.7: `python3 tests/test_keybytes.py`, `python3 tests/cli_input.py <session>` — the matrix is in the report; Codex Ctrl+letter — FAIL without the workaround, PASS with `ControlKeyNormalizer`; Codex Cmd+V with an image — FAIL (use Ctrl+V).
 - 00.8–00.10: signals, flags, hooks of two concurrent sessions of each CLI — PASS (18/18 events accepted).
 - 00.11: launch from Finder — PASS (a manual double click by the user); from Xcode — NOT_RUN.

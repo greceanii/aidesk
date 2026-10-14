@@ -2,7 +2,7 @@ import AppKit
 import SwiftTerm
 
 /// One hook event received on the events socket.
-struct HookEventRecord {
+struct HookEventRecord: Sendable {
     let receivedAt: Date
     let sessionID: String
     let runID: String
@@ -23,7 +23,8 @@ final class SpikeController {
     let window: NSWindow
     let panes: [TerminalPane]
     private(set) var sessions: [String: TerminalSession] = [:]
-    private var hookEvents: [HookEventRecord] = []
+    /// Bounded like session signals: any local process can write to the events socket.
+    private var hookEvents = BoundedLog<HookEventRecord>(capacity: 2000)
     private var savedPasteboard: [[NSPasteboard.PasteboardType: Data]]?
 
     init(options: SpikeOptions, window: NSWindow, panes: [TerminalPane]) {
@@ -128,7 +129,7 @@ final class SpikeController {
             let kind: Terminal.BufferKind = (request["kind"] as? String) == "alt" ? .alt : .normal
             let data = session.terminalView.getBufferAsData(kind: kind, encoding: .utf8)
             let text = String(decoding: data, as: UTF8.self)
-            let limit = request["lastLines"] as? Int ?? 200
+            let limit = try int(request, "lastLines", default: 200)
             let lines = text.split(separator: "\n", omittingEmptySubsequences: false).suffix(limit)
             return ["text": lines.joined(separator: "\n"), "totalBytes": data.count]
         case "key":
@@ -173,25 +174,28 @@ final class SpikeController {
         case "termResize":
             let session = try session(request)
             session.terminalView.resize(
-                cols: request["cols"] as? Int ?? 80, rows: request["rows"] as? Int ?? 24)
+                cols: try int(request, "cols", default: 80, minimum: 1),
+                rows: try int(request, "rows", default: 24, minimum: 1))
             return [:]
         case "signals":
+            // `since` and `next` are sequence numbers, not positions: they
+            // keep advancing after old records are dropped.
             let session = try session(request)
-            let since = request["since"] as? Int ?? 0
-            let records = session.signals.dropFirst(since).map { record -> [String: Any] in
+            let page = session.signals.page(since: try int(request, "since", default: 0))
+            let records = page.records.map { record -> [String: Any] in
                 ["t": record.time.timeIntervalSince1970, "kind": record.kind, "detail": record.detail]
             }
-            return ["signals": records, "next": session.signals.count]
+            return ["signals": records, "next": session.signals.nextNumber, "dropped": page.dropped]
         case "events":
-            let since = request["since"] as? Int ?? 0
-            let records = hookEvents.dropFirst(since).map { record -> [String: Any] in
+            let page = hookEvents.page(since: try int(request, "since", default: 0))
+            let records = page.records.map { record -> [String: Any] in
                 [
                     "t": record.receivedAt.timeIntervalSince1970, "sessionID": record.sessionID,
                     "runID": record.runID, "provider": record.provider, "event": record.event,
                     "accepted": record.accepted, "reason": record.reason, "summary": record.summary,
                 ]
             }
-            return ["events": records, "next": hookEvents.count]
+            return ["events": records, "next": hookEvents.nextNumber, "dropped": page.dropped]
         case "stats":
             return stats()
         case "terminate":
@@ -248,12 +252,10 @@ final class SpikeController {
     }
 
     /// The child environment: the app's environment without variables that
-    /// belong to an outer agent, plus terminal identity and AIDesk session ids.
+    /// an outer agent or terminal set, plus terminal identity and AIDesk session ids.
     private func environment(for session: TerminalSession, spec: LaunchSpec) -> [String: String] {
         var env = ProcessInfo.processInfo.environment.filter { key, _ in
-            !(key == "CLAUDECODE" || key.hasPrefix("CLAUDE_CODE_") || key.hasPrefix("CODEX_")
-                || key.hasPrefix("AIDESK_") || key == "TERM_PROGRAM_VERSION" || key == "TERM_SESSION_ID"
-                || key == "ITERM_SESSION_ID" || key == "LC_TERMINAL" || key == "LC_TERMINAL_VERSION")
+            !InheritedEnvironment.isOuterMarker(key)
         }
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
@@ -313,9 +315,10 @@ final class SpikeController {
         return [
             "name": session.name, "pid": Int(session.pid), "running": session.isRunning,
             "exited": session.hasExited, "exitCode": session.exitCode.map { Int($0) } ?? NSNull(),
+            "launchError": session.launchError ?? NSNull(),
             "pane": pane ?? NSNull(), "inWindow": session.terminalView.window != nil,
             "sessionID": session.sessionID.uuidString, "runID": session.runID.uuidString,
-            "title": session.signals.last { $0.kind == "title" }?.detail ?? "",
+            "title": session.signals.records.last { $0.kind == "title" }?.detail ?? "",
         ]
     }
 
@@ -377,6 +380,16 @@ final class SpikeController {
         let index = request["pane"] as? Int ?? 0
         guard panes.indices.contains(index) else { throw SpikeError("no pane \(index)") }
         return index
+    }
+
+    /// An optional integer field. Values below `minimum` are rejected: Swift
+    /// traps on negative counts in `suffix` and similar calls.
+    private func int(_ request: [String: Any], _ key: String, default value: Int, minimum: Int = 0) throws -> Int {
+        guard let raw = request[key] else { return value }
+        guard let number = raw as? Int, number >= minimum else {
+            throw SpikeError("\(key) must be an integer >= \(minimum)")
+        }
+        return number
     }
 
     private func string(_ request: [String: Any], _ key: String) throws -> String {

@@ -68,13 +68,16 @@ enum KeyEvents {
             unmodified = "\u{19}"
         }
         if key.count == 1, let character = key.first {
+            if flags.contains(.shift) {
+                // charactersIgnoringModifiers keeps the effect of Shift: "A" for Shift+A.
+                unmodified = unmodified.uppercased()
+            }
             if flags.contains(.control), let ascii = character.asciiValue, character.isLetter {
                 text = String(UnicodeScalar(ascii & 0x1F))
             } else if flags.contains(.option) {
                 text = optionText[character] ?? unmodified
             } else if flags.contains(.shift) {
-                text = unmodified.uppercased()
-                unmodified = unmodified.lowercased()
+                text = unmodified
             }
         }
         let time = ProcessInfo.processInfo.systemUptime

@@ -93,7 +93,7 @@ Spike: `experiments/phase-00/` (instructions — `experiments/phase-00/README.md
 
 Engine: **SwiftTerm 1.99.0** (tag, commit `2dad6a1e516f755bed77cf9bbd09455062f54758`, 2026-10-08), MIT. This is a "preview before 2.0": a new IO pipeline (output parsing on a background thread), the kitty keyboard protocol, `observeOscEvents`, OSC 133, OSC 7501, bracketed paste. The 2.0 API (no direct access to `Terminal` from the view) was chosen deliberately, so as not to migrate after phase 01.
 
-Commands: `python3 tests/test_runtime.py <out.json> [ids]` with the spike running. Raw results: `raw/runtime-1.json` … `runtime-3.json`. All runs are a Debug build.
+Commands: `python3 tests/test_runtime.py <out.json> [ids]` with the spike running. Raw results: `raw/runtime-1.json` … `runtime-3.json`. All runs are a Debug build. R09–R12 below are the results after the PR #1 review fixes (`raw/runtime-review-fixes.json`, Debug); before them R09 and R10 only recorded data and could not fail. The runner exits with status 1 when any check fails.
 
 | ID | Check | Result | Status |
 |---|---|---|---|
@@ -105,8 +105,10 @@ Commands: `python3 tests/test_runtime.py <out.json> [ids]` with the spike runnin
 | R06 | Window resize and an explicit `resize(cols:rows:)` with `winch.sh` | SIGWINCH arrives: 68×43 → 87×50 → 100×30 | PASS |
 | R07 | Ctrl-C during `sleep 100` in zsh | Only the foreground process is interrupted, the shell is alive; `exit 3` → code 3 | PASS |
 | R08 | Cmd+A, Cmd+C via the Edit menu | The text is copied. The menu works only when the app is active (as for the user); the test activates the window | PASS |
-| R09 | `osc-emitter.sh`: OSC 0/2/7/9/99/777/133, BEL; the same codes inside a `cat` of a file | All codes are received via `observeOscEvents`; the title and cwd via the delegate; BEL via the delegate proxy. The codes from the `cat` of a file arrive too (source `terminalSignal`, not provider) | PASS |
-| R10 | `spawn-tree.sh` (child + grandchild), then terminate | After SIGTERM to the leader all three processes ended (SIGHUP when the PTY closes) | PASS |
+| R09 | `osc-emitter.sh`: OSC 0/2/7/9/52/99/777/133 and BEL, then the same codes inside a `cat` file | Asserted: every code arrives through `observeOscEvents`; titles and cwd through the delegate; BEL through the delegate proxy; codes from the `cat` file arrive too (source `terminalSignal`, not provider). OSC 52 read and write are denied and recorded, the clipboard stays unchanged, the payload is not stored | PASS |
+| R10 | `spawn-tree.sh`: child, grandchild, and a process in its own process group; then terminate | Asserted: after SIGTERM to the leader, the leader, child and grandchild ended (SIGHUP when the PTY closes). The process in its own group survived and was killed by the test — the case ADR-002 covers | PASS |
+| R11 | 2600 titles in one session (5202 signals, 2000 kept) | Signal numbers keep advancing after old records are dropped (`next` 5202, `dropped` 3507); the newest records are readable; negative `since` / `lastLines` are rejected without a crash | PASS |
+| R12 | Drop of a path with newlines into `keybytes.py` (no bracketed paste) | Sent as `$'…\n…'` with no CR / LF bytes. The pre-fix build sent the newline as CR (Enter) | PASS |
 
 Found and fixed in the spike: the descriptors of the control sockets were inherited by child processes (Codex had `control.sock` / `events.sock` in `lsof`) — `FD_CLOEXEC` was added. In phase 02 all app descriptors must be CLOEXEC.
 
@@ -260,3 +262,16 @@ Conclusions: 10 hidden live PTYs without output add ≈0–3 MB of footprint to 
 ## Repeat on the final code
 
 The Release build of the final spike commit (with `ControlKeyNormalizer`, `FD_CLOEXEC`, `@MainActor KeyEvents`): `tests/test_runtime.py` — R01–R10 PASS (`raw/runtime-final-release.json`; hidden burst 39.4 MB/s); `tests/test_keybytes.py` (`raw/keybytes-final.json`) — with the Russian layout, Ctrl+C in kitty mode is now `CSI 99;5u` (without normalization it was `CSI 1089::99;5u`), the other bytes match the 00.7 table. `swift format lint` — 0 findings; `swift build` debug and release — no warnings in the spike code.
+
+## PR #1 review fixes (2026-10-13)
+
+Fixes in the spike: signal and hook-event paging by sequence number (`BoundedLog`; positions stopped at 2000); OSC 52 denied in the delegate proxy and its payload not recorded; child environment strips exact outer-agent markers only (`InheritedEnvironment`); socket directories checked for owner and mode 0700, the events directory created too; drop paths with control characters quoted as `$'…'`; negative counts in control requests rejected; `processFailedToStart` ends the session with `launchError`; `ControlKeyNormalizer` uses `kUCKeyTranslateNoDeadKeysMask` and adds Alt only when Option is Meta; `KeyEvents` keeps Shift in `charactersIgnoringModifiers`. Tests: R09 / R10 assert, R11 / R12 added, R07 / R08 wait for the output line instead of the echoed command, clipboard restore in `finally`, sessions a check started are ended after it, non-zero exit on FAIL; `codex_hooks.py` stops a silent app-server after 20 s.
+
+Verification (Debug build of the fixed spike):
+
+- `swift format lint --strict -r Sources` — 0 findings; `scripts/make-app.sh debug` — no warnings in spike code.
+- `python3 tests/test_runtime.py raw/runtime-review-fixes.json` — R01–R12 PASS, exit 0. Three runs went to one spike instance and R01 passed in each: no sessions are left behind.
+- The new R09 and R12 against the pre-fix build — both FAIL (no clipboard signals; the dropped newline arrived as CR).
+- Socket directory: a pre-created directory with mode 0777 is refused (no socket created in it); a missing events directory is created with mode 0700.
+- `python3 tests/test_keybytes.py` (current layout) — the same bytes as `raw/keybytes-final.json` for all 45 keys; only the split into reads differs.
+- Not repeated: real Claude / Codex requests, the Release baseline, the Russian-layout key run.

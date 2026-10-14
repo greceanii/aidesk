@@ -55,16 +55,16 @@ def image_paste():
     keys(("v", ["control"]))
 
 
-step("image-ctrl+v", image_paste, settle=2.0)
-
-
 def image_cmd_v():
     s.call("clipboardSetImage", path=f"{ROOT}/fixtures/red-square.png")
     s.call("pasteClipboard", name=name)
 
 
-step("image-cmd+v", image_cmd_v, settle=2.0)
-s.call("clipboardRestore")
+try:
+    step("image-ctrl+v", image_paste, settle=2.0)
+    step("image-cmd+v", image_cmd_v, settle=2.0)
+finally:
+    s.call("clipboardRestore")  # the user's clipboard, also when a step fails
 step("drop-png-path", lambda: s.call("drop", name=name, paths=["/private/tmp/aidesk-fixtures/phase-00/drop dir/кадр 1.png"]), settle=2.0)
 step("drop-text-path", lambda: s.call("drop", name=name, paths=[f"{ROOT}/fixtures/unicode.txt"]), settle=1.0)
 json.dump(results, open(out_path, "w"), ensure_ascii=False, indent=1)

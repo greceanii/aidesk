@@ -62,6 +62,7 @@ Report: `validation/13-english-translation.md` (raw data `validation/13-english-
 - `python3 validation/validate_bundle.py` — PASS (14 phases, links and anchors).
 - Spike: `swift format lint -r Sources Package.swift` — 0 findings; debug build and a clean build — 0 warnings; `tests/test_runtime.py` — R01–R10 PASS.
 - Mockup in Chrome: no console messages; popup, filter, session #20, permission request, 30 s demo — PASS.
+- After merging `origin/main` (PR #1 review fixes) into `phase-13`: scan PASS, tokens vs `origin/main` consistent, validator PASS, spike `swift format lint --strict` 0 findings, clean build 0 warnings, R01–R12 PASS (validation, "Merge with origin/main").
 - perf-smoke: not applicable (`app/` and the perf-smoke script do not exist before phases 01–02).
 
 ## Running and manual checks

@@ -4,7 +4,7 @@ Updated: 2026-10-13. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (pr
 
 ## Paths and environment
 
-- Repository: `/Users/macbook/Sites/aidesk` (local Git, branch `main`, no remote). The plan in the root, code — `app/` (not created yet), the phase 00 spike — `experiments/phase-00/`.
+- Repository: `/Users/macbook/Sites/aidesk` (local Git, branch `main`, remote `origin` — GitHub `greceanii/aidesk`). The plan in the root, code — `app/` (not created yet), the phase 00 spike — `experiments/phase-00/`.
 - Target Mac (confirmed by phase 00): Apple M2 Pro, 12 cores, 32 GB RAM, macOS 15.7.4 (24G517), shell zsh.
 - Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Build scheme — phase 01.
 - Claude Code 2.1.296: `~/.local/bin/claude` (visible only after `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (after `.zprofile`). From Finder PATH is `/usr/bin:/bin:/usr/sbin:/sbin`, without LANG — a launch profile is mandatory (Q08, `CLI-INTEGRATION.md`).

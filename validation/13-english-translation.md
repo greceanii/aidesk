@@ -17,9 +17,9 @@ User answers to the phase questions (2026-10-13): (1) chat replies stay in the u
 | T03 | `python3 validation/validate_bundle.py` | Plan consistent; local links and `#anchor`s resolve | `PASS`, 14 phases; links and anchors resolve (no anchor links exist yet, the check is in place for future ones) | PASS |
 | T04 | Anchor check self-test: a scratch Markdown file with valid and broken `#anchor` links passed to `check_links` of `validate_bundle.py` | Broken anchors reported, valid ones accepted | `#00.7-input` and `b.md#nope` reported (GitHub drops the dot: the valid slug is `007-input`); valid anchors accepted | PASS |
 | T05 | Script over the translated files: every "§ 00.k" / "section 00.k" reference resolves to a heading of `validation/00-feasibility.md`; every quoted section name ("Terminal signals", "Hotkeys", "Closing, archiving, stopping", "Processes and Quit", "Running and manual checks", "Latest results", "Questions for the user before starting") matches a heading of its target file | All resolve | 12 section-number references and 11 quoted names resolve; all 7 phases with questions use the heading "Questions for the user before starting" | PASS |
-| T06 | `cd experiments/phase-00/Spike && swift format lint -r Sources Package.swift` | No findings | 0 findings, exit 0 | PASS |
-| T07 | `experiments/phase-00/scripts/make-app.sh debug`; clean build `swift build -c debug --scratch-path <scratchpad>/spike-build` | Builds without warnings | Both builds complete (clean build 25.8 s), 0 warnings | PASS |
-| T08 | `scripts/launch-clean.sh`; `python3 tests/test_runtime.py validation/13-english-translation/raw/runtime-debug.json`; `python3 scripts/spikectl.py quit` | R01–R10 PASS | R01–R10 PASS (Debug); no spike processes left after quit | PASS |
+| T06 | `cd experiments/phase-00/Spike && swift format lint -r Sources Package.swift` (after the merge also with `--strict`) | No findings | 0 findings, exit 0, before and after the merge with `origin/main` | PASS |
+| T07 | `experiments/phase-00/scripts/make-app.sh debug`; clean build `swift build -c debug --scratch-path <scratchpad>/spike-build` | Builds without warnings | Both builds complete (clean build 25.8 s), 0 warnings; after the merge again 0 warnings (clean build 26.0 s) | PASS |
+| T08 | `scripts/launch-clean.sh`; `python3 tests/test_runtime.py validation/13-english-translation/raw/runtime-debug.json`; `python3 scripts/spikectl.py quit` | All checks PASS | R01–R10 PASS (Debug); after the merge R01–R12 PASS (`raw/runtime-merged-debug.json`); no spike processes left after quit | PASS |
 | T09 | Chrome DevTools MCP: open `prototypes/agent-desk-tabs-standalone.html`, viewport 1056×1200, light and dark; open the "All 24" popup, "History" filter, select session #20, open STARS.MD (permission request), run the 30 s demo to 6 / 6; `list_console_messages` | No console errors; behaviour as before the translation | No console messages at all; popup stays open on a filter change, #20 closes the popup and shows its tab, the permission card and the split of demo step 6 render in English | PASS |
 | T10 | Console capture self-test: a scratch page with a sandboxed `srcdoc` iframe that logs an error and throws | Both messages captured | Both captured — T09's empty console is meaningful for the sandboxed mockup iframe | PASS |
 | T11 | Extract all `<script>` bodies (also from the standalone `data-srcdoc`) and run `node --check` on each | Valid JavaScript | 12 scripts OK; the script embedded in the standalone is byte-identical to `prototypes/source/agent-desk-tabs.html` | PASS |
@@ -28,6 +28,10 @@ User answers to the phase questions (2026-10-13): (1) chat replies stay in the u
 perf-smoke: not applicable — `app/` does not exist yet and there is no perf-smoke script (it is created in phase 02); no row added to `validation/perf-smoke.md` (user clarification at the phase start).
 
 Code quality: the only code changes are `validation/validate_bundle.py` (English section names, `PHASE_COUNT = 14`, anchor check) and the new `validation/check_translation.py`; the spike sources are unchanged (lint and build above). Self-review of the phase diff `git diff 732256c..HEAD`: translation only, plus the changes listed below; no secrets or debug code.
+
+## Merge with origin/main (PR #1 review fixes)
+
+The branch `phase-13` merges `origin/main`, which got the PR #1 review fixes of phase 00 (0f3c6c0) after the phase 13 work started. Six documents conflicted: the review edits were made in the Russian text while this phase translated it. The resolution keeps the English translation and adds the review content (already written in English): the exact list of outer-agent variables (`CLI-INTEGRATION.md`), OSC 52 denial and `$'…'` drop quoting (ADR-003), R10 with a process in its own group (ADR-002), R09–R12 and the "PR #1 review fixes" section (`validation/00-feasibility.md`, handoff 00), the GitHub remote (`STATUS.md`). After the merge: T01 PASS; T02 against `origin/main` keeps every token except `12` → `13` in `README.md` ("phases 00–13"), which comes from 732256c; T03 PASS; spike lint, clean build and R01–R12 PASS.
 
 ## Changes beyond translation
 
@@ -116,7 +120,7 @@ Only test data that checks Cyrillic / Unicode input, and lines that quote it:
 | File:line | What | Why it stays |
 |---|---|---|
 | `experiments/phase-00/fixtures/unicode.txt:1` | The Cyrillic sample row of the Unicode fixture | Input test data (R03) |
-| `experiments/phase-00/tests/test_runtime.py:86` | The expected Cyrillic row of R03 | Must match the fixture |
+| `experiments/phase-00/tests/test_runtime.py:106` | The expected Cyrillic row of R03 | Must match the fixture |
 | `experiments/phase-00/tests/cli_input.py:49` | The Cyrillic word typed into the CLI input | Unicode input test (00.7) |
 | `experiments/phase-00/tests/cli_input.py:68` | The drop path with a Cyrillic file name | Drop-path test (00.7) |
 | `experiments/phase-00/Spike/Sources/SpikeApp/ControlKeyNormalizer.swift:9` | The Cyrillic letter "es" in the doc comment on `CSI 1089::99;5u` | The character is the subject of the comment |
