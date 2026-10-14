@@ -137,6 +137,19 @@ struct ProcessInspectorTests {
         #expect(ProcessInspector.record(of: 0) == nil)
     }
 
+    @Test func descriptorsAreMarkedCloseOnExec() throws {
+        let descriptor = open("/dev/null", O_RDONLY)
+        try #require(descriptor > 2)
+        defer { close(descriptor) }
+        #expect(fcntl(descriptor, F_GETFD) & FD_CLOEXEC == 0)
+        #expect(DescriptorHygiene.markAllCloseOnExec() >= 1)
+        #expect(fcntl(descriptor, F_GETFD) & FD_CLOEXEC != 0)
+        // stdin, stdout and stderr stay inheritable.
+        for standard: Int32 in 0...2 {
+            #expect(fcntl(standard, F_GETFD) & FD_CLOEXEC == 0)
+        }
+    }
+
     @Test func zombiesAreNotLiveAndAreListed() async throws {
         let fixture = try SessionFixture(FixturePaths.fixture("exit-with.sh"), ["0"])
         defer { fixture.cleanUp() }

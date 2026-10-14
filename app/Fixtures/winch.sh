@@ -3,5 +3,5 @@
 report() { echo "SIZE $(stty size)"; }
 trap report WINCH
 report
-zmodload zsh/zselect
-while true; do zselect -t 20; done
+# An external sleep, not zselect: zsh runs the trap between commands.
+while true; do sleep 0.2; done

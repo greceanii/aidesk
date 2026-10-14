@@ -7,8 +7,9 @@ Deterministic test programs. They need no network, model, API key or user source
 | `exit-with.sh <code>` | Prints `EXIT <code>` and exits with that code |
 | `print-context.sh` | Prints the working directory, PATH, `FIXTURE_VALUE` and whether `TMPDIR` was inherited |
 | `spawn-tree.sh [--wait]` | Starts a child and a grandchild in its process group; without `--wait` exits and leaves them behind |
-| `own-group-tree.sh [--ignore-term]` | Starts a child, a grandchild and a process in its own process group (like Codex MCP servers), prints `CHILD` / `GRANDCHILD` / `OWN-GROUP <pid>`, then `TREE-READY`, and waits; with `--ignore-term` it survives SIGTERM |
+| `own-group-tree.sh [--ignore-term]` | Starts a child, a grandchild and a process in its own process group (like Codex MCP servers), prints `CHILD` / `GRANDCHILD` / `OWN-GROUP <pid>`, then `TREE-READY`, and waits; with `--ignore-term` it survives SIGTERM and SIGHUP |
 | `silent.sh` | Prints `SILENT-READY` and waits for one line of input, like an agent waiting for the user |
+| `interrupt-twice.sh` | Prints `INTERRUPT-READY`; exits with code 0 on the second Ctrl+C (SIGINT from the terminal), like the CLIs with an empty input field |
 | `ticker.sh [interval]` | Prints a numbered 80-byte line every interval seconds (default 0.1) until killed |
 | `burst.sh [n]` | Prints n numbered 80-byte lines (default 100000) as fast as the terminal reads them, then `BURST-DONE n`, then waits for Enter |
 | `winch.sh` | Prints `SIZE <rows> <cols>` at start and after every SIGWINCH |

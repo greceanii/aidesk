@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1DE5C000000000000000030 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C00000000000000002E /* SwiftTerm */; };
 		A1DE5C000000000000000031 /* AIDeskCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C00000000000000002F /* AIDeskCore */; };
+		A1DE5C000000000000000033 /* AIDeskTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C000000000000000032 /* AIDeskTestSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +67,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1DE5C000000000000000033 /* AIDeskTestSupport in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -144,6 +146,7 @@
 			);
 			name = AIDeskTests;
 			packageProductDependencies = (
+				A1DE5C000000000000000032 /* AIDeskTestSupport */,
 			);
 			productName = AIDeskTests;
 			productReference = A1DE5C000000000000000008 /* AIDeskTests.xctest */;
@@ -500,6 +503,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1DE5C00000000000000002D /* XCLocalSwiftPackageReference "Packages/AIDeskCore" */;
 			productName = AIDeskCore;
+		};
+		A1DE5C000000000000000032 /* AIDeskTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1DE5C00000000000000002D /* XCLocalSwiftPackageReference "Packages/AIDeskCore" */;
+			productName = AIDeskTestSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

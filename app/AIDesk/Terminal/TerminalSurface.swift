@@ -16,8 +16,15 @@ final class TerminalSurface {
     /// Without a handler the terminal refuses file drops.
     var fileDropHandler: (any TerminalFileDropHandler)?
 
-    init() {
-        view = TerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    /// A terminal with no program, such as the start screen.
+    convenience init() {
+        self.init(view: TerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 400)))
+    }
+
+    /// The surface of a run: the view is SwiftTerm's `LocalProcessTerminalView`,
+    /// which holds the PTY (`RunTerminal`).
+    init(view: TerminalView) {
+        self.view = view
     }
 
     /// Shows text that is not program output, such as the start screen.

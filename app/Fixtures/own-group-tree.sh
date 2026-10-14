@@ -3,11 +3,12 @@
 # their PIDs and waits. The own-group process is what Codex does with MCP
 # servers (phase 00, 00.9): the SIGHUP of a closed PTY reaches only the
 # foreground group, so it survives unless the runtime ends it.
-# With --ignore-term the fixture itself survives SIGTERM, so a stop has to
-# escalate to SIGKILL. A trap, not an ignored signal: children would inherit
-# an ignored SIGTERM.
+# With --ignore-term the fixture itself survives SIGTERM and SIGHUP, so a
+# stop has to escalate to SIGKILL. Traps, not ignored signals: children
+# would inherit an ignored signal.
 if [[ "$1" == "--ignore-term" ]]; then
   trap 'echo TERM-IGNORED' TERM
+  trap 'echo HUP-IGNORED' HUP
 fi
 sleep 1000 &
 echo "CHILD $!"

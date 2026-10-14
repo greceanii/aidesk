@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Prints the bytes received from the terminal, one line per read, as hex.
+"""Prints the bytes received from the terminal as hex, up to 16 per line.
 
 --kitty N   push kitty keyboard flags N (CSI > N u) and pop them on exit
 --bracketed enable bracketed paste (CSI ? 2004 h)
@@ -27,7 +27,9 @@ try:
         data = os.read(fd, 4096)
         if not data:
             break
-        out.write("RX " + data.hex(" ") + "\r\n")
+        # At most 16 bytes per line, so a line never wraps in an 80-column terminal.
+        for start in range(0, len(data), 16):
+            out.write("RX " + data[start:start + 16].hex(" ") + "\r\n")
         out.flush()
         seen = (seen + data)[-16:]
         if b"QUIT" in seen:

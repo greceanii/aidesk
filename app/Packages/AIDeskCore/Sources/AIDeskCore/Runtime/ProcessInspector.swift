@@ -109,3 +109,27 @@ public enum ProcessInspector {
             .map(\.kp_proc.p_pid)
     }
 }
+
+/// Keeps the app's descriptors out of the programs it starts (ADR-002).
+public enum DescriptorHygiene {
+    /// Marks every open descriptor of this process above stderr close-on-exec.
+    ///
+    /// The terminal engine starts a run with `forkpty`, which does not close
+    /// descriptors, and system frameworks open files without the flag (the
+    /// window's saved state, the Metal shader cache, seen in phase 02); a run
+    /// would inherit all of them. The flag matters only when a child calls
+    /// exec, so the app itself is not affected, and `posix_spawn` file
+    /// actions (`ProcessRunner`) open their own descriptors in the child.
+    /// Call it right before a launch on the thread that launches.
+    /// Returns how many descriptors had to be marked.
+    @discardableResult
+    public static func markAllCloseOnExec() -> Int {
+        var marked = 0
+        for descriptor in ProcessInspector.openDescriptors(of: getpid()) ?? [] where descriptor > 2 {
+            let flags = fcntl(descriptor, F_GETFD)
+            guard flags >= 0, flags & FD_CLOEXEC == 0 else { continue }
+            if fcntl(descriptor, F_SETFD, flags | FD_CLOEXEC) == 0 { marked += 1 }
+        }
+        return marked
+    }
+}
