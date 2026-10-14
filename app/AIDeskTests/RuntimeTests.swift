@@ -27,8 +27,9 @@ struct RuntimeTests {
         #expect(terminal.text.contains("GOT hello there"))
         #expect(harness.runtime.lifecycle(of: run)?.exitCode == 0)
         #expect(harness.runtime.liveRuns.isEmpty)
+        // The events reach the harness through a stream, a moment after the state.
+        #expect(await eventually { harness.changes(of: run).count == 3 })
         let changes = harness.changes(of: run)
-        #expect(changes.count == 3)
         #expect(changes.first == .launchRequested)
         #expect(changes.last == .exited(code: 0))
         await harness.finish()

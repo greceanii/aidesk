@@ -2,171 +2,113 @@ import AIDeskCore
 import AppKit
 import SwiftUI
 
-/// The main window of the terminal runtime build: a plain list of sessions,
-/// the selected session's terminal and the launch diagnostics. Projects, tabs
-/// and the file tree come in phase 03.
+/// The main window (`UX.md`, "Window"): projects on the left, the selected
+/// project with its tab row and terminals in the centre, the side panel on
+/// the right (session details and diagnostics now, the file tree in phase 06).
+///
+/// The minimum size is 1000 × 680 points (`UX.md`); at that size the three
+/// columns fit at their minimum widths, and the side panel steps aside while
+/// two terminals share the centre (03.10).
 struct MainWindowView: View {
     @Bindable var model: AppModel
 
+    static let minimumSize = CGSize(width: 1000, height: 680)
+
     var body: some View {
         HSplitView {
-            SessionListView(model: model)
-                .frame(minWidth: 220, idealWidth: 260, maxWidth: 360)
-            TerminalPaneView(model: model)
-                .frame(minWidth: 420, minHeight: 300)
-            LaunchDiagnosticsView(diagnostics: model.diagnostics, profile: model.profileDiagnostics)
-                .frame(minWidth: 220, idealWidth: 280, maxWidth: 420)
+            if model.shell.isSidebarVisible {
+                ProjectSidebar(model: model)
+                    .frame(minWidth: 200, idealWidth: 240, maxWidth: 360)
+            }
+            WorkspaceView(model: model)
+                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .textBackgroundColor))
+                .layoutPriority(1)
+            if model.shell.isSidePanelShown(split: model.isSplitOpen) {
+                SidePanel(model: model)
+                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 420)
+            }
         }
+        .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+        .background(WindowFocusObserver(shell: model.shell))
+        .sessionDialogs(model: model)
+        .projectDialogs(model: model)
     }
 }
 
-/// New sessions and the list of sessions of this launch.
-struct SessionListView: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Working directory")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Text(model.workingDirectory)
-                        .font(.system(.callout, design: .monospaced))
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .help(model.workingDirectory)
-                        .accessibilityIdentifier("working-directory")
-                    Spacer()
-                    Button("Choose…", action: chooseDirectory)
-                }
-            }
-            HStack {
-                Button("Shell") { model.newSession(.shell) }
-                    .accessibilityIdentifier("new-shell")
-                Button("Claude") { model.newSession(.claude) }
-                    .accessibilityIdentifier("new-claude")
-                Button("Codex") { model.newSession(.codex) }
-                    .accessibilityIdentifier("new-codex")
-            }
-            List(model.sessions, selection: $model.selectedSessionID) { item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.session.title)
-                        .lineLimit(1)
-                    Text(item.stateDescription)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                .tag(item.id)
-                .accessibilityIdentifier("session.\(item.session.provider.rawValue)")
-            }
-            .accessibilityIdentifier("sessions")
-        }
-        .padding(8)
-    }
-
-    private func chooseDirectory() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(filePath: model.workingDirectory, directoryHint: .isDirectory)
-        if panel.runModal() == .OK, let url = panel.url {
-            model.workingDirectory = url.path
-        }
-    }
-}
-
-/// The selected session's terminal and the facts about its process.
-struct TerminalPaneView: View {
+/// The centre column: the selected project's header, tab row and terminals.
+struct WorkspaceView: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let item = model.selectedSession {
-                if let surface = model.surface(for: item) {
-                    TerminalHostView(surface: surface)
-                } else {
-                    Text(item.stateDescription)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityIdentifier("launch-problem")
-                }
+        if let project = model.selectedProject {
+            VStack(spacing: 0) {
+                ProjectHeader(model: model, project: project)
                 Divider()
-                RunStatusBar(model: model, item: item)
-            } else {
-                TerminalHostView(surface: model.welcomeSurface)
+                TabStrip(model: model, project: project)
+                Divider()
+                TerminalDeck(model: model, project: project)
             }
+        } else {
+            NoProjectView(model: model)
         }
     }
 }
 
-struct RunStatusBar: View {
+/// The first launch, or every project removed.
+struct NoProjectView: View {
     let model: AppModel
-    let item: SessionItem
 
     var body: some View {
-        HStack {
-            Text(item.stateDescription)
-                .font(.callout)
-                .lineLimit(1)
-                .accessibilityIdentifier("run-state")
-            Text(item.workingDirectory)
-                .font(.system(.caption, design: .monospaced))
+        VStack(spacing: 12) {
+            Image(systemName: "folder.badge.plus")
+                .font(.system(size: 40))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.head)
-            Spacer()
-            if item.isLive {
-                Button("Stop") { model.stop(item) }
-                    .help("Ask the program to exit (Ctrl+C for agents, hang-up for a shell), then force it after 4 s")
-                    .accessibilityIdentifier("stop")
-                Button("Force Stop") { model.forceStop(item) }
-                    .help("End the process and everything it started")
-            } else {
-                Button("Close") { model.close(item) }
-                    .accessibilityIdentifier("close")
-            }
+            Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
+                .font(.title3)
+            Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
+                .foregroundStyle(.secondary)
+            Button("Add Project…") { ProjectPicker.addProject(to: model) }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("add-project-empty")
+                .disabled(!model.projects.isLoaded)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-/// Facts about how the app was started and what the launch profile found,
-/// without secrets.
-struct LaunchDiagnosticsView: View {
-    let diagnostics: LaunchDiagnostics
-    var profile: [LaunchDiagnostics.Item] = []
+/// Follows which terminal has the keyboard focus, so the menu commands act
+/// on the session of that pane (03.9). `NSWindow.firstResponder` is KVO
+/// compliant; only a terminal taking the focus changes the pane, so the
+/// popup or a dialog taking it leaves the choice as it was.
+struct WindowFocusObserver: NSViewRepresentable {
+    let shell: ShellState
 
-    var body: some View {
-        List {
-            Section("Launch diagnostics") {
-                ForEach(diagnostics.items) { item in
-                    row(item)
-                }
-            }
-            if !profile.isEmpty {
-                Section("Launch profile") {
-                    ForEach(profile) { item in
-                        row(item)
-                    }
-                }
-            }
+    func makeNSView(context: Context) -> FocusObservingView {
+        let view = FocusObservingView()
+        view.onTerminalFocus = { [weak shell] role in
+            if shell?.focusedPane != role { shell?.focusedPane = role }
         }
-        .accessibilityIdentifier("diagnostics")
+        return view
     }
 
-    private func row(_ item: LaunchDiagnostics.Item) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(item.name)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(item.value)
-                .font(.system(.body, design: .monospaced))
-                .textSelection(.enabled)
-                .accessibilityIdentifier("diagnostics.\(item.name)")
+    func updateNSView(_ view: FocusObservingView, context: Context) {}
+}
+
+final class FocusObservingView: NSView {
+    var onTerminalFocus: ((TerminalPaneRole) -> Void)?
+    private var observation: NSKeyValueObservation?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        observation = window?.observe(\.firstResponder, options: [.new]) { [weak self] window, _ in
+            MainActor.assumeIsolated {
+                guard let view = window.firstResponder as? NSView,
+                    let container = view.superview as? TerminalContainerView
+                else { return }
+                self?.onTerminalFocus?(container.role)
+            }
         }
     }
 }

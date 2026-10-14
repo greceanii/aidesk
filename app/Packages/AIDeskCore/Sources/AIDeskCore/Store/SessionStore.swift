@@ -2,13 +2,15 @@
 ///
 /// Never stores the full environment, tokens or raw terminal input. The
 /// database location comes from `AppPaths`, so tests use a temporary one.
-public protocol SessionStore: Sendable {
-    func projects() async throws -> [Project]
+///
+/// The project list is the `ProjectStore` part: phase 03 keeps it in a JSON
+/// file (`JSONProjectStore`); phase 05 implements this whole protocol on
+/// SQLite and imports that file (step 05.12).
+public protocol SessionStore: ProjectStore {
     func workspaces(of project: ProjectID) async throws -> [Workspace]
     func sessions(of project: ProjectID) async throws -> [Session]
     func runs(of session: SessionID) async throws -> [Run]
 
-    func save(_ project: Project) async throws
     func save(_ workspace: Workspace) async throws
     func save(_ session: Session) async throws
     func save(_ run: Run) async throws

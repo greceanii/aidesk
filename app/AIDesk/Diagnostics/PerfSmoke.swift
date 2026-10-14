@@ -15,6 +15,10 @@ import OSLog
 /// descendants are measured separately. At the end every run is stopped and
 /// the app quits.
 ///
+/// Since phase 03 the runs are tabs of one project (its list is kept in
+/// memory only), so the window has its tab row, and a switch is a tab
+/// activation: the tab row, the pane and the side panel update with it.
+///
 /// The window is put on the primary screen (the one with the menu bar) at a
 /// fixed size, because drawing cost depends on the screen: a Retina screen
 /// has four times the pixels of a 1080p one. The screen, its refresh rate,
@@ -94,7 +98,7 @@ final class PerfSmoke {
 
     private func measure(into result: inout [String: Any]) async throws {
         let sessions = try startFixtures()
-        model.selectedSessionID = sessions[options.visible].id
+        model.activate(sessions[options.visible])
         let window = placeWindow()
         result["environment"] = environment
         logger.notice("perf-smoke: \(sessions.count, privacy: .public) runs started, warming up")
@@ -143,13 +147,13 @@ final class PerfSmoke {
 
     private func startFixtures() throws -> [SessionItem] {
         let environment = ProcessInfo.processInfo.environment
+        let project = model.addProject(directory: NSTemporaryDirectory()).id
         var items: [SessionItem] = []
         for number in 0..<(options.producing + options.waiting) {
             let producing = number < options.producing
             let script = options.fixtures.appending(path: producing ? "ticker.sh" : "silent.sh").path
-            let item = try model.addResolvedSession(title: producing ? "ticker \(number + 1)" : "silent \(number + 1)")
-            {
-                run in
+            let title = producing ? "ticker \(number + 1)" : "silent \(number + 1)"
+            let item = try model.addResolvedSession(title: title, in: project) { run in
                 ResolvedLaunch(
                     executable: "/bin/zsh", arguments: ["-f", script] + (producing ? ["0.1"] : []),
                     workingDirectory: NSTemporaryDirectory(),
@@ -200,7 +204,7 @@ final class PerfSmoke {
         let interval = signposter.beginInterval("switch", id: signposter.makeSignpostID(), "\(step)")
         let clock = ContinuousClock()
         let start = clock.now
-        model.selectedSessionID = item.id
+        model.activate(item)
         // SwiftUI applies the selection in its next update.
         while terminal.view.window == nil {
             guard clock.now - start < .seconds(5) else { throw PerfSmokeError.switchTimedOut }
@@ -214,7 +218,7 @@ final class PerfSmoke {
 
     /// Terminal views in a window: the renderers (`PERFORMANCE.md`).
     private var renderers: Int {
-        model.runtime.renderingTerminalCount + (model.welcomeSurface.view.window == nil ? 0 : 1)
+        model.runtime.renderingTerminalCount
     }
 
     private func descendantCPU(of leaders: Set<Int32>) -> Duration {

@@ -50,6 +50,7 @@ struct AppPathsTests {
         let paths = AppPaths(root: root, caches: caches)
         #expect(paths.metadataDatabase.path == "/private/tmp/aidesk-paths-test/support/metadata.sqlite")
         #expect(paths.transcripts.path == "/private/tmp/aidesk-paths-test/support/transcripts")
+        #expect(paths.projectList.path == "/private/tmp/aidesk-paths-test/support/projects.json")
         #expect(paths.checkpoints.path.hasPrefix(root.path))
         #expect(paths.diagnostics.path.hasPrefix(root.path))
 
@@ -62,7 +63,8 @@ struct AppPathsTests {
 
     @Test func standardPathsUseApplicationSupportAndCaches() throws {
         let paths = try AppPaths.standard(bundleIdentifier: "dev.aidesk.AIDesk")
-        #expect(paths.root.path.hasSuffix("/Library/Application Support/AIDesk"))
+        #expect(paths.root.path.hasSuffix("/Library/Application Support/dev.aidesk.AIDesk"))
+        #expect(paths.projectList.path.hasSuffix("/Library/Application Support/dev.aidesk.AIDesk/projects.json"))
         #expect(paths.caches.path.hasSuffix("/Library/Caches/dev.aidesk.AIDesk"))
     }
 }

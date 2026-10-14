@@ -6,32 +6,62 @@ import SwiftUI
 /// SwiftUI creates and dismantles this bridge whenever it likes; the bridge
 /// only moves the surface's view in and out of its container. The surface and
 /// its view stay with their owner.
+///
+/// With a split there are two hosts, one per pane (`role`). The app never
+/// gives both the same surface (03.9); if it did, the later attach would take
+/// the view, because a view has one superview.
 struct TerminalHostView: NSViewRepresentable {
     let surface: TerminalSurface
+    var role: TerminalPaneRole = .primary
+    /// What VoiceOver and UI tests read: the session shown.
+    var caption = "Terminal"
+    /// The terminal takes the keyboard focus when it is shown here.
+    var focusesOnAttach = true
+    /// Each new value moves the keyboard focus to this terminal (Cmd+J, a
+    /// chosen tab); nil never does.
+    var focusRequest: Int?
+
+    final class Coordinator {
+        var focusRequest: Int?
+    }
+
+    func makeCoordinator() -> Coordinator {
+        let coordinator = Coordinator()
+        coordinator.focusRequest = focusRequest
+        return coordinator
+    }
 
     func makeNSView(context: Context) -> TerminalContainerView {
         let container = TerminalContainerView()
+        container.role = role
+        container.setAccessibilityLabel(caption)
         container.attach(surface)
-        container.focusTerminalSoon()
+        if focusesOnAttach { container.focusTerminalSoon() }
         return container
     }
 
     func updateNSView(_ container: TerminalContainerView, context: Context) {
-        Self.update(container, to: surface)
+        container.role = role
+        container.setAccessibilityLabel(caption)
+        Self.update(container, to: surface, focus: focusesOnAttach)
+        if let focusRequest, focusRequest != context.coordinator.focusRequest {
+            context.coordinator.focusRequest = focusRequest
+            container.focusTerminalSoon()
+        }
     }
 
     /// Attaches only a different surface. Attaching the same one on every
     /// SwiftUI update would let two hosts of one surface take its view from
     /// each other in update order; a host takes a surface's view when it is
     /// created or switches to that surface.
-    static func update(_ container: TerminalContainerView, to surface: TerminalSurface) {
+    static func update(_ container: TerminalContainerView, to surface: TerminalSurface, focus: Bool = true) {
         if container.surface !== surface {
             container.attach(surface)
-            container.focusTerminalSoon()
+            if focus { container.focusTerminalSoon() }
         }
     }
 
-    static func dismantleNSView(_ container: TerminalContainerView, coordinator: ()) {
+    static func dismantleNSView(_ container: TerminalContainerView, coordinator: Coordinator) {
         container.detach()
     }
 }
@@ -44,6 +74,10 @@ struct TerminalHostView: NSViewRepresentable {
 @MainActor
 final class TerminalContainerView: NSView {
     private(set) weak var surface: TerminalSurface?
+    /// The pane this container is in; the focus observer reads it.
+    var role: TerminalPaneRole = .primary {
+        didSet { setAccessibilityIdentifier(role == .primary ? "terminal-host" : "terminal-host.secondary") }
+    }
     /// The view attached here, kept apart from `surface`: a surface released
     /// while attached leaves its view among the subviews, and `detach` must
     /// still remove it.

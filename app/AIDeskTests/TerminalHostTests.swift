@@ -105,12 +105,11 @@ struct TerminalHostTests {
         #expect(container.surface === two)
     }
 
-    @Test func modelKeepsOneWelcomeSurfaceAndNoLiveRuns() {
+    @Test func aNewModelHasNoRunsAndNoTerminals() {
         let model = AppModel()
         #expect(model.liveRunCount == 0)
-        let host = TerminalContainerView()
-        host.attach(model.welcomeSurface)
-        #expect(model.welcomeSurface.view.superview === host)
+        #expect(model.runsStarted == 0)
+        #expect(model.runtime.renderingTerminalCount == 0)
     }
 
     @Test func diagnosticsNameThePinnedTerminalEngine() {

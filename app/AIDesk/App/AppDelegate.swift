@@ -5,20 +5,35 @@ import OSLog
 /// App lifecycle: launch, Quit and the routing of key presses to terminals.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel()
+    private let options = LaunchOptions.current
+    let model: AppModel
     private var keyMonitor: Any?
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "lifecycle")
 
+    override init() {
+        model = AppModel(projectStore: options.projectStore())
+        super.init()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.logLaunchDiagnostics()
-        if let options = PerfSmoke.Options(arguments: CommandLine.arguments) {
-            // perf-smoke runs fixtures only: no login shell probe, no user startup files.
-            let perfSmoke = PerfSmoke(model: model, options: options)
+        if let perfOptions = PerfSmoke.Options(arguments: CommandLine.arguments) {
+            // perf-smoke runs fixtures only: no login shell probe, no user
+            // startup files, and its project list is not saved.
+            let perfSmoke = PerfSmoke(model: model, options: perfOptions)
             Task { await perfSmoke.run() }
-        } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            // Unit tests are hosted in the app; they bring their own
-            // environment and must not run the user's shell startup files.
-            model.prefetchLaunchProfile()
+        } else {
+            if !options.isTestHost {
+                // Unit tests are hosted in the app; they bring their own
+                // environment and must not run the user's shell startup files.
+                model.prefetchLaunchProfile()
+            }
+            let options = options
+            Task {
+                await model.loadProjects()
+                options.seed(model)
+                await options.applyWindowSize()
+            }
         }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
         // run in a local monitor before the engine sees the key (phase 02.6).
@@ -35,7 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
         case .quitNow:
-            return .terminateNow
+            guard model.projects.isWriting else { return .terminateNow }
+            // The last change of the project list is written before the app ends.
+            Task {
+                await model.projects.flush()
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
         case .confirmStopping(let runs):
             // ADR-002: the app owns the processes, so Quit ends them, but only
             // after the user agreed. Cancel keeps everything running; it also
@@ -47,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
             Task {
                 await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
+                await model.projects.flush()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater

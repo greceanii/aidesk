@@ -1,0 +1,207 @@
+import AIDeskCore
+import Foundation
+
+/// Projects, tabs and the split (03.2–03.9).
+///
+/// Everything here only chooses what the window shows. Switching a project,
+/// a tab or the split never starts, stops or restarts a run: the terminals
+/// stay in the runtime and only their views move (`ARCHITECTURE.md`,
+/// "Lifetime").
+extension AppModel {
+    var selectedProject: Project? { projects.project(selectedProjectID) }
+
+    /// The project's sessions in creation order, archived ones included.
+    func sessions(of project: ProjectID) -> [SessionItem] {
+        sessions.filter { $0.projectID == project }
+    }
+
+    /// The tab row of a project: its visible sessions in creation order.
+    func tabs(of project: ProjectID?) -> [SessionItem] {
+        guard let project else { return [] }
+        return sessions.filter { $0.projectID == project && $0.hasTab }
+    }
+
+    func session(_ id: SessionID?) -> SessionItem? {
+        guard let id else { return nil }
+        return sessions.first { $0.id == id }
+    }
+
+    /// The session in the main pane of the selected project.
+    var activeSession: SessionItem? { activeSession(of: selectedProjectID) }
+
+    func activeSession(of project: ProjectID?) -> SessionItem? {
+        guard let project, let item = session(activeSessionByProject[project]), item.hasTab else { return nil }
+        return item
+    }
+
+    var isSplitOpen: Bool { selectedProjectID.map { splitProjects.contains($0) } ?? false }
+
+    /// The session in the second pane of the selected project; nil while
+    /// the pane is empty or the split is closed.
+    var secondarySession: SessionItem? {
+        guard let project = selectedProjectID, splitProjects.contains(project),
+            let item = session(secondarySessionByProject[project]), item.hasTab
+        else { return nil }
+        return item
+    }
+
+    /// The session the menu commands act on: the one in the focused pane.
+    var currentSession: SessionItem? {
+        shell.focusedPane == .secondary ? secondarySession ?? activeSession : activeSession
+    }
+
+    /// Sessions of a project that run something; the sidebar shows the number.
+    func liveSessionCount(of project: ProjectID) -> Int {
+        sessions.reduce(0) { $0 + ($1.projectID == project && $1.isLive ? 1 : 0) }
+    }
+
+    // MARK: Projects
+
+    func selectProject(_ id: ProjectID) {
+        guard projects.project(id) != nil, selectedProjectID != id else { return }
+        selectedProjectID = id
+        shell.focusedPane = .primary
+        projects.markOpened(id)
+    }
+
+    /// The previous or next project in sidebar order, wrapping around.
+    func selectNeighbourProject(forward: Bool) {
+        let order = ProjectSection.sidebarOrder(of: projects.projects)
+        guard !order.isEmpty else { return }
+        let index = selectedProjectID.flatMap { order.firstIndex(of: $0) }
+        let next = index.map { ($0 + (forward ? 1 : -1) + order.count) % order.count } ?? 0
+        selectProject(order[next])
+    }
+
+    /// Adds a directory as a project (or finds it) and selects it.
+    @discardableResult
+    func addProject(directory: String) -> Project {
+        let project = projects.add(directory: directory)
+        selectProject(project.id)
+        return project
+    }
+
+    // MARK: Tabs
+
+    /// Shows the session in the main pane of its project and selects the
+    /// project. A closed or archived session gets its tab back (03.3,
+    /// `UX.md`: choosing it from the popup brings the tab back). If the
+    /// second pane showed it, the panes swap, so one terminal is never in
+    /// two places (03.9).
+    func activate(_ item: SessionItem) {
+        let project = item.projectID
+        if item.visibility != .visible { item.setVisibility(.visible, at: time.now().wall) }
+        let previous = activeSessionByProject[project]
+        if secondarySessionByProject[project] == item.id {
+            secondarySessionByProject[project] = previous != item.id ? previous : nil
+        }
+        activeSessionByProject[project] = item.id
+        if selectedProjectID != project {
+            selectedProjectID = project
+            projects.markOpened(project)
+        }
+        shell.focusedPane = .primary
+        shell.terminalFocusRequest += 1
+    }
+
+    func activateTab(number: Int) {
+        let tabs = tabs(of: selectedProjectID).map(\.id)
+        if let id = TabNavigation.tab(number: number, in: tabs), let item = session(id) { activate(item) }
+    }
+
+    func activateNeighbourTab(forward: Bool) {
+        let tabs = tabs(of: selectedProjectID).map(\.id)
+        if let id = TabNavigation.neighbour(of: activeSession?.id, in: tabs, forward: forward), let item = session(id) {
+            activate(item)
+        }
+    }
+
+    /// Cmd+W: the tab leaves the row, the process keeps running; the session
+    /// stays in "All N" (`UX.md`, "Closing, archiving, stopping").
+    func closeTab(_ item: SessionItem) {
+        guard item.hasTab else { return }
+        leaveNavigation(item)
+        item.setVisibility(.hidden, at: time.now().wall)
+    }
+
+    /// Archives a session without a live process: it leaves "Open" and is
+    /// listed under "History". Returns false for a live one, which has to be
+    /// stopped first.
+    @discardableResult
+    func archive(_ item: SessionItem) -> Bool {
+        guard !item.isLive else { return false }
+        leaveNavigation(item)
+        item.setVisibility(.archived, at: time.now().wall)
+        return true
+    }
+
+    /// Takes a session out of the panes it is shown in, choosing the next
+    /// tab for the main pane. The process is not touched.
+    func leaveNavigation(_ item: SessionItem) {
+        let project = item.projectID
+        if activeSessionByProject[project] == item.id {
+            let tabs = tabs(of: project).map(\.id).filter { $0 != secondarySessionByProject[project] || $0 == item.id }
+            activeSessionByProject[project] = TabNavigation.successor(closing: item.id, in: tabs)
+        }
+        if secondarySessionByProject[project] == item.id {
+            secondarySessionByProject[project] = nil
+        }
+        // The main pane is never empty while the second pane shows a session.
+        if activeSessionByProject[project] == nil, let secondary = secondarySessionByProject[project] {
+            activeSessionByProject[project] = secondary
+            secondarySessionByProject[project] = nil
+        }
+    }
+
+    func rename(_ item: SessionItem, to title: String) {
+        item.rename(to: title)
+    }
+
+    // MARK: Split
+
+    /// Cmd+D: opens the second pane with the next tab after the active one.
+    /// With no other session the pane stays empty and offers new sessions;
+    /// nothing is started by the split itself.
+    func openSplit() {
+        guard let project = selectedProjectID else { return }
+        splitProjects.insert(project)
+        if secondarySession == nil {
+            let active = activeSession?.id
+            let others = tabs(of: project).map(\.id).filter { $0 != active }
+            let next = active.flatMap {
+                TabNavigation.neighbour(of: $0, in: tabs(of: project).map(\.id), forward: true)
+            }
+            secondarySessionByProject[project] = next.flatMap { others.contains($0) ? $0 : nil } ?? others.first
+        }
+    }
+
+    /// Cmd+Shift+D: the second pane goes away; its session keeps running and
+    /// keeps its tab.
+    func closeSplit() {
+        guard let project = selectedProjectID, splitProjects.contains(project) else { return }
+        splitProjects.remove(project)
+        shell.focusedPane = .primary
+        shell.terminalFocusRequest += 1
+    }
+
+    /// Shows a session in the second pane (its picker, "Show in Split").
+    /// The session in the main pane cannot be chosen: one terminal view has
+    /// one place (03.9).
+    func showInSecondPane(_ item: SessionItem) {
+        let project = item.projectID
+        if selectedProjectID != project { selectProject(project) }
+        if activeSessionByProject[project] == item.id {
+            // The main pane takes the next tab, the second pane this one.
+            let tabs = tabs(of: project).map(\.id)
+            activeSessionByProject[project] = TabNavigation.successor(closing: item.id, in: tabs)
+        }
+        if item.visibility != .visible { item.setVisibility(.visible, at: time.now().wall) }
+        if activeSessionByProject[project] == nil {
+            activeSessionByProject[project] = item.id
+        } else {
+            secondarySessionByProject[project] = item.id
+        }
+        splitProjects.insert(project)
+        shell.focusedPane = .secondary
+    }
+}

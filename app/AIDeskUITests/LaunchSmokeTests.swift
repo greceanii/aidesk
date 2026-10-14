@@ -1,22 +1,24 @@
 import XCTest
 
 /// Launches the real app and checks the main window (01 checks: UI smoke test
-/// of the window launch).
+/// of the window launch). Every test gives the app its own data directory,
+/// so the user's project list is never read or changed.
 final class LaunchSmokeTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
+    /// Phase 03: without projects the window offers to add one; the
+    /// diagnostics name the build.
     @MainActor
-    func testMainWindowShowsTerminalAndDiagnostics() {
-        let app = XCUIApplication()
+    func testFirstLaunchOffersAProjectAndShowsDiagnostics() throws {
+        let data = try UITestData(projects: [])
+        let app = data.app()
         app.launch()
 
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10), "the main window did not appear")
-        let terminal = app.groups["terminal-host"]
-        XCTAssertTrue(terminal.waitForExistence(timeout: 5), "the terminal host is missing")
-        XCTAssertEqual(terminal.value as? String, "attached", "no terminal view in the host")
+        XCTAssertTrue(app.buttons["add-project-empty"].waitForExistence(timeout: 5), "no Add Project offer")
 
         let architecture = app.staticTexts["diagnostics.CPU architecture"]
         XCTAssertTrue(architecture.waitForExistence(timeout: 5))
@@ -31,12 +33,16 @@ final class LaunchSmokeTests: XCTestCase {
     /// live session asks first (ADR-002). Cancel keeps it running; "Stop and
     /// Quit" stops it and quits.
     @MainActor
-    func testShellSessionRunsAndQuitAsksBeforeStoppingIt() {
-        let app = XCUIApplication()
+    func testShellSessionRunsAndQuitAsksBeforeStoppingIt() throws {
+        let data = try UITestData(projects: ["ui-shell"])
+        let app = data.app()
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
 
-        app.buttons["new-shell"].click()
+        // The project has no session yet: its empty pane starts one in its folder.
+        let newShell = app.buttons["new-shell"]
+        XCTAssertTrue(newShell.waitForExistence(timeout: 10), "no New Shell in the empty project")
+        newShell.click()
         let state = app.staticTexts["run-state"]
         XCTAssertTrue(state.waitForExistence(timeout: 10), "no run state for the new session")
         let running = NSPredicate(format: "value BEGINSWITH 'running'")
@@ -62,8 +68,9 @@ final class LaunchSmokeTests: XCTestCase {
 
     /// Closing the window is not Quit (ADR-002): the app keeps running.
     @MainActor
-    func testClosingTheWindowKeepsTheAppRunning() {
-        let app = XCUIApplication()
+    func testClosingTheWindowKeepsTheAppRunning() throws {
+        let data = try UITestData(projects: [])
+        let app = data.app()
         app.launch()
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))

@@ -5,8 +5,10 @@ import Observation
 /// A session as the window shows it: the domain session, its one run in this
 /// build, and what is known about the run's process.
 ///
-/// Phase 02 has one run per session and no tabs; phase 03 brings tabs and
-/// new runs of a session.
+/// A session belongs to one project and works in the project's directory.
+/// Its tab can be closed (hidden) or archived without touching the process
+/// (`UX.md`, "Closing, archiving, stopping"). Relaunching a session as a new
+/// run and saving sessions between launches come in later phases (05, 08).
 @MainActor
 @Observable
 final class SessionItem: Identifiable {
@@ -18,7 +20,7 @@ final class SessionItem: Identifiable {
     var lifecycle = RunLifecycle()
     /// Set while the launch profile is being resolved (the first one probes
     /// the login shell, about 1.5 s).
-    var isResolving = true
+    var isResolving: Bool
     /// Stop was pressed while the launch was being resolved: it never starts.
     var launchWasCancelled = false
     /// Why the launch did not start, as shown to the user.
@@ -26,18 +28,54 @@ final class SessionItem: Identifiable {
     var providerSessionRef: ProviderSessionRef?
     /// Processes of the run's tree still running after its leader ended.
     var leftoverProcesses = 0
+    /// When the runtime reported the run's start and end (UTC; shown in the
+    /// system time zone).
+    var startedAt: Date?
+    var endedAt: Date?
 
     nonisolated var id: SessionID { run.session }
+    var projectID: ProjectID { session.projectID }
+    var title: String { session.title }
+    var provider: SessionProvider { session.provider }
 
+    /// A session whose run starts now: it shows "starting…" until the
+    /// launch is resolved.
     init(session: Session, run: RunIdentity, workingDirectory: String) {
         self.session = session
         self.run = run
         self.workingDirectory = workingDirectory
+        isResolving = true
+    }
+
+    /// A session record without a run: it never starts by itself. Used for
+    /// metadata-only test records; saved sessions of phase 05 look the same.
+    init(record session: Session, run: RunIdentity, workingDirectory: String) {
+        self.session = session
+        self.run = run
+        self.workingDirectory = workingDirectory
+        isResolving = false
     }
 
     func observeTerminalTitle(_ title: String) {
         session.observeTerminalTitle(title)
     }
+
+    /// A manual name; terminal titles no longer replace it. A blank name is ignored.
+    func rename(to title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        session.rename(to: trimmed)
+    }
+
+    /// Tab (visible), closed tab (hidden) or archived. Independent of the process.
+    var visibility: SessionPresentation.Visibility { session.presentation.visibility }
+
+    func setVisibility(_ visibility: SessionPresentation.Visibility, at date: Date) {
+        session.presentation.visibility = visibility
+        session.archivedAt = visibility == .archived ? (session.archivedAt ?? date) : nil
+    }
+
+    var hasTab: Bool { visibility == .visible }
 
     /// What the process is doing, in words. Only process facts: the agent's
     /// own state (working, waiting) is unknown until phase 04 (02.12).
@@ -52,7 +90,9 @@ final class SessionItem: Identifiable {
 
     private var processDescription: String {
         switch lifecycle.state {
-        case .notStarted, .starting:
+        case .notStarted:
+            return "not started"
+        case .starting:
             return "starting…"
         case .running:
             return lifecycle.leader.map { "running · pid \($0.pid)" } ?? "running"
@@ -68,8 +108,33 @@ final class SessionItem: Identifiable {
         }
     }
 
-    /// Something of the session may still run: Stop is offered instead of Close.
+    /// Something of the session may still run: Stop is offered instead of
+    /// Archive and Delete.
     var isLive: Bool { isResolving || lifecycle.state.isLive || leftoverProcesses > 0 }
+
+    /// The short state of a tab, a popup row and a project (03.11). Runtime
+    /// facts only; agent statuses come in phase 04.
+    var processStatus: ProcessStatus {
+        if isResolving { return .starting }
+        if launchWasCancelled || problem != nil { return .ended }
+        switch lifecycle.state {
+        case .notStarted: return .notStarted
+        case .starting: return .starting
+        case .running: return .running
+        case .exited, .interrupted: return leftoverProcesses > 0 ? .running : .ended
+        case .failed: return .failed
+        case .unknown: return .unknown
+        }
+    }
+
+    /// The latest thing the runtime reported, with what it was: the label
+    /// names the event, so it is not taken for the agent's last work
+    /// (`UX.md`, "Time and context").
+    var lastActivity: (label: String, date: Date) {
+        if let endedAt { return ("Ended", endedAt) }
+        if let startedAt { return ("Started", startedAt) }
+        return ("Created", session.createdAt)
+    }
 
     static func signalName(_ signal: Int32) -> String {
         let names: [Int32: String] = [
@@ -78,4 +143,16 @@ final class SessionItem: Identifiable {
         ]
         return names[signal] ?? "signal \(signal)"
     }
+}
+
+/// What a session's process is doing, in one word, for the tab, the popup and
+/// the project sidebar.
+enum ProcessStatus: String {
+    case notStarted = "not started"
+    case starting
+    case running
+    case ended
+    case failed
+    /// The app lost track of the process.
+    case unknown
 }
