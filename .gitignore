@@ -1,10 +1,26 @@
 .DS_Store
 
-# Xcode / SwiftPM build state (phase 01 refines this)
+# Xcode / SwiftPM build state
 xcuserdata/
 DerivedData/
 .build/
 *.xcresult
+# Created when Xcode opens a Swift package directly
+.swiftpm/
+# app/Scripts/*.sh build here: derived data, cloned packages, logs
+app/build/
+
+# User data and secrets: the app keeps its data in Application Support, never
+# in the repository; tests use temporary directories
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+*.p12
+*.pem
+*.mobileprovision
+*.provisionprofile
 
 # Large raw measurements: keep locally, a summary goes to Git in validation/NN-name.md
 validation/**/raw/
