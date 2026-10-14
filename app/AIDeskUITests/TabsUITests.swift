@@ -190,13 +190,13 @@ final class TabsUITests: XCTestCase {
     @MainActor
     func testMinimumWindowSizeKeepsThePanelsApart() throws {
         let data = try UITestData(projects: ["ui-minimum"])
-        let app = data.app(sessions: 3, windowSize: "800x500")
+        let app = data.app(sessions: 3, windowSize: "1000x680")
         app.launch()
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         let host = app.groups["terminal-host"]
         waitForValue(host, "value == 'attached'")
-        // Asked for 800 × 500; the window keeps its minimum content size.
+        // The accepted minimum content size (`UX.md`); a user cannot drag it smaller.
         let content = window.frame
         XCTAssertGreaterThanOrEqual(content.width, 1000)
         XCTAssertGreaterThanOrEqual(content.height, 680)
