@@ -14,6 +14,12 @@ import OSLog
 /// the window and the window finished drawing it. The app and its
 /// descendants are measured separately. At the end every run is stopped and
 /// the app quits.
+///
+/// The window is put on the primary screen (the one with the menu bar) at a
+/// fixed size, because drawing cost depends on the screen: a Retina screen
+/// has four times the pixels of a 1080p one. The screen, its refresh rate,
+/// whether the window was visible and the system load are recorded with the
+/// result, so a changed number can be told from a changed setup.
 @MainActor
 final class PerfSmoke {
     struct Options {
@@ -24,8 +30,12 @@ final class PerfSmoke {
         var switches = 20
         var producing = 5
         var waiting = 25
+        /// The session shown during the sample: 0 is a ticker (the profile),
+        /// a number from `producing` on is a waiting one (for analysis only).
+        var visible = 0
 
-        /// `--perf-smoke <result.json> --fixtures <dir> [--warmup s] [--sample s]`; nil without `--perf-smoke`.
+        /// `--perf-smoke <result.json> --fixtures <dir> [--warmup s] [--sample s] [--visible n]`;
+        /// nil without `--perf-smoke`.
         init?(arguments: [String]) {
             func value(_ name: String) -> String? {
                 guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
@@ -36,6 +46,9 @@ final class PerfSmoke {
             self.fixtures = URL(filePath: fixtures, directoryHint: .isDirectory)
             if let seconds = value("--warmup").flatMap(Int.init) { warmup = .seconds(seconds) }
             if let seconds = value("--sample").flatMap(Int.init) { sample = .seconds(seconds) }
+            if let index = value("--visible").flatMap(Int.init), (0..<(producing + waiting)).contains(index) {
+                visible = index
+            }
         }
     }
 
@@ -75,13 +88,14 @@ final class PerfSmoke {
             "ptys": options.producing + options.waiting, "producing": options.producing, "waiting": options.waiting,
             "outputPerProducer": "81 bytes every 100 ms", "visible": 1, "warmupSeconds": seconds(options.warmup),
             "sampleSeconds": seconds(options.sample), "switches": options.switches,
-            "scrollbackLines": RunTerminal.scrollbackLines,
+            "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
         ]
     }
 
     private func measure(into result: inout [String: Any]) async throws {
         let sessions = try startFixtures()
-        model.selectedSessionID = sessions[0].id
+        model.selectedSessionID = sessions[options.visible].id
+        let window = placeWindow()
         result["environment"] = environment
         logger.notice("perf-smoke: \(sessions.count, privacy: .public) runs started, warming up")
         try await Task.sleep(for: options.warmup)
@@ -90,6 +104,7 @@ final class PerfSmoke {
         let leaders = Set(sessions.compactMap { model.runtime.lifecycle(of: $0.run)?.leader?.pid })
         let clock = ContinuousClock()
         let start = clock.now
+        let visibleAtStart = window?.occlusionState.contains(.visible) ?? false
         let ownBefore = ResourceUsage.ownCPUTime()
         let descendantsBefore = descendantCPU(of: leaders)
         try await Task.sleep(for: options.sample)
@@ -108,6 +123,7 @@ final class PerfSmoke {
         result["descendantCount"] = descendants.count
         result["renderers"] = renderers
         result["liveRuns"] = model.runtime.liveRuns.count
+        result["window"] = windowFacts(window, visibleAtStart: visibleAtStart, visible: sessions[options.visible])
 
         // Switches of the visible session, across producing and waiting ones.
         var times: [Double] = []
@@ -144,6 +160,38 @@ final class PerfSmoke {
             items.append(item)
         }
         return items
+    }
+
+    /// The main window on the primary screen, 1280 × 760 points, in front.
+    private func placeWindow() -> NSWindow? {
+        guard let window = NSApp.windows.first(where: { $0.title == "AIDesk" && $0.isVisible }),
+            let screen = NSScreen.screens.first
+        else { return nil }
+        let size = NSSize(width: 1280, height: 760)
+        let area = screen.visibleFrame
+        window.setFrame(
+            NSRect(
+                x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height),
+            display: true)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        return window
+    }
+
+    private func windowFacts(_ window: NSWindow?, visibleAtStart: Bool, visible item: SessionItem) -> [String: Any] {
+        var load = [Double](repeating: 0, count: 3)
+        let loads = getloadavg(&load, 3)
+        let screen = window?.screen
+        let grid = model.runtime.terminal(for: item.run)?.size
+        return [
+            "screen": screen?.localizedName ?? "none", "screenFPS": screen?.maximumFramesPerSecond ?? 0,
+            "backingScale": screen?.backingScaleFactor ?? 0, "screens": NSScreen.screens.count,
+            "visibleAtSampleStart": visibleAtStart,
+            "visibleAtSampleEnd": window?.occlusionState.contains(.visible) ?? false,
+            "isKey": window?.isKeyWindow ?? false,
+            "terminalGrid": grid.map { "\($0.columns)x\($0.rows)" } ?? "none",
+            "loadAverage1m": loads > 0 ? (load[0] * 100).rounded() / 100 : -1,
+        ]
     }
 
     /// Milliseconds from the selection change to the drawn terminal.

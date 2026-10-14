@@ -7,7 +7,8 @@
 # validation/perf-smoke.md. The app runs 30 fixture PTYs in its window
 # (5 print a line every 100 ms, 25 wait, 1 visible), warms up 60 s, measures
 # 60 s with no input, then 20 switches of the visible session, stops every
-# run and quits. About 2.5 minutes after the build; keep the window on screen.
+# run and quits. About 2.5 minutes after the build. The app puts its window on
+# the primary screen at a fixed size; do not cover it or use the Mac meanwhile.
 #
 # Usage: Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]
 #   --record  appends the row to validation/perf-smoke.md
@@ -50,7 +51,10 @@ path, phase, commit, note = sys.argv[1:5]
 r = json.load(open(path))
 if "error" in r:
     sys.exit("error: perf-smoke failed: " + r["error"])
-notes = [f"app footprint {r['appFootprintMB']} MB",
+w = r.get("window", {})
+notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingScale', '?'):g}, grid {w.get('terminalGrid', '?')}, "
+         f"visible {w.get('visibleAtSampleStart')}/{w.get('visibleAtSampleEnd')}, load {w.get('loadAverage1m', '?')}",
+         f"app footprint {r['appFootprintMB']} MB",
          f"descendants CPU {r['descendantsCPUPercentOfCore']}%",
          f"{r['descendantCount']} descendants",
          f"switch p50 {r['switchP50']:.1f} / max {r['switchMax']:.1f} ms",
