@@ -1,0 +1,107 @@
+# Validation report 02 — PTY, terminal engine, processes and perf-smoke
+
+Date / commit: 2026-10-14; phase start bff47fd, checks at 44bbadf and the working tree of the final phase commit (see `git log`).
+Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, mains power; Xcode 26.3 (17C529), SDK 26.2, Swift 6.2.4, swift-format 6.2.3; Debug for the tests, Release for perf-smoke.
+Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code 2.1.299 (`~/.local/bin/claude`, updated since phase 00: 2.1.296); Codex CLI 0.162.1 (`/opt/homebrew/bin/codex`); zsh 5.9; `/usr/bin/python3` for two fixtures.
+Fixture paths used: test-owned temporary directories (`$TMPDIR/aidesk-tests-*`); for the real CLIs `/private/tmp/aidesk-fixtures/phase-00/proj-a` and `/private/tmp/aidesk-fixtures/phase-00/drop dir/<Cyrillic> 1.png` (created in phase 00; reused because its Claude directory trust already exists, so no new `~/.claude.json` record was needed).
+Raw data: `validation/02-terminal-runtime/raw/` (outside Git): perf-smoke JSON, test logs, CLI screens of each step, config checksums.
+
+| ID | Command / steps | Expected result | Actual result | Status |
+|---|---|---|---|---|
+| T01 | `cd app && Scripts/lint.sh` | No findings; `AIDeskCore` imports no UI framework | "swift format lint: no findings", "layering: AIDeskCore imports no UI framework" | PASS |
+| T02 | `Scripts/test.sh core` | Core and test-support tests pass, warnings as errors | 76 tests in 13 suites passed (launch profile, child environment, LANG, dropped paths, login shell probe with a test ZDOTDIR, process tree, exit watcher, descriptors, resource usage, and the phase 01 tests) | PASS |
+| T03 | `Scripts/test.sh unit` | App unit and PTY integration tests pass | 46 tests in 6 suites: 41 passed, 5 real-CLI tests skipped without `AIDESK_REAL_CLI` (by design) | PASS |
+| T04 | `Scripts/build.sh Debug`, `Scripts/build.sh Release` (both in `Scripts/check.sh`) | Builds without warnings | Both "BUILD SUCCEEDED"; 0 compiler errors / warnings (only the known `appintentsmetadataprocessor` tool line) | PASS |
+| T05 | `Scripts/verify-dependencies.sh` | Clean resolve gives the pinned engine | "clean resolve: SwiftTerm 1.99.0 at 2dad6a1…", "Package.resolved unchanged" | PASS |
+| T06 | `Scripts/test.sh cli` (`RealCLISmokeTests`, 5 tests) | Both CLIs work interactively through the PTY in the fixture cwd from a Finder environment | 5 passed in 32.6 s — see "Real CLIs" | PASS |
+| T07 | Checksums of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before / after T06 (`shasum -a 256`) | Unchanged | Identical (`raw/config-checksums-*.txt`) | PASS |
+| T08 | `Scripts/perf-smoke.sh --phase 02` three times, then `--record` | One command, a row; analysis of the spread | See "perf-smoke" | PASS |
+| T09 | `Scripts/test.sh ui` (Automation Mode approval by the user) | 3 UI tests pass, including the new shell session + Quit confirmation test | — | PENDING (user) |
+| T10 | Release `.app` launched by double-click in Finder; Shell, Claude, Codex in the fixture directory | Diagnostics show the session PATH with `~/.local/bin` and `/opt/homebrew/bin`; all three work | — | PENDING (user) |
+| T11 | Dragging a PNG from Finder onto a Claude and a Codex session | `[Image #N]`, no Enter sent | — | PENDING (user) |
+| T12 | Mouse selection in the terminal and Cmd+C | The selected text is copied | — | PENDING (user) |
+
+## PTY fixtures and the runtime (T03, `AIDeskTests/RuntimeTests.swift`, `InputTests.swift`)
+
+| Check (phase file) | Test | Result |
+|---|---|---|
+| Input and exit code | `inputReachesTheProgramAndTheExitCodeIsKept` — `silent.sh`, typed line echoed, events launchRequested → started → exited(0) | PASS |
+| Nonzero exit | `nonzeroExitIsAnExitNotAFailure` — `exit-with.sh 3` → exited, code 3, output parsed before the end is reported | PASS |
+| Unicode | `unicodeArrivesIntact` — `cat unicode.txt`: Cyrillic, CJK, emoji with ZWJ and a flag, combining, RTL, box drawing | PASS |
+| cwd and environment | `runsInTheGivenDirectoryWithItsOwnEnvironment` — a cwd with a space and Cyrillic; `AIDESK_SESSION_ID` / `AIDESK_RUN_ID`, `TERM=xterm-256color`, `TERM_PROGRAM=AIDesk`; `CLAUDECODE`, `ITERM_SESSION_ID`, `DYLD_*`, `XCTest*` of the test process not inherited | PASS |
+| Alternate screen | `alternateScreenSurvivesHidingAndRestoresTheNormalScreen` — detach / attach to another window during the alt screen, exit restores the normal buffer | PASS |
+| Resize | `resizeReachesTheProgram` — `winch.sh`: 30×100 → `resize` 24×80 → attached to a window: the window's grid, each with SIGWINCH | PASS |
+| Burst, hidden | `hiddenBurstDoesNotBlockTheProgramOrTheMainThread` — 200,000 lines (16 MB) in a terminal never shown; finished, longest main-thread gap < 500 ms (Debug), last line on screen when shown | PASS |
+| Silent idle | `silentRunStaysRunning` — no events, still running after 1 s | PASS |
+| 50 attach / detach | `fiftyAttachDetachCyclesKeepTheRunAndItsState` — two windows, a ticker and an interactive zsh: same leader identity, 2 live runs, no new lifecycle events, ticks consecutive, the unfinished input `echo kept-input` still there and runs on Enter | PASS |
+| Child / grandchild / own group, stop | `forcedStopEndsTheOwnTreeAndNothingElse` — `own-group-tree.sh`: survivors none, interrupted with "stop requested", child, grandchild and the own-group process gone, a bystander process of the same user alive, no zombie | PASS |
+| Escalation | `forcedStopEscalatesToKill` — the leader traps SIGHUP and SIGTERM: ended by SIGKILL after the grace period | PASS |
+| Graceful stop | `gracefulStopPressesCtrlC` (exits with 0 on the 2nd Ctrl+C); `gracefulStopHangsUpAShell` (interactive zsh: SIGHUP, its `sleep` job gone; zsh 5.9 exits with code 1 on SIGHUP) | PASS |
+| Ctrl-C is input | `ctrlCIsInputNotAStop` — interrupts `sleep 100` (`$?` 130), the shell keeps running, `exit 3` → code 3 | PASS |
+| External signal | `externalSignalIsReportedWithItsName` — `kill -9` from outside → interrupted by SIGKILL, not "stop requested" | PASS |
+| Descriptors | `runsInheritOnlyTheirOwnTerminal` — a `/bin/sleep` run started after another run has descriptors exactly 0, 1, 2. **Found and fixed:** before the fix it had 4, 8, 10, 11 (and in another run 14–16): `savedState/data.data` of the app window, QuartzCore `default.metallib`, the Metal shader cache — files system frameworks opened without close-on-exec, passed on by `forkpty` | PASS |
+| One start per run | `aRunStartsOnce` — a second `start` of the same run → `spawnFailed(EBUSY)`, still one live run | PASS |
+| Failed exec | `unexecutableProgramLeavesNoLiveRun` — exit 127 at once, no live run, the terminal can be discarded | PASS |
+| Live run never discarded | `liveRunIsNeverDiscarded` | PASS |
+| Selection / Copy | `selectionCopiesTheTerminalText` — `selectAll` + `copy` put the terminal text on the pasteboard (the mouse gesture is T12) | PASS |
+| Terminal signals | `terminalSignalsReachTheAdapterAndClipboardAccessIsDenied` — OSC 0/2 titles, OSC 7, OSC 9/99/777, OSC 133, BEL, two denied OSC 52 requests, the codes inside a `cat` file too; the clipboard unchanged | PASS |
+| Ctrl+letter normalizer | `ControlKeyNormalizerTests` (Russian layout simulated, the user's input source untouched): Ctrl+C → `CSI 99;5u` (+ release for flags 7), Ctrl+V / Ctrl+J, Shift, Option as Meta on / off; legacy mode, Command, non-letters and a Latin layout left to SwiftTerm; `russianCtrlCReachesTheProgramAsTheLatinKey` through a real key event, the app's key routing and the PTY | PASS |
+| Keys and paste | `KeyBytesTests`: Shift+Enter `CSI 13;2u`, Option+Enter `CSI 13;3u` (kitty 1); Option+B `ESC b` with Meta, `∫` without (the setting); paste in `ESC[200~ … ESC[201~`; dropped paths escaped, a newline in a name sent as `$'…\n…'`, no CR / LF byte | PASS |
+
+Also found while writing the tests: the test runner process ignores SIGTERM and children inherit an ignored signal unless it is reset — the `SessionFixture` helper now resets signal masks and dispositions, as SwiftTerm's `forkpty` child does; and the app test bundle must not link `AIDeskTestSupport` (two copies of `AIDeskCore`, `app/docs/BUILD.md`).
+
+## Real CLIs (T06, `AIDeskTests/RealCLISmokeTests.swift`)
+
+Launch through the app's `LoginShellLaunchProfileResolver` with the environment of a launch from Finder (PATH `/usr/bin:/bin:/usr/sbin:/sbin`, launchd variables, no LANG) and the real login shell probe:
+
+- Claude: `/bin/zsh -l -c 'exec "$@"' zsh ~/.local/bin/claude --session-id <uuid>`; Codex: `/bin/zsh -l -c 'exec "$@"' zsh /opt/homebrew/bin/codex --no-daemon -c 'projects={"<fixture>"={trust_level="trusted"}}'`. The leader is the CLI, its cwd is the fixture (`proc_pidinfo`).
+
+| Input | Claude Code 2.1.299 | Codex 0.162.1 |
+|---|---|---|
+| TUI up (kitty flags) | 5 — PASS | 7 — PASS |
+| Typed text | PASS | PASS |
+| Shift+Enter, Option+Enter (line breaks) | PASS (three rows in the input) | PASS |
+| Option+B (Meta, word back) | PASS (`third Xline`) | PASS |
+| Ctrl+C on the Russian layout through the normalizer (clears the input) | PASS | PASS |
+| Image paste, Ctrl+V | `[Image #1]` — PASS | `[Image #1]` — PASS |
+| Drop of `drop dir/<Cyrillic> 1.png` (handler; the Finder gesture is T11) | `[Image #2]` — PASS | `[Image #2]` — PASS |
+| One request ("Reply with only the word OK, a hyphen and the number forty-two in digits.") | `OK-42` — PASS | `OK-42` — PASS |
+| Graceful stop (Ctrl+C presses) | exited with code 0, no survivors — PASS | exited with code 0, no survivors — PASS |
+| Provider session reference | the exit hint `claude --resume <uuid>` names the preset `--session-id` — PASS | — (taken from the hook in phase 04) |
+| Forced stop | — | 7 descendants in 6 process groups (MCP servers, helpers) before; survivors none, nothing left in the session — PASS |
+
+Notes: with only image tokens in the input, Claude's Ctrl+C shows "Press Ctrl-C again to exit" instead of clearing them (CLI behaviour, the first test version assumed otherwise); after Ctrl+C Codex shows its idle logo for about a second, a paste right after it is lost, so the test waits 2 s. Paid requests in the phase: Claude 2, Codex 3 (one per CLI per full run, plus one Codex request in the first, failed version of the test). The user's global Claude hooks (sound, `~/.agentdesk`, iTerm status) also run for these sessions (RISKS Q21).
+
+## Performance
+
+### perf-smoke (P-S)
+
+`cd app && Scripts/perf-smoke.sh --phase 02` (Release, launched like Finder, profile in the header of `validation/perf-smoke.md`). Three runs at 37866ef+changes / 44bbadf+changes (the perf-smoke code before its commit, then a comment-only change); raw JSON in `raw/`.
+
+| Run | App RSS, MB | App footprint, MB | Descendants RSS, MB (30 processes) | App CPU, % of a core | Descendants CPU, % | Switch p50 / p95 / max, ms | Renderers | After stop |
+|---|---|---|---|---|---|---|---|---|
+| 1 (16:32) | 59.6 | 80.9 | 31.6 | 1.03 | 0.46 | 30.8 / 51.4 / 73.2 | 1 | 0 live, 0 zombies |
+| 2 (16:38) | 56.5 | 58.1 | 32.0 | 0.85 | 0.39 | 33.1 / 56.3 / 151.9 | 1 | 0 live, 0 zombies |
+| 3 (16:40) | 59.5 | 58.8 | 31.6 | 0.96 | 0.43 | 30.7 / 50.7 / 73.1 | 1 | 0 live, 0 zombies |
+
+Spread: RSS ±3%, CPU 0.85–1.03% (±10%), switch p95 50.7–56.3 ms; the footprint of the first run after a new build is higher (80.9 vs 58 MB, likely the first Metal shader compilation), one switch outlier of 152 ms in run 2. All below the preliminary targets of `PERFORMANCE.md` (idle about 1% of a core — met at the edge with 5 producers still printing; switch p95 ≤ 150 ms). Compared with the spike baseline of phase 00 (1 visible + 10 hidden silent PTYs ≈ 58 MB RSS, ≤ 0.25% CPU): 30 PTYs with 5 printing cost about the same memory; the CPU is the visible ticker's redraws and the parsing of the 4 hidden ones. The switch time is measured differently from 00.12 (there: a socket round trip), so the numbers are not comparable.
+
+### perf-smoke row
+
+The baseline row recorded with `--record`: see `validation/perf-smoke.md` (added at the end of the phase, on the final code). There is no previous row, so no regression analysis applies.
+
+## Code quality
+
+`swift format lint --strict`: no findings. New compiler warnings: none (Swift 6, strict concurrency, warnings as errors in the app targets; `-warnings-as-errors` for the package). Self-review of `git diff bff47fd..HEAD`: done; fixed during it — the order of terminal signals across kinds is approximate (titles via the delegate, the rest via the observer), now stated in `TerminalAdapter`; no debug output, no secrets, no user paths in the committed code except the documented fixture default.
+
+## Manual checks
+
+T09–T12 wait for the user (Automation Mode needs the user's password / Touch ID; Finder double-click, the drag gesture and the mouse selection need a person at the Mac). Instructions are in the handoff, "Running and manual checks".
+
+## Limitations
+
+- Sleep / wake and a UI crash with live PTYs are not checked (phase 10).
+- `SessionRuntime.resize` changes only a terminal that no window shows; an attached one follows its container (SwiftTerm's `resize(cols:rows:)` soft-resets the terminal).
+- A run that cannot be executed reports `exited(127)`, not `failed`: the fork succeeded; the resolver checks the executable before.
+- The perf-smoke switch time includes up to ~1 ms of polling for SwiftUI's update; it measures the window's draw on the main thread, not the GPU frame.
+- Only one version of each CLI is checked; Claude Code updated itself from 2.1.296 to 2.1.299 between phases 00 and 02 and passed the same matrix.

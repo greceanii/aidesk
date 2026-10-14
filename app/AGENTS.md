@@ -5,7 +5,7 @@ The rules are the repository's: [`../AGENTS.md`](../AGENTS.md) (single source fo
 ## Scope
 
 - Code, tests, fixtures and scripts of the app live here; the plan, ADRs, handoffs and validation reports live in the repository root. A phase commits both together, from the root, with `git add` by path.
-- `Packages/AIDeskCore` is the domain: Foundation only, no SwiftUI / AppKit / SwiftTerm (`Scripts/lint.sh` fails otherwise). UI and the terminal engine are in `AIDesk/`.
+- `Packages/AIDeskCore` is the domain and the UI-free runtime parts: Foundation and Darwin only, no SwiftUI / AppKit / SwiftTerm (`Scripts/lint.sh` fails otherwise). UI and the terminal engine are in `AIDesk/`.
 - Interfaces in `AIDeskCore` (`SessionRuntime`, `TerminalAdapter`, `SessionStore`, `AgentAdapter`, `AttentionCenter`, `FileWorkspace`, `GitService`, `LaunchProfileResolver`, `ProcessTreeController`) are contracts for later phases; the phase that implements one may refine it and records the change in its handoff.
 - Do not edit `experiments/`: they are evidence of earlier phases.
 
@@ -18,6 +18,8 @@ Scripts/check.sh                 # lint, Core + unit tests, Debug and Release bu
 Scripts/lint.sh                  # swift format lint --strict, domain layering
 Scripts/build.sh Release         # prints the .app path
 Scripts/test.sh core unit        # Scripts/test.sh ui needs the user's Automation Mode approval
+Scripts/test.sh cli              # real Claude / Codex smoke: opt-in, paid requests, fixture directory only
+Scripts/perf-smoke.sh --phase NN # P-S row for validation/perf-smoke.md (--record appends it)
 Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 ```
 

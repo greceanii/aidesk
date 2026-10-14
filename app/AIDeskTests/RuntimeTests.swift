@@ -96,6 +96,25 @@ struct RuntimeTests {
         await harness.finish()
     }
 
+    /// Selection and Copy through the view's own actions (the Edit menu
+    /// path); the mouse gesture is a manual check.
+    @Test func selectionCopiesTheTerminalText() async throws {
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+        }
+        let harness = RuntimeHarness()
+        let (run, terminal) = try harness.start { FixtureLaunch.program("/bin/echo", ["selection-check"], run: $0) }
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state == .exited })
+        pasteboard.clearContents()
+        terminal.view.selectAll(nil)
+        terminal.view.copy(self)
+        #expect(pasteboard.string(forType: .string)?.contains("selection-check") == true)
+        await harness.finish()
+    }
+
     // MARK: Screen state
 
     @Test func alternateScreenSurvivesHidingAndRestoresTheNormalScreen() async throws {

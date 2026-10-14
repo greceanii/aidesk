@@ -33,6 +33,8 @@ Unknown: behaviour on sleep / wake and on kill UI with live PTYs (the children g
 
 `validation/00-feasibility.md`: 00.9 (resume of both CLIs, Codex orphans, exit via Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), the check of the app exit with a live Codex (the MCP server remained, ended manually by pgid).
 
+Phase 02 (2026-10-14) implemented it: `PTYSessionRuntime.stop(_:mode:)` with the graceful stop (Ctrl+C presses for the CLIs, SIGHUP for a shell) and the forced stop over `DarwinProcessTreeController` (snapshot by parent and by session before any signal, identity-checked SIGTERM / SIGKILL of the remaining processes and groups); every app descriptor is made close-on-exec before a launch, including descriptors system frameworks opened; Quit with live runs asks ("Stop and Quit" / "Cancel"). Codex is launched with `--no-daemon`, Claude with a preset `--session-id` whose resume hint matched. Evidence — `validation/02-terminal-runtime.md`. No helper: the runtime does not promise anything after Quit.
+
 ## Affected contracts
 
 `ARCHITECTURE.md` ("Processes and Quit"), `CLI-INTEGRATION.md` (PTY / runtime, Resume), phase 02 (02.9, 02.10), phase 10 (base branch only; A30 does not apply).

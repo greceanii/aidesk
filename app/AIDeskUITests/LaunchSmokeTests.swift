@@ -27,6 +27,37 @@ final class LaunchSmokeTests: XCTestCase {
         app.terminate()
     }
 
+    /// Phase 02: a shell session starts from the window, and Quit with a
+    /// live session asks first (ADR-002). Cancel keeps it running; "Stop and
+    /// Quit" stops it and quits.
+    @MainActor
+    func testShellSessionRunsAndQuitAsksBeforeStoppingIt() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
+
+        app.buttons["new-shell"].click()
+        let state = app.staticTexts["run-state"]
+        XCTAssertTrue(state.waitForExistence(timeout: 10), "no run state for the new session")
+        let running = NSPredicate(format: "value BEGINSWITH 'running'")
+        expectation(for: running, evaluatedWith: state)
+        waitForExpectations(timeout: 20)
+        XCTAssertEqual(app.groups["terminal-host"].value as? String, "attached", "the session's terminal is not shown")
+
+        app.typeKey("q", modifierFlags: .command)
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Quit did not ask about the live session")
+        cancel.click()
+        XCTAssertFalse(app.wait(for: .notRunning, timeout: 2), "Cancel quit the app")
+        XCTAssertTrue((state.value as? String)?.hasPrefix("running") == true, "Cancel stopped the session")
+
+        app.typeKey("q", modifierFlags: .command)
+        let stopAndQuit = app.buttons["Stop and Quit"]
+        XCTAssertTrue(stopAndQuit.waitForExistence(timeout: 5))
+        stopAndQuit.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "the app did not quit after stopping the session")
+    }
+
     /// Closing the window is not Quit (ADR-002): the app keeps running.
     @MainActor
     func testClosingTheWindowKeepsTheAppRunning() {
