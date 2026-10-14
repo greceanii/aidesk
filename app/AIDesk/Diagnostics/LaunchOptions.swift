@@ -67,15 +67,9 @@ struct LaunchOptions {
 
     /// Sets the main window's size once SwiftUI has made the window (UI tests).
     @MainActor
-    func applyWindowSize() async {
+    func applyWindowSize(_ model: AppModel) async {
         guard let windowSize else { return }
-        for _ in 0..<50 {
-            if let window = NSApp.windows.first(where: { $0.title == "AIDesk" && $0.isVisible }) {
-                window.setContentSize(windowSize)
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await MainWindow.ensure(using: model)?.setContentSize(windowSize)
     }
 
     /// Adds the seeded sessions to the first project of the list (UI tests).

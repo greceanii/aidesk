@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task {
                 await model.loadProjects()
                 options.seed(model)
-                await options.applyWindowSize()
+                await options.applyWindowSize(model)
             }
         }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
@@ -45,6 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the window is not Quit: runs keep going without a window (ADR-002).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    /// A click on the Dock icon with no window open brings the window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows, MainWindow.current == nil { model.openMainWindow?() }
+        return true
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

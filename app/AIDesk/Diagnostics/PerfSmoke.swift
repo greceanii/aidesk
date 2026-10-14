@@ -99,7 +99,7 @@ final class PerfSmoke {
     private func measure(into result: inout [String: Any]) async throws {
         let sessions = try startFixtures()
         model.activate(sessions[options.visible])
-        let window = placeWindow()
+        let window = await placeWindow()
         result["environment"] = environment
         logger.notice("perf-smoke: \(sessions.count, privacy: .public) runs started, warming up")
         try await Task.sleep(for: options.warmup)
@@ -167,10 +167,10 @@ final class PerfSmoke {
     }
 
     /// The main window on the primary screen, 1280 × 760 points, in front.
-    private func placeWindow() -> NSWindow? {
-        guard let window = NSApp.windows.first(where: { $0.title == "AIDesk" && $0.isVisible }),
-            let screen = NSScreen.screens.first
-        else { return nil }
+    private func placeWindow() async -> NSWindow? {
+        guard let window = await MainWindow.ensure(using: model), let screen = NSScreen.screens.first else {
+            return nil
+        }
         let size = NSSize(width: 1280, height: 760)
         let area = screen.visibleFrame
         window.setFrame(

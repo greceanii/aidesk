@@ -14,8 +14,11 @@ import SwiftUI
 /// agent, 04), Cmd+P (find file, 06), Cmd+S (save, 06).
 struct AppCommands: Commands {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // The only way to open a SwiftUI window from AppKit code (`MainWindow`).
+        let _ = model.keepOpenMainWindow(openWindow)
         CommandGroup(replacing: .newItem) {
             Button("New Session") { model.newSession(model.currentSession?.provider ?? .shell) }
                 .keyboardShortcut("t", modifiers: .command)

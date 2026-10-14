@@ -3,6 +3,7 @@ import Foundation
 import OSLog
 import Observation
 import SwiftTerm
+import SwiftUI
 
 /// The state that lives as long as the app process, independent of windows.
 ///
@@ -27,6 +28,9 @@ final class AppModel {
     let projects: ProjectList
     /// Window state that commands change too: panels, the popup, dialogs.
     let shell = ShellState()
+    /// Opens the main window again; set by `AppCommands` from SwiftUI's
+    /// `openWindow` (`MainWindow`).
+    @ObservationIgnored var openMainWindow: (() -> Void)?
     /// Every session of this launch, in creation order. Not saved (phase 05).
     private(set) var sessions: [SessionItem] = []
     /// Runs started in this launch: a switch must never add one (03.7).
@@ -100,6 +104,11 @@ final class AppModel {
                 self?.handle(event)
             }
         }
+    }
+
+    /// Keeps SwiftUI's window opener for code outside the views (`MainWindow`).
+    func keepOpenMainWindow(_ openWindow: OpenWindowAction) {
+        openMainWindow = { openWindow(id: "main") }
     }
 
     /// Ends every navigation action (`navigationRevision`); call it in a
