@@ -35,7 +35,13 @@ final class TerminalContainerView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        // SwiftTerm 1.99.0 exposes nothing to accessibility on macOS, so the
+        // container is the element that VoiceOver and UI tests can find.
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Terminal")
         setAccessibilityIdentifier("terminal-host")
+        updateAccessibilityValue()
         // SwiftTerm's view does not accept drops itself; the container does.
         registerForDraggedTypes([.fileURL])
     }
@@ -59,6 +65,7 @@ final class TerminalContainerView: NSView {
         view.autoresizingMask = [.width, .height]
         addSubview(view)
         self.surface = surface
+        updateAccessibilityValue()
     }
 
     func detach() {
@@ -66,6 +73,13 @@ final class TerminalContainerView: NSView {
             view.removeFromSuperview()
         }
         surface = nil
+        updateAccessibilityValue()
+    }
+
+    /// "attached" while a surface's view is shown here, "empty" otherwise.
+    private func updateAccessibilityValue() {
+        let attached = surface.map { $0.view.superview === self } ?? false
+        setAccessibilityValue(attached ? "attached" : "empty")
     }
 
     // MARK: Drag and drop

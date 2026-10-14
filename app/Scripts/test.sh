@@ -8,7 +8,11 @@
 #         without it the runner fails with "Timed out while enabling automation mode".
 set -euo pipefail
 source "${0:A:h}/common.sh"
-suites=(${@:-core unit})
+if (( $# )); then
+  suites=("$@")
+else
+  suites=(core unit)
+fi
 for suite in $suites; do
   case $suite in
     core)

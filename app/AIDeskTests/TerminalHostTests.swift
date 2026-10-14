@@ -17,10 +17,12 @@ struct TerminalHostTests {
 
         first.attach(surface)
         #expect(view.superview === first)
+        #expect(first.accessibilityValue() as? String == "attached")
         second.attach(surface)
         #expect(view.superview === second)
         #expect(first.subviews.isEmpty)
         #expect(surface.view === view)
+        #expect(second.accessibilityValue() as? String == "attached")
     }
 
     @Test func detachKeepsTheViewWithItsSurface() {
@@ -30,6 +32,7 @@ struct TerminalHostTests {
         container.detach()
         #expect(surface.view.superview == nil)
         #expect(container.surface == nil)
+        #expect(container.accessibilityValue() as? String == "empty")
         // A container that lost the view to another one does not take it back on detach.
         let other = TerminalContainerView()
         container.attach(surface)

@@ -14,12 +14,16 @@ final class LaunchSmokeTests: XCTestCase {
 
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10), "the main window did not appear")
-        XCTAssertTrue(app.descendants(matching: .any)["terminal"].waitForExistence(timeout: 5))
+        let terminal = app.groups["terminal-host"]
+        XCTAssertTrue(terminal.waitForExistence(timeout: 5), "the terminal host is missing")
+        XCTAssertEqual(terminal.value as? String, "attached", "no terminal view in the host")
 
         let architecture = app.staticTexts["diagnostics.CPU architecture"]
         XCTAssertTrue(architecture.waitForExistence(timeout: 5))
-        XCTAssertEqual(architecture.label, "arm64")
-        XCTAssertTrue(app.staticTexts["diagnostics.terminal engine"].label.hasPrefix("SwiftTerm "))
+        // SwiftUI exposes the text of a Text as its accessibility value on macOS.
+        XCTAssertEqual(architecture.value as? String, "arm64")
+        let engine = app.staticTexts["diagnostics.terminal engine"].value as? String
+        XCTAssertEqual(engine, "SwiftTerm v1.99.0", "the linked engine is not the pinned version")
         app.terminate()
     }
 
@@ -31,7 +35,7 @@ final class LaunchSmokeTests: XCTestCase {
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
 
-        window.typeKey("w", modifierFlags: .command)
+        window.buttons["_XCUI:CloseWindow"].click()
         XCTAssertTrue(window.waitForNonExistence(timeout: 5), "the window did not close")
         XCTAssertNotEqual(app.state, .notRunning)
         app.terminate()

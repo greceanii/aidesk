@@ -18,7 +18,6 @@ final class TerminalSurface {
 
     init() {
         view = TerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
-        view.setAccessibilityIdentifier("terminal")
     }
 
     /// Shows text that is not program output, such as the start screen.

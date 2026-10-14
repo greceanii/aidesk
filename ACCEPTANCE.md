@@ -1,10 +1,10 @@
 # Acceptance of requirements
 
-Mark a row as met only after actual checks, with a link to `validation/` and the commit. So far only A34 (phase 13) is met; no app implementation row is.
+Mark a row as met only after actual checks, with a link to `validation/` and the commit. So far A01 (phase 01) and A34 (phase 13) are met.
 
 | ID | Verifiable result | Phase | Status / evidence |
 |---|---|---|---|
-| A01 | A local macOS build launches from Finder and from Xcode | 01, 02 | TODO |
+| A01 | A local macOS build launches from Finder and from Xcode | 01, 02 | DONE · phase 01: Release from Finder and Debug from Xcode (⌘R), both confirmed by the user and the app log — `validation/01-foundation.md` T13, T14; phase 02 repeats the Finder launch with real CLIs (A02) |
 | A02 | Claude, Codex and shell work through a PTY in the given cwd, including when the .app is launched from Finder | 00, 02 | TODO · technical evidence from 00 (spike): shell, Claude, Codex through a PTY in a fixture cwd with the Finder launch environment — `validation/00-feasibility.md` § 00.4–00.11; acceptance — 02 |
 | A03 | Input / paste / Unicode / resize / Ctrl-C / selection are correct; line break in Claude and Codex (Shift+Enter / Option+Enter), Option as Meta, image paste and drag-and-drop of a path work | 00, 02 | TODO · technical evidence from 00 (spike): input matrix of both CLIs, Unicode, resize, Ctrl-C, paste, image, path drop — § 00.6–00.7; open: drag gesture from Finder, mouse selection, Codex Cmd+V; acceptance — 02 |
 | A04 | Switching the view does not restart or block the CLI | 02, 03 | TODO |

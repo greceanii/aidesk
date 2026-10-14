@@ -34,7 +34,7 @@ final class AppModel {
 
     /// Writes the launch diagnostics to the unified log. They hold only
     /// allow-listed values, so they are logged as public:
-    /// `log show --last 5m --predicate 'subsystem == "dev.aidesk.AIDesk"'`.
+    /// `/usr/bin/log show --last 5m --info --predicate 'subsystem == "dev.aidesk.AIDesk"'`.
     func logLaunchDiagnostics() {
         let logger = Logger(subsystem: Self.bundleIdentifier, category: "launch")
         for item in diagnostics.items {

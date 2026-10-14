@@ -1,6 +1,6 @@
 # Architecture plan
 
-Status: proposed baseline. Final versions, the minimum deployment target, the terminal engine choice and the lifecycle strategy are recorded in ADRs after phase 00.
+Status: baseline. Versions, the deployment target, the terminal engine, the SQLite wrapper and the lifecycle strategy are recorded in ADRs (ADR-002, ADR-003, ADR-004, ADR-006); the project structure exists since phase 01.
 
 ## Stack
 
@@ -8,7 +8,7 @@ Status: proposed baseline. Final versions, the minimum deployment target, the te
 - SwiftUI: shell, project lists, tabs, popups, settings.
 - AppKit: integration of the terminal NSView, split / focus and NSTextView for a small editor.
 - SwiftTerm 1.99.0 — terminal engine (ADR-003, verified in phase 00 with Claude / Codex); libghostty — fallback in case of a regression. A session owns the SwiftTerm view with the PTY process; a window only attaches / detaches it.
-- SQLite: metadata and events. Choose the concrete Swift wrapper in phase 01 by migration support and compatibility.
+- SQLite: metadata and events, through GRDB.swift 7.11.1 (ADR-004: `DatabaseMigrator`, `DatabasePool` in WAL mode); the dependency is added with the first migration in phase 05.
 - Git as a subprocess with arguments; do not assemble commands from arbitrary user strings.
 - Local archives of the terminal recording, separate from SQLite.
 
@@ -70,8 +70,16 @@ Store timestamps in UTC, display them in the selected / system timezone. Incomin
 
 First a local build on the personal Mac. App Store / sandbox are not chosen: arbitrary shells and access to projects need a separate assessment. Signing, notarization, helper, updater — phase 12 after the channel is chosen. You cannot enable the sandbox late and consider access to arbitrary projects automatically solved.
 
-## Proposed structure of `app/`
+## Structure of `app/`
 
-`app/` is a subdirectory of the single repository `/Users/macbook/Sites/aidesk` (ADR-007), without its own `.git`.
+`app/` is a subdirectory of the single repository `/Users/macbook/Sites/aidesk` (ADR-007), without its own `.git`. Created in phase 01; build and test commands — `app/docs/BUILD.md`.
 
-`AIDesk/` — the app and UI; `Packages/AIDeskCore/` — domain / store / runtime abstractions; a hook command for passing CLI events to the app socket; `AIDeskTests/`, `AIDeskUITests/`; `Fixtures/`; `Scripts/` (including `perf-smoke.sh`); `docs/BUILD.md`; `.swift-format`. Do not split into many Swift packages without a reason. The real structure and scheme are documented in phase 01.
+| Path | Contents |
+|---|---|
+| `AIDesk.xcodeproj` | Xcode project, shared scheme `AIDesk`; SwiftTerm pinned exactly (ADR-003); the lock file in `project.xcworkspace/xcshareddata/swiftpm/Package.resolved` |
+| `AIDesk/` | The app target (AppShell): SwiftUI scenes, `AppModel` (state that lives as long as the process), the AppKit terminal host (`TerminalSurface` owns the engine view, `TerminalContainerView` only attaches / detaches it), the key and file-drop hook points for phase 02.6 |
+| `Packages/AIDeskCore/` | `AIDeskCore` — WorkspaceCore: typed IDs, entities, the three independent states, events, `QuitPolicy`, `LaunchDiagnostics`, injected clocks / IDs / paths, and the interfaces `SessionRuntime`, `LaunchProfileResolver`, `ProcessTreeController`, `TerminalAdapter`, `AgentAdapter`, `AttentionCenter`, `SessionStore`, `FileWorkspace`, `GitService`. Foundation only. `AIDeskTestSupport` — fixture process runner and test doubles |
+| `AIDeskTests/`, `AIDeskUITests/` | App unit tests (Swift Testing), UI smoke tests (XCTest) |
+| `Fixtures/`, `Scripts/`, `docs/BUILD.md`, `.swift-format` | Test programs; build / lint / test / pin scripts (`perf-smoke.sh` — phase 02); build instructions; formatter configuration |
+
+The interfaces have no implementations yet: each phase implements its own (runtime and terminal — 02, agents and attention — 04, store — 05, files — 06, Git — 07). The hook command for passing CLI events to the app socket is added with the agent adapters (phase 04). Do not split into many Swift packages without a reason; a store target next to `AIDeskCore` is allowed when GRDB arrives (ADR-004).

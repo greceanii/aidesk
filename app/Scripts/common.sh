@@ -25,10 +25,10 @@ run_xcodebuild() {
   echo "xcodebuild $name (log: ${log#$app_dir/})"
   if xcodebuild "$@" > "$log" 2>&1; then
     grep -E '^/.*: (error|warning):' "$log" | sort -u || true
-    grep -E '^\*\* .* \*\*$' "$log" | tail -1
+    grep -E '^\*\* .* \*\*$' "$log" | tail -1 || true
   else
-    grep -E '^/.*: (error|warning):|^xcodebuild: error|Testing failed|encountered an error' "$log" | sort -u
-    grep -E '^\*\* .* \*\*$' "$log" | tail -1
+    grep -E '^/.*: (error|warning):|^xcodebuild: error|Testing failed|encountered an error' "$log" | sort -u || true
+    grep -E '^\*\* .* \*\*$' "$log" | tail -1 || true
     return 1
   fi
 }

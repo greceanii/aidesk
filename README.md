@@ -41,7 +41,7 @@ Each phase may take several sessions: its context lives in files and Git; the pr
 | `validation/` | Report template, perf-smoke, plan check |
 | `prototypes/` | Screenshots, sources of the variants and the openable mockup |
 | `references/` | Original screenshot of the PhpStorm workflow |
-| `app/` | App code (created in phase 01) |
+| `app/` | App code since phase 01; build, test and run — `app/docs/BUILD.md` |
 | `experiments/` | Throwaway phase spikes (phase 00) |
 
 ## Mockup
