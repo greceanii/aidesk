@@ -53,7 +53,9 @@ Agent states are shown only from confirmed sources (hooks, terminal signals, run
 - A session is considered read when it is shown in focus.
 - Settings: notifications, sound, hooks separately for each provider.
 
-## Hotkeys (proposal, confirm in phase 03)
+## Hotkeys
+
+Agreed with the user on 2026-10-14 (phase 03) as proposed.
 
 Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+Tab with the terminal focused go to the terminal. Cmd+C / Cmd+V / Cmd+A in the terminal — copy / paste / select all.
 
@@ -75,7 +77,9 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Rename session | double click on the tab / context menu |
 | Stop session | menu / context menu only, with confirmation, no hotkey |
 
-## Closing, archiving, stopping (proposal, confirm in phase 03)
+## Closing, archiving, stopping
+
+Agreed with the user on 2026-10-14 (phase 03) as proposed: Cmd+W hides the tab and the process keeps running; a stop is only a menu action with a confirmation.
 
 | Action | What happens to the process | What happens to the session |
 |---|---|---|

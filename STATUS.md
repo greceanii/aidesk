@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-14. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Next phase: 02-terminal-runtime.**
+Updated: 2026-10-14. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — IN_PROGRESS (projects, tabs, popup, split).**
 
 ## Paths and environment
 
@@ -26,7 +26,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | DONE | [handoff](handoffs/02-terminal-runtime.md), [report](validation/02-terminal-runtime.md) | 1 / 1 |
-| 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
+| 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | IN_PROGRESS | [handoff](handoffs/03-projects-tabs.md) | — |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
@@ -40,6 +40,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-14, phase 03 — **IN_PROGRESS** (branch `phase-03` from `main` = `origin/main` 9544b47 with PR #4 merged, not pushed). **Deviation from the plan by user decision:** the project list (path, name, favorite, group) is kept between launches already in this phase, in a plain JSON file `~/Library/Application Support/dev.aidesk.AIDesk/projects.json` with atomic writes, behind the store contract (`ProjectStore`, part of `SessionStore`), so phase 05 replaces it with SQLite (GRDB) and imports the data (step 05.12). Sessions and history are not saved (phase 05). Hotkeys and the close / archive / stop policy of `UX.md` were agreed with the user as proposed (2026-10-14). Handoff — `handoffs/03-projects-tabs.md`.
 
 - 2026-10-14, phase 02 — **DONE** (branch `phase-02` from `main` = `origin/main` bff47fd, not pushed). `SessionRuntime` / `TerminalAdapter` over SwiftTerm's `LocalProcessTerminalView` (`PTYSessionRuntime`, `RunTerminal`), launch profile (PATH from the login shell, LANG, absolute CLI paths, environment cleanup, Claude `--session-id`, Codex `--no-daemon`), process tree stop (graceful Ctrl+C / SIGHUP, forced with snapshot by parent and session), exit status from kqueue, every app descriptor close-on-exec before a launch (system framework files were leaking into children), Ctrl+letter normalizer and file drop, Option as Meta setting, Quit confirmation. Checks: lint clean, 76 Core + 41 app tests, 5 real CLI smoke tests (Claude 2.1.299, Codex 0.162.1; global configs unchanged), 3 UI tests and the Finder launch / drag / selection by the user. perf-smoke baseline: app RSS 71.5 MB, descendants 32.2 MB, app CPU 8.53% of a core with a streaming terminal visible on the Retina screen (0.95% with a waiting one; RISKS Q27 for 09), switch p95 24.5 ms, 1 renderer. Report — `handoffs/02-terminal-runtime.md`.
 
