@@ -1,7 +1,7 @@
 # Phase 02 handoff — PTY, terminal engine, processes and perf-smoke
 
 Updated: 2026-10-14
-Status: IN_PROGRESS — automated work and checks done; waiting for the user's manual checks T09–T12, then the perf-smoke baseline row and the final commit
+Status: IN_PROGRESS — automated work and checks done, T09 (UI tests) passed with the user; waiting for the user's manual checks T10–T12, then the perf-smoke baseline row and the final commit
 Phase file: [phases/02-terminal-runtime.md](../phases/02-terminal-runtime.md)
 Phase start commit: bff47fd (branch `phase-02`, created from `main` fast-forwarded to `origin/main`; PR #3 with phase 01 merged)
 Last commit: see `git log` (intermediate 7a53e35, 551eb68, 37866ef, 44bbadf, then the checkpoint commit with the docs)
@@ -22,7 +22,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 02.7 | DONE | 551eb68; T03 | Main-actor UI and runtime state; PTY reading / parsing on SwiftTerm's threads; the login shell probe and exit watcher off the main thread; burst test: main-thread gap < 0.5 s |
 | 02.8 | DONE | 551eb68; T03 | IDs created once by `AppModel`; a second `start` of a run is refused; 50 attach / detach cycles create no run |
 | 02.9 | DONE | 7a53e35, 551eb68; T02, T03, T06 | `DarwinProcessTreeController`, `ProcessExitWatcher`, `StopMode` graceful / forced, `DescriptorHygiene` (system framework descriptors were leaking into children) |
-| 02.10 | IN_PROGRESS | 551eb68; T03 | ADR-002 base mode: Quit with live runs asks and stops them; no helper. The UI test of the Quit dialog waits for Automation Mode (T09) |
+| 02.10 | DONE | 551eb68; T03, T09 | ADR-002 base mode: Quit with live runs asks ("Stop and Quit" / "Cancel") and stops them; no helper; the UI test of the dialog passed with the user's Automation Mode approval |
 | 02.11 | DONE | 551eb68; T03 | Unfinished input line and alt screen survive switching |
 | 02.12 | DONE | 551eb68; T03 | exited (code) / interrupted (named signal, "stop requested") / failed / unknown; no agent state |
 | 02.13 | IN_PROGRESS | 44bbadf; T08 | `Scripts/perf-smoke.sh` works (3 runs); the baseline row is recorded on the final code after the manual checks |
@@ -39,13 +39,13 @@ Source of truth for resuming: the next session continues from the first step tha
 - `AIDeskCore/Runtime` (Foundation + Darwin, tested with SwiftPM): `LoginShellLaunchProfileResolver` (shell / Claude / Codex argv, cwd checks, missing / non-executable CLI), `LoginShell` + `LoginShellPathProbe` (PATH from `<shell> -l -i -c`, cached, coalesced, 10 s timeout), `ExecutableLocator`, `ChildEnvironment` (outer agent / terminal / shell / Xcode-debugger variables removed, run IDs last), `SessionLocale` (LANG from the system locale, only existing locales), `ProcessInspector` (libproc / sysctl: identity, session, descriptors, cwd, RSS, zombies), `DarwinProcessTreeController`, `ProcessExitWatcher` (kqueue `NOTE_EXITSTATUS`), `DescriptorHygiene`; `Diagnostics/ResourceUsage`; `Terminal/DroppedFiles`; `Support/ProcessRunner` (moved from test support).
 - App (`app/AIDesk`): `Runtime/PTYSessionRuntime` (SessionRuntime), `Runtime/RunTerminal` (TerminalAdapter), `Runtime/TerminalDelegateProxy`; `Terminal/ControlKeyNormalizer` (+ `PathDropHandler`, `SystemKeyboardLayouts`); `App/SessionItem`, `AppModel` (runtime, sessions, launch, stop, close, Option as Meta setting, launch profile diagnostics), `AppDelegate` (Quit confirmation, login shell prefetch, perf-smoke mode), the Terminal menu, a plain session list with New Shell / Claude / Codex, a working-directory chooser and a run status bar (Stop, Force Stop, Close); `Diagnostics/PerfSmoke`.
 - Fixtures (`app/Fixtures`): own-group tree, silent, interrupt-twice, ticker, burst, winch, OSC emitter, alternate screen, key bytes, Unicode, PNG.
-- Tests: 76 Core / test-support, 41 app (+ 5 opt-in real CLI), 3 UI (1 new; run by the user).
+- Tests: 76 Core / test-support, 41 app (+ 5 opt-in real CLI), 3 UI (1 new; passed with the user, T09).
 - Scripts: `Scripts/test.sh cli`, `Scripts/perf-smoke.sh`.
 - Docs: `CLI-INTEGRATION.md` "Runtime contracts" (PATH, CLI path, argv, LANG, environment, descriptors, input, stop, exit), `ARCHITECTURE.md` (structure of `app/`), `RISKS.md` (Q06, Q08, Q22, new Q26), ADR-002 / ADR-003 evidence, `app/docs/BUILD.md`, `app/AGENTS.md`, `app/Fixtures/README.md`, `validation/perf-smoke.md` header (the fixed profile).
 
 ## Not implemented
 
-- Waiting for the user: T09 UI tests (Automation Mode), T10 Finder launch with Shell / Claude / Codex, T11 real drag from Finder, T12 mouse selection. Until then 02.6, 02.10, 02.13 stay IN_PROGRESS.
+- Waiting for the user: T10 Finder launch with Shell / Claude / Codex, T11 real drag from Finder, T12 mouse selection. Until then 02.6 and 02.13 stay IN_PROGRESS.
 - Tabs, projects, persistence — later phases. A session has one run; there is no relaunch in this build.
 - `SessionRuntime.resize` changes only a terminal that is not in a window (an attached one follows its container).
 - Sleep / wake and a UI crash with live PTYs — phase 10.
@@ -66,7 +66,7 @@ User assignment (2026-10-14): see the phase prompt — branch `phase-02` from th
 
 ## Checks
 
-Report: [validation/02-terminal-runtime.md](../validation/02-terminal-runtime.md) — T01–T08 PASS, T09–T12 PENDING (user).
+Report: [validation/02-terminal-runtime.md](../validation/02-terminal-runtime.md) — T01–T09 PASS, T10–T12 PENDING (user).
 
 ```sh
 cd /Users/macbook/Sites/aidesk/app

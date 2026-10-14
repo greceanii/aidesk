@@ -16,7 +16,7 @@ Raw data: `validation/02-terminal-runtime/raw/` (outside Git): perf-smoke JSON, 
 | T06 | `Scripts/test.sh cli` (`RealCLISmokeTests`, 5 tests) | Both CLIs work interactively through the PTY in the fixture cwd from a Finder environment | 5 passed in 32.6 s — see "Real CLIs" | PASS |
 | T07 | Checksums of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before / after T06 (`shasum -a 256`) | Unchanged | Identical (`raw/config-checksums-*.txt`) | PASS |
 | T08 | `Scripts/perf-smoke.sh --phase 02` three times, then `--record` | One command, a row; analysis of the spread | See "perf-smoke" | PASS |
-| T09 | `Scripts/test.sh ui` (Automation Mode approval by the user) | 3 UI tests pass, including the new shell session + Quit confirmation test | — | PENDING (user) |
+| T09 | `Scripts/test.sh ui`, run by the user with the Automation Mode approval | 3 UI tests pass, including the new shell session + Quit confirmation test | First run: the new test failed on its own query — "Cancel" matched the alert button and its Touch Bar copy (the app showed the dialog correctly); after scoping the query to the alert window: "Executed 3 tests, with 0 failures" (25.5 s) | PASS |
 | T10 | Release `.app` launched by double-click in Finder; Shell, Claude, Codex in the fixture directory | Diagnostics show the session PATH with `~/.local/bin` and `/opt/homebrew/bin`; all three work | — | PENDING (user) |
 | T11 | Dragging a PNG from Finder onto a Claude and a Codex session | `[Image #N]`, no Enter sent | — | PENDING (user) |
 | T12 | Mouse selection in the terminal and Cmd+C | The selected text is copied | — | PENDING (user) |
@@ -96,7 +96,7 @@ The baseline row recorded with `--record`: see `validation/perf-smoke.md` (added
 
 ## Manual checks
 
-T09–T12 wait for the user (Automation Mode needs the user's password / Touch ID; Finder double-click, the drag gesture and the mouse selection need a person at the Mac). Instructions are in the handoff, "Running and manual checks".
+T09 — run by the user on 2026-10-14 (PASS, above). T10–T12 wait for the user (Finder double-click, the drag gesture and the mouse selection need a person at the Mac). Instructions are in the handoff, "Running and manual checks".
 
 ## Limitations
 

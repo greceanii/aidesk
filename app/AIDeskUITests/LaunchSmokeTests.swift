@@ -45,14 +45,16 @@ final class LaunchSmokeTests: XCTestCase {
         XCTAssertEqual(app.groups["terminal-host"].value as? String, "attached", "the session's terminal is not shown")
 
         app.typeKey("q", modifierFlags: .command)
-        let cancel = app.buttons["Cancel"]
+        // The alert's buttons, not their copies on the Touch Bar.
+        let alert = app.dialogs["alert"]
+        let cancel = alert.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Quit did not ask about the live session")
         cancel.click()
         XCTAssertFalse(app.wait(for: .notRunning, timeout: 2), "Cancel quit the app")
         XCTAssertTrue((state.value as? String)?.hasPrefix("running") == true, "Cancel stopped the session")
 
         app.typeKey("q", modifierFlags: .command)
-        let stopAndQuit = app.buttons["Stop and Quit"]
+        let stopAndQuit = app.dialogs["alert"].buttons["Stop and Quit"]
         XCTAssertTrue(stopAndQuit.waitForExistence(timeout: 5))
         stopAndQuit.click()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "the app did not quit after stopping the session")
