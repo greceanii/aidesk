@@ -30,7 +30,7 @@ Performance (Release, M2 Pro): empty window ≈51 MB RSS / 19 MB footprint; 1 vi
 
 ## Evidence
 
-`validation/00-feasibility.md`: 00.4–00.8, 00.12; `experiments/phase-00/` (spike, fixtures, tests).
+`validation/00-feasibility.md`: 00.4–00.8, 00.12; `experiments/phase-00/` (spike, fixtures, tests). Phase 01: the app pins the same version (`app/AIDesk.xcodeproj`, `exactVersion 1.99.0`; `Package.resolved` — revision `2dad6a1`); a clean resolve into an empty directory with `-onlyUsePackageVersionsFromResolvedFile` gives the same commit, and the linked engine reports `SwiftTermBuildInfo` tag `v1.99.0`, commit `2dad6a1` (`app/Scripts/verify-dependencies.sh`, `validation/01-foundation.md`, 01.3). SwiftTerm 1.99.0 runs a build-tool plugin that writes its build information from the checkout's Git tag and commit; `xcodebuild` needs `-skipPackagePluginValidation` (Xcode: "Trust & Enable" once), see `app/docs/BUILD.md`.
 
 ## Affected contracts
 

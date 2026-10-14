@@ -1,17 +1,18 @@
 # Development status
 
-Updated: 2026-10-13. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Next phase: 01-foundation.**
+Updated: 2026-10-14. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Next phase: 02-terminal-runtime.**
 
 ## Paths and environment
 
-- Repository: `/Users/macbook/Sites/aidesk` (local Git, branch `main`, remote `origin` — GitHub `greceanii/aidesk`). The plan in the root, code — `app/` (not created yet), the phase 00 spike — `experiments/phase-00/`.
+- Repository: `/Users/macbook/Sites/aidesk` (local Git, branch `main`, remote `origin` — GitHub `greceanii/aidesk`). The plan in the root, code — `app/` (since phase 01), experiments — `experiments/phase-00/` (spike), `experiments/phase-01-sqlite/` (ADR-004 probe).
 - Target Mac (confirmed by phase 00): Apple M2 Pro, 12 cores, 32 GB RAM, macOS 15.7.4 (24G517), shell zsh.
-- Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Build scheme — phase 01.
+- Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Build scheme — `AIDesk` (below, since phase 01).
 - Claude Code 2.1.296: `~/.local/bin/claude` (visible only after `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (after `.zprofile`). From Finder PATH is `/usr/bin:/bin:/usr/sbin:/sbin`, without LANG — a launch profile is mandatory (Q08, `CLI-INTEGRATION.md`).
 - tmux is not installed.
-- Minimum macOS: 15.0, arm64 only, without App Sandbox — preliminary (ADR-006), confirm in 01.
-- Terminal engine: SwiftTerm 1.99.0, exact, commit `2dad6a1` (ADR-003). Normalization of Ctrl+letter with a non-Latin keyboard layout and file drop handled by the app are mandatory.
-- App scheme / build and test commands: TBD in phase 01 (`app/docs/BUILD.md`).
+- Minimum macOS: 15.0, arm64 only, without App Sandbox, ad-hoc local build — accepted in 01 (ADR-006); distribution — phase 12.
+- Terminal engine: SwiftTerm 1.99.0, exact, commit `2dad6a1` (ADR-003), pinned in `app/AIDesk.xcodeproj` and checked by `app/Scripts/verify-dependencies.sh`. Normalization of Ctrl+letter with a non-Latin keyboard layout and file drop handled by the app are mandatory (02.6).
+- App: project `app/AIDesk.xcodeproj`, scheme `AIDesk`, destination `platform=macOS,arch=arm64`, bundle id `dev.aidesk.AIDesk`. Commands from `app/`: `Scripts/check.sh` (lint, Core + unit tests, Debug + Release), `Scripts/test.sh ui` (needs the user's Automation Mode approval), `Scripts/verify-dependencies.sh`; details — `app/docs/BUILD.md`. `xcodebuild` needs `-skipPackagePluginValidation` (SwiftTerm build-tool plugin).
+- SQLite: GRDB.swift 7.11.1 exact, added in phase 05 (ADR-004).
 - Process policy on Quit: the app owns the processes and the descendant tree, Quit warns, after a crash — provider resume (ADR-002, accepted).
 - Own app / fork / ready-made product: own app (ADR-008, accepted). Agent event sources — ADR-005 (proposed, final in 04).
 
@@ -23,7 +24,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 |---|---|---|---|---|---|
 | 00 | [Environment, terminal, CLI, ready-made products](phases/00-feasibility.md) | — | DONE (conditional GO) | [handoff](handoffs/00-feasibility.md), [report](validation/00-feasibility.md) | 1 / 1 |
 | 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
-| 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
+| 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
@@ -39,6 +40,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-14, phase 01 — **DONE** (branch `phase-01`, not pushed). `app/`: Xcode project (Swift 6, strict concurrency, warnings as errors, macOS 15.0, arm64, no sandbox), local package `AIDeskCore` (domain, Foundation only; interfaces of the runtime, launch profile, process tree, terminal, store, agents, attention, files, Git), SwiftUI window with the AppKit terminal host and launch diagnostics, fixture process runner. Checks: lint clean, 33 Core + 9 unit + 2 UI tests PASS, Debug / Release builds without warnings, clean resolve of the pins, launches from Finder and Xcode confirmed. ADR-004 (GRDB 7.11.1) accepted, ADR-006 accepted. Report — `handoffs/01-foundation.md`.
 
 - 2026-10-13, phase 13 — **DONE**, run right after 00 by user decision. All tracked text is in English; Cyrillic stays only in the Unicode test data of the phase 00 spike (exception list and glossary — `validation/13-english-translation.md`). Mockup UI and demo data in English, screenshots regenerated. `validation/check_translation.py` checks for new Cyrillic; `validate_bundle.py` now checks 14 phases and link anchors. Chat replies stay in the user's language. Report — `handoffs/13-english-translation.md`.
 
