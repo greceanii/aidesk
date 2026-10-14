@@ -26,7 +26,7 @@ Verified on 2026-10-14 (phases 01 and 02) on the target Mac: Apple M2 Pro, macOS
 | App unit tests | `Scripts/test.sh unit` | `xcodebuild test … -only-testing:AIDeskTests` |
 | UI tests | `Scripts/test.sh ui` | Needs Automation Mode, see below |
 | Real CLI smoke | `Scripts/test.sh cli` | Opt-in: runs the login shell startup files, the installed Claude Code and Codex and one short paid request per CLI in `AIDESK_CLI_FIXTURE` (default `/private/tmp/aidesk-fixtures/phase-00/proj-a`, whose Claude trust exists). Never part of `check.sh`. Screens of each step go to `validation/02-terminal-runtime/raw/cli-screens/` (not in Git) |
-| perf-smoke | `Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]` | P-S of `PERFORMANCE.md`: builds Release, launches it like Finder with `--perf-smoke`, about 2.5 min with the window on screen; prints the `validation/perf-smoke.md` row, `--record` appends it; the JSON stays in `build/perf-smoke/` |
+| perf-smoke | `Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]` | P-S of `PERFORMANCE.md`: builds Release, launches it like Finder with `--perf-smoke`; the app puts its window on the primary screen at a fixed size and runs about 2.5 min — do not cover it or use the Mac meanwhile; prints the `validation/perf-smoke.md` row, `--record` appends it; the JSON stays in `build/perf-smoke/`. For analysis the app also takes `--warmup s`, `--sample s`, `--visible n` (see `AIDesk/Diagnostics/PerfSmoke.swift`) |
 | Pins, clean | `Scripts/verify-dependencies.sh` | Resolves into an empty directory from `Package.resolved` only; checks SwiftTerm `1.99.0` at `2dad6a1`; needs GitHub access |
 
 Logs: `build/logs/<name>.log`. The scripts print the errors, warnings and the result line.

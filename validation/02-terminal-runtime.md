@@ -1,6 +1,6 @@
 # Validation report 02 — PTY, terminal engine, processes and perf-smoke
 
-Date / commit: 2026-10-14; phase start bff47fd, checks at 44bbadf and the working tree of the final phase commit (see `git log`).
+Date / commit: 2026-10-14; phase start bff47fd; automated checks at 44bbadf / f069324 and repeated on the final code, manual checks at f07b111, perf-smoke baseline at 70859b4 (see `git log`).
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, mains power; Xcode 26.3 (17C529), SDK 26.2, Swift 6.2.4, swift-format 6.2.3; Debug for the tests, Release for perf-smoke.
 Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code 2.1.299 (`~/.local/bin/claude`, updated since phase 00: 2.1.296); Codex CLI 0.162.1 (`/opt/homebrew/bin/codex`); zsh 5.9; `/usr/bin/python3` for two fixtures.
 Fixture paths used: test-owned temporary directories (`$TMPDIR/aidesk-tests-*`); for the real CLIs `/private/tmp/aidesk-fixtures/phase-00/proj-a` and `/private/tmp/aidesk-fixtures/phase-00/drop dir/<Cyrillic> 1.png` (created in phase 00; reused because its Claude directory trust already exists, so no new `~/.claude.json` record was needed).
@@ -15,11 +15,11 @@ Raw data: `validation/02-terminal-runtime/raw/` (outside Git): perf-smoke JSON, 
 | T05 | `Scripts/verify-dependencies.sh` | Clean resolve gives the pinned engine | "clean resolve: SwiftTerm 1.99.0 at 2dad6a1…", "Package.resolved unchanged" | PASS |
 | T06 | `Scripts/test.sh cli` (`RealCLISmokeTests`, 5 tests) | Both CLIs work interactively through the PTY in the fixture cwd from a Finder environment | 5 passed in 32.6 s — see "Real CLIs" | PASS |
 | T07 | Checksums of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before / after T06 (`shasum -a 256`) | Unchanged | Identical (`raw/config-checksums-*.txt`) | PASS |
-| T08 | `Scripts/perf-smoke.sh --phase 02` three times, then `--record` | One command, a row; analysis of the spread | See "perf-smoke" | PASS |
+| T08 | `Scripts/perf-smoke.sh --phase 02` (three runs), the setup analysis, then `Scripts/perf-smoke.sh --phase 02 --note baseline --record` at 70859b4 | One command, a row; the numbers explained | Baseline row recorded; see "Performance" | PASS |
 | T09 | `Scripts/test.sh ui`, run by the user with the Automation Mode approval | 3 UI tests pass, including the new shell session + Quit confirmation test | First run: the new test failed on its own query — "Cancel" matched the alert button and its Touch Bar copy (the app showed the dialog correctly); after scoping the query to the alert window: "Executed 3 tests, with 0 failures" (25.5 s) | PASS |
-| T10 | Release `.app` launched by double-click in Finder; Shell, Claude, Codex in the fixture directory | Diagnostics show the session PATH with `~/.local/bin` and `/opt/homebrew/bin`; all three work | — | PENDING (user) |
-| T11 | Dragging a PNG from Finder onto a Claude and a Codex session | `[Image #N]`, no Enter sent | — | PENDING (user) |
-| T12 | Mouse selection in the terminal and Cmd+C | The selected text is copied | — | PENDING (user) |
+| T10 | Release `.app` (f07b111) launched by the user with a double-click in Finder; working directory chosen with "Choose…" (Cmd+Shift+G); Shell, Claude, Codex | Diagnostics show the session PATH with `~/.local/bin` and `/opt/homebrew/bin`; all three work in the fixture directory; Quit asks | Confirmed by the user: in the shell `pwd` printed the fixture path and `command -v` found both CLIs; Claude and Codex answered a short request; Shift+Enter gave two lines, Ctrl+C cleared the input. App log (pid 73461): launch PATH `/usr/bin:/bin:/usr/sbin:/sbin`, LANG not set, cwd `/` (a real Finder launch); PATH probe 1.12 s; `claude: ~/.local/bin/claude`, `codex: /opt/homebrew/bin/codex`; session PATH contains `~/.local/bin` and `/opt/homebrew/bin`; session LANG `en_US.UTF-8`; three runs started; "Quit cancelled with 3 live runs", then "Quit: stopping 3 live runs" → the shell exited(1) (SIGHUP), Claude and Codex exited(0) (their own exit on Ctrl+C) | PASS |
+| T11 | The user dragged `drop dir/<Cyrillic> 1.png` from Finder onto a Claude and a Codex session | `[Image #N]`, no Enter sent | Confirmed by the user: `[Image #1]` in both, nothing sent | PASS |
+| T12 | Mouse selection in a terminal and Cmd+C, pasted into the shell session | The selected text is copied | Confirmed by the user | PASS |
 
 ## PTY fixtures and the runtime (T03, `AIDeskTests/RuntimeTests.swift`, `InputTests.swift`)
 
@@ -76,19 +76,30 @@ Notes: with only image tokens in the input, Claude's Ctrl+C shows "Press Ctrl-C 
 
 ### perf-smoke (P-S)
 
-`cd app && Scripts/perf-smoke.sh --phase 02` (Release, launched like Finder, profile in the header of `validation/perf-smoke.md`). Three runs at 37866ef+changes / 44bbadf+changes (the perf-smoke code before its commit, then a comment-only change); raw JSON in `raw/`.
+`cd app && Scripts/perf-smoke.sh --phase 02` (Release, launched like Finder; profile in the header of `validation/perf-smoke.md`); raw JSON in `raw/`.
+
+First three runs (16:32–16:40, before the window placement was fixed; the window opened where it was last, most likely on a 1080p external screen):
 
 | Run | App RSS, MB | App footprint, MB | Descendants RSS, MB (30 processes) | App CPU, % of a core | Descendants CPU, % | Switch p50 / p95 / max, ms | Renderers | After stop |
 |---|---|---|---|---|---|---|---|---|
-| 1 (16:32) | 59.6 | 80.9 | 31.6 | 1.03 | 0.46 | 30.8 / 51.4 / 73.2 | 1 | 0 live, 0 zombies |
-| 2 (16:38) | 56.5 | 58.1 | 32.0 | 0.85 | 0.39 | 33.1 / 56.3 / 151.9 | 1 | 0 live, 0 zombies |
-| 3 (16:40) | 59.5 | 58.8 | 31.6 | 0.96 | 0.43 | 30.7 / 50.7 / 73.1 | 1 | 0 live, 0 zombies |
+| 1 | 59.6 | 80.9 | 31.6 | 1.03 | 0.46 | 30.8 / 51.4 / 73.2 | 1 | 0 live, 0 zombies |
+| 2 | 56.5 | 58.1 | 32.0 | 0.85 | 0.39 | 33.1 / 56.3 / 151.9 | 1 | 0 live, 0 zombies |
+| 3 | 59.5 | 58.8 | 31.6 | 0.96 | 0.43 | 30.7 / 50.7 / 73.1 | 1 | 0 live, 0 zombies |
 
-Spread: RSS ±3%, CPU 0.85–1.03% (±10%), switch p95 50.7–56.3 ms; the footprint of the first run after a new build is higher (80.9 vs 58 MB, likely the first Metal shader compilation), one switch outlier of 152 ms in run 2. All below the preliminary targets of `PERFORMANCE.md` (idle about 1% of a core — met at the edge with 5 producers still printing; switch p95 ≤ 150 ms). Compared with the spike baseline of phase 00 (1 visible + 10 hidden silent PTYs ≈ 58 MB RSS, ≤ 0.25% CPU): 30 PTYs with 5 printing cost about the same memory; the CPU is the visible ticker's redraws and the parsing of the 4 hidden ones. The switch time is measured differently from 00.12 (there: a socket round trip), so the numbers are not comparable.
+The fourth run (17:01, `--record`) gave 7.84% CPU and 69.6 MB RSS; the row was withdrawn and the difference analysed. The Mac has three screens (built-in Retina XDR at 120 Hz × 2, two 1080p × 1) and the user's background load at the time (a virtual machine ≈108% of a core, WindowServer ≈50%, PhpStorm ≈44%). perf-smoke now puts the window on the primary screen at 1280 × 760 points and records the screen, refresh rate, scale, visibility, terminal grid and load average. Short analysis runs on that screen (10 s warm-up, 20 s sample, `--visible n`):
+
+| Visible session | Screen | App CPU, % of a core | App RSS, MB |
+|---|---|---|---|
+| a waiting one (`--visible 10`) | Built-in Retina, 120 Hz, × 2 | 0.95 | 60.3 |
+| a ticker (the profile) | Built-in Retina, 120 Hz, × 2 | 8.50 | 74.4 |
+
+So the app CPU is the drawing of the one visible terminal with output (SwiftTerm draws with CoreText on the CPU; about 8.5 ms per redraw of a 78 × 43 grid at 2×, 10 redraws per second); the 29 hidden terminals, 4 of them printing, and the runtime stay below 1% together. On a 1080p screen the same profile costs about 1%. The retained memory follows the drawing too (backing store, glyph caches). Recorded as RISKS Q27 for phase 09 (Metal renderer of SwiftTerm, redraw coalescing).
+
+Baseline row (70859b4, primary screen): app RSS 71.5 MB, footprint 90.1 MB, descendants 32.2 MB (30 processes), app CPU 8.53% of a core with the visible ticker, descendants 0.45%, switch p50 / p95 / max 20.8 / 24.5 / 26.3 ms, 1 renderer, load average 5.5, window visible at the start and end of the sample, after the stop 0 live runs and 0 zombies. Against `PERFORMANCE.md`: switch p95 is far below 150 ms; the "about 1% idle" hypothesis is about no output and holds with a waiting terminal visible (0.95%); with a streaming terminal visible on Retina it is 8.5%. Against phase 00 (1 visible + 10 hidden silent PTYs ≈ 58 MB RSS): 30 PTYs cost about the same memory with a waiting terminal visible. The switch time is measured differently from 00.12 (there a socket round trip).
 
 ### perf-smoke row
 
-The baseline row recorded with `--record`: see `validation/perf-smoke.md` (added at the end of the phase, on the final code). There is no previous row, so no regression analysis applies.
+Recorded with `Scripts/perf-smoke.sh --phase 02 --note baseline --record`: the first row of `validation/perf-smoke.md`, the baseline for the next phases. There is no previous row, so no regression analysis applies; compare later rows only on the same screen.
 
 ## Code quality
 
@@ -96,7 +107,7 @@ The baseline row recorded with `--record`: see `validation/perf-smoke.md` (added
 
 ## Manual checks
 
-T09 — run by the user on 2026-10-14 (PASS, above). T10–T12 wait for the user (Finder double-click, the drag gesture and the mouse selection need a person at the Mac). Instructions are in the handoff, "Running and manual checks".
+Done by the user on 2026-10-14 with the instructions of the handoff ("Running and manual checks"): T09 UI tests with the Automation Mode approval, T10 the Finder launch with Shell / Claude / Codex and the Quit dialog, T11 the drag of a PNG from Finder onto both CLIs, T12 the mouse selection and Cmd+C — all PASS (table above). Each used one short request per CLI.
 
 ## Limitations
 
@@ -105,3 +116,5 @@ T09 — run by the user on 2026-10-14 (PASS, above). T10–T12 wait for the user
 - A run that cannot be executed reports `exited(127)`, not `failed`: the fork succeeded; the resolver checks the executable before.
 - The perf-smoke switch time includes up to ~1 ms of polling for SwiftUI's update; it measures the window's draw on the main thread, not the GPU frame.
 - Only one version of each CLI is checked; Claude Code updated itself from 2.1.296 to 2.1.299 between phases 00 and 02 and passed the same matrix.
+- perf-smoke numbers depend on the screen and on the user's background load; the row records both. A streaming visible terminal on Retina costs 8.5% of a core (Q27, phase 09).
+- Session LANG follows the app's locale (English UI, system region): `en_US.UTF-8` on the target Mac, not the Russian system language.

@@ -25,7 +25,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 00 | [Environment, terminal, CLI, ready-made products](phases/00-feasibility.md) | — | DONE (conditional GO) | [handoff](handoffs/00-feasibility.md), [report](validation/00-feasibility.md) | 1 / 1 |
 | 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
-| 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | IN_PROGRESS | [handoff](handoffs/02-terminal-runtime.md) | — |
+| 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | DONE | [handoff](handoffs/02-terminal-runtime.md), [report](validation/02-terminal-runtime.md) | 1 / 1 |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
@@ -40,6 +40,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-14, phase 02 — **DONE** (branch `phase-02` from `main` = `origin/main` bff47fd, not pushed). `SessionRuntime` / `TerminalAdapter` over SwiftTerm's `LocalProcessTerminalView` (`PTYSessionRuntime`, `RunTerminal`), launch profile (PATH from the login shell, LANG, absolute CLI paths, environment cleanup, Claude `--session-id`, Codex `--no-daemon`), process tree stop (graceful Ctrl+C / SIGHUP, forced with snapshot by parent and session), exit status from kqueue, every app descriptor close-on-exec before a launch (system framework files were leaking into children), Ctrl+letter normalizer and file drop, Option as Meta setting, Quit confirmation. Checks: lint clean, 76 Core + 41 app tests, 5 real CLI smoke tests (Claude 2.1.299, Codex 0.162.1; global configs unchanged), 3 UI tests and the Finder launch / drag / selection by the user. perf-smoke baseline: app RSS 71.5 MB, descendants 32.2 MB, app CPU 8.53% of a core with a streaming terminal visible on the Retina screen (0.95% with a waiting one; RISKS Q27 for 09), switch p95 24.5 ms, 1 renderer. Report — `handoffs/02-terminal-runtime.md`.
 
 - 2026-10-14, phase 01 — **DONE** (branch `phase-01`, not pushed). `app/`: Xcode project (Swift 6, strict concurrency, warnings as errors, macOS 15.0, arm64, no sandbox), local package `AIDeskCore` (domain, Foundation only; interfaces of the runtime, launch profile, process tree, terminal, store, agents, attention, files, Git), SwiftUI window with the AppKit terminal host and launch diagnostics, fixture process runner. Checks: lint clean, 33 Core + 9 unit + 2 UI tests PASS, Debug / Release builds without warnings, clean resolve of the pins, launches from Finder and Xcode confirmed. ADR-004 (GRDB 7.11.1) accepted, ADR-006 accepted. Report — `handoffs/01-foundation.md`.
 
