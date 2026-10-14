@@ -83,6 +83,16 @@ public enum ProcessInspector {
         return entries.prefix(Int(used) / stride).map(\.proc_fd).sorted()
     }
 
+    /// The current directory of a process, or nil when it cannot be read.
+    public static func workingDirectory(of pid: Int32) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        return withUnsafeBytes(of: info.pvi_cdir.vip_path) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+
     /// Resident memory of a process in bytes (`ps -o rss` reports the same).
     public static func residentBytes(of pid: Int32) -> UInt64? {
         var info = proc_taskinfo()

@@ -1,5 +1,4 @@
 import AIDeskCore
-import AIDeskTestSupport
 import AppKit
 import Foundation
 import SwiftTerm
@@ -225,8 +224,13 @@ struct RuntimeTests {
     /// 02.9: a forced stop ends the run's whole tree, including a process in
     /// its own group, and nothing else; no zombie is left.
     @Test func forcedStopEndsTheOwnTreeAndNothingElse() async throws {
-        let bystander = try SessionFixture("/bin/sleep", ["100"])
-        defer { bystander.cleanUp() }
+        // A process of the same user outside the run, which the stop must not reach.
+        let bystander = Process()
+        bystander.executableURL = URL(filePath: "/bin/sleep")
+        bystander.arguments = ["100"]
+        try bystander.run()
+        defer { bystander.terminate() }
+        let bystanderIdentity = try #require(ProcessInspector.identity(of: bystander.processIdentifier))
         let harness = RuntimeHarness()
         let (run, terminal) = try harness.start { FixtureLaunch.zsh("own-group-tree.sh", run: $0) }
         #expect(await eventually { terminal.lines.contains("TREE-READY") })
@@ -244,7 +248,7 @@ struct RuntimeTests {
         for pid in tree {
             #expect(await eventually(.seconds(3)) { kill(pid, 0) == -1 && errno == ESRCH }, "process \(pid) survived")
         }
-        #expect(ProcessInspector.isAlive(bystander.identity), "the stop reached a process outside the run")
+        #expect(ProcessInspector.isAlive(bystanderIdentity), "the stop reached a process outside the run")
         #expect(await eventually(.seconds(3)) { !ProcessInspector.zombieChildren(of: getpid()).contains(leader.pid) })
         await harness.finish()
     }

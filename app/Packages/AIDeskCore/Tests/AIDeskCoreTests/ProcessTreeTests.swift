@@ -134,6 +134,8 @@ struct ProcessInspectorTests {
                 ProcessIdentity(pid: getpid(), startTimeMicroseconds: record.identity.startTimeMicroseconds + 1)))
         #expect(try #require(ProcessInspector.openDescriptors(of: getpid())).starts(with: [0, 1, 2]))
         #expect(try #require(ProcessInspector.residentBytes(of: getpid())) > 1_000_000)
+        let directory = try #require(ProcessInspector.workingDirectory(of: getpid()))
+        #expect(directory == FileManager.default.currentDirectoryPath)
         #expect(ProcessInspector.record(of: 0) == nil)
     }
 
