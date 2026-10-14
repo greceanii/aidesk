@@ -39,7 +39,7 @@ Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behavio
 | Claude | `--settings <file-or-json>` | Hooks only for this launch, without changing `~/.claude/settings.json`. Verified (Q21): hooks from `--settings` are added to the user's hooks; the user's hooks keep running |
 | Claude | `-n` / `--name <name>` | Display name of the session on the CLI side |
 | Claude | Hooks: SessionStart, UserPromptSubmit, Notification (with a subtype), Stop, SessionEnd and others per the documentation | Start / waiting / completion events; the payload contains session_id and cwd |
-| Claude | Terminal title | Without `-n` — the task topic (for example "Reply OK-B"), with `-n` — the given name. Source of the auto-title |
+| Claude | Terminal title | Without `-n` — the task topic (for example a Russian title, "Reply OK-B" in translation), with `-n` — the given name. Source of the auto-title |
 | Claude | OSC 7501 (program status) | `state=working / blocked:kind=permission / done / idle / clear` — machine-readable status in the terminal stream |
 | Claude | Directory trust dialog | On the first launch in a directory; the answer is written to `~/.claude.json` (not settings.json) |
 | Codex | `codex resume [SESSION_ID]`, `--last` | Provider resume by UUID or session name |

@@ -6,7 +6,7 @@ import SwiftTerm
 ///
 /// With the kitty protocol active, SwiftTerm sends the key of the current
 /// layout as the primary code: Control+C on a Russian layout becomes
-/// `CSI 1089::99;5u` (Cyrillic "с", base key "c"). Claude Code reads the base
+/// `CSI 1089::99;5u` (Cyrillic U+0441, base key "c"). Claude Code reads the base
 /// key, Codex 0.162 does not, so Control+C / Control+V / Control+J do nothing
 /// there. For that case the app sends the code of the Latin key itself, as a
 /// terminal with a Latin layout would. Other keys go to SwiftTerm unchanged.

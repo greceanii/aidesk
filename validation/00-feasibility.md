@@ -163,7 +163,7 @@ The needed keyboard protocol: kitty (CSI u) — supported by SwiftTerm 1.99.0, b
 
 | Signal | Claude Code 2.1.296 | Codex 0.162.1 | App access |
 |---|---|---|---|
-| OSC 0 / 2 (title) | `-n <name>` → title = the name; without `-n` — the task topic ("Reply OK-B"), before the first task "Claude Code"; on exit — empty | the directory name with a spinner (~10 changes per second while working, 48 changes per turn), after a turn — "<topic> \| proj-a" | `setTerminalTitle` of the delegate + `observeOscEvents` |
+| OSC 0 / 2 (title) | `-n <name>` → title = the name; without `-n` — the task topic (a Russian title, "Reply OK-B" in translation), before the first task "Claude Code"; on exit — empty | the directory name with a spinner (~10 changes per second while working, 48 changes per turn), after a turn — "<topic> \| proj-a" | `setTerminalTitle` of the delegate + `observeOscEvents` |
 | OSC 7501 (program status) | `state=idle` → `working` → `blocked:kind=permission:msg=<base64>` → `working` → `done`; on exit `state=clear` | not emitted | `observeOscEvents` (code 7501), also `programStatusChanged` |
 | OSC 9 | only with `TERM_PROGRAM=iTerm.app`: "Claude is waiting for your input" (idle_prompt) | with `-c tui.notification_method="osc9"`: at the end of a turn, text = the agent's reply | `observeOscEvents` |
 | OSC 99 / 777 | not observed | not observed | fixture R09 — received |

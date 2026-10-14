@@ -15,7 +15,7 @@
 | Q11 | A Git worktree or path is deleted externally | Missing state, choice of a new path, no force-cleanup | 07, 10 |
 | Q12 | App Sandbox / distribution are incompatible with an arbitrary shell | Local MVP, a separate ADR for the distribution channel | 01, 12 |
 | Q13 | An engine checkpoint does not carry over between versions | Version guards, replay fallback, pinned dependency | 05, 10 |
-| Q14 | Task auto-title | **00:** Claude without `-n` sets the task topic ("Reply OK-B"), Codex — "<topic> \| <directory>" and a spinner while working (~10 title changes per second — smooth it). Use as a name suggestion; a manual name takes priority | 04 |
+| Q14 | Task auto-title | **00:** Claude without `-n` sets the task topic (a Russian title, "Reply OK-B" in translation), Codex — "<topic> \| <directory>" and a spinner while working (~10 title changes per second — smooth it). Use as a name suggestion; a manual name takes priority | 04 |
 | Q15 | Several UI views by mistake own one terminal NSView | One owner, attach/detach, a clear split policy | 02, 03 |
 | Q16 | Ready-made products cover a significant part of the requirements | **Closed in 00:** comparison of cmux / Conductor / Superset; the user chose an own app (ADR-008) | — |
 | Q17 | Terminal input | **00:** Shift+Enter, Option+Enter, `\`+Enter, paste, Unicode, Meta, image (Claude: Ctrl+V / Cmd+V; Codex: Ctrl+V), drop of a PNG path — work in both CLIs. Defect: Ctrl+letter with a non-Latin keyboard layout in Codex (SwiftTerm kitty encoding) — the normalization workaround is verified (ADR-003). The real drag gesture from Finder is a manual check in 02 | 02 |

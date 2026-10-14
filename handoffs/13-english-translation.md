@@ -1,6 +1,6 @@
 # Phase 13 handoff — translate the project to English
 
-Updated: 2026-10-13
+Updated: 2026-10-14 (PR #2 review fixes)
 Status: DONE
 Phase file: [phases/13-english-translation.md](../phases/13-english-translation.md)
 Phase start commit: 732256c
@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 13.1 | DONE | 5e7faf4; `validation/check_translation.py`; validation "Inventory", "Exception list" | 62 files, 19,594 Cyrillic words at 732256c; 5 files keep test data |
+| 13.1 | DONE | 5e7faf4; `validation/check_translation.py`; validation "Inventory", "Exception list" | 62 files, 19,594 Cyrillic words at 732256c; 3 files keep test data, 2 documents quote it |
 | 13.2 | DONE | validation "Glossary" | English-only glossary; IDs, statuses, file names unchanged |
 | 13.3 | DONE | 5e7faf4 | `AGENTS.md`, `CLAUDE.md`, `START-HERE.md`, `prompts/`, `.claude/commands/phase.md` |
 | 13.4 | DONE | 5e7faf4 | 13 root documents |
@@ -34,14 +34,14 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - All tracked text is in English except the agreed Cyrillic test data (`validation/13-english-translation.md`, "Exception list").
 - `AGENTS.md` rule 2 states English-only writing and points to the exception list; the launch assignment (`prompts/RUN-PHASE.txt`, `.claude/commands/phase.md`) repeats it.
-- `validation/check_translation.py`: `scan` (Cyrillic left in `git ls-files`) and `tokens <base>` (IDs, numbers, versions, inline code, paths, URLs, link targets per file; code-like files may change only Cyrillic lines).
-- `validation/validate_bundle.py`: English phase sections, 14 phases, `#anchor` check for local links.
+- `validation/check_translation.py`: `scan` (Cyrillic left in `git ls-files`) and `tokens <base> [<other base>]` (IDs, numbers, versions, inline code, paths, URLs, link targets per file; code-like files may change only lines with Cyrillic, line for line, keeping the code around the text; deleted files fail). Two bases are merged first: the Russian originals are 732256c merged with main 01d023d.
+- `validation/validate_bundle.py`: English phase sections, 14 phases, `#anchor` check for local links (GitHub anchors, fences skipped).
 - Mockup: UI strings and demo data in English, dates via `en-GB`, screenshots regenerated at 1056×1200.
 
 ## Not implemented
 
 - Nothing from the phase steps. Out of scope and left as is: Git history, raw data outside Git, binary images other than the mockup screenshots.
-- Two stale statements found during translation are reported, not fixed (validation, "Factual issues found").
+- Three stale statements found during translation and review are reported, not fixed (validation, "Factual issues found").
 
 ## Decisions
 
@@ -57,12 +57,14 @@ No ADR: the language rule is a user decision recorded in `AGENTS.md`, it does no
 
 Report: `validation/13-english-translation.md` (raw data `validation/13-english-translation/raw/`, outside Git).
 
-- `python3 validation/check_translation.py scan` — PASS (7 kept lines, all exceptions).
-- `python3 validation/check_translation.py tokens 732256c` — PASS (57 files; intended changes listed in the script).
+- `python3 validation/check_translation.py scan` — PASS (6 kept lines, all exceptions).
+- `python3 validation/check_translation.py tokens 732256c 01d023d` — PASS (58 files; intended changes listed in the script). The earlier `tokens 732256c` PASS predates the merge with main; after it that command fails on the PR #1 edits (validation, "PR #2 review fixes").
+- Self-tests of both scripts: validation T04 and T13.
 - `python3 validation/validate_bundle.py` — PASS (14 phases, links and anchors).
 - Spike: `swift format lint -r Sources Package.swift` — 0 findings; debug build and a clean build — 0 warnings; `tests/test_runtime.py` — R01–R10 PASS.
 - Mockup in Chrome: no console messages; popup, filter, session #20, permission request, 30 s demo — PASS.
 - After merging `origin/main` (PR #1 review fixes) into `phase-13`: scan PASS, tokens vs `origin/main` consistent, validator PASS, spike `swift format lint --strict` 0 findings, clean build 0 warnings, R01–R12 PASS (validation, "Merge with origin/main").
+- PR #2 review fixes (2026-10-14): checker gaps closed, the translated Claude auto-title corrected, the Cyrillic letter in a Swift comment written as U+0441, mockup widget-state schema bumped; re-run checks listed in validation, "PR #2 review fixes".
 - perf-smoke: not applicable (`app/` and the perf-smoke script do not exist before phases 01–02).
 
 ## Running and manual checks
@@ -70,7 +72,7 @@ Report: `validation/13-english-translation.md` (raw data `validation/13-english-
 ```sh
 cd /Users/macbook/Sites/aidesk
 python3 validation/check_translation.py scan
-python3 validation/check_translation.py tokens 732256c
+python3 validation/check_translation.py tokens 732256c 01d023d
 python3 validation/validate_bundle.py
 open prototypes/agent-desk-tabs-standalone.html
 ```

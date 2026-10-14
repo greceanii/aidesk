@@ -6,6 +6,8 @@ Python 3.9 compatible.
 """
 from pathlib import Path
 import argparse
+import functools
+import html
 import json
 import re
 import sys
@@ -52,22 +54,55 @@ def plan_files(root):
     return result
 
 
+FENCE = re.compile(r'^[ \t]*(`{3,}|~{3,})(.*)$')
+HEADING = re.compile(r'^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$')
+CODE_SPAN = re.compile(r'(`+)(.+?)\1')
+
+
+def heading_text(raw):
+    """The text GitHub renders for a heading: no link targets, tags, markup."""
+    parts = CODE_SPAN.split(raw)
+    text = ''
+    # split() yields: text, backticks, code, text, backticks, code, ...
+    for index, part in enumerate(parts):
+        if index % 3 == 2:
+            text += part  # code span content is kept as is
+        elif index % 3 == 0:
+            part = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', part)
+            part = re.sub(r'<[^>]+>', '', part)
+            part = re.sub(r'(?<!\w)_+|_+(?!\w)', '', part)  # emphasis, not snake_case
+            text += html.unescape(part)
+    return text.strip()
+
+
+@functools.lru_cache(maxsize=None)
 def heading_anchors(path):
-    """GitHub-style anchors of the Markdown headings in a file."""
+    """GitHub anchors of the Markdown headings in a file (github-slugger)."""
     anchors = set()
     seen = {}
-    in_fence = False
+    fence = None
     for line in path.read_text(encoding='utf-8').splitlines():
-        if line.startswith('```'):
-            in_fence = not in_fence
-        if in_fence or not re.match(r'^#{1,6} ', line):
+        match = FENCE.match(line)
+        if fence:
+            if (match and match.group(1)[0] == fence[0]
+                    and len(match.group(1)) >= len(fence) and not match.group(2).strip()):
+                fence = None
             continue
-        text = line.lstrip('#').strip().lower()
+        if match and not (match.group(1)[0] == '`' and '`' in match.group(2)):
+            fence = match.group(1)
+            continue
+        heading = HEADING.match(line)
+        if not heading:
+            continue
+        text = heading_text(heading.group(1) or '').lower()
         slug = re.sub(r'[^\w\- ]', '', text).replace(' ', '-')
-        count = seen.get(slug, 0)
-        seen[slug] = count + 1
-        anchors.add(slug if count == 0 else f'{slug}-{count}')
-    return anchors
+        anchor = slug
+        while anchor in seen:
+            seen[slug] += 1
+            anchor = f'{slug}-{seen[slug]}'
+        seen[anchor] = 0
+        anchors.add(anchor)
+    return frozenset(anchors)
 
 
 def check_links(root, files, errors):

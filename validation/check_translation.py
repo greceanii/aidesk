@@ -1,68 +1,82 @@
 #!/usr/bin/env python3
 """Phase 13 checks: Cyrillic inventory and token comparison after translation.
 
-Run from the repository root:
-  python3 validation/check_translation.py scan            # Cyrillic left in tracked files
-  python3 validation/check_translation.py tokens 732256c  # tokens vs the phase start commit
+Run from anywhere in the repository:
+  python3 validation/check_translation.py scan                    # Cyrillic left in tracked files
+  python3 validation/check_translation.py tokens 732256c 01d023d  # tokens vs the Russian originals
 
-scan    -- every Cyrillic word in `git ls-files` must be in KEEP (test data)
-           or QUOTES (documents quoting that test data).
-tokens  -- per file changed since BASE, the sets of IDs, numbers, versions,
-           inline code, paths, URLs and link targets must match. Code-like
-           files (HTML, Python, Swift, shell) may change only lines that
-           contained Cyrillic, and each changed line keeps its numbers.
-           Changes listed in INTENDED are reported but do not fail the check;
-           added tokens are printed for review.
+scan    -- every Cyrillic word in `git ls-files` must be in KEEP (test data
+           and the documents that quote it).
+tokens  -- compares the working tree with BASE. With two bases, the base is
+           their merge (`git merge-tree`): phase 13 started at 732256c and
+           later merged main (01d023d, PR #1 review fixes, still Russian), so
+           the Russian originals are the merge of both. Per changed file:
+           Markdown / text -- the sets of IDs, numbers, versions, inline code,
+           paths, URLs and link targets must match;
+           code-like files (HTML, Python, Swift, shell) -- only lines with
+           Cyrillic may change, one new line per old line, keeping the code
+           around the Cyrillic text and the numbers; added or removed lines
+           fail. Deleted files and text that turned binary fail; added files
+           are left to `scan`. Changes in INTENDED and REPLACED were reviewed
+           by hand; added tokens are printed for review.
 Python 3.9 compatible; the script itself contains no Cyrillic literals.
 """
 import difflib
+from pathlib import Path
 import re
 import subprocess
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
 CYR = re.compile('[\u0400-\u04ff]+')
 
-# Cyrillic that stays: test data that checks Cyrillic / Unicode input, and the
-# documents that quote this test data. Keys are paths, values are allowed words
+# Cyrillic that stays. Keys are paths, values are allowed words
 # (None = the whole file is test data).
 KADR = '\u043a\u0430\u0434\u0440'  # the drop path "<kadr> 1.png"
 SAMPLE = '\u0441\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451'
 PRIVET = '\u041f\u0440\u0438\u0432\u0435\u0442'
-ES = '\u0441'  # Cyrillic "es", the key in the Ctrl+letter example
 KEEP = {
+    # Test data that checks Cyrillic / Unicode input.
     'experiments/phase-00/fixtures/unicode.txt': None,
     'experiments/phase-00/tests/test_runtime.py': set(SAMPLE.split()),
     'experiments/phase-00/tests/cli_input.py': {PRIVET, KADR},
-    'experiments/phase-00/Spike/Sources/SpikeApp/ControlKeyNormalizer.swift': {ES},
-    'phases/13-english-translation.md': {KADR},
-}
-# Documents that quote the test data.
-QUOTES = {
+    # Documents that quote this test data.
     'handoffs/00-feasibility.md': {KADR},  # the fixture path of the drop test
+    'phases/13-english-translation.md': {KADR},  # names the drop-path test data
 }
 
-# Intended changes that are not translation, reviewed by hand. A missing token
-# is accepted when its kind matches and the substring occurs in its value.
-LOCALE = ('non-cyrillic line changed', 'ru-RU')
+# Intended changes that are not translation, reviewed by hand: the exact
+# missing tokens that are accepted (None = any change in the file).
 INTENDED = {
     'validation/BUNDLE-CHECK.md': (
         [('num', '13'), ('span', '00' + chr(0x2026) + '12')],
         'phase count 13 -> 14: phase 13 was added in 732256c'),
     'validation/validate_bundle.py': (
         None, 'English section names, PHASE_COUNT 14, anchor check (diff reviewed)'),
-    'prototypes/agent-desk-tabs-standalone.html': (
-        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
-    'prototypes/source/agent-desk-desktop.html': (
-        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
-    'prototypes/source/agent-desk-tabs.html': (
-        [LOCALE], 'date locale ru-RU -> en-GB (English UI, question 2)'),
+}
+
+# Intended replacements in code, applied to the base text before the
+# comparison, so the rest of every changed line must still match.
+LOCALE = ('ru-RU', 'en-GB')  # English UI dates (user answer 2)
+# The mockups persist widget state with Russian values (catalogueGroup);
+# a new schema makes them drop that state instead of restoring it.
+TABS_SCHEMA = ('desktop-tabs-v1', 'desktop-tabs-v2')
+REPLACED = {
+    # Code comments are English (AGENTS.md rule 2): the letter is its code point.
+    'experiments/phase-00/Spike/Sources/SpikeApp/ControlKeyNormalizer.swift': [
+        ('"\u0441"', 'U+0441')],
+    'prototypes/agent-desk-tabs-standalone.html': [LOCALE, TABS_SCHEMA],
+    'prototypes/source/agent-desk-desktop.html': [LOCALE, ('desktop-v1', 'desktop-v2')],
+    'prototypes/source/agent-desk-editor.html': [LOCALE],
+    'prototypes/source/agent-desk-tabs.html': [LOCALE, TABS_SCHEMA],
 }
 
 CODE_LIKE = ('.html', '.py', '.swift', '.sh', '.gitignore', '.json')
 
 
 def git(*args):
-    return subprocess.run(['git', *args], check=True, capture_output=True).stdout
+    return subprocess.run(['git', *args], cwd=ROOT, check=True,
+                          capture_output=True).stdout
 
 
 def tracked():
@@ -70,27 +84,23 @@ def tracked():
 
 
 def read(path, rev=None):
-    data = git('show', f'{rev}:{path}') if rev else open(path, 'rb').read()
+    data = git('show', f'{rev}:{path}') if rev else (ROOT / path).read_bytes()
     try:
         return data.decode('utf-8')
     except UnicodeDecodeError:
         return None
 
 
-def allowed_words(path):
-    if path in KEEP:
-        return KEEP[path]
-    return QUOTES.get(path, set())
-
-
 def scan():
     bad = 0
     kept = []
     for path in tracked():
+        if not (ROOT / path).is_file():
+            continue  # deleted in the working tree
         text = read(path)
         if text is None:
             continue
-        allowed = allowed_words(path)
+        allowed = KEEP.get(path, set())
         for number, line in enumerate(text.splitlines(), 1):
             words = CYR.findall(line)
             if not words:
@@ -160,66 +170,134 @@ def md_tokens(text, russian):
     return tokens
 
 
-def compare_md(path, old, new):
-    before = md_tokens(old, russian=True)
+def compare_md(old, new):
+    before = md_tokens(old, russian=bool(CYR.search(old)))
     after = md_tokens(new, russian=False)
     return sorted(before - after), sorted(after - before)
 
 
-def compare_code(path, old, new):
-    """Only lines with Cyrillic may change; each changed hunk keeps numbers."""
+# Text with Cyrillic: the whole run between quotes, tags, braces or HTML
+# entities (translation may reorder the Latin words in it, "<review> API" ->
+# "API review"); the code around it must stay.
+PHRASE = re.compile('[^\'"`<>{}&\n]*[\u0400-\u04ff][^\'"`<>{}&\n]*')
+
+
+def keeps_code(old, new):
+    """True when NEW keeps, in order, every part of OLD outside Cyrillic."""
+    parts = PHRASE.split(old)
+    if not new.startswith(parts[0]) or not new.endswith(parts[-1]):
+        return False
+    pos, end = len(parts[0]), len(new) - len(parts[-1])
+    for part in parts[1:-1]:
+        pos = new.find(part, pos, end)
+        if pos < 0:
+            return False
+        pos += len(part)
+    return pos <= end
+
+
+def compare_code(old, new):
+    """Each changed line had Cyrillic and keeps its code; hunks keep numbers."""
     missing, added = [], []
     a, b = old.splitlines(), new.splitlines()
     matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == 'equal':
             continue
-        removed = a[i1:i2]
-        for line in removed:
+        removed, inserted = a[i1:i2], b[j1:j2]
+        if len(removed) != len(inserted):
+            missing.append(('line count changed',
+                            f'lines {i1 + 1}-{i2} -> {j1 + 1}-{j2}'))
+            added += [('line', line) for line in inserted]
+        for line, new_line in zip(removed, inserted):
             if not CYR.search(line):
-                missing.append(('non-cyrillic line changed', line.strip()[:80]))
+                missing.append(('non-cyrillic line changed', line))
+            elif not keeps_code(line, new_line):
+                missing.append(('code around cyrillic changed', line))
         old_nums = set(NUM.findall(' '.join(removed)))
-        new_nums = set(NUM.findall(' '.join(b[j1:j2])))
+        new_nums = set(NUM.findall(' '.join(inserted)))
         missing += [('num', n) for n in sorted(old_nums - new_nums)]
         added += [('num', n) for n in sorted(new_nums - old_nums)]
     return missing, added
 
 
-def tokens(base):
-    changed = git('diff', '--name-only', base, '--').decode().split()
-    failures = 0
-    checked = 0
-    for path in changed:
-        try:
-            old = read(path, base)
-            new = read(path)
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            continue  # new or deleted file
-        if old is None or new is None or not CYR.search(old):
+def base_tree(bases):
+    if len(bases) == 1:
+        return bases[0]
+    result = subprocess.run(['git', 'merge-tree', '--write-tree', *bases],
+                            cwd=ROOT, capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f'bases {" ".join(bases)} do not merge cleanly:')
+        print(result.stdout or result.stderr)
+        sys.exit(2)
+    return result.stdout.split()[0]
+
+
+def changed_files(base):
+    fields = git('diff', '--name-status', '--no-renames', '-z', base, '--')
+    fields = fields.decode().split('\0')
+    return list(zip(fields[0::2], fields[1::2]))
+
+
+def compare_file(path, base):
+    """Returns (missing, added, notes) for a file changed since BASE."""
+    old, new = read(path, base), read(path)
+    if old is None and new is None:
+        return None  # binary in both versions (screenshots)
+    if old is None or new is None:
+        return [('file', 'text <-> binary')], [], []
+    notes = []
+    for before, after in REPLACED.get(path, []):
+        count = old.count(before)
+        if not count:
+            return [('replacement not in base', before)], [], []
+        old = old.replace(before, after)
+        notes.append(f'replaced {before} -> {after} ({count}x)')
+    compare = compare_code if path.endswith(CODE_LIKE) else compare_md
+    missing, added = compare(old, new)
+    return missing, added, notes
+
+
+def tokens(bases):
+    base = base_tree(bases)
+    failures = checked = binary = added_files = 0
+    for status, path in changed_files(base):
+        if status == 'A':
+            added_files += 1
+            continue  # no original; new Cyrillic is caught by scan
+        if status != 'M':
+            failures += 1
+            print(f'{path}: {"deleted" if status == "D" else "status " + status}')
+            continue
+        result = compare_file(path, base)
+        if result is None:
+            binary += 1
             continue
         checked += 1
-        compare = compare_code if path.endswith(CODE_LIKE) else compare_md
-        missing, added = compare(path, old, new)
+        missing, added, notes = result
         allowed, reason = INTENDED.get(path, ([], ''))
-        unexpected = [m for m in missing if allowed is not None and not any(
-            m[0] == kind and part in m[1] for kind, part in allowed)]
-        if missing or added:
-            failures += bool(unexpected)
-            note = f'  (intended: {reason})' if missing and not unexpected else ''
-            print(f'{path}:{note}')
-            for kind, value in missing:
-                print(f'  - {kind}: {value}')
-            for kind, value in added:
-                print(f'  + {kind}: {value}')
-    print(f'files compared: {checked}')
+        unexpected = [] if allowed is None else [m for m in missing if m not in allowed]
+        if not (missing or added or notes):
+            continue
+        failures += bool(unexpected)
+        intended = f'  (intended: {reason})' if missing and not unexpected else ''
+        print(f'{path}:{intended}')
+        for note in notes:
+            print(f'  = {note}')
+        for kind, value in missing:
+            print(f'  - {kind}: {value.strip()[:100]}')
+        for kind, value in added:
+            print(f'  + {kind}: {value.strip()[:100]}')
+    print(f'files compared: {checked}; binary skipped: {binary}; '
+          f'added (left to scan): {added_files}')
     print('tokens:', 'PASS' if not failures else f'FAIL ({failures} files)')
     return failures == 0
 
 
 if __name__ == '__main__':
-    if len(sys.argv) >= 2 and sys.argv[1] == 'scan':
+    if len(sys.argv) == 2 and sys.argv[1] == 'scan':
         sys.exit(0 if scan() else 1)
-    if len(sys.argv) == 3 and sys.argv[1] == 'tokens':
-        sys.exit(0 if tokens(sys.argv[2]) else 1)
+    if len(sys.argv) in (3, 4) and sys.argv[1] == 'tokens':
+        sys.exit(0 if tokens(sys.argv[2:]) else 1)
     print(__doc__)
     sys.exit(2)

@@ -304,9 +304,9 @@ class BillingHistoryTest extends TestCase
  const fileContexts={};
  let fileQuery='',editorMessage='Sample file · changes stay in the mockup';
  const expandedFolders=new Set(['app','app/Http','app/Http/Controllers','routes','tests','tests/Feature']);
- state.schema='desktop-v1';state.pane='sessions';state.codeOpen=false;state.editing=false;state.projectsVisible=true;state.sessionsVisible=true;state.treeVisible=true;state.sessionWidth=185;state.treeWidth=210;
+ state.schema='desktop-v2';state.pane='sessions';state.codeOpen=false;state.editing=false;state.projectsVisible=true;state.sessionsVisible=true;state.treeVisible=true;state.sessionWidth=185;state.treeWidth=210;
  const saved=window.openai?.widgetState?.privateContent;
- if(saved?.schema==='desktop-v1'&&projects.some(p=>p.id===saved.project)){state={...state,...saved};state.session=Math.min(state.session,projects.find(p=>p.id===state.project).sessions.length-1)}
+ if(saved?.schema==='desktop-v2'&&projects.some(p=>p.id===saved.project)){state={...state,...saved};state.session=Math.min(state.session,projects.find(p=>p.id===state.project).sessions.length-1)}
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const current=()=>projects.find(p=>p.id===state.project);
  const all=()=>projects.flatMap(p=>p.sessions.map((s,i)=>({p,s,i})));
@@ -439,7 +439,7 @@ class BillingHistoryTest extends TestCase
  root.addEventListener('change',e=>{if(e.target.id==='ad-secondary-picker'){state.secondarySession=Number(e.target.value);renderSecondary();icons();persist()}});
  root.addEventListener('keydown',e=>{if(e.target.id==='ad-secondary-input'&&e.key==='Enter'){e.preventDefault();sendSecondary()}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='p'){e.preventDefault();state.treeVisible=true;applyLayout();$('ad-file-search').focus()}if(e.target.id==='ad-code-input'&&e.key==='Tab'&&!state.editing)e.preventDefault()});
  for(const [id,key,direction,min,max] of [['ad-session-grip','sessionWidth',1,155,250],['ad-tree-grip','treeWidth',-1,175,290]]){const el=$(id);el.addEventListener('pointerdown',e=>{const start=e.clientX,width=state[key];el.setPointerCapture(e.pointerId);const move=ev=>{state[key]=Math.max(min,Math.min(max,width+(ev.clientX-start)*direction));applyLayout()};const end=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);persist()};el.addEventListener('pointermove',move);el.addEventListener('pointerup',end)})}
- window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.privateContent;if(v?.schema==='desktop-v1'&&(v.revision||0)>(state.revision||0)&&projects.some(p=>p.id===v.project)){state={...state,...v};state.session=Math.min(state.session,current().sessions.length-1);render()}});
+ window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.privateContent;if(v?.schema==='desktop-v2'&&(v.revision||0)>(state.revision||0)&&projects.some(p=>p.id===v.project)){state={...state,...v};state.session=Math.min(state.session,current().sessions.length-1);render()}});
  render();
  if(globalThis.Tweak){const tweak=new Tweak({container:root,onChange:applyLayout});tweak.addSlider(state,'sessionWidth',{label:'Session list width',min:155,max:250,step:5,unit:'px'});tweak.addSlider(state,'treeWidth',{label:'File tree width',min:175,max:290,step:5,unit:'px'})}
 })();
