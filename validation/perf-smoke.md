@@ -1,6 +1,6 @@
-# Журнал perf-smoke
+# perf-smoke log
 
-Регрессионный замер P-S из `PERFORMANCE.md`. Скрипт создаётся в фазе 02 (`app/Scripts/perf-smoke.sh`), затем каждая фаза добавляет одну строку перед DONE. Release-сборка, тот же Mac и тот же fixture-профиль. Регрессия больше 20% к предыдущей строке разбирается до DONE: исправить или записать принятую причину.
+The P-S regression measurement from `PERFORMANCE.md`. The script is created in phase 02 (`app/Scripts/perf-smoke.sh`); after that every phase adds one row before DONE. Release build, the same Mac and the same fixture profile. A regression of more than 20% against the previous row is analysed before DONE: fix it or record the accepted reason.
 
-| Дата | Фаза | Коммит | RSS app + runtime, МБ | RSS descendants, МБ | CPU idle 60 с, % ядра | Switch p95, мс | Renderers | Примечание |
+| Date | Phase | Commit | RSS app + runtime, MB | RSS descendants, MB | CPU idle 60 s, % of a core | Switch p95, ms | Renderers | Note |
 |---|---|---|---|---|---|---|---|---|

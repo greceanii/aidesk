@@ -1,42 +1,42 @@
-# ADR-002 — Владение процессами и поведение при Quit / падении UI
+# ADR-002 — Process ownership and behaviour on Quit / UI crash
 
-Дата: 2026-10-13
-Статус: accepted
-Фаза: 00
+Date: 2026-10-13
+Status: accepted
+Phase: 00
 
-## Контекст и требование
+## Context and requirement
 
-Нужно ли, чтобы агенты Claude / Codex продолжали работать после полного Quit приложения или падения UI (риск Q03). От ответа зависят runtime-интерфейс фаз 01–02 и объём фазы 10.
+Should the Claude / Codex agents keep working after a full Quit of the app or a UI crash (risk Q03)? The runtime interface of phases 01–02 and the scope of phase 10 depend on the answer.
 
-Ответ пользователя 2026-10-13: **не нужно** — принят предложенный дефолт.
+User answer on 2026-10-13: **not needed** — the proposed default is accepted.
 
-## Варианты
+## Options
 
-1. **Приложение владеет процессами** (дефолт). PTY и дочерние процессы принадлежат процессу приложения. Закрытие окна не равно Quit. Quit с живыми сессиями предупреждает и завершает их только после подтверждения. После сбоя UI процессы теряются, контекст агента восстанавливается provider resume.
-2. **Отдельный runtime / helper** с собственным IPC: процессы переживают Quit и падение UI. +1–2 недели в фазе 10, повторные lifecycle- и performance-проверки, установка helper.
-3. **Multiplexer (tmux)**: не установлен на целевом Mac, требует установки и отдельного согласия.
-4. **Фоновые механизмы самих CLI**: Claude 2.1.296 имеет `--bg` / `claude attach` / `claude agents`, Codex 0.162.1 — общий app-server daemon (`codex agents`). Они переносят владение агентом из приложения в CLI-daemon и не дают PTY-сессии в нашем терминале; в фазе 00 не использовались.
+1. **The app owns the processes** (default). The PTY and the child processes belong to the app process. Closing the window is not Quit. Quit with live sessions warns and ends them only after confirmation. After a UI crash the processes are lost; the agent context is restored by provider resume.
+2. **A separate runtime / helper** with its own IPC: the processes survive Quit and a UI crash. +1–2 weeks in phase 10, repeated lifecycle and performance checks, installing a helper.
+3. **A multiplexer (tmux)**: not installed on the target Mac, requires installation and separate consent.
+4. **Background mechanisms of the CLIs themselves**: Claude 2.1.296 has `--bg` / `claude attach` / `claude agents`, Codex 0.162.1 a shared app-server daemon (`codex agents`). They move the ownership of the agent from the app to a CLI daemon and do not give a PTY session in our terminal; they were not used in phase 00.
 
-## Решение
+## Decision
 
-Вариант 1. Обязательства:
+Option 1. Commitments:
 
-- Runtime владеет PTY, process group и **деревом потомков** каждого Run. При остановке снимается дерево потомков и их process groups до сигнала лидеру; после выхода лидера оставшиеся группы получают SIGTERM, затем SIGKILL по таймауту. Причина: Codex после SIGTERM / SIGHUP оставляет MCP-сервер пользователя в отдельной process group сиротой (`validation/00-feasibility.md`, 00.9); Claude потомков завершает сам.
-- Мягкая остановка агента — штатный выход CLI (Claude / Codex: Ctrl+C дважды завершает процесс с кодом 0 и сам завершает MCP-потомков); жёсткая — описанная выше эскалация. Ctrl-C пользователя — ввод терминала, не остановка сессии.
-- Все дескрипторы приложения открываются с `FD_CLOEXEC` (в spike socket-ы утекали в дочерние процессы).
-- Provider resume: Claude запускается с заранее сгенерированным `--session-id <uuid>`, resume — `claude --resume <uuid>` в исходном cwd; Codex — `codex resume <id>`, id берётся из `session_id` SessionStart-hook. Обе команды проверены: новый Run, контекст сохранён.
-- Фоновые режимы CLI (`claude --bg`, Codex daemon) не используются для владения процессами. Codex запускается с нашими `-c`; в 00 агент и MCP были потомками PTY-процесса и в режиме по умолчанию, и с `--no-daemon`. Фаза 02 запускает Codex с `--no-daemon`, чтобы владение не зависело от daemon пользователя.
+- The runtime owns the PTY, the process group and the **descendant tree** of every Run. On stop, the descendant tree and their process groups are snapshotted before signalling the leader; after the leader exits, the remaining groups get SIGTERM, then SIGKILL on timeout. Reason: after SIGTERM / SIGHUP Codex leaves the user's MCP server orphaned in a separate process group (`validation/00-feasibility.md`, 00.9); Claude ends its descendants itself.
+- A soft stop of the agent is the regular CLI exit (Claude / Codex: Ctrl+C twice ends the process with code 0 and ends the MCP descendants itself); a hard stop is the escalation described above. The user's Ctrl-C is terminal input, not a session stop.
+- All app descriptors are opened with `FD_CLOEXEC` (in the spike the sockets leaked into child processes).
+- Provider resume: Claude is launched with a pre-generated `--session-id <uuid>`, resume is `claude --resume <uuid>` in the original cwd; Codex — `codex resume <id>`, the id is taken from the `session_id` of the SessionStart hook. Both commands are verified: a new Run, the context is kept.
+- Background modes of the CLIs (`claude --bg`, the Codex daemon) are not used for process ownership. Codex is launched with our `-c`; in 00 the agent and MCP were descendants of the PTY process both in the default mode and with `--no-daemon`. Phase 02 launches Codex with `--no-daemon`, so that ownership does not depend on the user's daemon.
 
-Неизвестно: поведение при sleep / wake и при kill UI с живыми PTY (дочерние получают SIGHUP — проверено только для Quit). Проверяется в фазе 10.
+Unknown: behaviour on sleep / wake and on kill UI with live PTYs (the children get SIGHUP — verified only for Quit). Checked in phase 10.
 
-## Доказательства
+## Evidence
 
-`validation/00-feasibility.md`: 00.9 (resume обоих CLI, сироты Codex, выход по Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), проверка выхода приложения с живым Codex (MCP-сервер остался, завершён вручную по pgid).
+`validation/00-feasibility.md`: 00.9 (resume of both CLIs, Codex orphans, exit via Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), the check of the app exit with a live Codex (the MCP server remained, ended manually by pgid).
 
-## Затронутые контракты
+## Affected contracts
 
-`ARCHITECTURE.md` («Процессы и Quit»), `CLI-INTEGRATION.md` (PTY / runtime, Resume), фаза 02 (02.9, 02.10), фаза 10 (только базовая ветка; A30 не применяется).
+`ARCHITECTURE.md` ("Processes and Quit"), `CLI-INTEGRATION.md` (PTY / runtime, Resume), phase 02 (02.9, 02.10), phase 10 (base branch only; A30 does not apply).
 
-## Условия пересмотра
+## Revision conditions
 
-Пользователь просит живые агенты после Quit; потеря контекста при provider resume оказывается неприемлемой; CLI меняют модель resume.
+The user asks for live agents after Quit; the loss of context with provider resume turns out to be unacceptable; the CLIs change their resume model.

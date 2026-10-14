@@ -1,29 +1,29 @@
-# Spike фазы 00
+# Phase 00 spike
 
-Одноразовый эксперимент, не основа `app/`. Цель — проверить SwiftTerm, PTY, ввод, терминальные сигналы, hooks Claude / Codex на одну сессию и базовые замеры. Итоги — `validation/00-feasibility.md`, решения — `decisions/ADR-002/003/005/006/008`.
+A throwaway experiment, not the basis of `app/`. The goal is to check SwiftTerm, the PTY, input, terminal signals, per-session Claude / Codex hooks and baseline measurements. Results — `validation/00-feasibility.md`, decisions — `decisions/ADR-002/003/005/006/008`.
 
-## Состав
+## Contents
 
-| Путь | Что это |
+| Path | What it is |
 |---|---|
-| `Spike/` | SwiftPM: `SpikeApp` (AppKit, 2 pane, сессии владеют PTY + view SwiftTerm), `AIDeskHook` (hook-команда → unix-socket) |
-| `Spike/Sources/SpikeApp/ControlKeyNormalizer.swift` | Обход Ctrl+буква при нелатинской раскладке в kitty-режиме (Codex) |
-| `scripts/make-app.sh` | Сборка `build/AIDeskSpike.app` (`debug` / `release`), ad-hoc подпись |
-| `scripts/launch-clean.sh` | Запуск с минимальным окружением, как из Finder (`env -i … open -n`) |
-| `scripts/spikectl.py` | Клиент управляющего socket: `spikectl.py screen '{"name":"s1"}'` |
-| `scripts/codex_hooks.py` | `-c` для hooks Codex на один запуск + доверие через `hooks/list` app-server |
-| `fixtures/` | Детерминированные программы: байты клавиш, OSC/BEL, burst, alt screen, resize, Unicode, дерево процессов; `claude-hooks.json` для `--settings` |
+| `Spike/` | SwiftPM: `SpikeApp` (AppKit, 2 panes, sessions own PTY + SwiftTerm view), `AIDeskHook` (hook command → unix socket) |
+| `Spike/Sources/SpikeApp/ControlKeyNormalizer.swift` | Workaround for Ctrl+letter with a non-Latin keyboard layout in kitty mode (Codex) |
+| `scripts/make-app.sh` | Builds `build/AIDeskSpike.app` (`debug` / `release`), ad-hoc signature |
+| `scripts/launch-clean.sh` | Launch with a minimal environment, as from Finder (`env -i … open -n`) |
+| `scripts/spikectl.py` | Control socket client: `spikectl.py screen '{"name":"s1"}'` |
+| `scripts/codex_hooks.py` | `-c` for per-launch Codex hooks + trust via the app-server `hooks/list` |
+| `fixtures/` | Deterministic programs: key bytes, OSC/BEL, burst, alt screen, resize, Unicode, process tree; `claude-hooks.json` for `--settings` |
 | `tests/` | `test_runtime.py` (00.5–00.6), `test_keybytes.py`, `cli_input.py` (00.7), `watch.py`, `baseline.py` (00.12) |
 
-## Запуск
+## Running
 
 ```sh
 cd experiments/phase-00
-scripts/make-app.sh debug            # или release для замеров
-scripts/launch-clean.sh              # окно spike, socket /private/tmp/aidesk-spike-$UID/control.sock
+scripts/make-app.sh debug            # or release for measurements
+scripts/launch-clean.sh              # spike window, socket /private/tmp/aidesk-spike-$UID/control.sock
 mkdir -p /private/tmp/aidesk-fixtures/phase-00/proj-a
-python3 tests/test_runtime.py -      # shell fixtures, результат в stdout
+python3 tests/test_runtime.py -      # shell fixtures, result to stdout
 python3 scripts/spikectl.py quit
 ```
 
-Реальные Claude / Codex запускаются командой `start` с `"login": true` в fixture-каталоге; для Codex аргументы hooks даёт `scripts/codex_hooks.py`. Глобальные конфиги CLI не меняются. Окно spike открывается без активации; тест копирования (R08) кратко активирует приложение.
+Real Claude / Codex are launched with the `start` command with `"login": true` in a fixture directory; for Codex the hook arguments come from `scripts/codex_hooks.py`. The global CLI configs do not change. The spike window opens without activation; the copy test (R08) briefly activates the app.

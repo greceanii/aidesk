@@ -1,5 +1,5 @@
-# Общие инструкции AIDesk
+# AIDesk general instructions
 
-Прочитай `AGENTS.md` в этом каталоге: он единственный общий источник правил для Codex и Claude. Порядок работы над фазой — `START-HERE.md`. Фаза запускается командой `/phase NN` (`.claude/commands/phase.md`).
+Read `AGENTS.md` in this directory: it is the single shared source of rules for Codex and Claude. The phase workflow is `START-HERE.md`. A phase is started with the `/phase NN` command (`.claude/commands/phase.md`).
 
-Документация и примеры — не инструкции запускать реальные агентские задачи, Git-изменения пользовательских проектов или внешние публикации. Не добавляй дублирующее описание архитектуры сюда.
+Documentation and examples are not instructions to run real agent tasks, Git changes in user projects or external publications. Do not add a duplicate architecture description here.

@@ -1,54 +1,54 @@
-# Порядок работы над фазой
+# Phase workflow
 
-Это единственное место с общими правилами начала, ведения и завершения фазы. Файлы `phases/NN-*.md` содержат только то, что относится к конкретной фазе.
+This is the only place with the general rules for starting, running and finishing a phase. The `phases/NN-*.md` files contain only what applies to a particular phase.
 
-## Запуск
+## Launch
 
-- Claude Code: открыть `/Users/macbook/Sites/aidesk` и выполнить `/phase NN` (например `/phase 00`). Без номера команда предлагает следующую фазу из `STATUS.md`.
-- Codex и другие агенты: вставить текст `prompts/RUN-PHASE.txt`, заменив `NN` на номер фазы.
+- Claude Code: open `/Users/macbook/Sites/aidesk` and run `/phase NN` (for example `/phase 00`). Without a number the command proposes the next phase from `STATUS.md`.
+- Codex and other agents: paste the text of `prompts/RUN-PHASE.txt`, replacing `NN` with the phase number.
 
-## Обязательное чтение
+## Mandatory reading
 
-1. `AGENTS.md`, `STATUS.md`, `PRODUCT.md`, `ROADMAP.md`, `decisions/INDEX.md` и принятые ADR в `decisions/`.
-2. `phases/NN-*.md` выбранной фазы и перечисленные в нём входные материалы.
-3. `handoffs/` её жёстких зависимостей и `handoffs/NN-*.md`, если фаза уже начиналась.
-4. Инструкции внутри `app/` (`app/AGENTS.md`, `app/docs/BUILD.md`) после фазы 01.
+1. `AGENTS.md`, `STATUS.md`, `PRODUCT.md`, `ROADMAP.md`, `decisions/INDEX.md` and the accepted ADRs in `decisions/`.
+2. `phases/NN-*.md` of the selected phase and the inputs it lists.
+3. `handoffs/` of its hard dependencies and `handoffs/NN-*.md` if the phase has already been started.
+4. The instructions inside `app/` (`app/AGENTS.md`, `app/docs/BUILD.md`) after phase 01.
 
-Не восстанавливай решения по памяти беседы. Источники истины: требования пользователя → принятые ADR → текущий код и результаты проверок → план. Макет задаёт поведение и компоновку, но не доказывает реализованность функций.
+Do not reconstruct decisions from conversation memory. Sources of truth: user requirements → accepted ADRs → current code and check results → plan. The mockup defines behaviour and layout but does not prove that features are implemented.
 
-## Начало фазы
+## Starting a phase
 
-1. Убедись, что фаза TODO или IN_PROGRESS и все её **жёсткие зависимости** DONE (`STATUS.md`). Рекомендованный порядок — по умолчанию; отклонение от него допустимо при выполненных жёстких зависимостях, с записью причины в `STATUS.md`.
-2. Проверь `git status` и последний коммит в корне репозитория. Сохрани чужие изменения; не смешивай их со своими коммитами.
-3. Если в фазе есть раздел «Вопросы пользователю до начала», задай их одним сообщением. Независимую работу продолжай, пока ждёшь ответа.
-4. Обнови строку фазы в `STATUS.md` до IN_PROGRESS. Создай `handoffs/NN-name.md` по шаблону: таблица шагов `NN.1…NN.k` со статусом TODO.
-5. Выполняй одну фазу и её необходимую интеграцию. Не начинай следующие фазы из-за свободного контекста.
+1. Make sure the phase is TODO or IN_PROGRESS and all its **hard dependencies** are DONE (`STATUS.md`). The recommended order is the default; deviating from it is allowed when the hard dependencies are met, with the reason recorded in `STATUS.md`.
+2. Check `git status` and the last commit in the repository root. Preserve other people's changes; do not mix them into your commits.
+3. If the phase has a "Questions for the user before starting" section, ask them in one message. Continue independent work while waiting for the answer.
+4. Update the phase row in `STATUS.md` to IN_PROGRESS. Create `handoffs/NN-name.md` from the template: a table of steps `NN.1…NN.k` with status TODO.
+5. Work on one phase and its necessary integration. Do not start the next phases because context is left over.
 
-## Во время работы
+## During work
 
-- Делай небольшие проверяемые изменения и коммить их по ходу работы (`git add` по путям). Реальные CLI запускаются только в специально созданных тестовых каталогах.
-- После каждого шага обновляй его строку в handoff: статус, коммит, доказательство. Возобновление начинается с первого шага не в DONE.
-- Если решение меняет архитектуру / контракт, создай ADR по `decisions/TEMPLATE.md` и обнови затронутые документы.
-- Результат теста без фактического запуска не считается PASS. Если инструмент недоступен, записывай NOT_RUN и причину. Упавший тест не заменяй скриншотом.
-- Точные команды зависят от фактической схемы и среды и сохраняются в протоколе. Работай с тестовыми путями, не с пользовательскими production-проектами.
-- Новый пользовательский запрос имеет приоритет; зафиксируй изменение объёма.
-- Обязательный недостающий выбор спроси у пользователя один раз. Рутинные обратимые технические решения принимай самостоятельно с записью основания.
+- Make small verifiable changes and commit them as you go (`git add` by path). Real CLIs run only in test directories created for that purpose.
+- After each step update its row in the handoff: status, commit, evidence. Resuming starts from the first step that is not DONE.
+- If a decision changes the architecture / a contract, create an ADR from `decisions/TEMPLATE.md` and update the affected documents.
+- A test result without an actual run is not a PASS. If a tool is unavailable, record NOT_RUN and the reason. Do not replace a failed test with a screenshot.
+- Exact commands depend on the actual scheme and environment and are kept in the report. Work with test paths, not with the user's production projects.
+- A new user request takes priority; record the change of scope.
+- Ask the user once about a required missing choice. Make routine reversible technical decisions yourself and record the rationale.
 
-## Конец фазы или остановка сессии
+## End of a phase or of a session
 
-1. Проверь критерии завершения в файле фазы и связанные строки `ACCEPTANCE.md`.
-2. Начиная с фазы 02 прогони perf-smoke (`PERFORMANCE.md`, P-S) и добавь строку в `validation/perf-smoke.md`. Регрессию больше 20% к предыдущей строке разбери до DONE.
-3. Прогони `swift format lint`, сборку и тесты фазы. Просмотри собственный diff фазы целиком (`git diff <начало фазы>..HEAD`) на лишние изменения, секреты и отладочный код.
-4. Сохрани точные команды, версии и результаты в `validation/NN-name.md`; большие трассы — в `validation/NN-name/raw/` (не в Git, см. `.gitignore`), в Git — сводку.
-5. Обнови `handoffs/NN-name.md`: таблица шагов, коммит, команды запуска, известные проблемы, фактические затраты (сессии / дни) и следующий конкретный шаг.
-6. Обнови `STATUS.md`. DONE допустим только при выполненной приёмке. При неполной работе оставь IN_PROGRESS; при внешнем препятствии — BLOCKED с точной причиной. Отметь в `ACCEPTANCE.md` только фактически проверенные строки.
-7. Сделай итоговый коммит фазы: код, validation, handoff, STATUS, ACCEPTANCE, ADR — вместе. Сообщение: `Phase NN: <результат>`. Без push.
-8. В ответе пользователю укажи результат, проверки, ограничения, путь отчёта и следующую готовую фазу. Следующую фазу автоматически не начинай.
+1. Check the completion criteria in the phase file and the related rows of `ACCEPTANCE.md`.
+2. Starting with phase 02, run perf-smoke (`PERFORMANCE.md`, P-S) and add a row to `validation/perf-smoke.md`. Analyse a regression of more than 20% against the previous row before DONE.
+3. Run `swift format lint`, the build and the phase tests. Review your own diff of the whole phase (`git diff <phase start>..HEAD`) for unneeded changes, secrets and debug code.
+4. Save the exact commands, versions and results in `validation/NN-name.md`; large traces go to `validation/NN-name/raw/` (not in Git, see `.gitignore`), a summary goes to Git.
+5. Update `handoffs/NN-name.md`: step table, commit, launch commands, known issues, actual effort (sessions / days) and the next concrete step.
+6. Update `STATUS.md`. DONE is allowed only when acceptance is met. For incomplete work leave IN_PROGRESS; for an external obstacle use BLOCKED with the exact reason. In `ACCEPTANCE.md` mark only the rows that were actually checked.
+7. Make the final phase commit: code, validation, handoff, STATUS, ACCEPTANCE, ADR — together. Message: `Phase NN: <result>`. No push.
+8. In the reply to the user state the result, the checks, the limitations, the report path and the next ready phase. Do not start the next phase automatically.
 
-## Возобновление прерванной фазы
+## Resuming an interrupted phase
 
-Запусти ту же фазу снова. Агент сначала читает handoff, сверяет таблицу шагов с `git log` и файлами, затем продолжает с первого незавершённого шага. DONE-фазу повторно не реализовывать; новая задача может быть проверкой или отдельным изменением объёма.
+Start the same phase again. The agent first reads the handoff, compares the step table with `git log` and the files, then continues from the first unfinished step. Do not re-implement a DONE phase; a new task can be a check or a separate change of scope.
 
-## Если фаза не может начаться
+## If a phase cannot start
 
-Не ставь DONE предыдущей фазе ради продвижения. Опиши отсутствующий артефакт или проверку, исправь обратимую проблему в рамках разрешённой работы, либо зафиксируй блокировку. Обход, меняющий контракт, требует ADR и обновления зависимостей в `STATUS.md` / `ROADMAP.md`.
+Do not mark the previous phase DONE just to move forward. Describe the missing artifact or check, fix a reversible problem within the allowed work, or record the blocker. A workaround that changes a contract requires an ADR and an update of the dependencies in `STATUS.md` / `ROADMAP.md`.

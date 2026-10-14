@@ -1,50 +1,55 @@
-# Состояние разработки
+# Development status
 
-Обновлено: 2026-10-13. **Фаза 00 — DONE (условный GO). Следующая фаза: 01-foundation.**
+Updated: 2026-10-13. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Next phase: 01-foundation.**
 
-## Пути и среда
+## Paths and environment
 
-- Репозиторий: `/Users/macbook/Sites/aidesk` (локальный Git, ветка `main`, remote `origin` — GitHub `greceanii/aidesk`). План в корне, код — `app/` (ещё не создан), spike фазы 00 — `experiments/phase-00/`.
-- Целевой Mac (подтверждено фазой 00): Apple M2 Pro, 12 ядер, 32 ГБ RAM, macOS 15.7.4 (24G517), shell zsh.
-- Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Схема сборки — фаза 01.
-- Claude Code 2.1.296: `~/.local/bin/claude` (виден только после `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (после `.zprofile`). Из Finder PATH `/usr/bin:/bin:/usr/sbin:/sbin`, без LANG — launch profile обязателен (Q08, `CLI-INTEGRATION.md`).
-- tmux не установлен.
-- Минимальная macOS: 15.0, только arm64, без App Sandbox — предварительно (ADR-006), подтвердить в 01.
-- Терминальный движок: SwiftTerm 1.99.0, exact, commit `2dad6a1` (ADR-003). Обязательны нормализация Ctrl+буква при нелатинской раскладке и drop файлов силами приложения.
-- Схема приложения / команды build и test: TBD в фазе 01 (`app/docs/BUILD.md`).
-- Политика процессов при Quit: приложение владеет процессами и деревом потомков, Quit предупреждает, после сбоя — provider resume (ADR-002, accepted).
-- Своё приложение / форк / готовый продукт: своё приложение (ADR-008, accepted). Источники событий агентов — ADR-005 (proposed, финал в 04).
+- Repository: `/Users/macbook/Sites/aidesk` (local Git, branch `main`, remote `origin` — GitHub `greceanii/aidesk`). The plan in the root, code — `app/` (not created yet), the phase 00 spike — `experiments/phase-00/`.
+- Target Mac (confirmed by phase 00): Apple M2 Pro, 12 cores, 32 GB RAM, macOS 15.7.4 (24G517), shell zsh.
+- Xcode 26.3 (17C529), Apple Swift 6.2.4, MacOSX SDK 26.2, `swift format` 6.2.3. Build scheme — phase 01.
+- Claude Code 2.1.296: `~/.local/bin/claude` (visible only after `.zshrc`). Codex CLI 0.162.1: `/opt/homebrew/bin/codex` (after `.zprofile`). From Finder PATH is `/usr/bin:/bin:/usr/sbin:/sbin`, without LANG — a launch profile is mandatory (Q08, `CLI-INTEGRATION.md`).
+- tmux is not installed.
+- Minimum macOS: 15.0, arm64 only, without App Sandbox — preliminary (ADR-006), confirm in 01.
+- Terminal engine: SwiftTerm 1.99.0, exact, commit `2dad6a1` (ADR-003). Normalization of Ctrl+letter with a non-Latin keyboard layout and file drop handled by the app are mandatory.
+- App scheme / build and test commands: TBD in phase 01 (`app/docs/BUILD.md`).
+- Process policy on Quit: the app owns the processes and the descendant tree, Quit warns, after a crash — provider resume (ADR-002, accepted).
+- Own app / fork / ready-made product: own app (ADR-008, accepted). Agent event sources — ADR-005 (proposed, final in 04).
 
-## Фазы
+## Phases
 
-Начинать фазу можно, когда все её **жёсткие зависимости** DONE. Рекомендованный порядок: 00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Отклонение от порядка записывается ниже в «Последних результатах».
+A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. A deviation from the order is recorded below in "Latest results".
 
-| ID | Фаза | Жёсткие зависимости | Статус | Отчёт / коммит | Факт. сессии / дни |
+| ID | Phase | Hard dependencies | Status | Report / commit | Actual sessions / days |
 |---|---|---|---|---|---|
-| 00 | [Среда, терминал, CLI, готовые продукты](phases/00-feasibility.md) | — | DONE (условный GO) | [handoff](handoffs/00-feasibility.md), [протокол](validation/00-feasibility.md) | 1 / 1 |
-| 01 | [Структура приложения и сборка](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
-| 02 | [PTY, процессы, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
-| 03 | [Проекты, вкладки, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
-| 04 | [Внимание: статусы агентов и уведомления](phases/04-attention.md) | 03 | TODO | — | — |
-| 05 | [Хранение сессий и истории](phases/05-persistence-history.md) | 03 | TODO | — | — |
-| 06 | [Дерево, поиск файлов, редактор](phases/06-files-editor.md) | 03 | TODO | — | — |
+| 00 | [Environment, terminal, CLI, ready-made products](phases/00-feasibility.md) | — | DONE (conditional GO) | [handoff](handoffs/00-feasibility.md), [report](validation/00-feasibility.md) | 1 / 1 |
+| 13 | [Translate the project to English](phases/13-english-translation.md) | — | DONE | [handoff](handoffs/13-english-translation.md), [report](validation/13-english-translation.md) | 1 / 1 |
+| 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | TODO | — | — |
+| 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | TODO | — | — |
+| 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | TODO | — | — |
+| 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
+| 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
+| 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
 | 07 | [Git, worktree, diff](phases/07-git-worktrees.md) | 06 | TODO | — | — |
-| 08 | [Хронология задач, даты, resume](phases/08-timeline-history.md) | 04, 05 | TODO | — | — |
-| 09 | [Масштаб и производительность](phases/09-performance.md) | 05, 06, 07, 08 | TODO | — | — |
-| 10 | [Восстановление и жизненный цикл](phases/10-recovery.md) | 05, 08 | TODO | — | — |
-| 11 | [Приёмка и личная beta](phases/11-beta-acceptance.md) | 09, 10 | TODO | — | — |
-| 12 | [Установка и распространение](phases/12-distribution.md) | 11 | TODO · опционально | — | — |
+| 08 | [Task timeline, dates, resume](phases/08-timeline-history.md) | 04, 05 | TODO | — | — |
+| 09 | [Scale and performance](phases/09-performance.md) | 05, 06, 07, 08 | TODO | — | — |
+| 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | TODO | — | — |
+| 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | TODO | — | — |
+| 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
 
-Статусы: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED требует причины и изменения приёмки; это не DONE.
+Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
-## Последние результаты
+## Latest results
 
-- 2026-10-13, фаза 00 — **условный GO**. Своё приложение (ADR-008); SwiftTerm 1.99.0 работает с Claude Code 2.1.296 и Codex 0.162.1: перенос строки, вставка изображений, drop путей, сигналы OSC 0/2/7/9/133/7501 и BEL; hooks на один запуск для обоих CLI без изменения глобальных конфигов, две одновременные сессии не смешиваются; Release baseline — пустое окно ≈51 МБ RSS, 1 видимый + 10 скрытых PTY ≈58 МБ RSS, простой ≤0,25% ядра. Условия: нормализация Ctrl при нелатинской раскладке (Codex), завершение дерева потомков (Codex оставляет MCP-серверы), pinned preview-версия SwiftTerm. Отчёт — `handoffs/00-feasibility.md`.
+- 2026-10-13, phase 13 — **DONE**, run right after 00 by user decision. All tracked text is in English; Cyrillic stays only in the Unicode test data of the phase 00 spike (exception list and glossary — `validation/13-english-translation.md`). Mockup UI and demo data in English, screenshots regenerated. `validation/check_translation.py` checks for new Cyrillic; `validate_bundle.py` now checks 14 phases and link anchors. Chat replies stay in the user's language. Report — `handoffs/13-english-translation.md`.
 
-- 2026-10-13: план реструктурирован по ревью — единый Git-репозиторий, единое задание запуска, шаги с ID, граф зависимостей, новая фаза 04 «Внимание», perf-smoke с фазы 02, готовые продукты и возможности CLI в фазе 00. Исходный комплект — первый коммит репозитория.
-- Макет вкладок ранее проверен в браузере (`validation/prototype-checks.md`). Это не тесты нативного приложения.
-- Никакие критерии реализации приложения не отмечены выполненными.
+- 2026-10-13, plan change (user request): new phase 13 — translate everything in the project to English, recommended right after 00 and before 01; from now on everything is written in English only (`AGENTS.md`, rule 2).
 
-## Блокировки
+- 2026-10-13, phase 00 — **conditional GO**. Own app (ADR-008); SwiftTerm 1.99.0 works with Claude Code 2.1.296 and Codex 0.162.1: line break, image paste, path drop, OSC 0/2/7/9/133/7501 signals and BEL; per-launch hooks for both CLIs without changing the global configs, two concurrent sessions do not get mixed; Release baseline — empty window ≈51 MB RSS, 1 visible + 10 hidden PTYs ≈58 MB RSS, idle ≤0.25% of a core. Conditions: Ctrl normalization with a non-Latin keyboard layout (Codex), termination of the descendant tree (Codex leaves MCP servers), a pinned preview version of SwiftTerm. Report — `handoffs/00-feasibility.md`.
 
-Блокировок не обнаружено: Xcode установлен, оба CLI доступны из терминала.
+- 2026-10-13: the plan was restructured after a review — a single Git repository, a single launch assignment, steps with IDs, a dependency graph, the new phase 04 "Attention", perf-smoke from phase 02, ready-made products and CLI capabilities in phase 00. The original bundle is the first commit of the repository.
+- The tab mockup was checked in a browser earlier (`validation/prototype-checks.md`). These are not tests of the native app.
+- No app implementation criteria are marked as met.
+
+## Blockers
+
+No blockers found: Xcode is installed, both CLIs are available from the terminal.

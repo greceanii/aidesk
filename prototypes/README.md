@@ -1,42 +1,44 @@
-# Макеты и изображения
+# Mockups and images
 
-## Актуальный вариант
+## Current variant
 
-`agent-desk-tabs-standalone.html` — открываемая в браузере версия последнего макета.
+`agent-desk-tabs-standalone.html` — the browser-openable version of the latest mockup.
 
-- Проекты слева, терминал в центре, дерево справа.
-- Сессии горизонтальными вкладками в одну строку.
-- Кнопка «Все 24»: popup с поиском, фильтрами, статусами и последней активностью.
-- Выбор дальней сессии делает её вкладку видимой.
-- Наведение показывает подробности и точную дату.
-- Пример просмотра / редактирования файла, Git diff, split и 30-секундная демонстрация.
+- Projects on the left, the terminal in the centre, the tree on the right.
+- Sessions as horizontal tabs in one row.
+- The "All 24" button: a popup with search, filters, statuses and last activity.
+- Selecting a distant session makes its tab visible.
+- Hovering shows details and the exact date.
+- An example of viewing / editing a file, Git diff, split and a 30-second demo.
 
-Данные и терминалы демонстрационные. CLI не запускается, реальные файлы не редактируются. Это ориентир поведения, не готовый frontend нативного приложения. Временные метки нативного приложения будут храниться отдельно от PTY, несмотря на размещение внутри терминальной области макета.
+The data and terminals are demo ones. No CLI runs, no real files are edited. This is a behaviour reference, not a ready frontend of the native app. The native app will store timestamps separately from the PTY, even though the mockup places them inside the terminal area.
 
-## Скриншоты
+## Screenshots
 
-| Файл | Состояние |
+| File | State |
 |---|---|
-| `screenshots/main.png` | Терминал, горизонтальные вкладки, дерево |
-| `screenshots/sessions-popup.png` | Раскрыт список всех сессий |
-| `screenshots/dark.png` | Тёмная тема со списком сессий |
+| `screenshots/main.png` | Terminal, horizontal tabs, tree |
+| `screenshots/sessions-popup.png` | The list of all sessions is open |
+| `screenshots/dark.png` | Dark theme with the session list |
 
-## История вариантов
+The screenshots were regenerated on 2026-10-13 from the English mockup (phase 13), viewport 1056×1200.
 
-| Исходник | Назначение |
+## Variant history
+
+| Source | Purpose |
 |---|---|
-| `source/agent-desk.html` | Первоначальная концепция малого числа проектов |
-| `source/agent-desk-scale.html` | Больше проектов и сессий |
-| `source/agent-desk-editor.html` | Исследование дерева и редактора |
-| `source/agent-desk-desktop.html` | Терминал по умолчанию, даты, дерево и split; вертикальный список сессий |
-| `source/agent-desk-tabs.html` | Последняя версия, горизонтальные вкладки; источник текущего standalone |
+| `source/agent-desk.html` | Initial concept for a small number of projects |
+| `source/agent-desk-scale.html` | More projects and sessions |
+| `source/agent-desk-editor.html` | Exploring the tree and the editor |
+| `source/agent-desk-desktop.html` | Terminal by default, dates, tree and split; a vertical session list |
+| `source/agent-desk-tabs.html` | The latest version, horizontal tabs; the source of the current standalone |
 
-Исходники — inline HTML-фрагменты, а не полные HTML-документы. Последний standalone содержит оболочку предпросмотра для браузера. Для нативной разработки брать требования и компоновку; не встраивать этот HTML как основной UI.
+The sources are inline HTML fragments, not full HTML documents. The latest standalone contains a preview shell for the browser. For native development take the requirements and the layout; do not embed this HTML as the main UI.
 
-## Зависимость предпросмотра
+## Preview dependency
 
-HTML использует служебные ресурсы внешнего CDN. Без сети некоторые элементы оболочки / иконки могут отсутствовать; PNG остаются доступными. Это ограничение макета, не будущего приложения.
+The HTML uses auxiliary resources from an external CDN. Without a network some shell elements / icons may be missing; the PNGs remain available. This is a limitation of the mockup, not of the future app.
 
-## Исходный workflow
+## Original workflow
 
-`../references/phpstorm-workflow.jpg` — присланный пользователем пример окон PhpStorm. Содержимое используется только как локальный контекст; не публиковать изображение автоматически.
+`../references/phpstorm-workflow.jpg` — an example of PhpStorm windows sent by the user. The content is used only as local context; do not publish the image automatically.

@@ -1,31 +1,31 @@
-# ADR-007 — Единый Git-репозиторий для плана и кода
+# ADR-007 — A single Git repository for the plan and the code
 
-Дата: 2026-10-13
-Статус: accepted
-Фаза: до 00 (ревью плана)
+Date: 2026-10-13
+Status: accepted
+Phase: before 00 (plan review)
 
-## Контекст и требование
+## Context and requirement
 
-Исходный комплект лежал внутри мета-репозитория BRTEAM-COMBINED (неотслеживаемым каталогом), ссылался на несуществующий путь `~/Sites/brteam-tasks/aideskdocs` и не был под версионным контролем. Код планировался отдельным Git-репозиторием `app/` внутри комплекта. Следствия: `STATUS.md`, handoffs и `ACCEPTANCE.md` — источник истины между сессиями — не имели истории; ревизия кода и состояние документов могли расходиться; агенты получали инструкции чужого мета-репозитория; вложенный репозиторий легко случайно добавить в родительский.
+The original bundle lived inside the BRTEAM-COMBINED meta-repository (as an untracked directory), referred to the non-existent path `~/Sites/brteam-tasks/aideskdocs` and was not under version control. The code was planned as a separate Git repository `app/` inside the bundle. Consequences: `STATUS.md`, the handoffs and `ACCEPTANCE.md` — the source of truth between sessions — had no history; the code revision and the state of the documents could diverge; agents received the instructions of someone else's meta-repository; a nested repository is easy to add to the parent by accident.
 
-## Варианты
+## Options
 
-1. Оставить как есть, исправив пути. Дёшево, но документы без истории, код и статус фиксируются раздельно.
-2. Документы отдельным Git-репозиторием, код — отдельным. История есть, но фаза — два коммита в двух репозиториях без связи.
-3. Один репозиторий: план в корне, код в `app/`, spike в `experiments/`. Фаза — коммит(ы), где вместе код, отчёт, статус и ADR.
+1. Leave it as is, fixing the paths. Cheap, but the documents have no history; code and status are recorded separately.
+2. The documents as one Git repository, the code as another. There is history, but a phase is two commits in two repositories with no link between them.
+3. One repository: the plan in the root, the code in `app/`, the spike in `experiments/`. A phase is commit(s) containing the code, the report, the status and the ADRs together.
 
-## Решение
+## Decision
 
-Вариант 3. Репозиторий `/Users/macbook/Sites/aidesk`, ветка `main`, без remote. Первый коммит — неизменённый исходный комплект (сверен с его `MANIFEST.json`), второй — реструктуризация по ревью. `MANIFEST.json` и `validate_bundle.py --verify-manifest` удалены: целостность и история обеспечивает Git.
+Option 3. Repository `/Users/macbook/Sites/aidesk`, branch `main`, no remote. The first commit is the unchanged original bundle (checked against its `MANIFEST.json`), the second is the restructuring after the review. `MANIFEST.json` and `validate_bundle.py --verify-manifest` were removed: integrity and history are provided by Git.
 
-## Доказательства
+## Evidence
 
-`git log` репозитория; результат ревью 2026-10-13.
+The repository's `git log`; the review result of 2026-10-13.
 
-## Затронутые контракты
+## Affected contracts
 
-`AGENTS.md` (пп. 1, 3, 13, 16), `START-HERE.md` (коммиты по ходу и итоговый коммит фазы), `README.md`, `STATUS.md`, `ARCHITECTURE.md` (структура `app/`), фаза 00 (`experiments/phase-00/`), фаза 01 (создание `app/` без отдельного `git init`), `validation/validate_bundle.py`.
+`AGENTS.md` (rules 1, 3, 13, 16), `START-HERE.md` (commits along the way and the final phase commit), `README.md`, `STATUS.md`, `ARCHITECTURE.md` (structure of `app/`), phase 00 (`experiments/phase-00/`), phase 01 (creating `app/` without a separate `git init`), `validation/validate_bundle.py`.
 
-## Условия пересмотра
+## Revision conditions
 
-Публикация кода (remote, CI), передача проекта другой команде или выбор форка готового продукта (ADR-008) — тогда структура репозитория пересматривается.
+Publishing the code (remote, CI), handing the project over to another team or choosing a fork of a ready-made product (ADR-008) — then the repository structure is revised.

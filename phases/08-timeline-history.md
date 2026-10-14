@@ -1,16 +1,16 @@
-# Фаза 08 — Хронология задач, даты и provider resume
+# Phase 08 — Task timeline, dates and provider resume
 
-Объём: 1–3 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 1–3 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Пользователь понимает, когда и что делал в сессии, и может продолжить прошлую работу агента; приложение не выдаёт догадки за точные границы задач.
+The user understands when and what was done in a session and can continue the agent's past work; the app does not present guesses as exact task boundaries.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 04 (события агентов), 05 (хранилище и журнал событий).
+Hard: 04 (agent events), 05 (storage and the event log).
 
-## Входные материалы
+## Inputs
 
 - [CLI-INTEGRATION.md](../CLI-INTEGRATION.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)
@@ -18,39 +18,39 @@
 - [TESTING.md](../TESTING.md)
 - [SOURCES.md](../SOURCES.md)
 
-## Шаги
+## Steps
 
-- **08.1** Timeline сессии из сохранённого журнала: создание, запуски, ввод, вывод, события агента, exit, resume — с источником и надёжностью.
-- **08.2** Полная дата / время / timezone в timeline и tooltip; короткая активность в popup. Чётко различать last output / last input / task event.
-- **08.3** TaskInterval: начало / конец / длительность только из подтверждённых событий, elapsed по монотонным часам, метки надёжности; длительность процесса не выдаётся за время задачи.
-- **08.4** Маркеры не вставляются в PTY grid; timeline / overlay живёт вне ANSI-controlled terminal surface.
-- **08.5** Ручная заметка к задаче и её время; поиск по названиям / заметкам.
-- **08.6** Provider resume: Claude — `claude --resume <providerSessionRef>` с исходным cwd; Codex — `codex resume <id>` при сохранённом идентификаторе. Новый Run, понятная ошибка; не путать с reattach.
-- **08.7** Открытие истории, resume и reattach — разные события в timeline.
-- **08.8** Fixtures: timezone change, DST, clock jump, stale events, resume недоступен.
+- **08.1** The session timeline from the saved log: creation, launches, input, output, agent events, exit, resume — with the source and reliability.
+- **08.2** The full date / time / timezone in the timeline and the tooltip; short activity in the popup. Clearly distinguish last output / last input / task event.
+- **08.3** TaskInterval: start / end / duration only from confirmed events, elapsed by monotonic clocks, reliability labels; the process duration is not presented as the task time.
+- **08.4** Markers are not inserted into the PTY grid; the timeline / overlay lives outside the ANSI-controlled terminal surface.
+- **08.5** A manual note on a task and its time; search by titles / notes.
+- **08.6** Provider resume: Claude — `claude --resume <providerSessionRef>` with the original cwd; Codex — `codex resume <id>` when the identifier is saved. A new Run, a clear error; do not confuse it with reattach.
+- **08.7** Opening history, resume and reattach are different events in the timeline.
+- **08.8** Fixtures: timezone change, DST, clock jump, stale events, resume unavailable.
 
-## Проверки
+## Checks
 
 - UTC display, timezone change, DST, clock jump, interval reliability.
-- Alternate-screen CLI после timeline events остаётся визуально корректным.
-- Resume проверяется отдельно по провайдеру в fixture-каталоге; недоступный resume даёт понятную ошибку.
+- An alternate-screen CLI stays visually correct after timeline events.
+- Resume is checked separately per provider in a fixture directory; an unavailable resume gives a clear error.
 
-## Выходные материалы
+## Outputs
 
-- Timeline, TaskInterval и provider resume
-- Timestamp contract и resume limits в `CLI-INTEGRATION.md`
-- `validation/08-timeline-history.md` и handoff
+- Timeline, TaskInterval and provider resume
+- The timestamp contract and resume limits in `CLI-INTEGRATION.md`
+- `validation/08-timeline-history.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Полные даты и контекст доступны; даты примера заменены реальными событиями.
-- [ ] Длительность задачи показана только при надёжном источнике, иначе явно unknown.
-- [ ] Resume создаёт новый Run в исходном cwd и не выдаётся за reattach.
-- [ ] Native timeline не ломает TUI.
+- [ ] Full dates and context are available; example dates are replaced by real events.
+- [ ] A task duration is shown only with a reliable source, otherwise explicitly unknown.
+- [ ] Resume creates a new Run in the original cwd and is not presented as reattach.
+- [ ] The native timeline does not break the TUI.
 
-Связанные критерии: A11, A17, A18 (длительность), A20.
+Related criteria: A11, A17, A18 (duration), A20.
 
-## Не входит в фазу
+## Out of scope
 
-- Скрытый parsing private transcript, точные статусы по ключевым словам или тишине.
-- Автоматический resume всех сессий после перезапуска.
+- Hidden parsing of a private transcript, exact statuses from keywords or silence.
+- Automatic resume of all sessions after a restart.

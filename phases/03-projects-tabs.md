@@ -1,21 +1,21 @@
-# Фаза 03 — Проекты, горизонтальные вкладки, попап и два терминала
+# Phase 03 — Projects, horizontal tabs, popup and two terminals
 
-Объём: 2–3 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–3 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Превратить работающий runtime в удобную оболочку для множества проектов и сессий.
+Turn the working runtime into a convenient shell for many projects and sessions.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 02.
+Hard: 02.
 
-## Вопросы пользователю до начала
+## Questions for the user before starting
 
-1. Горячие клавиши: подтвердить или поправить предложенную таблицу в `UX.md` («Горячие клавиши»).
-2. Политика закрытия / архивирования / остановки: подтвердить предложение в `UX.md` («Закрытие, архивирование, остановка»).
+1. Hotkeys: confirm or adjust the proposed table in `UX.md` ("Hotkeys").
+2. Close / archive / stop policy: confirm the proposal in `UX.md` ("Closing, archiving, stopping").
 
-## Входные материалы
+## Inputs
 
 - [PRODUCT.md](../PRODUCT.md)
 - [UX.md](../UX.md)
@@ -23,46 +23,46 @@
 - [TESTING.md](../TESTING.md)
 - [prototypes/README.md](../prototypes/README.md)
 
-## Шаги
+## Steps
 
-- **03.1** Sidebar проектов: add / open, имя, путь, favorite / group. Метаданные пока используют in-memory store contract (сохранение — фаза 05).
-- **03.2** Горизонтальная строка вкладок выбранного проекта; не переносить на вторую строку и не делать вертикальный session pane.
-- **03.3** Arrows / scroll и постоянная кнопка «Все N»; активная сессия из popup становится видимой вкладкой.
-- **03.4** Popup с virtualized list, поиском по metadata, статусом и временем с точным tooltip; фильтры не закрывают popup.
-- **03.5** Keyboard navigation, Escape, click outside, focus restoration и accessibility identifiers.
-- **03.6** Горячие клавиши по согласованной таблице `UX.md`; Ctrl- и Option-сочетания остаются терминалу.
-- **03.7** Запоминать активную сессию по ProjectID; переключение проекта не трогает runtimes остальных проектов.
-- **03.8** Создание / переименование / закрытие вкладки / архивирование / остановка по согласованной политике `UX.md`; закрытие вкладки не останавливает процесс.
-- **03.9** Split двух независимых сессий с раздельным focus / cwd; исключить двойное владение одним NSView.
-- **03.10** Размеры / скрытие панелей и минимальный размер окна; light / dark и длинные имена.
-- **03.11** Место под статус в вкладке, строке popup и проекте (значение пока только из runtime: running / exited / unknown); статусы агентов — фаза 04.
+- **03.1** Project sidebar: add / open, name, path, favorite / group. Metadata uses an in-memory store contract for now (persistence — phase 05).
+- **03.2** A horizontal tab row of the selected project; do not wrap to a second row and do not make a vertical session pane.
+- **03.3** Arrows / scroll and a permanent "All N" button; the active session from the popup becomes a visible tab.
+- **03.4** A popup with a virtualized list, search by metadata, status and time with an exact tooltip; filters do not close the popup.
+- **03.5** Keyboard navigation, Escape, click outside, focus restoration and accessibility identifiers.
+- **03.6** Hotkeys per the agreed `UX.md` table; Ctrl and Option combinations stay with the terminal.
+- **03.7** Remember the active session per ProjectID; switching projects does not touch the runtimes of other projects.
+- **03.8** Creating / renaming / closing a tab / archiving / stopping per the agreed `UX.md` policy; closing a tab does not stop the process.
+- **03.9** Split of two independent sessions with separate focus / cwd; rule out double ownership of one NSView.
+- **03.10** Panel sizes / hiding and the minimum window size; light / dark and long names.
+- **03.11** Room for a status in the tab, the popup row and the project (the value comes only from the runtime for now: running / exited / unknown); agent statuses — phase 04.
 
-## Проверки
+## Checks
 
-- 24+ вкладки: одна строка, popup всё показывает, поиск, выбор №20, активная видима.
-- Escape / outside / focus, фильтр не закрывает popup; UI-тест по accessibility IDs.
-- Проект A → B → A: SessionID / RunID / input сохранены, ни одного лишнего старта CLI.
-- Split: ввод / resize / selection каждой стороны независимы; 1000 fake metadata не создают 1000 renderer.
-- Горячие клавиши приложения не перехватывают Ctrl- / Option-ввод терминала.
+- 24+ tabs: one row, the popup shows everything, search, selecting #20, the active one is visible.
+- Escape / outside / focus, a filter does not close the popup; a UI test by accessibility IDs.
+- Project A → B → A: SessionID / RunID / input are kept, not a single extra CLI start.
+- Split: input / resize / selection of each side are independent; 1000 fake metadata records do not create 1000 renderers.
+- App hotkeys do not intercept Ctrl / Option terminal input.
 
-## Выходные материалы
+## Outputs
 
-- Нативная оболочка по последнему макету
-- UI tests вкладок / popup / focus / split / горячих клавиш
-- Согласованные таблица горячих клавиш и политика закрытия в `UX.md`
-- `validation/03-projects-tabs.md`, снимки и handoff
+- A native shell following the latest mockup
+- UI tests of tabs / popup / focus / split / hotkeys
+- An agreed hotkey table and close policy in `UX.md`
+- `validation/03-projects-tabs.md`, snapshots and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Терминалы всех проектов доступны в одном окне без PhpStorm.
-- [ ] Дальние сессии доступны и выбранная вкладка видна.
-- [ ] Межпроектные переключения сохраняют процессы и ввод.
-- [ ] Горячие клавиши и политика закрытия согласованы с пользователем и реализованы.
-- [ ] Desktop layout не перекрывает элементы на принятом минимальном размере окна.
+- [ ] The terminals of all projects are available in one window without PhpStorm.
+- [ ] Distant sessions are reachable and the selected tab is visible.
+- [ ] Switching between projects keeps the processes and the input.
+- [ ] The hotkeys and the close policy are agreed with the user and implemented.
+- [ ] The desktop layout does not overlap elements at the accepted minimum window size.
 
-Связанные критерии: A04–A09.
+Related criteria: A04–A09.
 
-## Не входит в фазу
+## Out of scope
 
-- Мобильная компоновка, превращение терминала в кастомный чат.
-- Статусы агентов и уведомления (фаза 04), сохранение данных между перезапусками (фаза 05).
+- A mobile layout, turning the terminal into a custom chat.
+- Agent statuses and notifications (phase 04), saving data between restarts (phase 05).

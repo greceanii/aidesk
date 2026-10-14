@@ -1,15 +1,15 @@
-# Проверка плана
+# Plan check
 
-`validate_bundle.py` проверяет согласованность плана:
+`validate_bundle.py` checks the consistency of the plan:
 
-- 13 фаз `00…12`, в каждой обязательные разделы и шаги `**NN.k**` с последовательными номерами;
-- каждая фаза есть в таблицах `STATUS.md` и `ROADMAP.md`, жёсткие зависимости ссылаются только на более ранние фазы;
-- номера фаз в `ACCEPTANCE.md` существуют, а критерии `Ann` из файлов фаз есть в `ACCEPTANCE.md`;
-- локальные Markdown-ссылки ведут на существующие файлы;
-- нигде, кроме ADR, не осталось старых путей комплекта;
-- задания запуска ссылаются на `START-HERE.md` и путь репозитория;
-- основные материалы существуют.
+- 14 phases `00…13`, each with the mandatory sections and steps `**NN.k**` with consecutive numbers;
+- every phase is in the `STATUS.md` and `ROADMAP.md` tables; hard dependencies refer only to earlier phases;
+- the phase numbers in `ACCEPTANCE.md` exist, and the `Ann` criteria from the phase files are in `ACCEPTANCE.md`;
+- local Markdown links lead to existing files, and their `#anchor` parts to existing headings;
+- no old bundle paths are left anywhere except the ADRs;
+- the launch assignments refer to `START-HERE.md` and the repository path;
+- the main materials exist.
 
-Запуск из корня репозитория: `python3 validation/validate_bundle.py`. Запускать после любой правки плана, в том числе в конце фазы, если менялись документы.
+Run from the repository root: `python3 validation/validate_bundle.py`. Run it after any plan edit, including at the end of a phase if documents were changed.
 
-Целостность и история файлов обеспечивает Git (ADR-007), поэтому манифест контрольных сумм больше не нужен. Проверка документов не заменяет нативные build / test и не закрывает критерии приложения.
+File integrity and history are provided by Git (ADR-007), so a checksum manifest is no longer needed. The document check does not replace the native build / test and does not close app criteria.

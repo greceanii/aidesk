@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""Validate the AIDesk plan: phases, step IDs, links, STATUS, ACCEPTANCE.
+"""Validate the AIDesk plan: phases, step IDs, links, anchors, STATUS, ACCEPTANCE.
 
 Run from anywhere: python3 validation/validate_bundle.py [root]
-Python 3.9 compatible; keep non-ASCII source lines short.
+Python 3.9 compatible.
 """
 from pathlib import Path
 import argparse
+import functools
+import html
 import json
 import re
 import sys
 from urllib.parse import unquote
 
-PHASE_COUNT = 13
+PHASE_COUNT = 14
 SKIP_DIRS = {'.git', 'app', 'experiments'}
 REPO_PATH = '/Users/macbook/Sites/aidesk'
 # Old locations, assembled so this file does not match itself.
 STALE = ['brteam-tasks/' + 'aideskdocs', 'aideskdocs-' + 'IMPORTANT']
 SECTIONS = [
-    '## Цель',
-    '## Зависимости',
-    '## Входные материалы',
-    '## Шаги',
-    '## Проверки',
-    '## Выходные материалы',
-    '## Критерии завершения',
-    '## Не входит в фазу',
+    '## Goal',
+    '## Dependencies',
+    '## Inputs',
+    '## Steps',
+    '## Checks',
+    '## Outputs',
+    '## Completion criteria',
+    '## Out of scope',
 ]
 REQUIRED = [
     'AGENTS.md', 'CLAUDE.md', 'START-HERE.md', 'STATUS.md', 'PRODUCT.md',
@@ -52,18 +54,73 @@ def plan_files(root):
     return result
 
 
+FENCE = re.compile(r'^[ \t]*(`{3,}|~{3,})(.*)$')
+HEADING = re.compile(r'^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$')
+CODE_SPAN = re.compile(r'(`+)(.+?)\1')
+
+
+def heading_text(raw):
+    """The text GitHub renders for a heading: no link targets, tags, markup."""
+    parts = CODE_SPAN.split(raw)
+    text = ''
+    # split() yields: text, backticks, code, text, backticks, code, ...
+    for index, part in enumerate(parts):
+        if index % 3 == 2:
+            text += part  # code span content is kept as is
+        elif index % 3 == 0:
+            part = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', part)
+            part = re.sub(r'<[^>]+>', '', part)
+            part = re.sub(r'(?<!\w)_+|_+(?!\w)', '', part)  # emphasis, not snake_case
+            text += html.unescape(part)
+    return text.strip()
+
+
+@functools.lru_cache(maxsize=None)
+def heading_anchors(path):
+    """GitHub anchors of the Markdown headings in a file (github-slugger)."""
+    anchors = set()
+    seen = {}
+    fence = None
+    for line in path.read_text(encoding='utf-8').splitlines():
+        match = FENCE.match(line)
+        if fence:
+            if (match and match.group(1)[0] == fence[0]
+                    and len(match.group(1)) >= len(fence) and not match.group(2).strip()):
+                fence = None
+            continue
+        if match and not (match.group(1)[0] == '`' and '`' in match.group(2)):
+            fence = match.group(1)
+            continue
+        heading = HEADING.match(line)
+        if not heading:
+            continue
+        text = heading_text(heading.group(1) or '').lower()
+        slug = re.sub(r'[^\w\- ]', '', text).replace(' ', '-')
+        anchor = slug
+        while anchor in seen:
+            seen[slug] += 1
+            anchor = f'{slug}-{seen[slug]}'
+        seen[anchor] = 0
+        anchors.add(anchor)
+    return frozenset(anchors)
+
+
 def check_links(root, files, errors):
     for path in files:
         if path.suffix != '.md':
             continue
         body = path.read_text(encoding='utf-8')
+        rel = path.relative_to(root)
         for match in re.finditer(r'\]\(([^)]+)\)', body):
-            target = match.group(1).split('#', 1)[0].strip('<>')
-            if not target or re.match(r'^[a-zA-Z]+:', target):
+            target, _, anchor = match.group(1).strip('<>').partition('#')
+            if re.match(r'^[a-zA-Z]+:', target):
                 continue
-            if not (path.parent / unquote(target)).resolve().exists():
-                rel = path.relative_to(root)
+            linked = (path.parent / unquote(target)).resolve() if target else path
+            if not linked.exists():
                 errors.append(f'{rel}: missing link {target}')
+            elif anchor and linked.suffix == '.md':
+                if unquote(anchor) not in heading_anchors(linked):
+                    errors.append(f'{rel}: missing anchor {target}#{anchor}')
 
 
 def check_stale_paths(root, files, errors):

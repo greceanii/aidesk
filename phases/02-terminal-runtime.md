@@ -1,16 +1,16 @@
-# Фаза 02 — PTY, терминальный движок, процессы и perf-smoke
+# Phase 02 — PTY, terminal engine, processes and perf-smoke
 
-Объём: 2–4 дня. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–4 days. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Надёжно запускать shell / Claude / Codex, отделив живой процесс от представления терминала, и получить регрессионный замер производительности, которым пользуются все следующие фазы.
+Reliably launch shell / Claude / Codex, separating the live process from the terminal view, and get a performance regression measurement that all subsequent phases use.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 01.
+Hard: 01.
 
-## Входные материалы
+## Inputs
 
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
 - [CLI-INTEGRATION.md](../CLI-INTEGRATION.md)
@@ -18,50 +18,50 @@
 - [TESTING.md](../TESTING.md)
 - [PERFORMANCE.md](../PERFORMANCE.md)
 
-## Шаги
+## Steps
 
-- **02.1** Перенести проверенное решение spike в SessionRuntime и TerminalAdapter, не копируя экспериментальный global state.
-- **02.2** Реализовать запуск с cwd / argv / launch profile, process groups, stdin/stdout, resize и exit handling.
-- **02.3** Launch profiles shell / Claude / Codex: обнаружение бинарников вне PATH Finder (`~/.local/bin`, `/opt/homebrew/bin`), диагностика missing binary / cwd / permissions. По фазе 00: PATH из `zsh -l -i -c` (кэш), LANG из системной локали, запуск CLI через `zsh -l -c 'exec "$@"'` с абсолютным путём, Codex с `--no-daemon`; удалять из окружения переменные внешнего агента и терминала (`CLI-INTEGRATION.md`).
-- **02.4** Окружение каждого Run: `AIDESK_SESSION_ID`, `AIDESK_RUN_ID`, `TERM` / `TERM_PROGRAM` по решению ADR-003; для Claude — заранее сгенерированный UUID для `--session-id`, сохраняемый как providerSessionRef.
-- **02.5** Реализовать ограниченные I/O queues, drain невидимых PTY, корректный ANSI state и attach/detach одного renderer.
-- **02.6** Клавиатура и вставка по матрице фазы 00: перенос строки в Claude и Codex, Option как Meta (настройка), вставка изображения и drag-and-drop пути без отправки Enter. Обязательно: нормализация Ctrl+буква при нелатинской раскладке в kitty-режиме (ADR-003, spike `ControlKeyNormalizer`); drop файлов реализует приложение (SwiftTerm не принимает drop); ручная проверка настоящего перетаскивания из Finder.
-- **02.7** UI updates на MainActor; обработку потока и файловый I/O вынести из UI-потока.
-- **02.8** Стабильные SessionID / RunID; повторное появление View не создаёт новый Run.
-- **02.9** Graceful stop отдельным действием, Ctrl-C как ввод, process reaping и освобождение descriptors. По ADR-002: снимок дерева потомков и их process groups до остановки, завершение оставшихся групп после выхода лидера (Codex оставляет MCP-серверы); все дескрипторы приложения с `FD_CLOEXEC`.
-- **02.10** Runtime interface пригоден для выбранного ADR-002; helper реализуется, только если входит в эту фазу по ADR, иначе продолжение после Quit не обещать.
-- **02.11** Сохранять незавершённый terminal input и grid при переключении; проверить alternate screen.
-- **02.12** Понятные состояния run exited / interrupted / failed без фальшивых agent-status выводов.
-- **02.13** Создать `app/Scripts/perf-smoke.sh` по P-S (`PERFORMANCE.md`) и записать первую строку `validation/perf-smoke.md`.
+- **02.1** Carry the verified spike solution over into SessionRuntime and TerminalAdapter, without copying the experimental global state.
+- **02.2** Implement the launch with cwd / argv / launch profile, process groups, stdin/stdout, resize and exit handling.
+- **02.3** Launch profiles for shell / Claude / Codex: discovery of binaries outside the Finder PATH (`~/.local/bin`, `/opt/homebrew/bin`), diagnostics of a missing binary / cwd / permissions. Per phase 00: PATH from `zsh -l -i -c` (cached), LANG from the system locale, launching the CLI via `zsh -l -c 'exec "$@"'` with an absolute path, Codex with `--no-daemon`; remove the variables of an outer agent and terminal from the environment (`CLI-INTEGRATION.md`).
+- **02.4** The environment of every Run: `AIDESK_SESSION_ID`, `AIDESK_RUN_ID`, `TERM` / `TERM_PROGRAM` per the ADR-003 decision; for Claude — a UUID generated in advance for `--session-id`, saved as the providerSessionRef.
+- **02.5** Implement bounded I/O queues, draining of invisible PTYs, a correct ANSI state and attach/detach of one renderer.
+- **02.6** Keyboard and paste per the phase 00 matrix: line break in Claude and Codex, Option as Meta (a setting), image paste and drag-and-drop of a path without sending Enter. Mandatory: normalization of Ctrl+letter with a non-Latin keyboard layout in kitty mode (ADR-003, spike `ControlKeyNormalizer`); file drop is implemented by the app (SwiftTerm does not accept drops); a manual check of real dragging from Finder.
+- **02.7** UI updates on the MainActor; move stream processing and file I/O off the UI thread.
+- **02.8** Stable SessionID / RunID; a view appearing again does not create a new Run.
+- **02.9** Graceful stop as a separate action, Ctrl-C as input, process reaping and releasing descriptors. Per ADR-002: a snapshot of the descendant tree and their process groups before stopping, termination of the remaining groups after the leader exits (Codex leaves MCP servers); all app descriptors with `FD_CLOEXEC`.
+- **02.10** The runtime interface is suitable for the chosen ADR-002; a helper is implemented only if it belongs to this phase per the ADR, otherwise do not promise continuation after Quit.
+- **02.11** Keep unfinished terminal input and the grid on switching; check the alternate screen.
+- **02.12** Clear run states exited / interrupted / failed without fake agent-status conclusions.
+- **02.13** Create `app/Scripts/perf-smoke.sh` per P-S (`PERFORMANCE.md`) and record the first row of `validation/perf-smoke.md`.
 
-## Проверки
+## Checks
 
 - PTY fixtures: input, Unicode, alternate screen, resize, burst, silent idle, nonzero exit.
-- Перенос строки, Option как Meta, вставка изображения и пути — для обоих CLI.
-- Spawn child / grandchild и остановка: только собственная process group, без zombies / descriptors leak.
-- 50 attach/detach циклов без нового PID и потери terminal state.
-- Ограниченные реальные Claude / Codex smoke в fixture-проектах и запуск .app из Finder.
-- perf-smoke выполняется одной командой и даёт строку журнала.
+- Line break, Option as Meta, image and path paste — for both CLIs.
+- Spawn child / grandchild and stop: only the own process group, no zombies / descriptor leaks.
+- 50 attach/detach cycles without a new PID and without losing the terminal state.
+- Limited real Claude / Codex smoke tests in fixture projects and launching the .app from Finder.
+- perf-smoke runs with one command and produces a log row.
 
-## Выходные материалы
+## Outputs
 
-- SessionRuntime и TerminalAdapter с реальными CLI
-- Fixtures и интеграционные runtime tests
-- Документированные stop / exit / PATH / env contracts
-- `app/Scripts/perf-smoke.sh` и первая строка `validation/perf-smoke.md`
-- `validation/02-terminal-runtime.md` и handoff
+- SessionRuntime and TerminalAdapter with real CLIs
+- Fixtures and integration runtime tests
+- Documented stop / exit / PATH / env contracts
+- `app/Scripts/perf-smoke.sh` and the first row of `validation/perf-smoke.md`
+- `validation/02-terminal-runtime.md` and the handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Shell и оба CLI интерактивно работают через PTY в заданном cwd, в том числе при запуске из Finder.
-- [ ] Скрытие renderer не останавливает и не блокирует агент.
-- [ ] Input / перенос строки / resize / selection / Ctrl-C подтверждены, cleanup собственного runtime проверен.
-- [ ] Ошибки запуска / завершения видны и не оставляют phantom running state.
-- [ ] perf-smoke работает и записан базовой строкой.
+- [ ] Shell and both CLIs work interactively through a PTY in the given cwd, including when launched from Finder.
+- [ ] Hiding the renderer does not stop or block the agent.
+- [ ] Input / line break / resize / selection / Ctrl-C are confirmed; cleanup of the own runtime is verified.
+- [ ] Launch / exit errors are visible and leave no phantom running state.
+- [ ] perf-smoke works and is recorded as a baseline row.
 
-Связанные критерии: A01–A04, A33.
+Related criteria: A01–A04, A33.
 
-## Не входит в фазу
+## Out of scope
 
-- Все UI-вкладки и общий список проектов.
-- Статусы агентов (фаза 04), task-completed по parsing output, вставка дат в ANSI stream.
+- All UI tabs and the combined project list.
+- Agent statuses (phase 04), task-completed by parsing output, inserting dates into the ANSI stream.

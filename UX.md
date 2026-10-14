@@ -1,108 +1,108 @@
-# Спецификация интерфейса
+# Interface specification
 
-Основной визуальный ориентир: `prototypes/agent-desk-tabs-standalone.html`. Скриншоты: `prototypes/screenshots/`. Старые варианты в `prototypes/source/` — история решений, не конкурирующая спецификация.
+Main visual reference: `prototypes/agent-desk-tabs-standalone.html`. Screenshots: `prototypes/screenshots/`. Older variants in `prototypes/source/` are a history of decisions, not a competing specification.
 
-Поле «Сообщение агенту…» под терминалом в макете — часть имитации терминала. В приложении **нет отдельного поля ввода**: пользователь печатает прямо в терминал CLI (R06, `CLI-INTEGRATION.md`). Временные маркеры внутри терминальной области макета — тоже только демонстрация.
+The "Message the agent…" field under the terminal in the mockup is part of the terminal imitation. The app has **no separate input field**: the user types straight into the CLI terminal (R06, `CLI-INTEGRATION.md`). Time markers inside the terminal area of the mockup are also only a demonstration.
 
-## Окно
+## Window
 
-Слева — проекты и глобальная навигация. В верхней части выбранного проекта — название, cwd / branch и действия. Ниже — одна горизонтальная строка сессий. По центру — терминал. Справа — дерево файлов. Панели изменяют ширину и скрываются; настройки восстанавливаются.
+On the left — projects and global navigation. At the top of the selected project — the name, cwd / branch and actions. Below — one horizontal row of sessions. In the centre — the terminal. On the right — the file tree. Panels can be resized and hidden; the settings are restored.
 
-Все основные действия доступны клавиатурой. Семантические подписи элементов нужны как для VoiceOver, так и для UI-тестов. Минимальный размер окна определить на реальном macOS, предварительный ориентир 1000×680 pt. Узкое окно не превращать в мобильный интерфейс; скрывать второстепенные панели управляемо.
+All main actions are available from the keyboard. Semantic element labels are needed both for VoiceOver and for UI tests. Determine the minimum window size on real macOS; the preliminary target is 1000×680 pt. Do not turn a narrow window into a mobile interface; hide secondary panels in a controlled way.
 
-## Вкладки сессий
+## Session tabs
 
-- Каждая вкладка: имя задачи, различимый агент, индикатор состояния с текстовым описанием в доступном имени.
-- Строка не переносится. Длинные названия сокращаются; полное имя доступно при наведении и в попапе.
-- Стрелки / горизонтальный скролл позволяют просматривать вкладки. Не создавать сотни полноценных terminal view ради вкладок.
-- Постоянная кнопка «Все N» открывает список текущего проекта. Она доступна и когда вкладки помещаются.
-- Выбор из попапа активирует сессию и делает её вкладку видимой. При выборе проекта восстанавливается его последняя сессия.
-- Переключение вкладки не останавливает процесс, не запускает CLI заново и не теряет незавершённый пользовательский ввод.
-- Удаление / архивирование / остановка сессии — разные действия. Нельзя закрытием визуальной вкладки незаметно уничтожить процесс и историю. Подробно — «Закрытие, архивирование, остановка».
-- Название вкладки по умолчанию — заголовок терминала, который выставляет CLI (OSC 0/2); после ручного переименования заголовок CLI его не меняет.
+- Each tab: the task name, a distinguishable agent, a state indicator with a text description in the accessible name.
+- The row does not wrap. Long titles are truncated; the full name is available on hover and in the popup.
+- Arrows / horizontal scrolling let you browse the tabs. Do not create hundreds of full terminal views for the sake of tabs.
+- A permanent "All N" button opens the list of the current project. It is available even when the tabs fit.
+- Choosing from the popup activates the session and makes its tab visible. When a project is selected, its last session is restored.
+- Switching a tab does not stop the process, does not restart the CLI and does not lose unfinished user input.
+- Deleting / archiving / stopping a session are different actions. Closing a visual tab must not silently destroy the process and the history. Details — "Closing, archiving, stopping".
+- The default tab title is the terminal title set by the CLI (OSC 0/2); after a manual rename the CLI title does not change it.
 
-## Попап всех сессий
+## Popup of all sessions
 
-Поиск по имени, агенту, cwd / имени worktree. Строка содержит имя, окружение, состояние и последнюю активность. Фильтры «Все», «Открытые», «История». В длинном списке — виртуализация и скролл. Выбранная строка выделена.
+Search by name, agent, cwd / worktree name. A row contains the name, the environment, the state and the last activity. Filters "All", "Open", "History". In a long list — virtualization and scrolling. The selected row is highlighted.
 
-Escape и клик вне списка закрывают его. Клики на поиск / фильтры не закрывают. Enter выбирает строку; стрелки перемещают фокус. После закрытия фокус возвращается к кнопке. Поиск не меняет вкладки и не переключает сессию самопроизвольно.
+Escape and a click outside the list close it. Clicks on the search / filters do not close it. Enter selects a row; arrows move the focus. After closing, the focus returns to the button. Search does not change the tabs and does not switch the session on its own.
 
-## Терминал и split
+## Terminal and split
 
-Настоящий терминал с выделением, копированием, вставкой, ANSI / Unicode, прокруткой и изменением размера. Сочетания клавиш приложения не должны перехватывать обычный ввод терминала: политика — в разделе «Горячие клавиши».
+A real terminal with selection, copy, paste, ANSI / Unicode, scrolling and resizing. App shortcuts must not intercept normal terminal input: the policy is in the "Hotkeys" section.
 
-Ввод, который чаще всего ломается во встроенных терминалах (проверяется матрицей фазы 00):
+Input that most often breaks in embedded terminals (checked by the phase 00 matrix):
 
-- Перенос строки внутри ввода CLI (Shift+Enter / Option+Enter) передаётся так, как его ожидает конкретный CLI.
-- Option как Meta — настройка; по умолчанию по результату фазы 00.
-- Tab / Shift+Tab в фокусе терминала уходят в терминал (Claude Code переключает режим по Shift+Tab), а не в навигацию по элементам окна.
-- Перетаскивание файла из Finder или дерева вставляет экранированный путь без Enter; вставка изображения из буфера работает средствами CLI.
+- A line break inside CLI input (Shift+Enter / Option+Enter) is passed the way the specific CLI expects it.
+- Option as Meta is a setting; the default follows the phase 00 result.
+- Tab / Shift+Tab with the terminal focused go to the terminal (Claude Code switches mode with Shift+Tab), not to navigation between window elements.
+- Dragging a file from Finder or the tree inserts an escaped path without Enter; pasting an image from the clipboard works through the CLI's own means.
 
-Split показывает два независимых терминала; фокус, cwd и названия видны отдельно. Нельзя прикреплять один NSView одновременно к двум родителям. Если выбран один SessionID в обеих панелях, интерфейс либо запрещает дубль, либо выбирает явно реализованную стратегию двух представлений одного буфера.
+Split shows two independent terminals; focus, cwd and titles are visible separately. One NSView must not be attached to two parents at the same time. If the same SessionID is selected in both panes, the interface either forbids the duplicate or chooses an explicitly implemented strategy of two views of one buffer.
 
-## Внимание и уведомления
+## Attention and notifications
 
-Состояния агента показываются только из подтверждённых источников (hooks, терминальные сигналы, runtime); иначе — «неизвестно» без цвета тревоги.
+Agent states are shown only from confirmed sources (hooks, terminal signals, runtime); otherwise — "unknown" without an alarm colour.
 
-- Вкладка: индикатор состояния (ждёт ввода / разрешения, задача завершена, работает, неизвестно) с текстовым описанием в доступном имени.
-- Проект в sidebar: счётчик сессий, требующих внимания. Раздел «Внимание» — общий список по всем проектам (как в макете).
-- Баннер в шапке проекта: «Claude в AI Radar ждёт ответа · Перейти».
-- Уведомление macOS при переходе сессии в «ждёт ввода / разрешения» или «задача завершена», если эта сессия не видна в фокусе. Содержит название проекта и сессии, но не текст вывода. Клик открывает проект и сессию.
-- Счётчик в Dock — число сессий, требующих внимания.
-- Горячая клавиша «к следующему ожидающему» перебирает очередь по времени события.
-- Сессия считается прочитанной, когда показана в фокусе.
-- Настройки: уведомления, звук, hooks отдельно для каждого провайдера.
+- Tab: a state indicator (waiting for input / permission, task finished, working, unknown) with a text description in the accessible name.
+- Project in the sidebar: a counter of sessions needing attention. The "Attention" section is a combined list across all projects (as in the mockup).
+- Banner in the project header: "Claude in AI Radar is waiting for a reply · Open".
+- A macOS notification when a session goes to "waiting for input / permission" or "task finished", if that session is not visible in focus. It contains the project and session names, but not the output text. A click opens the project and the session.
+- The Dock counter is the number of sessions needing attention.
+- The "to the next waiting one" hotkey cycles through the queue by event time.
+- A session is considered read when it is shown in focus.
+- Settings: notifications, sound, hooks separately for each provider.
 
-## Горячие клавиши (предложение, подтвердить в фазе 03)
+## Hotkeys (proposal, confirm in phase 03)
 
-Политика: сочетания с Cmd принадлежат приложению; Ctrl, Option, Esc, Tab и Shift+Tab в фокусе терминала уходят в терминал. Cmd+C / Cmd+V / Cmd+A в терминале — копировать / вставить / выделить всё.
+Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+Tab with the terminal focused go to the terminal. Cmd+C / Cmd+V / Cmd+A in the terminal — copy / paste / select all.
 
-| Действие | Клавиши |
+| Action | Keys |
 |---|---|
-| Новая сессия в текущем проекте | Cmd+T |
-| Закрыть вкладку (процесс продолжает работать) | Cmd+W |
-| Вкладка 1–9 | Cmd+1 … Cmd+9 |
-| Предыдущая / следующая вкладка | Cmd+Shift+[ / Cmd+Shift+] |
-| Список «Все N» текущего проекта | Cmd+E |
-| Глобальный поиск проектов и сессий | Cmd+K |
-| Предыдущий / следующий проект | Cmd+Option+↑ / Cmd+Option+↓ |
-| К следующему ожидающему агенту | Cmd+Shift+U |
-| Поиск файла | Cmd+P |
-| Показать / скрыть дерево | Cmd+B |
-| Split / закрыть split (процессы продолжают работать) | Cmd+D / Cmd+Shift+D |
-| Фокус в терминал из дерева / редактора | Cmd+J |
-| Сохранить файл (только в редакторе) | Cmd+S |
-| Переименовать сессию | двойной клик по вкладке / контекстное меню |
-| Остановить сессию | только меню / контекстное меню с подтверждением, без горячей клавиши |
+| New session in the current project | Cmd+T |
+| Close tab (the process keeps running) | Cmd+W |
+| Tab 1–9 | Cmd+1 … Cmd+9 |
+| Previous / next tab | Cmd+Shift+[ / Cmd+Shift+] |
+| "All N" list of the current project | Cmd+E |
+| Global search of projects and sessions | Cmd+K |
+| Previous / next project | Cmd+Option+↑ / Cmd+Option+↓ |
+| To the next waiting agent | Cmd+Shift+U |
+| Find file | Cmd+P |
+| Show / hide tree | Cmd+B |
+| Split / close split (the processes keep running) | Cmd+D / Cmd+Shift+D |
+| Focus the terminal from the tree / editor | Cmd+J |
+| Save file (editor only) | Cmd+S |
+| Rename session | double click on the tab / context menu |
+| Stop session | menu / context menu only, with confirmation, no hotkey |
 
-## Закрытие, архивирование, остановка (предложение, подтвердить в фазе 03)
+## Closing, archiving, stopping (proposal, confirm in phase 03)
 
-| Действие | Что происходит с процессом | Что происходит с сессией |
+| Action | What happens to the process | What happens to the session |
 |---|---|---|
-| Закрыть вкладку (Cmd+W) | Продолжает работать | Уходит из строки вкладок; доступна в «Все N» (фильтр «Открытые») и в очереди внимания; выбор возвращает вкладку |
-| Остановить | Сигнал завершения группе процессов, затем принудительное завершение по таймауту (escalation — фаза 02); подтверждение при живом процессе | Остаётся в списке с историей, состояние «завершена» |
-| Архивировать | Только для сессии без живого процесса; для живой — предложение сначала остановить | Скрыта из «Открытые», видна в «История» |
-| Удалить историю | Не затрагивает | Удаляется запись транскрипта с подтверждением и указанием объёма; файлы проекта и worktree не трогаются |
-| Закрыть окно | Продолжает работать (ADR-002) | Приложение остаётся запущенным без окна |
+| Close tab (Cmd+W) | Keeps running | Leaves the tab row; available in "All N" ("Open" filter) and in the attention queue; selecting it brings the tab back |
+| Stop | A termination signal to the process group, then forced termination on timeout (escalation — phase 02); confirmation when the process is alive | Stays in the list with history, state "finished" |
+| Archive | Only for a session without a live process; for a live one — an offer to stop it first | Hidden from "Open", visible in "History" |
+| Delete history | Not affected | The transcript recording is deleted with confirmation and the size stated; project files and worktrees are not touched |
+| Close window | Keeps running (ADR-002) | The app stays running without a window |
 
-## Время и контекст
+## Time and context
 
-Показывать начало запуска, последнее событие / вывод, известное начало и окончание задачи, факт повторного подключения или resume. Полная запись: день, месяц, год, часы, минуты, при необходимости секунды и timezone. Короткое «Сегодня» дополняется точным tooltip.
+Show the launch start, the last event / output, the known start and end of a task, the fact of a reconnect or resume. Full form: day, month, year, hours, minutes, seconds and timezone when needed. A short "Today" is complemented by an exact tooltip.
 
-Временные маркеры находятся в отдельной панели истории / слое приложения. Макет рисует их внутри терминальной области для демонстрации, но нативная реализация не дописывает строки в ANSI-поток. По выбору события можно открыть привязанный участок записи, если такая привязка реализована.
+Time markers live in a separate history panel / app layer. The mockup draws them inside the terminal area for demonstration, but the native implementation does not append lines to the ANSI stream. Selecting an event can open the linked part of the recording, if such a link is implemented.
 
-Последний вывод ≠ последняя работа над задачей. Подпись должна соответствовать источнику события. Длительность задачи показывается только если начало / конец известны; длительность процесса и активная работа обозначаются отдельно.
+Last output ≠ last work on a task. The label must match the event source. A task duration is shown only if the start / end are known; process duration and active work are labelled separately.
 
-## Файлы
+## Files
 
-Дерево соответствует cwd активной сессии: общая папка или конкретный worktree. Никакой подмены файла из другого окружения. Lazy loading; generated folders по умолчанию исключены из поиска и массовой загрузки, но их можно раскрыть вручную.
+The tree matches the cwd of the active session: the shared folder or a specific worktree. No substitution of a file from another environment. Lazy loading; generated folders are excluded from search and bulk loading by default, but can be expanded manually.
 
-Открытие → просмотр. «Редактировать» → ввод. Сохранение атомарное; внешний конфликт не перезаписывается молча. При переключении worktree несохранённый буфер остаётся связан с исходным абсолютным путём. Есть действия сохранить / отменить / продолжить редактирование. Большие / бинарные файлы не грузить в обычный редактор целиком.
+Open → view. "Edit" → input. Saving is atomic; an external conflict is not silently overwritten. When switching the worktree, an unsaved buffer stays bound to the original absolute path. There are save / discard / continue editing actions. Large / binary files are not loaded into the regular editor in full.
 
 ## Git
 
-Diff привязан к выбранному окружению. Staged / unstaged / untracked различаются. Empty / binary / renamed / deleted файлы имеют понятный вид. Первая версия только читает diff; stage / commit / push не подразумеваются просмотром изменений. Нужен ли commit из интерфейса — вопрос пользователю до фазы 07.
+The diff is bound to the selected environment. Staged / unstaged / untracked are distinguished. Empty / binary / renamed / deleted files have a clear presentation. The first version only reads the diff; stage / commit / push are not implied by viewing changes. Whether a commit from the interface is needed is a question for the user before phase 07.
 
-## Ошибки и пустые состояния
+## Errors and empty states
 
-Нет проектов; проект перемещён; CLI не найден; PATH отличается; worktree удалён снаружи; процесс завершился; неизвестный статус; нет сохранённой истории; повреждён архив; файл удалён; доступ запрещён. Во всех случаях есть конкретное объяснение и действие, без придуманного результата / автоматического пересоздания рабочего каталога.
+No projects; the project was moved; the CLI was not found; PATH differs; the worktree was deleted externally; the process exited; unknown status; no saved history; a damaged archive; the file was deleted; access denied. In every case there is a concrete explanation and action, without an invented result / automatic re-creation of the working directory.

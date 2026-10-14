@@ -1,58 +1,58 @@
-# Источники для реализации
+# Sources for the implementation
 
-Подборка подготовлена 2026-10-09. Документация библиотек и CLI изменяется: при запуске фазы проверять её вместе с фактической установленной версией. Источник из интернета не подтверждает совместимость на целевом Mac.
+The selection was prepared on 2026-10-09. Library and CLI documentation changes: when starting a phase, check it together with the actually installed version. An internet source does not confirm compatibility on the target Mac.
 
-## Нативный интерфейс и тесты
+## Native interface and tests
 
-- [NSViewRepresentable — Apple](https://developer.apple.com/documentation/swiftui/nsviewrepresentable): мост для AppKit view в SwiftUI.
-- [Testing — Apple](https://developer.apple.com/documentation/xcode/testing): Swift Testing, XCTest и UI-автоматизация.
-- [Writing and running performance tests — Apple](https://developer.apple.com/documentation/xcode/writing-and-running-performance-tests): измерения в тестах.
-- [NSTextView — Apple](https://developer.apple.com/documentation/appkit/nstextview): справочник выбранного редакторного компонента; детали проверить в фазе 06.
+- [NSViewRepresentable — Apple](https://developer.apple.com/documentation/swiftui/nsviewrepresentable): a bridge for an AppKit view in SwiftUI.
+- [Testing — Apple](https://developer.apple.com/documentation/xcode/testing): Swift Testing, XCTest and UI automation.
+- [Writing and running performance tests — Apple](https://developer.apple.com/documentation/xcode/writing-and-running-performance-tests): measurements in tests.
+- [NSTextView — Apple](https://developer.apple.com/documentation/appkit/nstextview): reference of the chosen editor component; check the details in phase 06.
 
-## Терминальный движок
+## Terminal engine
 
-- [SwiftTerm — официальный репозиторий](https://github.com/migueldeicaza/SwiftTerm): embedding в macOS, TerminalView и LocalProcessTerminalView, testing, Unicode и terminal recording.
-- [SwiftTerm releases](https://github.com/migueldeicaza/SwiftTerm/releases): выбрать совместимую версию, не полагаться на moving main.
-- [Ghostty — официальный репозиторий](https://github.com/ghostty-org/ghostty): libghostty как кандидат встраиваемого движка. API/build/integration cost проверяются spike, производительность сравнивается одинаковыми fixtures. Рабочий пример встраивания в Swift/AppKit — cmux (ниже).
+- [SwiftTerm — official repository](https://github.com/migueldeicaza/SwiftTerm): embedding in macOS, TerminalView and LocalProcessTerminalView, testing, Unicode and terminal recording.
+- [SwiftTerm releases](https://github.com/migueldeicaza/SwiftTerm/releases): choose a compatible version, do not rely on a moving main.
+- [Ghostty — official repository](https://github.com/ghostty-org/ghostty): libghostty as a candidate embeddable engine. The API/build/integration cost is checked by a spike; performance is compared with the same fixtures. A working example of embedding into Swift/AppKit is cmux (below).
 
-## Терминальные протоколы
+## Terminal protocols
 
-- [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/): CSI u, однозначная передача Shift+Enter и модификаторов.
+- [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/): CSI u, unambiguous transfer of Shift+Enter and modifiers.
 - [kitty desktop notifications](https://sw.kovidgoyal.net/kitty/desktop-notifications/): OSC 99.
-- [iTerm2 proprietary escape codes](https://iterm2.com/documentation-escape-codes.html): OSC 9 уведомления, OSC 133 / shell integration и другие расширения, которые CLI могут использовать.
+- [iTerm2 proprietary escape codes](https://iterm2.com/documentation-escape-codes.html): OSC 9 notifications, OSC 133 / shell integration and other extensions that CLIs may use.
 
-## CLI и события
+## CLI and events
 
-- [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference): флаги `--session-id`, `--resume`, `--settings`, `--name`; сверять с `claude --help` установленной версии.
-- [Claude Code hooks reference](https://code.claude.com/docs/en/hooks): официальные события и их семантика. Stop/Notification нельзя без проверки считать универсальными task-completed/permission-required: нужен конкретный subtype и текущая версия.
-- [Codex developer commands / CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli): запуск, доступные команды и режимы.
-- [Codex hooks](https://learn.chatgpt.com/docs/hooks): проверить доступность в установленной версии и совместимость с интерактивным TUI.
-- [Codex — официальный репозиторий](https://github.com/openai/codex): актуальная реализация и releases при необходимости уточнения контрактов.
+- [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference): the `--session-id`, `--resume`, `--settings`, `--name` flags; check against `claude --help` of the installed version.
+- [Claude Code hooks reference](https://code.claude.com/docs/en/hooks): official events and their semantics. Stop/Notification cannot be considered universal task-completed/permission-required without checking: a specific subtype and the current version are needed.
+- [Codex developer commands / CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli): launch, available commands and modes.
+- [Codex hooks](https://learn.chatgpt.com/docs/hooks): check availability in the installed version and compatibility with the interactive TUI.
+- [Codex — official repository](https://github.com/openai/codex): the current implementation and releases, when contracts need clarifying.
 
-Не копировать целиком чужие документы в этот комплект; хранить ссылки и собственные проверенные capability matrix. Приватные внутренние форматы provider transcript не считать API.
+Do not copy other people's documents into this bundle in full; keep links and our own verified capability matrices. Do not treat private internal provider transcript formats as an API.
 
-## Git и SQLite
+## Git and SQLite
 
-- [git-worktree](https://git-scm.com/docs/git-worktree): создание, подключение и machine-readable list.
-- [git-status](https://git-scm.com/docs/git-status): справочник форматов; конкретный parser проверить fixtures фазы 07.
-- [git-diff](https://git-scm.com/docs/git-diff): staged/unstaged, paths и ограничения diff.
-- [SQLite WAL](https://sqlite.org/wal.html): concurrency и checkpoint; WAL не означает несколько одновременных writers.
-- [SQLite backup API](https://sqlite.org/backup.html): ориентир согласованного backup, реализацию выбрать по wrapper.
+- [git-worktree](https://git-scm.com/docs/git-worktree): create, attach and a machine-readable list.
+- [git-status](https://git-scm.com/docs/git-status): format reference; check the concrete parser with the phase 07 fixtures.
+- [git-diff](https://git-scm.com/docs/git-diff): staged/unstaged, paths and diff limitations.
+- [SQLite WAL](https://sqlite.org/wal.html): concurrency and checkpoint; WAL does not mean several concurrent writers.
+- [SQLite backup API](https://sqlite.org/backup.html): a reference for a consistent backup; choose the implementation according to the wrapper.
 
-## Готовые продукты — сравнить в фазе 00 (ADR-008)
+## Ready-made products — compare in phase 00 (ADR-008)
 
-Найдены при ревью 2026-10-13. Описания взяты из README и сравнительных страниц вендоров (маркетинговых); возможности, лицензии и цены проверять на месте.
+Found during the review on 2026-10-13. The descriptions are taken from the READMEs and comparison pages of the vendors (marketing); verify features, licenses and prices on site.
 
-- [cmux](https://github.com/manaflow-ai/cmux): open source, Swift/AppKit + libghostty (тот же стек). Вертикальные вкладки с веткой / cwd / последним уведомлением, уведомления по OSC 9/99/777 и CLI `cmux notify` для hooks агентов, переход к последнему непрочитанному (Cmd+Shift+U). Изоляцию изменений через worktree не делает. Кандидат на форк или источник решений по встраиванию libghostty.
-- [Conductor](https://www.conductor.build/workflows/run-parallel-codexes): приложение для Mac, Claude Code и Codex в изолированных worktree, diff, checks, PR flow; закрытый код, только Apple Silicon.
-- [Superset](https://superset.sh/compare/conductor-alternative): любые CLI-агенты, worktree на задачу, macOS; source-available (ELv2), есть платный план.
-- Crystal (продолжается под названием Nimbalyst), Orca: open source, кроссплатформенные — по [сравнению Superset](https://superset.sh/compare/conductor-vs-crystal).
+- [cmux](https://github.com/manaflow-ai/cmux): open source, Swift/AppKit + libghostty (the same stack). Vertical tabs with branch / cwd / last notification, notifications via OSC 9/99/777 and the `cmux notify` CLI for agent hooks, jump to the latest unread (Cmd+Shift+U). It does not isolate changes via worktrees. A candidate for a fork or a source of solutions for embedding libghostty.
+- [Conductor](https://www.conductor.build/workflows/run-parallel-codexes): a Mac app, Claude Code and Codex in isolated worktrees, diff, checks, PR flow; closed source, Apple Silicon only.
+- [Superset](https://superset.sh/compare/conductor-alternative): any CLI agents, a worktree per task, macOS; source-available (ELv2), has a paid plan.
+- Crystal (continued under the name Nimbalyst), Orca: open source, cross-platform — according to the [Superset comparison](https://superset.sh/compare/conductor-vs-crystal).
 
-Критерии сравнения: R01–R12 из `PRODUCT.md`, особенно горизонтальные вкладки по проектам, общая папка без обязательного worktree, дерево и редактор, достоверные статусы, ресурсы при 30 PTY.
+Comparison criteria: R01–R12 from `PRODUCT.md`, especially horizontal tabs per project, a shared folder without a mandatory worktree, the tree and the editor, reliable statuses, resources with 30 PTYs.
 
-## Рассмотренные альтернативы оболочки
+## Shell alternatives considered
 
 - [Tauri architecture](https://v2.tauri.app/concept/architecture/).
 - [Electron introduction](https://www.electronjs.org/docs/latest/).
 
-Они сохранены для объяснения выбора. Разработка в этом плане нативная; пересмотр стека — отдельный ADR, а не побочная оптимизация.
+They are kept to explain the choice. Development in this plan is native; revising the stack is a separate ADR, not a side optimization.

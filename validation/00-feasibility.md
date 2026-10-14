@@ -1,267 +1,267 @@
-# Протокол проверки 00 — среда, терминал, CLI, готовые продукты
+# Validation report 00 — environment, terminal, CLI, ready-made products
 
-Дата: 2026-10-13. Коммит начала фазы: 7e249ae.
-Сырые данные: `validation/00-feasibility/raw/` (вне Git).
+Date: 2026-10-13. Phase start commit: 7e249ae.
+Raw data: `validation/00-feasibility/raw/` (outside Git).
 
-## 00.1 Среда
+## 00.1 Environment
 
-Команды: `sw_vers`, `uname -m`, `sysctl machdep.cpu.brand_string hw.memsize hw.ncpu`, `xcodebuild -version`, `swift --version`, `xcrun --show-sdk-version`, `swift format --version`, `claude --version`, `codex --version`, `git --version`, `which -a claude codex tmux`, `launchctl getenv PATH`. Конфиги авторизации и env целиком не печатались; у файлов конфигурации CLI читались только имена ключей.
+Commands: `sw_vers`, `uname -m`, `sysctl machdep.cpu.brand_string hw.memsize hw.ncpu`, `xcodebuild -version`, `swift --version`, `xcrun --show-sdk-version`, `swift format --version`, `claude --version`, `codex --version`, `git --version`, `which -a claude codex tmux`, `launchctl getenv PATH`. Authorization configs and the whole env were not printed; only key names were read from the CLI configuration files.
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
-| Mac | Apple M2 Pro, 12 ядер, 32 ГБ RAM, arm64; питание от сети |
+| Mac | Apple M2 Pro, 12 cores, 32 GB RAM, arm64; mains power |
 | macOS | 15.7.4 (24G517) |
 | Xcode | 26.3 (17C529), `/Applications/Xcode.app/Contents/Developer` |
 | Swift | Apple Swift 6.2.4 (swiftlang-6.2.4.1.4), target `arm64-apple-macosx15.0` |
 | SDK | MacOSX 26.2 (`xcrun --show-sdk-version`) |
-| swift-format | 6.2.3 (`swift format`, из toolchain) |
-| Shell | `/bin/zsh`; есть `~/.zprofile`, `~/.zshrc`, `~/.profile`, `~/.bash_profile`; нет `~/.zshenv`, `~/.zlogin` |
-| Locale терминала пользователя | `LANG=pt_BR.UTF-8`; терминал пользователя — iTerm2 (`TERM_PROGRAM=iTerm.app`, `TERM=xterm-256color`) |
-| Claude Code | 2.1.296, `~/.local/bin/claude` → `~/.local/share/claude/versions/2.1.296` (нативная сборка) |
+| swift-format | 6.2.3 (`swift format`, from the toolchain) |
+| Shell | `/bin/zsh`; there are `~/.zprofile`, `~/.zshrc`, `~/.profile`, `~/.bash_profile`; no `~/.zshenv`, `~/.zlogin` |
+| Locale of the user's terminal | `LANG=pt_BR.UTF-8`; the user's terminal is iTerm2 (`TERM_PROGRAM=iTerm.app`, `TERM=xterm-256color`) |
+| Claude Code | 2.1.296, `~/.local/bin/claude` → `~/.local/share/claude/versions/2.1.296` (native build) |
 | Codex CLI | 0.162.1, `/opt/homebrew/bin/codex` → `/opt/homebrew/Caskroom/codex/0.162.1/bin/codex` (Mach-O arm64, Homebrew cask) |
-| Git | 2.52.0 (`/opt/homebrew/bin/git`), также `/usr/bin/git` |
-| Node | 25.2.1 (`/opt/homebrew/bin/node`) — для CLI не требуется (оба CLI — нативные бинарники) |
-| tmux | не установлен |
-| `launchctl getenv PATH` | пусто: launchd не задаёт PATH для GUI-приложений. Проверка фактического PATH приложения из Finder — 00.11 |
+| Git | 2.52.0 (`/opt/homebrew/bin/git`), also `/usr/bin/git` |
+| Node | 25.2.1 (`/opt/homebrew/bin/node`) — not required for the CLIs (both CLIs are native binaries) |
+| tmux | not installed |
+| `launchctl getenv PATH` | empty: launchd does not set PATH for GUI apps. The actual PATH of the app from Finder is checked in 00.11 |
 
-Обнаруженное окружение CLI, важное для дальнейших шагов (только имена ключей, без значений):
+The discovered CLI environment that matters for the next steps (key names only, no values):
 
-- `~/.claude/settings.json` содержит пользовательские hooks на события Notification (3 группы), PermissionRequest, PostToolUse (2), PreCompact, PreToolUse (2), SessionEnd (2), SessionStart (2), Stop (3), StopFailure, SubagentStop (2), UserPromptSubmit (2), а также `statusLine`, `enabledPlugins`, `remoteControlAtStartup`. Рядом — резервная копия `settings.json.agentdesk-backup-2026-05-17…`: ранее какой-то инструмент «agentdesk» менял глобальные настройки.
-- `~/.codex/config.toml` содержит `notify`, таблицу `[projects."…"]` с `trust_level` (в том числе `/Users/macbook`), `[hooks.state."<источник>:<событие>:<группа>:<обработчик>"] trusted_hash` — так Codex хранит доверие к hooks. `~/.codex/hooks.json`: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PostToolUse, Stop; рядом backup `hooks.json.agentdesk-backup-2026-05-23…`.
-- Claude 2.1.296 имеет фоновые сессии (`--bg`, `claude agents`, `attach`, `stop`); Codex 0.162.1 по умолчанию использует общий фоновый app-server daemon (`--no-daemon`, `codex agents`, feature `daemon_auto_start=true`). Это влияет на ADR-002 (кто владеет агентом) — проверяется в 00.9.
-- Codex: feature `hooks` stable/true; флаг `--dangerously-bypass-hook-trust` есть (не использовать по плану).
+- `~/.claude/settings.json` contains user hooks on the events Notification (3 groups), PermissionRequest, PostToolUse (2), PreCompact, PreToolUse (2), SessionEnd (2), SessionStart (2), Stop (3), StopFailure, SubagentStop (2), UserPromptSubmit (2), and also `statusLine`, `enabledPlugins`, `remoteControlAtStartup`. Next to it there is a backup `settings.json.agentdesk-backup-2026-05-17…`: some "agentdesk" tool changed the global settings earlier.
+- `~/.codex/config.toml` contains `notify`, a `[projects."…"]` table with `trust_level` (including `/Users/macbook`), `[hooks.state."<source>:<event>:<group>:<handler>"] trusted_hash` — this is how Codex stores hook trust. `~/.codex/hooks.json`: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PostToolUse, Stop; next to it a backup `hooks.json.agentdesk-backup-2026-05-23…`.
+- Claude 2.1.296 has background sessions (`--bg`, `claude agents`, `attach`, `stop`); Codex 0.162.1 uses a shared background app-server daemon by default (`--no-daemon`, `codex agents`, feature `daemon_auto_start=true`). This affects ADR-002 (who owns the agent) — checked in 00.9.
+- Codex: the `hooks` feature is stable/true; the `--dangerously-bypass-hook-trust` flag exists (not to be used per the plan).
 
-Итог 00.1: PASS. Данные `STATUS.md` подтверждены; уточнены SDK 26.2, swift-format 6.2.3, способ установки CLI, наличие пользовательских hooks в обоих CLI.
+Result of 00.1: PASS. The `STATUS.md` data is confirmed; refined: SDK 26.2, swift-format 6.2.3, the CLI installation method, the presence of user hooks in both CLIs.
 
-## 00.2 Сравнение готовых продуктов
+## 00.2 Comparison of ready-made products
 
-Источники (2026-10-13): README и исходники cmux на GitHub (`manaflow-ai/cmux`, релиз v0.65.1 от 2026-10-12), cmux.com/docs; conductor.build (`llms-full.txt`, pricing); github.com/superset-sh/superset (README, `apps/desktop/package.json`, desktop-v1.37.0), docs.superset.sh. Описания вендоров — маркетинговые; ниже помечено, что проверено запуском.
+Sources (2026-10-13): the cmux README and sources on GitHub (`manaflow-ai/cmux`, release v0.65.1 of 2026-10-12), cmux.com/docs; conductor.build (`llms-full.txt`, pricing); github.com/superset-sh/superset (README, `apps/desktop/package.json`, desktop-v1.37.0), docs.superset.sh. Vendor descriptions are marketing; what was verified by a launch is marked below.
 
-Запуск: только cmux v0.65.1 (`cmux-macos-arm64.dmg`, sha256 `99295c3a…b233ce`, подпись Developer ID Manaflow, Inc., notarized), скопирован из DMG во временный каталог сессии и запущен оттуда, без `/Applications`. Conductor и Superset не запускались (решение пользователя: только документация; обоим нужен аккаунт).
+Launch: only cmux v0.65.1 (`cmux-macos-arm64.dmg`, sha256 `99295c3a…b233ce`, Developer ID signature of Manaflow, Inc., notarized), copied from the DMG into a temporary session directory and launched from there, without `/Applications`. Conductor and Superset were not launched (user decision: documentation only; both need an account).
 
-Ограничение проверки: у процесса агента нет прав Screen Recording и Apple Events (`screencapture` → «could not create image from window», `System Events` → -1743), а socket cmux принимает только процессы, запущенные внутри cmux. Поэтому интерфейс cmux визуально не осмотрен; функции cmux ниже установлены по документации и исходному коду, ресурсы — измерением процесса.
+Limitation of the check: the agent process has no Screen Recording and Apple Events permissions (`screencapture` → "could not create image from window", `System Events` → -1743), and the cmux socket accepts only processes started inside cmux. So the cmux interface was not inspected visually; the cmux features below are established from the documentation and the source code, the resources by measuring the process.
 
-### Требования R01–R12
+### Requirements R01–R12
 
-Обозначения: **есть** / **частично** / **нет** / **?** (нет данных).
+Legend: **yes** / **partly** / **no** / **?** (no data).
 
-| Требование | cmux 0.65.1 | Conductor 0.90 | Superset desktop 1.37 |
+| Requirement | cmux 0.65.1 | Conductor 0.90 | Superset desktop 1.37 |
 |---|---|---|---|
-| R01 только macOS desktop | **есть**: нативный Swift/AppKit + libghostty (также iOS-приложение и облако — лишнее) | **есть**: Mac-приложение, закрытый код | **частично**: Electron 41 + React, macOS и Linux |
-| R02 настоящие Claude / Codex / shell | **есть**: обычные терминалы libghostty; для Claude / Codex — wrapper в PATH терминала | **частично**: основной интерфейс — собственный чат (composer); терминал-вкладки и «Big Terminal Mode» есть | **есть**: xterm.js 6 + node-pty, «any CLI agent» |
-| R03 много проектов и сессий, без жёсткого лимита | **есть**: workspaces, группы, окна | **есть** | **есть** |
-| R04 сессии горизонтальными вкладками в строку | **частично**: проекты — вертикальный sidebar (workspaces); внутри pane — горизонтальная строка surfaces (вкладок). Близко к макету, но модель «вкладки на pane», а не «на проект» | **нет / ?**: workspace = задача с чатом | **частично**: вертикальный sidebar workspaces; вкладки терминалов внутри workspace (⌘T) |
-| R05 все вкладки через popup / список | **частично**: command palette, ⌃1–9; поведение строки при переполнении не описано | **?** | **частично**: command palette |
-| R06 терминал — основная область | **есть** | **нет**: основная область — чат и diff | **частично**: терминал + Changes + браузер; есть «rich prompt editor» ⌘I |
-| R07 дерево проекта рядом, скрываемое | **есть**: правый sidebar «Files», ⌥⌘B (`Sources/RightSidebarMode.swift`, `FileExplorer*.swift`) | **?** (не найдено в документации) | **есть**: file explorer |
-| R08 просмотр файла, редкое редактирование | **частично**: предпросмотр файла (`FileExplorerPreviewCoordinator`); редактирование не подтверждено | **частично**: правки в diff viewer | **есть**: встроенный редактор |
-| R09 общая папка **и** отдельные worktree | **частично**: любая папка как workspace; собственного управления worktree нет (worktree создаёт сам CLI, например `claude -w`) | **нет**: каждый workspace — отдельный worktree; корень репозитория — только «Spotlight testing» | **нет**: workspaces проекта — всегда worktree; общая папка — только «session» без проекта |
-| R10 полная дата / время выполненного в сессии | **нет / ?**: восстановление layout и scrollback, Vault сессий; дат задач в документации нет | **частично**: история чатов | **частично**: board / list по состоянию, история промптов |
-| R11 умеренные ресурсы, нет постоянной фоновой нагрузки | **? (измерено частично)**: см. ниже; телеметрия PostHog в бандле; при первом запуске сам установил helper «cmux Computer Use.app» | **?** | **? / хуже по устройству**: Electron + фоновый daemon терминалов |
-| R12 поиск файлов, изменения, git diff | **есть**: Find in directory ⌘⇧F, diff viewer (`DiffViewer*.swift`, `cmux-diff-sidecar`) | **есть**: diff viewer, checks, PR flow | **есть**: Changes (side-by-side / inline, against main / unstaged), поиск |
-| Главная боль: кто ждёт ответа | **есть**: кольцо на pane, подсветка вкладки, панель уведомлений, ⌘⇧U к последнему непрочитанному; OSC 9/99/777 и hooks | **?** | **есть**: статусы working / waiting, звук, бейдж Dock |
-| Hooks без изменения глобального конфига | **частично**: Claude — wrapper добавляет `--session-id` и `--settings` только для запуска; Codex — `-c hooks.<event>=…` **плюс `--dangerously-bypass-hook-trust`** (отключает проверку доверия для всех hooks процесса), либо `cmux hooks codex install` в глобальный конфиг | — | **нет**: устанавливает hooks и wrappers в конфиг каждого агента |
-| Живые процессы после Quit | нет по умолчанию; opt-in `cmux local-tmux` (нужен tmux); resume агентов по сохранённому session ID | — | да: фоновый daemon терминалов |
-| Лицензия / цена | GPL-3.0-or-later (приложение); серверные части BUSL-1.1; бесплатно | проприетарная; Free для локальной работы, Pro $50/мес; ToS запрещает reverse engineering | Elastic License 2.0 (source-available); free tier, Pro для удалённого доступа / mobile / automations; аккаунт |
+| R01 macOS desktop only | **yes**: native Swift/AppKit + libghostty (also an iOS app and a cloud — unneeded) | **yes**: Mac app, closed source | **partly**: Electron 41 + React, macOS and Linux |
+| R02 real Claude / Codex / shell | **yes**: regular libghostty terminals; for Claude / Codex — a wrapper in the terminal PATH | **partly**: the main interface is an own chat (composer); terminal tabs and a "Big Terminal Mode" exist | **yes**: xterm.js 6 + node-pty, "any CLI agent" |
+| R03 many projects and sessions, no hard limit | **yes**: workspaces, groups, windows | **yes** | **yes** |
+| R04 sessions as horizontal tabs in a row | **partly**: projects are a vertical sidebar (workspaces); inside a pane there is a horizontal row of surfaces (tabs). Close to the mockup, but the model is "tabs per pane", not "per project" | **no / ?**: workspace = a task with a chat | **partly**: a vertical sidebar of workspaces; terminal tabs inside a workspace (⌘T) |
+| R05 all tabs via a popup / list | **partly**: command palette, ⌃1–9; the row behaviour on overflow is not described | **?** | **partly**: command palette |
+| R06 the terminal is the main area | **yes** | **no**: the main area is the chat and the diff | **partly**: terminal + Changes + browser; there is a "rich prompt editor" ⌘I |
+| R07 project tree alongside, hideable | **yes**: right sidebar "Files", ⌥⌘B (`Sources/RightSidebarMode.swift`, `FileExplorer*.swift`) | **?** (not found in the documentation) | **yes**: file explorer |
+| R08 viewing a file, occasional editing | **partly**: file preview (`FileExplorerPreviewCoordinator`); editing not confirmed | **partly**: edits in the diff viewer | **yes**: built-in editor |
+| R09 a shared folder **and** separate worktrees | **partly**: any folder as a workspace; no own worktree management (the worktree is created by the CLI itself, for example `claude -w`) | **no**: every workspace is a separate worktree; the repository root only for "Spotlight testing" | **no**: project workspaces are always worktrees; a shared folder only as a "session" without a project |
+| R10 full date / time of what was run in a session | **no / ?**: layout and scrollback restore, a session Vault; no task dates in the documentation | **partly**: chat history | **partly**: board / list by state, prompt history |
+| R11 moderate resources, no constant background load | **? (partly measured)**: see below; PostHog telemetry in the bundle; on the first launch it installed the "cmux Computer Use.app" helper by itself | **?** | **? / worse by design**: Electron + a background terminal daemon |
+| R12 file search, changes, git diff | **yes**: Find in directory ⌘⇧F, diff viewer (`DiffViewer*.swift`, `cmux-diff-sidecar`) | **yes**: diff viewer, checks, PR flow | **yes**: Changes (side-by-side / inline, against main / unstaged), search |
+| The main pain: who is waiting for a reply | **yes**: a ring on the pane, tab highlighting, a notification panel, ⌘⇧U to the latest unread; OSC 9/99/777 and hooks | **?** | **yes**: working / waiting statuses, sound, Dock badge |
+| Hooks without changing the global config | **partly**: Claude — the wrapper adds `--session-id` and `--settings` only for the launch; Codex — `-c hooks.<event>=…` **plus `--dangerously-bypass-hook-trust`** (disables the trust check for all hooks of the process), or `cmux hooks codex install` into the global config | — | **no**: installs hooks and wrappers into the config of every agent |
+| Live processes after Quit | no by default; opt-in `cmux local-tmux` (needs tmux); agent resume by a saved session ID | — | yes: a background terminal daemon |
+| License / price | GPL-3.0-or-later (the app); server parts BUSL-1.1; free | proprietary; Free for local work, Pro $50/month; the ToS forbid reverse engineering | Elastic License 2.0 (source-available); free tier, Pro for remote access / mobile / automations; account |
 
-### cmux: оценка для форка
+### cmux: assessment for a fork
 
-- Код: ~2 700 Swift-файлов только в `Sources/` (21 000 файлов в репозитории: Swift, Zig (ghostty), Rust, TypeScript, Go, Python), Xcode-проект + workspace, vendored ghostty. Последний push — сегодня, релизы почти ежедневно. Включает облако, iOS, браузер, computer use, телеметрию.
-- Качество: обширные тесты (`cmuxTests`, `cmuxUITests`, `cmuxCLITests`, `tests_v2`), подробные комментарии в wrapper-скриптах, собственные skills/AGENTS для агентов. Не соответствует нашим правилам «короткие модули, понятные не-Swift-специалисту» по объёму.
-- Сложность добавления недостающего: горизонтальные вкладки уже есть как surfaces; «проект = workspace» близко; дерево, diff, поиск есть; не хватает дат / истории задач (R10) и общей папки + worktree как явной модели (R09). Технически — недели, но главная цена форка — постоянное слияние с очень быстрым upstream и сборка libghostty (Zig).
-- Ценно как источник решений при любом выборе: wrapper Claude с `--session-id` + `--settings` (наш план ADR-005 совпадает), слоение Codex hooks через `-c`, OSC 9/99/777, политика «socket только для процессов внутри приложения».
+- Code: ~2,700 Swift files in `Sources/` alone (21,000 files in the repository: Swift, Zig (ghostty), Rust, TypeScript, Go, Python), an Xcode project + workspace, a vendored ghostty. The last push was today, releases almost daily. It includes a cloud, iOS, a browser, computer use, telemetry.
+- Quality: extensive tests (`cmuxTests`, `cmuxUITests`, `cmuxCLITests`, `tests_v2`), detailed comments in the wrapper scripts, own skills/AGENTS for agents. By its size it does not match our rules "short modules, understandable to a non-Swift specialist".
+- Difficulty of adding what is missing: horizontal tabs already exist as surfaces; "project = workspace" is close; the tree, diff, search exist; missing are dates / task history (R10) and a shared folder + worktree as an explicit model (R09). Technically weeks, but the main cost of a fork is the constant merging with a very fast upstream and the libghostty (Zig) build.
+- Valuable as a source of solutions with any choice: the Claude wrapper with `--session-id` + `--settings` (our ADR-005 plan matches), layering Codex hooks via `-c`, OSC 9/99/777, the "socket only for processes inside the app" policy.
 
-### cmux: измерения пробного запуска
+### cmux: trial launch measurements
 
-Release v0.65.1, `open -n` из временного каталога, 2 workspace (один — `/private/tmp/aidesk-fixtures/phase-00/proj-a`), shell в простое.
+Release v0.65.1, `open -n` from a temporary directory, 2 workspaces (one is `/private/tmp/aidesk-fixtures/phase-00/proj-a`), shell idle.
 
-| Метрика | Значение |
+| Metric | Value |
 |---|---|
-| RSS main process через 20 с | 177 МБ (`ps -o rss`) |
-| phys_footprint | 155 МБ, peak 226 МБ (`footprint -p`) |
-| Shell в каждом терминале | `login` 3,5 МБ + `zsh` 1,1 МБ |
-| Доп. процессы | `cmux-paste-text-worker` 2 МБ; `cmux-cua serve` (helper Computer Use) 17 МБ, ppid 1 |
-| CPU в простое | 7,3 с CPU за 30 с (через 1 мин после старта), 15,3 с за 60 с (через 4 мин) ≈ **25% ядра**. В `sample` активны потоки AVPlayer / coremedia: открыто окно приветствия с видео. Закрыть его без GUI-доступа нельзя, поэтому **стабильный idle cmux не измерен** |
+| RSS of the main process after 20 s | 177 MB (`ps -o rss`) |
+| phys_footprint | 155 MB, peak 226 MB (`footprint -p`) |
+| Shell in each terminal | `login` 3.5 MB + `zsh` 1.1 MB |
+| Extra processes | `cmux-paste-text-worker` 2 MB; `cmux-cua serve` (the Computer Use helper) 17 MB, ppid 1 |
+| CPU at idle | 7.3 s of CPU over 30 s (1 min after the start), 15.3 s over 60 s (after 4 min) ≈ **25% of a core**. In `sample` the AVPlayer / coremedia threads are active: the welcome window with a video is open. It cannot be closed without GUI access, so **a stable cmux idle was not measured** |
 
-После завершения (`kill -TERM` тестового процесса) все процессы cmux, включая helper, завершились. Checksum `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` до и после — совпадают. Созданы собственные данные cmux (не удалялись, можно удалить вручную): `~/.cmuxterm`, `~/.config/cmux`, `~/Library/Application Support/cmux` (13 МБ, включая helper), `~/Library/Preferences/com.cmuxterm.app.plist`.
+After termination (`kill -TERM` of the test process) all cmux processes, including the helper, ended. The checksums of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before and after match. cmux created its own data (not deleted, can be deleted manually): `~/.cmuxterm`, `~/.config/cmux`, `~/Library/Application Support/cmux` (13 MB, including the helper), `~/Library/Preferences/com.cmuxterm.app.plist`.
 
-Итог 00.2: таблица готова. cmux закрывает главную боль и большую часть R01–R12 при близкой компоновке; Conductor и Superset противоречат R09 (только worktree) и частично R06 / R01. Решение — ADR-008.
+Result of 00.2: the table is ready. cmux solves the main pain and most of R01–R12 with a close layout; Conductor and Superset contradict R09 (worktrees only) and partly R06 / R01. The decision is ADR-008.
 
-## 00.4–00.6 Spike и shell fixtures
+## 00.4–00.6 Spike and shell fixtures
 
-Spike: `experiments/phase-00/` (инструкция — `experiments/phase-00/README.md`). SwiftPM-приложение AppKit (Swift 6 language mode, strict concurrency), окно с двумя pane. `TerminalSession` владеет `LocalProcessTerminalView` SwiftTerm (PTY-процесс + состояние терминала); pane только прикрепляет / открепляет view. Управление тестами — unix-socket `/private/tmp/aidesk-spike-<uid>/control.sock` (0600, JSON-строки), hook-события — `events.sock`. Сборка: `scripts/make-app.sh [debug|release]` → `build/AIDeskSpike.app` (ad-hoc подпись). Запуск для тестов — `scripts/launch-clean.sh` (`env -i … open -n`), см. 00.11.
+Spike: `experiments/phase-00/` (instructions — `experiments/phase-00/README.md`). A SwiftPM AppKit app (Swift 6 language mode, strict concurrency), a window with two panes. `TerminalSession` owns a SwiftTerm `LocalProcessTerminalView` (PTY process + terminal state); a pane only attaches / detaches the view. Tests are controlled through the unix socket `/private/tmp/aidesk-spike-<uid>/control.sock` (0600, JSON lines), hook events through `events.sock`. Build: `scripts/make-app.sh [debug|release]` → `build/AIDeskSpike.app` (ad-hoc signature). Launch for tests — `scripts/launch-clean.sh` (`env -i … open -n`), see 00.11.
 
-Engine: **SwiftTerm 1.99.0** (тег, commit `2dad6a1e516f755bed77cf9bbd09455062f54758`, 2026-10-08), MIT. Это «preview before 2.0»: новый IO-конвейер (разбор вывода на фоновом потоке), kitty keyboard protocol, `observeOscEvents`, OSC 133, OSC 7501, bracketed paste. API 2.0 (без прямого доступа к `Terminal` из view) выбран сознательно, чтобы не мигрировать после фазы 01.
+Engine: **SwiftTerm 1.99.0** (tag, commit `2dad6a1e516f755bed77cf9bbd09455062f54758`, 2026-10-08), MIT. This is a "preview before 2.0": a new IO pipeline (output parsing on a background thread), the kitty keyboard protocol, `observeOscEvents`, OSC 133, OSC 7501, bracketed paste. The 2.0 API (no direct access to `Terminal` from the view) was chosen deliberately, so as not to migrate after phase 01.
 
-Команды: `python3 tests/test_runtime.py <out.json> [ids]` при запущенном spike. Сырые результаты: `raw/runtime-1.json` … `runtime-3.json`. Все прогоны — Debug-сборка. R09–R12 below are the results after the PR #1 review fixes (`raw/runtime-review-fixes.json`, Debug); before them R09 and R10 only recorded data and could not fail. The runner exits with status 1 when any check fails.
+Commands: `python3 tests/test_runtime.py <out.json> [ids]` with the spike running. Raw results: `raw/runtime-1.json` … `runtime-3.json`. All runs are a Debug build. R09–R12 below are the results after the PR #1 review fixes (`raw/runtime-review-fixes.json`, Debug); before them R09 and R10 only recorded data and could not fail. The runner exits with status 1 when any check fails.
 
-| ID | Проверка | Результат | Статус |
+| ID | Check | Result | Status |
 |---|---|---|---|
-| R01 | 50 переключений view (pane 0 ↔ 1, периодически полностью скрыт) у `ticker.py` (строка каждые 100 мс) | PID и RunID не менялись; тики 1…48 без пропусков; view в окне после каждого шага | PASS |
-| R02 | `burst.py 200000` (16,4 МБ) в никогда не показанной сессии, затем показать | PTY не блокировался: вывод разобран за 9,8 с (1,7 МБ/с, Debug); после показа на экране последние строки и `BURST-DONE`; Enter завершил процесс | PASS (скорость — см. 00.12) |
-| R03 | `cat unicode.txt`: кириллица, CJK, emoji с ZWJ и флагом, combining, RTL, box drawing | Все строки на экране | PASS |
-| R04 | Вставка многострочного текста при bracketed paste (`keybytes.py --bracketed`) | `ESC[200~ … ESC[201~`, перевод строки внутри — `0a` (LF) | PASS |
-| R05 | Alternate screen (`altscreen.py`), скрыть / показать во время alt screen, выйти | Alt screen виден после повторного прикрепления; после выхода восстановлен normal buffer | PASS |
-| R06 | Resize окна и явный `resize(cols:rows:)` при `winch.sh` | SIGWINCH доходит: 68×43 → 87×50 → 100×30 | PASS |
-| R07 | Ctrl-C при `sleep 100` в zsh | Прерван только foreground-процесс, shell жив; `exit 3` → код 3 | PASS |
-| R08 | Cmd+A, Cmd+C через меню Edit | Текст скопирован. Меню работает только при активном приложении (как у пользователя); тест активирует окно | PASS |
+| R01 | 50 view switches (pane 0 ↔ 1, fully hidden from time to time) of `ticker.py` (a line every 100 ms) | PID and RunID did not change; ticks 1…48 without gaps; the view is in the window after every step | PASS |
+| R02 | `burst.py 200000` (16.4 MB) in a session that was never shown, then show it | The PTY did not block: the output was parsed in 9.8 s (1.7 MB/s, Debug); after showing, the last lines and `BURST-DONE` are on screen; Enter ended the process | PASS (speed — see 00.12) |
+| R03 | `cat unicode.txt`: Cyrillic, CJK, emoji with ZWJ and a flag, combining, RTL, box drawing | All lines are on screen | PASS |
+| R04 | Pasting multiline text with bracketed paste (`keybytes.py --bracketed`) | `ESC[200~ … ESC[201~`, the line break inside is `0a` (LF) | PASS |
+| R05 | Alternate screen (`altscreen.py`), hide / show during the alt screen, exit | The alt screen is visible after re-attaching; after exit the normal buffer is restored | PASS |
+| R06 | Window resize and an explicit `resize(cols:rows:)` with `winch.sh` | SIGWINCH arrives: 68×43 → 87×50 → 100×30 | PASS |
+| R07 | Ctrl-C during `sleep 100` in zsh | Only the foreground process is interrupted, the shell is alive; `exit 3` → code 3 | PASS |
+| R08 | Cmd+A, Cmd+C via the Edit menu | The text is copied. The menu works only when the app is active (as for the user); the test activates the window | PASS |
 | R09 | `osc-emitter.sh`: OSC 0/2/7/9/52/99/777/133 and BEL, then the same codes inside a `cat` file | Asserted: every code arrives through `observeOscEvents`; titles and cwd through the delegate; BEL through the delegate proxy; codes from the `cat` file arrive too (source `terminalSignal`, not provider). OSC 52 read and write are denied and recorded, the clipboard stays unchanged, the payload is not stored | PASS |
 | R10 | `spawn-tree.sh`: child, grandchild, and a process in its own process group; then terminate | Asserted: after SIGTERM to the leader, the leader, child and grandchild ended (SIGHUP when the PTY closes). The process in its own group survived and was killed by the test — the case ADR-002 covers | PASS |
 | R11 | 2600 titles in one session (5202 signals, 2000 kept) | Signal numbers keep advancing after old records are dropped (`next` 5202, `dropped` 3507); the newest records are readable; negative `since` / `lastLines` are rejected without a crash | PASS |
 | R12 | Drop of a path with newlines into `keybytes.py` (no bracketed paste) | Sent as `$'…\n…'` with no CR / LF bytes. The pre-fix build sent the newline as CR (Enter) | PASS |
 
-Найдено и исправлено в spike: дескрипторы управляющих socket-ов наследовались дочерними процессами (у Codex в `lsof` были `control.sock` / `events.sock`) — добавлен `FD_CLOEXEC`. В фазе 02 все дескрипторы приложения должны быть CLOEXEC.
+Found and fixed in the spike: the descriptors of the control sockets were inherited by child processes (Codex had `control.sock` / `events.sock` in `lsof`) — `FD_CLOEXEC` was added. In phase 02 all app descriptors must be CLOEXEC.
 
-## 00.7 Ввод
+## 00.7 Input
 
-### Байты клавиш (fixture `keybytes.py`, SwiftTerm 1.99.0)
+### Key bytes (fixture `keybytes.py`, SwiftTerm 1.99.0)
 
-Команда: `python3 tests/test_keybytes.py raw/keybytes.json`. События клавиш — настоящие `NSEvent` через `window.sendEvent` (путь AppKit → `TerminalView.keyDown`).
+Command: `python3 tests/test_keybytes.py raw/keybytes.json`. Key events are real `NSEvent`s via `window.sendEvent` (the AppKit → `TerminalView.keyDown` path).
 
-| Клавиши | Legacy (kitty выкл.) | kitty flags 1 | kitty flags 31 (с release) |
+| Keys | Legacy (kitty off) | kitty flags 1 | kitty flags 31 (with release) |
 |---|---|---|---|
 | Enter | `0d` | `0d` | `CSI 13u` |
-| Shift+Enter | `0d` (неотличим от Enter) | `CSI 13;2u` | `CSI 13;2u` |
+| Shift+Enter | `0d` (indistinguishable from Enter) | `CSI 13;2u` | `CSI 13;2u` |
 | Option+Enter | `ESC 0d` | `CSI 13;3u` | `CSI 13;3u` |
-| Ctrl+J | `0a` | `CSI 106;5u` | то же |
+| Ctrl+J | `0a` | `CSI 106;5u` | the same |
 | Tab / Shift+Tab | `09` / `CSI Z` | `09` / `CSI 9;2u` | — |
 | Option+b (Meta) | `ESC b` | `CSI 98;3u` | — |
-| Ctrl+C / Ctrl+V | `03` / `16` | `CSI 99;5u` / `CSI 118;5u` (латинская раскладка) | — |
+| Ctrl+C / Ctrl+V | `03` / `16` | `CSI 99;5u` / `CSI 118;5u` (Latin layout) | — |
 
-Option как Meta включён по умолчанию (`optionAsMetaKey = true`). Claude Code включает kitty flags **5**, Codex — **7** (`keyboardEnhancementFlags` во время работы). SwiftTerm отвечает на XTVERSION строкой `SwiftTerm 1.99.0` (Claude определяет терминал по ней).
+Option as Meta is on by default (`optionAsMetaKey = true`). Claude Code enables kitty flags **5**, Codex — **7** (`keyboardEnhancementFlags` while running). SwiftTerm answers XTVERSION with the string `SwiftTerm 1.99.0` (Claude detects the terminal by it).
 
-**Дефект нелатинской раскладки.** При активной русской раскладке SwiftTerm в kitty-режиме с флагом 4 (report alternate keys) кодирует Ctrl+C как `CSI 1089::99;5u` (1089 — кириллическая «с», 99 — base layout key). Это соответствует спецификации kitty, но Codex 0.162.1 не использует base layout key: Ctrl+C, Ctrl+U, Ctrl+J, Ctrl+V в Codex не работают. Claude Code base key понимает. Обход в spike — `ControlKeyNormalizer`: при Ctrl+буква, нелатинской текущей раскладке и включённом kitty-режиме приложение отправляет код латинской клавиши (`CSI 99;5u`, при флаге 2 — и release). Проверено: после обхода в Codex Ctrl+C очищает поле, Ctrl+J переносит строку, Ctrl+V вставляет изображение. Решение — ADR-003.
+**Non-Latin keyboard layout defect.** With the Russian layout active, SwiftTerm in kitty mode with flag 4 (report alternate keys) encodes Ctrl+C as `CSI 1089::99;5u` (1089 is the Cyrillic "es", U+0441; 99 is the base layout key). This follows the kitty specification, but Codex 0.162.1 does not use the base layout key: Ctrl+C, Ctrl+U, Ctrl+J, Ctrl+V do not work in Codex. Claude Code understands the base key. The workaround in the spike is `ControlKeyNormalizer`: for Ctrl+letter with a non-Latin current layout and kitty mode on, the app sends the code of the Latin key (`CSI 99;5u`, with flag 2 also the release). Verified: with the workaround, in Codex Ctrl+C clears the field, Ctrl+J inserts a line break, Ctrl+V pastes an image. The decision is ADR-003.
 
-### Матрица Claude Code 2.1.296 и Codex CLI 0.162.1 в spike
+### Claude Code 2.1.296 and Codex CLI 0.162.1 matrix in the spike
 
-Команда: `python3 tests/cli_input.py <session> raw/<cli>-input.json` (текст набирается в поле ввода CLI без отправки). Fixture-каталог `/private/tmp/aidesk-fixtures/phase-00/proj-a`. Русская раскладка активна; для Codex — с `ControlKeyNormalizer`.
+Command: `python3 tests/cli_input.py <session> raw/<cli>-input.json` (the text is typed into the CLI input field without sending). Fixture directory `/private/tmp/aidesk-fixtures/phase-00/proj-a`. The Russian layout is active; for Codex — with `ControlKeyNormalizer`.
 
-| Ввод | Claude | Codex |
+| Input | Claude | Codex |
 |---|---|---|
-| Shift+Enter | перенос строки — PASS | перенос строки — PASS |
-| Option+Enter | перенос — PASS | перенос — PASS |
-| `\` + Enter | перенос, `\` удаляется — PASS | перенос, `\` остаётся в тексте — PASS |
-| Ctrl+J | перенос — PASS | без обхода — FAIL (раскладка); с обходом — PASS |
-| Вставка многострочного текста | 3 строки — PASS | 3 строки — PASS |
-| Unicode (кириллица, emoji, CJK, combining) | PASS | PASS |
-| Option+b (слово назад, Meta) | PASS | PASS |
-| Изображение из буфера, Ctrl+V | `[Image #1]` — PASS | без обхода — FAIL (раскладка); с обходом — `[Image #1]` PASS |
-| Изображение из буфера, Cmd+V (paste без текста) | `[Image #2]` — PASS | ничего не вставлено — FAIL (Codex не читает буфер при пустой вставке; использовать Ctrl+V) |
-| Drag-and-drop PNG (путь с пробелом и кириллицей) | `[Image #3]` — PASS | `[Image #1]` — PASS |
-| Drag-and-drop текстового файла | путь вставлен — PASS | путь вставлен — PASS |
-| Shift+Tab | цикл режимов auto → manual → accept edits → plan — PASS | — |
-| Ctrl+C | 1-й — очистка / подсказка, 2-й — выход, код 0 — PASS | с обходом: очистка, 2× — выход, код 0 — PASS |
-| Resize | перерисовка без ошибок (R06 для shell; для CLI — визуально не проверено) | то же |
+| Shift+Enter | line break — PASS | line break — PASS |
+| Option+Enter | line break — PASS | line break — PASS |
+| `\` + Enter | line break, the `\` is removed — PASS | line break, the `\` stays in the text — PASS |
+| Ctrl+J | line break — PASS | without the workaround — FAIL (layout); with the workaround — PASS |
+| Pasting multiline text | 3 lines — PASS | 3 lines — PASS |
+| Unicode (Cyrillic, emoji, CJK, combining) | PASS | PASS |
+| Option+b (word back, Meta) | PASS | PASS |
+| Image from the clipboard, Ctrl+V | `[Image #1]` — PASS | without the workaround — FAIL (layout); with the workaround — `[Image #1]` PASS |
+| Image from the clipboard, Cmd+V (paste without text) | `[Image #2]` — PASS | nothing pasted — FAIL (Codex does not read the clipboard on an empty paste; use Ctrl+V) |
+| Drag-and-drop of a PNG (a path with a space and Cyrillic) | `[Image #3]` — PASS | `[Image #1]` — PASS |
+| Drag-and-drop of a text file | path inserted — PASS | path inserted — PASS |
+| Shift+Tab | cycles the modes auto → manual → accept edits → plan — PASS | — |
+| Ctrl+C | 1st — clear / hint, 2nd — exit, code 0 — PASS | with the workaround: clear, 2× — exit, code 0 — PASS |
+| Resize | redraw without errors (R06 for the shell; for the CLIs not checked visually) | the same |
 
-Drag-and-drop: SwiftTerm сам drop не принимает. Spike регистрирует `.fileURL` на pane и вставляет экранированные пути через `pasteText` (как Terminal.app / iTerm2: обратный слеш перед пробелом и спецсимволами, пробел в конце). Автоматический тест вызывает тот же обработчик напрямую; настоящий жест перетаскивания из Finder — NOT_RUN (нет GUI-доступа у агента), переносится в ручную проверку фазы 02.
+Drag-and-drop: SwiftTerm does not accept drops itself. The spike registers `.fileURL` on the pane and inserts escaped paths via `pasteText` (like Terminal.app / iTerm2: a backslash before a space and special characters, a trailing space). The automated test calls the same handler directly; the real drag gesture from Finder is NOT_RUN (the agent has no GUI access) and is moved to the manual check of phase 02.
 
-`TERM` / `TERM_PROGRAM`: spike задаёт `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDeskSpike`. Влияние: (а) Codex выбирает канал уведомлений по имени терминала (OSC 9 только для Ghostty / iTerm2 / Kitty / Warp / WezTerm, иначе BEL) — переопределяется на сессию `-c tui.notification_method="osc9"` без подмены `TERM_PROGRAM`; (б) Claude при `TERM_PROGRAM=iTerm.app` шлёт OSC 9 «Claude is waiting for your input», с `AIDeskSpike` — не шлёт ни OSC 9, ни BEL (канал — глобальная настройка `preferredNotifChannel` в `~/.claude.json`, через `--settings` не задаётся). На перенос строки `TERM_PROGRAM` не влияет: оба CLI сами включают kitty protocol.
+`TERM` / `TERM_PROGRAM`: the spike sets `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=AIDeskSpike`. Effect: (a) Codex chooses the notification channel by the terminal name (OSC 9 only for Ghostty / iTerm2 / Kitty / Warp / WezTerm, otherwise BEL) — overridden per session with `-c tui.notification_method="osc9"` without substituting `TERM_PROGRAM`; (b) with `TERM_PROGRAM=iTerm.app` Claude sends OSC 9 "Claude is waiting for your input", with `AIDeskSpike` it sends neither OSC 9 nor BEL (the channel is the global setting `preferredNotifChannel` in `~/.claude.json`, it cannot be set via `--settings`). `TERM_PROGRAM` does not affect line breaks: both CLIs enable the kitty protocol themselves.
 
-Нужный keyboard protocol: kitty (CSI u) — поддержан SwiftTerm 1.99.0, оба CLI его включают. Legacy-режим тоже работает для переноса (Option+Enter, `\`+Enter), но Shift+Enter в legacy неотличим от Enter.
+The needed keyboard protocol: kitty (CSI u) — supported by SwiftTerm 1.99.0, both CLIs enable it. The legacy mode also works for line breaks (Option+Enter, `\`+Enter), but in legacy Shift+Enter is indistinguishable from Enter.
 
-## 00.8 Терминальные сигналы
+## 00.8 Terminal signals
 
-| Сигнал | Claude Code 2.1.296 | Codex 0.162.1 | Доступ приложения |
+| Signal | Claude Code 2.1.296 | Codex 0.162.1 | App access |
 |---|---|---|---|
-| OSC 0 / 2 (заголовок) | `-n <name>` → заголовок = имя; без `-n` — тема задачи («Ответ OK-B»), до первой задачи «Claude Code»; при выходе — пустой | имя каталога со спиннером (~10 смен в секунду во время работы, 48 смен за ход), после хода — «<тема> \| proj-a» | `setTerminalTitle` делегата + `observeOscEvents` |
-| OSC 7501 (program status) | `state=idle` → `working` → `blocked:kind=permission:msg=<base64>` → `working` → `done`; при выходе `state=clear` | не выдаёт | `observeOscEvents` (код 7501), также `programStatusChanged` |
-| OSC 9 | только при `TERM_PROGRAM=iTerm.app`: «Claude is waiting for your input» (idle_prompt) | при `-c tui.notification_method="osc9"`: в конце хода, текст = ответ агента | `observeOscEvents` |
-| OSC 99 / 777 | не наблюдались | не наблюдались | fixture R09 — получены |
-| BEL | не наблюдался | в конце хода при методе по умолчанию (BEL) | прокси делегата; SwiftTerm склеивает BEL в пределах 100 мс |
-| OSC 7 (cwd) | не выдаёт | не выдаёт | для shell — `hostCurrentDirectoryUpdate` (fixture) |
-| OSC 133 | не выдаёт | не выдаёт | fixture R09 — получены A/B/C/D |
-| Запросы терминала | OSC 7501 `?`, XTVERSION | OSC 10/11 `?` (цвета) | SwiftTerm отвечает сам |
+| OSC 0 / 2 (title) | `-n <name>` → title = the name; without `-n` — the task topic (a Russian title, "Reply OK-B" in translation), before the first task "Claude Code"; on exit — empty | the directory name with a spinner (~10 changes per second while working, 48 changes per turn), after a turn — "<topic> \| proj-a" | `setTerminalTitle` of the delegate + `observeOscEvents` |
+| OSC 7501 (program status) | `state=idle` → `working` → `blocked:kind=permission:msg=<base64>` → `working` → `done`; on exit `state=clear` | not emitted | `observeOscEvents` (code 7501), also `programStatusChanged` |
+| OSC 9 | only with `TERM_PROGRAM=iTerm.app`: "Claude is waiting for your input" (idle_prompt) | with `-c tui.notification_method="osc9"`: at the end of a turn, text = the agent's reply | `observeOscEvents` |
+| OSC 99 / 777 | not observed | not observed | fixture R09 — received |
+| BEL | not observed | at the end of a turn with the default method (BEL) | the delegate proxy; SwiftTerm merges BELs within 100 ms |
+| OSC 7 (cwd) | not emitted | not emitted | for the shell — `hostCurrentDirectoryUpdate` (fixture) |
+| OSC 133 | not emitted | not emitted | fixture R09 — A/B/C/D received |
+| Terminal queries | OSC 7501 `?`, XTVERSION | OSC 10/11 `?` (colours) | SwiftTerm answers itself |
 
-Вывод: приложение получает все нужные сигналы через API SwiftTerm. Для статуса Claude есть машинно-читаемый OSC 7501 (`working` / `blocked` / `done`) — это `terminalSignal`, а не provider hook. Текст OSC 9 Codex и `msg` OSC 7501 содержат пользовательские данные: хранить только факт события.
+Conclusion: the app receives all the needed signals through the SwiftTerm API. For the Claude status there is the machine-readable OSC 7501 (`working` / `blocked` / `done`) — this is a `terminalSignal`, not a provider hook. The OSC 9 text of Codex and the `msg` of OSC 7501 contain user data: store only the fact of the event.
 
-## 00.9 Интерактивные CLI и флаги
+## 00.9 Interactive CLIs and flags
 
-Fixture: `/private/tmp/aidesk-fixtures/phase-00/proj-a` (git, 1 изменённый и 1 неотслеживаемый файл). Запуск через login shell: `/bin/zsh -l -c 'exec "$@"' zsh <cli> <args…>` (PID shell = PID CLI). Реальных запросов: Claude — 5, Codex — 5 (лимит пользователя ~10).
+Fixture: `/private/tmp/aidesk-fixtures/phase-00/proj-a` (git, 1 modified and 1 untracked file). Launch through a login shell: `/bin/zsh -l -c 'exec "$@"' zsh <cli> <args…>` (shell PID = CLI PID). Real requests: Claude — 5, Codex — 5 (the user's limit is ~10).
 
-| Флаг / возможность | Результат | Статус |
+| Flag / capability | Result | Status |
 |---|---|---|
-| `claude --session-id <uuid>` | `session_id` во всех hook payload = заданный UUID; providerSessionRef известен до запуска | PASS |
-| `claude --resume <uuid>` | новый Run, SessionStart `source=resume`, тот же `session_id`; ответ «OK-A» из прошлого хода — контекст сохранён | PASS |
-| `claude --settings <file>` (hooks) | hooks из файла **добавляются** к пользовательским: для каждого события выполнились и пользовательские (`~/.config/iterm2/cc-status`, `~/.agentdesk/hooks/send.sh`, `afplay`, плагин superpowers), и наш (debug-лог `raw/claude-A-debug.log`). Пользовательские hooks не отключаются (Q21) | PASS |
-| `claude -n <name>` | имя в рамке ввода и в заголовке (OSC 0); переживает resume | PASS |
-| Диалог доверия Claude | по умолчанию выбран «No, exit»; ответ записан в `~/.claude.json` (`projects["/private/tmp/aidesk-fixtures/phase-00/proj-a"].hasTrustDialogAccepted = true`) — с разрешения пользователя | PASS |
-| `codex -c key=value` | hooks и доверие на один запуск: `-c hooks.<Event>=[{hooks=[{type="command",command=…}]}]` | PASS |
-| Модель trust hooks Codex | доверие хранится как `hooks.state."<ключ>".trusted_hash`; Codex читает его и из `-c` (session flags). Hash вычисляет сам Codex: `codex app-server` → `hooks/list` (`scripts/codex_hooks.py`). Inline-таблица `-c 'hooks.state={…}'` обязательна: ключ содержит точку (`config.toml`), dotted-путь `-c` её режет. Итог — все наши hooks `trusted` без `--dangerously-bypass-hook-trust` и без записи в `config.toml` | PASS |
-| Доверие проекту Codex | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` — диалог не показан, `config.toml` не изменён | PASS |
-| `codex resume <id>` | SessionStart `source=resume`, тот же id, ответ «OK-N» из прошлого хода | PASS |
-| Codex daemon | у пользователя работает общий app-server daemon. С нашими `-c` агент и MCP-серверы — потомки процесса TUI, hooks получают окружение PTY в обоих режимах (по умолчанию и `--no-daemon`) | PASS |
-| SessionEnd | Claude (Ctrl+C×2) и Codex (Ctrl+C×2): hook приходит до exit | PASS |
-| Ресурсы | Claude в простое ≈210–220 МБ RSS на сессию, потомок `caffeinate`; Codex — потомки `node_repl`, `cua_node`, MCP-сервер mysql пользователя (`npm exec … mcp-server-mysql`) | замер |
+| `claude --session-id <uuid>` | `session_id` in all hook payloads = the given UUID; the providerSessionRef is known before the launch | PASS |
+| `claude --resume <uuid>` | a new Run, SessionStart `source=resume`, the same `session_id`; the reply "OK-A" from the previous turn — the context is kept | PASS |
+| `claude --settings <file>` (hooks) | hooks from the file are **added** to the user's hooks: for every event both the user's hooks (`~/.config/iterm2/cc-status`, `~/.agentdesk/hooks/send.sh`, `afplay`, the superpowers plugin) and ours ran (debug log `raw/claude-A-debug.log`). The user's hooks are not disabled (Q21) | PASS |
+| `claude -n <name>` | the name in the input frame and in the title (OSC 0); survives resume | PASS |
+| Claude trust dialog | "No, exit" is selected by default; the answer is written to `~/.claude.json` (`projects["/private/tmp/aidesk-fixtures/phase-00/proj-a"].hasTrustDialogAccepted = true`) — with the user's permission | PASS |
+| `codex -c key=value` | hooks and trust for one launch: `-c hooks.<Event>=[{hooks=[{type="command",command=…}]}]` | PASS |
+| Codex hook trust model | trust is stored as `hooks.state."<key>".trusted_hash`; Codex reads it from `-c` (session flags) as well. The hash is computed by Codex itself: `codex app-server` → `hooks/list` (`scripts/codex_hooks.py`). The inline table `-c 'hooks.state={…}'` is mandatory: the key contains a dot (`config.toml`), and a dotted `-c` path splits it. Result — all our hooks are `trusted` without `--dangerously-bypass-hook-trust` and without writing to `config.toml` | PASS |
+| Codex project trust | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` — the dialog is not shown, `config.toml` is not changed | PASS |
+| `codex resume <id>` | SessionStart `source=resume`, the same id, the reply "OK-N" from the previous turn | PASS |
+| Codex daemon | the user runs a shared app-server daemon. With our `-c` the agent and the MCP servers are descendants of the TUI process; hooks get the PTY environment in both modes (default and `--no-daemon`) | PASS |
+| SessionEnd | Claude (Ctrl+C×2) and Codex (Ctrl+C×2): the hook arrives before exit | PASS |
+| Resources | Claude at idle ≈210–220 MB RSS per session, a `caffeinate` descendant; Codex — descendants `node_repl`, `cua_node`, the user's mysql MCP server (`npm exec … mcp-server-mysql`) | measurement |
 
-**Сироты после SIGTERM / SIGHUP.** Claude после SIGTERM завершает всех потомков. Codex после SIGTERM (и после SIGHUP при выходе приложения) оставляет MCP-сервер пользователя в отдельной process group (`npm exec …` + `node`, ppid 1). При штатном выходе (Ctrl+C×2) Codex потомков завершает. Сироты, созданные тестами, завершены `kill -TERM -<pgid>`. Требование к фазе 02: перед остановкой снимать дерево потомков и их process groups, после выхода лидера завершать оставшиеся группы (с эскалацией).
+**Orphans after SIGTERM / SIGHUP.** After SIGTERM Claude ends all its descendants. After SIGTERM (and after SIGHUP when the app exits) Codex leaves the user's MCP server in a separate process group (`npm exec …` + `node`, ppid 1). On a regular exit (Ctrl+C×2) Codex ends its descendants. The orphans created by the tests were ended with `kill -TERM -<pgid>`. Requirement for phase 02: before stopping, snapshot the descendant tree and their process groups; after the leader exits, end the remaining groups (with escalation).
 
-Глобальная конфигурация: checksum `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` до фазы и после всех запусков совпадают.
+Global configuration: the checksums of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before the phase and after all launches match.
 
-## 00.10 Привязка событий к сессии
+## 00.10 Binding events to a session
 
-Hook-команда `AIDeskHook <provider> <event>` (часть bundle) читает JSON со stdin, добавляет `AIDESK_SESSION_ID` / `AIDESK_RUN_ID` из окружения PTY, отправляет одну строку в `AIDESK_EVENTS_SOCKET` (0600), ничего не пишет в stdout и всегда выходит с 0. Приложение принимает событие, только если пара SessionID / RunID существует и Run жив.
+The hook command `AIDeskHook <provider> <event>` (part of the bundle) reads the JSON from stdin, adds `AIDESK_SESSION_ID` / `AIDESK_RUN_ID` from the PTY environment, sends one line to `AIDESK_EVENTS_SOCKET` (0600), writes nothing to stdout and always exits with 0. The app accepts an event only if the SessionID / RunID pair exists and the Run is alive.
 
-| Проверка | Результат | Статус |
+| Check | Result | Status |
 |---|---|---|
-| Claude A (resume) и Claude B одновременно, запросы отправлены одновременно | UserPromptSubmit / Stop каждой сессии пришли со своими SessionID, RunID и provider `session_id` (4211e31f… / 907d7b52…) | PASS |
-| Codex N (`--no-daemon`) и Codex M (по умолчанию) одновременно | SessionStart / UserPromptSubmit / Stop со своими ID; id Codex — UUIDv7 с общим префиксом (01a1359a… / 01a1359b…), сравнивать целиком | PASS |
-| Все события за прогон | 18 из 18 приняты, отвергнутых нет (`raw/hook-events.json`) | PASS |
-| События Claude | SessionStart (startup / resume), UserPromptSubmit, PermissionRequest (≈2 с после отправки), Notification `permission_prompt` (≈6 с после PermissionRequest, по debug-логу), Stop, Notification `idle_prompt` (через 60 с простоя), SessionEnd | PASS |
-| События Codex | SessionStart (на первом ходе, не при запуске), UserPromptSubmit, Stop, SessionEnd | PASS |
+| Claude A (resume) and Claude B at the same time, requests sent at the same time | UserPromptSubmit / Stop of each session arrived with their own SessionID, RunID and provider `session_id` (4211e31f… / 907d7b52…) | PASS |
+| Codex N (`--no-daemon`) and Codex M (default) at the same time | SessionStart / UserPromptSubmit / Stop with their own IDs; the Codex id is a UUIDv7 with a common prefix (01a1359a… / 01a1359b…), compare it in full | PASS |
+| All events of the run | 18 of 18 accepted, none rejected (`raw/hook-events.json`) | PASS |
+| Claude events | SessionStart (startup / resume), UserPromptSubmit, PermissionRequest (≈2 s after sending), Notification `permission_prompt` (≈6 s after PermissionRequest, per the debug log), Stop, Notification `idle_prompt` (after 60 s of idle), SessionEnd | PASS |
+| Codex events | SessionStart (on the first turn, not at launch), UserPromptSubmit, Stop, SessionEnd | PASS |
 
-## 00.11 Запуск из Finder и из Xcode, PATH
+## 00.11 Launch from Finder and from Xcode, PATH
 
-| ID | Проверка | Результат | Статус |
+| ID | Check | Result | Status |
 |---|---|---|---|
-| L01 | `open -n AIDeskSpike.app` из терминала (iTerm2 / Claude Code) | Приложение получило **всё окружение терминала** (PATH пользователя, `CLAUDECODE`, `CLAUDE_CODE_*`, `ITERM_*`, `TERM_PROGRAM`). Запуск из терминала не моделирует Finder | наблюдение |
-| L02 | Настоящий запуск двойным щелчком в Finder (выполнил пользователь), `spikectl.py ping` | PATH `/usr/bin:/bin:/usr/sbin:/sbin`, LANG отсутствует, cwd `/`, SHELL `/bin/zsh`; 12 переменных (`COMMAND_MODE, HOME, LOGNAME, PATH, SHELL, SSH_AUTH_SOCK, TMPDIR, USER, XPC_FLAGS, XPC_SERVICE_NAME, __CFBundleIdentifier, __CF_USER_TEXT_ENCODING`), ppid 1 (`raw/finder-ping.json`) | PASS |
-| L03 | `scripts/launch-clean.sh` (`env -i HOME USER LOGNAME SHELL TMPDIR PATH=/usr/bin:/bin:/usr/sbin:/sbin open -n`) | Тот же набор из 12 переменных, что и из Finder — используется для автоматических проверок | PASS |
-| L04 | Обнаружение CLI из окружения Finder: `zsh -f -c`, `zsh -l -c`, `zsh -l -i -c` + `command -v` | без init: claude — нет, codex — нет (0,15 с); `-l`: claude — нет, codex — есть (0,55 с); `-l -i`: оба есть (1,47 с). `~/.local/bin` добавляется в `.zshrc`, Homebrew — в `.zprofile`. Одинаково при запуске из Finder и через `launch-clean.sh` | PASS |
-| L05 | Запуск CLI через login shell: `zsh -l -c 'exec "$@"' zsh /abs/path/claude …` | Аргументы передаются отдельными словами, PID shell = PID CLI; так запускались все сессии Claude / Codex фазы | PASS |
-| L06 | Запуск из Xcode | Spike — SwiftPM без Xcode-схемы, у агента нет GUI-доступа. Xcode передаёт приложению своё окружение (как L01 для терминала), поэтому приложение не должно полагаться на унаследованный PATH. Проверка — фаза 01 (схема) / 02 (A01) | NOT_RUN |
+| L01 | `open -n AIDeskSpike.app` from a terminal (iTerm2 / Claude Code) | The app received **the whole terminal environment** (the user's PATH, `CLAUDECODE`, `CLAUDE_CODE_*`, `ITERM_*`, `TERM_PROGRAM`). A launch from a terminal does not model Finder | observation |
+| L02 | A real launch by double click in Finder (done by the user), `spikectl.py ping` | PATH `/usr/bin:/bin:/usr/sbin:/sbin`, no LANG, cwd `/`, SHELL `/bin/zsh`; 12 variables (`COMMAND_MODE, HOME, LOGNAME, PATH, SHELL, SSH_AUTH_SOCK, TMPDIR, USER, XPC_FLAGS, XPC_SERVICE_NAME, __CFBundleIdentifier, __CF_USER_TEXT_ENCODING`), ppid 1 (`raw/finder-ping.json`) | PASS |
+| L03 | `scripts/launch-clean.sh` (`env -i HOME USER LOGNAME SHELL TMPDIR PATH=/usr/bin:/bin:/usr/sbin:/sbin open -n`) | The same set of 12 variables as from Finder — used for automated checks | PASS |
+| L04 | CLI discovery from the Finder environment: `zsh -f -c`, `zsh -l -c`, `zsh -l -i -c` + `command -v` | without init: claude — no, codex — no (0.15 s); `-l`: claude — no, codex — yes (0.55 s); `-l -i`: both yes (1.47 s). `~/.local/bin` is added in `.zshrc`, Homebrew in `.zprofile`. The same for a launch from Finder and via `launch-clean.sh` | PASS |
+| L05 | Launching a CLI through a login shell: `zsh -l -c 'exec "$@"' zsh /abs/path/claude …` | The arguments are passed as separate words, shell PID = CLI PID; all Claude / Codex sessions of the phase were launched this way | PASS |
+| L06 | Launch from Xcode | The spike is SwiftPM without an Xcode scheme, the agent has no GUI access. Xcode passes its own environment to the app (like L01 for a terminal), so the app must not rely on an inherited PATH. The check is phase 01 (scheme) / 02 (A01) | NOT_RUN |
 
-Выбранный способ обнаружения (ADR-006, `CLI-INTEGRATION.md`): PATH однократно получить из `zsh -l -i -c 'printf %s "$PATH"'` с кэшем и диагностикой; абсолютные пути CLI из `command -v` в том же shell с запасными путями (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`); LANG — из системной локали (у пользователя в iTerm2 `pt_BR.UTF-8`, spike по умолчанию `en_US.UTF-8`); переменные внешнего агента / терминала из окружения детей удалять.
+The chosen discovery method (ADR-006, `CLI-INTEGRATION.md`): get PATH once from `zsh -l -i -c 'printf %s "$PATH"'` with a cache and diagnostics; absolute CLI paths from `command -v` in the same shell with fallback paths (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`); LANG — from the system locale (the user has `pt_BR.UTF-8` in iTerm2, the spike defaults to `en_US.UTF-8`); remove the variables of an outer agent / terminal from the children's environment.
 
 ## 00.12 Release baseline
 
-Команда: `scripts/make-app.sh release && scripts/launch-clean.sh && python3 tests/baseline.py raw/baseline-release-N.json 30 60`, 3 прогона с перезапуском приложения (`raw/baseline-release-1..3.json`, `raw/baseline-repeats.log`). Среда: M2 Pro, macOS 15.7.4, питание от сети, обычные фоновые приложения пользователя запущены. Окно 1100×700 pt, видимый pane ≈68×43 ячеек, scrollback SwiftTerm по умолчанию. Прогрев 30 с, выборка 60 с. CPU = прирост CPU-времени процесса (`ps -o time`) / длительность выборки, 100% = одно ядро. RSS — `ps -o rss`; footprint — `task_info(TASK_VM_INFO).phys_footprint`. «Потомки» — сумма RSS всех дочерних процессов приложения.
+Command: `scripts/make-app.sh release && scripts/launch-clean.sh && python3 tests/baseline.py raw/baseline-release-N.json 30 60`, 3 runs with an app restart (`raw/baseline-release-1..3.json`, `raw/baseline-repeats.log`). Environment: M2 Pro, macOS 15.7.4, mains power, the user's usual background apps running. Window 1100×700 pt, visible pane ≈68×43 cells, the default SwiftTerm scrollback. Warm-up 30 s, sample 60 s. CPU = the increase of the process CPU time (`ps -o time`) / the sample duration, 100% = one core. RSS — `ps -o rss`; footprint — `task_info(TASK_VM_INFO).phys_footprint`. "Descendants" — the sum of the RSS of all child processes of the app.
 
-| Этап | RSS приложения, МБ | Footprint, МБ | CPU приложения, % ядра | Потомки: число / RSS, МБ / CPU | Renderers (view в окне) |
+| Stage | App RSS, MB | Footprint, MB | App CPU, % of a core | Descendants: count / RSS, MB / CPU | Renderers (views in the window) |
 |---|---|---|---|---|---|
-| Пустое окно | 51,4 / 51,6 / 50,6 | 18,8 / 19,6 / 18,2 | 0,25 / 0,00 / 0,00 | 0 | 0 |
-| 1 видимый zsh | 57,8 / 60,5 / 59,6 | 35,5 / 33,2 / 35,4 | 0,00 / 0,25 / 0,00 | 1 / 1,1 / 0 | 1 |
-| 1 видимый + 10 скрытых `silent.sh` | 58,1 / 60,8 / 60,0 | 37,5 / 34,9 / 38,0 | 0,02 / 0,00 / 0,03 | 11 / 10,6–10,8 / 0 | 1 |
+| Empty window | 51.4 / 51.6 / 50.6 | 18.8 / 19.6 / 18.2 | 0.25 / 0.00 / 0.00 | 0 | 0 |
+| 1 visible zsh | 57.8 / 60.5 / 59.6 | 35.5 / 33.2 / 35.4 | 0.00 / 0.25 / 0.00 | 1 / 1.1 / 0 | 1 |
+| 1 visible + 10 hidden `silent.sh` | 58.1 / 60.8 / 60.0 | 37.5 / 34.9 / 38.0 | 0.02 / 0.00 / 0.03 | 11 / 10.6–10.8 / 0 | 1 |
 
-| Замер | Прогон 1 | Прогон 2 | Прогон 3 |
+| Measurement | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|
-| Переключение (show + snapshot через control socket, 20 раз): p50 / p95 / max, мс | 2,3 / 9,8 / 40,5 | 3,3 / 17,0 / 25,0 | 3,3 / 8,1 / 20,9 |
-| Скрытый burst 16,4 МБ (200 000 строк): время, МБ/с | 0,33 с, 50,3 | 0,44 с, 37,4 | 0,43 с, 37,9 |
-| RSS приложения после burst, МБ | 72,5 | 75,3 | 73,1 |
+| Switching (show + snapshot via the control socket, 20 times): p50 / p95 / max, ms | 2.3 / 9.8 / 40.5 | 3.3 / 17.0 / 25.0 | 3.3 / 8.1 / 20.9 |
+| Hidden burst of 16.4 MB (200,000 lines): time, MB/s | 0.33 s, 50.3 | 0.44 s, 37.4 | 0.43 s, 37.9 |
+| App RSS after the burst, MB | 72.5 | 75.3 | 73.1 |
 
-Выводы: 10 скрытых живых PTY без вывода добавляют к приложению ≈0–3 МБ footprint и не дают измеримой CPU-нагрузки; каждый процесс shell — ≈1 МБ RSS. Для сравнения из 00.9: процесс Claude Code в простое ≈210–220 МБ RSS, т.е. расходы определяются CLI, а не оболочкой. Время переключения — круговой путь команды, не время отрисовки кадра (signposts — фаза 02/09). Debug-сборка разбирает поток в ~25 раз медленнее (1,7 МБ/с) — численные сравнения только на Release. Не измерено: 30 PTY, растущий scrollback, долгий поток (perf-smoke 02, P-B / P-D 09).
+Conclusions: 10 hidden live PTYs without output add ≈0–3 MB of footprint to the app and give no measurable CPU load; each shell process is ≈1 MB RSS. For comparison, from 00.9: a Claude Code process at idle is ≈210–220 MB RSS, i.e. the costs are determined by the CLI, not by the shell. The switch time is the round trip of a command, not the frame render time (signposts — phase 02/09). The Debug build parses the stream ~25 times slower (1.7 MB/s) — numeric comparisons only on Release. Not measured: 30 PTYs, a growing scrollback, a long stream (perf-smoke 02, P-B / P-D 09).
 
-## Итог фазы 00
+## Phase 00 result
 
-**Условный GO.** Своё приложение на SwiftTerm 1.99.0 технически реализуемо с настоящими Claude Code 2.1.296 и Codex CLI 0.162.1. Условия:
+**Conditional GO.** An own app on SwiftTerm 1.99.0 is technically feasible with the real Claude Code 2.1.296 and Codex CLI 0.162.1. Conditions:
 
-1. Нормализация Ctrl+буква при нелатинской раскладке в kitty-режиме (иначе Ctrl+C / Ctrl+V / Ctrl+J в Codex не работают) — фаза 02.6.
-2. Завершение дерева потомков и process groups при остановке Run; `FD_CLOEXEC` на всех дескрипторах приложения — 02.9.
-3. Launch profile по 00.11 (PATH из `zsh -l -i`, абсолютные пути, LANG, очистка переменных внешнего агента) — 02.3.
-4. SwiftTerm 1.99.0 — preview перед 2.0: pinned exact, обновление отдельным изменением с повтором матриц 00.7 / 00.8.
-5. Codex: вставка изображения только Ctrl+V; hooks доверяются через session flags — при изменении формата trust статус Codex становится unknown (ADR-005).
+1. Normalization of Ctrl+letter with a non-Latin keyboard layout in kitty mode (otherwise Ctrl+C / Ctrl+V / Ctrl+J do not work in Codex) — phase 02.6.
+2. Termination of the descendant tree and process groups when a Run stops; `FD_CLOEXEC` on all app descriptors — 02.9.
+3. A launch profile per 00.11 (PATH from `zsh -l -i`, absolute paths, LANG, removal of the outer agent variables) — 02.3.
+4. SwiftTerm 1.99.0 is a preview before 2.0: pinned exact, the update is a separate change with a repeat of the 00.7 / 00.8 matrices.
+5. Codex: image paste only via Ctrl+V; hooks are trusted via session flags — if the trust format changes, the Codex status becomes unknown (ADR-005).
 
-## Ограничения и NOT_RUN
+## Limitations and NOT_RUN
 
-- Запуск из Xcode — NOT_RUN (нет схемы и GUI-доступа); фаза 01 / 02.
-- Настоящий жест drag-and-drop из Finder и выделение мышью — NOT_RUN (автотест вызывает тот же обработчик / пункт меню); ручная проверка в 02.
-- Resize в TUI Claude / Codex проверен только отсутствием ошибок, без визуального осмотра.
-- Стабильный idle cmux — не измерен (окно приветствия с видео).
-- OSC 99 / 777 от реальных CLI не наблюдались (CLI их не выдают); движок их принимает (fixture R09).
-- Все реальные CLI-проверки — на одной версии каждого CLI; фаза 04 перепроверяет.
+- Launch from Xcode — NOT_RUN (no scheme and no GUI access); phase 01 / 02.
+- The real drag-and-drop gesture from Finder and mouse selection — NOT_RUN (the automated test calls the same handler / menu item); a manual check in 02.
+- Resize in the Claude / Codex TUIs was checked only by the absence of errors, without visual inspection.
+- A stable cmux idle — not measured (the welcome window with a video).
+- OSC 99 / 777 from the real CLIs were not observed (the CLIs do not emit them); the engine accepts them (fixture R09).
+- All real CLI checks are on one version of each CLI; phase 04 re-checks them.
 
-## Повтор на финальном коде
+## Repeat on the final code
 
-Release-сборка финального коммита spike (с `ControlKeyNormalizer`, `FD_CLOEXEC`, `@MainActor KeyEvents`): `tests/test_runtime.py` — R01–R10 PASS (`raw/runtime-final-release.json`; скрытый burst 39,4 МБ/с); `tests/test_keybytes.py` (`raw/keybytes-final.json`) — при русской раскладке Ctrl+C в kitty-режиме теперь `CSI 99;5u` (без нормализации было `CSI 1089::99;5u`), остальные байты совпадают с таблицей 00.7. `swift format lint` — 0 замечаний; `swift build` debug и release — без предупреждений в коде spike.
+The Release build of the final spike commit (with `ControlKeyNormalizer`, `FD_CLOEXEC`, `@MainActor KeyEvents`): `tests/test_runtime.py` — R01–R10 PASS (`raw/runtime-final-release.json`; hidden burst 39.4 MB/s); `tests/test_keybytes.py` (`raw/keybytes-final.json`) — with the Russian layout, Ctrl+C in kitty mode is now `CSI 99;5u` (without normalization it was `CSI 1089::99;5u`), the other bytes match the 00.7 table. `swift format lint` — 0 findings; `swift build` debug and release — no warnings in the spike code.
 
 ## PR #1 review fixes (2026-10-13)
 

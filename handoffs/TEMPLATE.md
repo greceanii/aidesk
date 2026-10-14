@@ -1,52 +1,52 @@
-# Передача фазы NN — название
+# Phase NN handoff — name
 
-Обновлено:
-Статус: IN_PROGRESS / BLOCKED / DONE
-Файл фазы:
-Коммит начала фазы:
-Последний коммит:
-Фактические затраты: сессий — , дней —
+Updated:
+Status: IN_PROGRESS / BLOCKED / DONE
+Phase file:
+Phase start commit:
+Last commit:
+Actual effort: sessions — , days —
 
-## Шаги фазы
+## Phase steps
 
-Источник истины для возобновления: следующая сессия продолжает с первого шага не в DONE. Статусы: TODO / IN_PROGRESS / DONE / BLOCKED / SKIPPED (SKIPPED только с причиной и согласованием).
+Source of truth for resuming: the next session continues from the first step that is not DONE. Statuses: TODO / IN_PROGRESS / DONE / BLOCKED / SKIPPED (SKIPPED only with a reason and agreement).
 
-| Шаг | Статус | Коммит / доказательство | Примечание |
+| Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | NN.1 | TODO | | |
 | NN.2 | TODO | | |
 
-## Среда
+## Environment
 
-- Dirty files / изменения других авторов:
+- Dirty files / changes by other authors:
 - macOS / CPU / RAM:
-- Xcode / Swift / SDK / схема:
+- Xcode / Swift / SDK / scheme:
 - Engine / CLI versions:
 
-## Реализовано
+## Implemented
 
-Конкретные действия и изменённое поведение, ссылки на файлы.
+Concrete actions and changed behaviour, links to files.
 
-## Не реализовано
+## Not implemented
 
-Незавершённые шаги, ограничения, расхождения с планом. Не скрывать за DONE.
+Unfinished steps, limitations, deviations from the plan. Do not hide them behind DONE.
 
-## Решения
+## Decisions
 
-Ссылки на ADR; ответы пользователя на вопросы фазы; что изменилось в требованиях.
+Links to ADRs; the user's answers to the phase questions; what changed in the requirements.
 
-## Проверки
+## Checks
 
-Ссылка на протокол validation, точные команды, PASS / FAIL / NOT_RUN, ручные шаги воспроизведения. Строка perf-smoke (с фазы 02).
+Link to the validation report, exact commands, PASS / FAIL / NOT_RUN, manual reproduction steps. The perf-smoke row (from phase 02).
 
-## Запуск и ручная проверка
+## Running and manual checks
 
-Как собрать / запустить конкретную версию и увидеть результат. Fixture paths; допустимые тестовые команды.
+How to build / run the specific version and see the result. Fixture paths; allowed test commands.
 
-## Следующие действия
+## Next actions
 
-Первый конкретный незавершённый шаг текущей фазы либо готовая следующая фаза. Зависимости и блокировки.
+The first concrete unfinished step of the current phase, or the next ready phase. Dependencies and blockers.
 
-## Критерии завершения
+## Completion criteria
 
-Каждый пункт файла фазы: выполнен / не выполнен и доказательство.
+Each item of the phase file: met / not met and the evidence.

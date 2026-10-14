@@ -1,65 +1,65 @@
-# AIDesk — план и код macOS-приложения
+# AIDesk — plan and code of a macOS app
 
-Рабочее название: **AIDesk**. На макетах осталось название Agent Desk. План подготовлен 9 октября 2026, реструктурирован по ревью 13 октября 2026 (см. `git log`).
+Working name: **AIDesk**. The mockups still carry the name Agent Desk. The plan was prepared on 9 October 2026 and restructured after a review on 13 October 2026 (see `git log`).
 
-Цель: заменить множество окон PhpStorm, используемых преимущественно для терминалов Claude CLI / Codex CLI, одним приложением для macOS. Снизить накладные расходы интерфейса, сохранить привычные терминалы, сразу видеть, какой агент ждёт ответа, и добавить организацию проектов, сессий и истории задач.
+Goal: replace the many PhpStorm windows, used mostly for Claude CLI / Codex CLI terminals, with one macOS app. Reduce the interface overhead, keep the familiar terminals, see at once which agent is waiting for a reply, and add organization of projects, sessions and task history.
 
-Сейчас это **план и материалы**, а не реализованное приложение. Все фазы имеют статус TODO. Интерактивный макет имитирует терминалы, процессы и файлы.
+Right now this is **a plan and materials**, not an implemented app. All phases have status TODO. The interactive mockup imitates terminals, processes and files.
 
-## Быстрый старт новой сессии
+## Quick start of a new session
 
-1. `cd /Users/macbook/Sites/aidesk` и запустить Claude Code (или Codex).
-2. Claude Code: `/phase 00`. Codex: текст [prompts/RUN-PHASE.txt](prompts/RUN-PHASE.txt) с `NN` = `00`.
-3. Агент работает по [START-HERE.md](START-HERE.md) и в конце фазы делает коммит с кодом, отчётом и статусом.
-4. После фазы проверь `STATUS.md`, её отчёт в `handoffs/` и `git log`.
-5. Следующую фазу запускай отдельной сессией. Незавершённая фаза продолжается тем же запуском по таблице шагов в handoff.
+1. `cd /Users/macbook/Sites/aidesk` and start Claude Code (or Codex).
+2. Claude Code: `/phase 00`. Codex: the text of [prompts/RUN-PHASE.txt](prompts/RUN-PHASE.txt) with `NN` = `00`.
+3. The agent works according to [START-HERE.md](START-HERE.md) and at the end of the phase makes a commit with the code, the report and the status.
+4. After the phase, check `STATUS.md`, its report in `handoffs/` and `git log`.
+5. Start the next phase in a separate session. An unfinished phase is continued by the same launch, from the step table in the handoff.
 
-Каждая фаза может занять несколько сессий: её контекст лежит в файлах и Git, предыдущая переписка не требуется.
+Each phase may take several sessions: its context lives in files and Git; the previous conversation is not needed.
 
-## Карта материалов
+## Map of materials
 
-| Файл / папка | Назначение |
+| File / folder | Purpose |
 |---|---|
-| [START-HERE.md](START-HERE.md) | Единый порядок начала, ведения, завершения и возобновления фазы |
-| [STATUS.md](STATUS.md) | Среда, текущая фаза, жёсткие зависимости, результаты и блокировки |
-| [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | Общие правила агентам для этого проекта |
-| [PRODUCT.md](PRODUCT.md) | Требования пользователя, границы и приоритеты |
-| [UX.md](UX.md) | Поведение интерфейса, горячие клавиши, политика закрытия, уведомления |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Модули, процессы, потоки данных, хранение |
-| [DATA-MODEL.md](DATA-MODEL.md) | Сущности, события, состояния и миграции |
-| [CLI-INTEGRATION.md](CLI-INTEGRATION.md) | Настоящие терминалы, флаги CLI, hooks, терминальные сигналы, время |
-| [PERFORMANCE.md](PERFORMANCE.md) | Нагрузка, perf-smoke, методика измерений, бюджеты |
-| [TESTING.md](TESTING.md) | Автотесты, ручные проверки, нагрузка и восстановление |
-| [ROADMAP.md](ROADMAP.md) | Порядок фаз, граф зависимостей, объём и контрольные точки |
-| [RISKS.md](RISKS.md) | Открытые решения и технические риски |
-| [ACCEPTANCE.md](ACCEPTANCE.md) | Проверяемая приёмка требований |
-| [SOURCES.md](SOURCES.md) | Официальные источники и готовые продукты для сравнения |
-| `phases/` | Задания фаз 00–12: цель, шаги с ID, проверки, критерии |
-| `prompts/`, `.claude/commands/` | Единое задание запуска фазы |
-| `handoffs/` | Шаблон и отчёты фаз с таблицей шагов |
-| `decisions/` | Реестр архитектурных решений, ADR и шаблон |
-| `validation/` | Шаблон протокола, perf-smoke, проверка комплекта |
-| `prototypes/` | Скриншоты, исходники вариантов и открываемый макет |
-| `references/` | Исходный скриншот рабочего процесса в PhpStorm |
-| `app/` | Код приложения (создаётся в фазе 01) |
-| `experiments/` | Одноразовые spike фаз (фаза 00) |
+| [START-HERE.md](START-HERE.md) | The single procedure for starting, running, finishing and resuming a phase |
+| [STATUS.md](STATUS.md) | Environment, current phase, hard dependencies, results and blockers |
+| [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | General rules for agents in this project |
+| [PRODUCT.md](PRODUCT.md) | User requirements, boundaries and priorities |
+| [UX.md](UX.md) | Interface behaviour, hotkeys, close policy, notifications |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, processes, data flows, storage |
+| [DATA-MODEL.md](DATA-MODEL.md) | Entities, events, states and migrations |
+| [CLI-INTEGRATION.md](CLI-INTEGRATION.md) | Real terminals, CLI flags, hooks, terminal signals, time |
+| [PERFORMANCE.md](PERFORMANCE.md) | Load, perf-smoke, measurement method, budgets |
+| [TESTING.md](TESTING.md) | Automated tests, manual checks, load and recovery |
+| [ROADMAP.md](ROADMAP.md) | Phase order, dependency graph, scope and checkpoints |
+| [RISKS.md](RISKS.md) | Open decisions and technical risks |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | Verifiable acceptance of requirements |
+| [SOURCES.md](SOURCES.md) | Official sources and ready-made products for comparison |
+| `phases/` | Phase assignments 00–13: goal, steps with IDs, checks, criteria |
+| `prompts/`, `.claude/commands/` | The single phase launch assignment |
+| `handoffs/` | Template and phase reports with the step table |
+| `decisions/` | Register of architecture decisions, ADRs and template |
+| `validation/` | Report template, perf-smoke, plan check |
+| `prototypes/` | Screenshots, sources of the variants and the openable mockup |
+| `references/` | Original screenshot of the PhpStorm workflow |
+| `app/` | App code (created in phase 01) |
+| `experiments/` | Throwaway phase spikes (phase 00) |
 
-## Макет
+## Mockup
 
-Открой `prototypes/agent-desk-tabs-standalone.html` в браузере. Это последний вариант: горизонтальные вкладки, список всех сессий, дерево файлов справа, терминал по умолчанию. При узкой области макет показывает подсказку; увеличь ширину предпросмотра.
+Open `prototypes/agent-desk-tabs-standalone.html` in a browser. This is the latest variant: horizontal tabs, a list of all sessions, the file tree on the right, the terminal by default. In a narrow area the mockup shows a hint; increase the preview width.
 
-Скриншоты: [основное окно](prototypes/screenshots/main.png), [список сессий](prototypes/screenshots/sessions-popup.png), [тёмный вариант](prototypes/screenshots/dark.png).
+Screenshots: [main window](prototypes/screenshots/main.png), [session list](prototypes/screenshots/sessions-popup.png), [dark variant](prototypes/screenshots/dark.png).
 
-Предпросмотр использует внешний CDN для части служебных ресурсов. Нативное приложение не должно зависеть от HTML-макета или CDN. Поле «Сообщение агенту…» под терминалом в макете — часть имитации; в приложении ввод идёт прямо в терминал (см. `UX.md`).
+The preview uses an external CDN for some auxiliary resources. The native app must not depend on the HTML mockup or a CDN. The "Message the agent…" field under the terminal in the mockup is part of the imitation; in the app, input goes straight into the terminal (see `UX.md`).
 
-## Репозиторий
+## Repository
 
-Один локальный Git-репозиторий `/Users/macbook/Sites/aidesk` (ADR-007): план в корне, код в `app/`, эксперименты в `experiments/`. Итог фазы — коммит, в котором вместе код, отчёт, статус и решения. Удалённого репозитория нет; push только по прямому запросу пользователя.
+One local Git repository `/Users/macbook/Sites/aidesk` (ADR-007): the plan in the root, code in `app/`, experiments in `experiments/`. The outcome of a phase is a commit that contains the code, report, status and decisions together. There is no remote repository; push only at the user's direct request.
 
-Проект не связан с AI Radar / STARS.MD / BRTEAM-COMBINED. Их исходники, Git, Docker и production-процессы не используются.
+The project is not related to AI Radar / STARS.MD / BRTEAM-COMBINED. Their sources, Git, Docker and production processes are not used.
 
-## Основной выбор
+## Main choice
 
-Swift + SwiftUI/AppKit, готовый терминальный движок, локальное SQLite-хранилище, Git через установленный CLI. SwiftTerm — первоначальный кандидат, libghostty — альтернатива с рабочим примером встраивания (cmux). Фаза 00 проверяет движок на реальных Claude/Codex и сравнивает готовые продукты (cmux, Conductor, Superset), прежде чем строить своё (ADR-008).
+Swift + SwiftUI/AppKit, a ready-made terminal engine, local SQLite storage, Git through the installed CLI. SwiftTerm is the initial candidate, libghostty an alternative with a working embedding example (cmux). Phase 00 checks the engine with real Claude/Codex and compares ready-made products (cmux, Conductor, Superset) before building our own (ADR-008).
 
-Не обещаем фиксированное потребление RAM до измерений. Память приложения, терминальных движков и дочерних CLI измеряется отдельно и вместе.
+We do not promise a fixed RAM consumption before measurements. The memory of the app, the terminal engines and the child CLIs is measured separately and together.

@@ -1,16 +1,16 @@
-# Фаза 09 — Масштаб, ресурсы и оптимизация
+# Phase 09 — Scale, resources and optimization
 
-Объём: 2–4 дня плюс soak. Статус — в `../STATUS.md`. Общий порядок работы — `../START-HERE.md`.
+Effort: 2–4 days plus soak. Status — `../STATUS.md`. General workflow — `../START-HERE.md`.
 
-## Цель
+## Goal
 
-Доказать умеренные накладные расходы приложения на полном масштабе и отсутствие роста ресурсов при длительной работе. Регрессии по ходу разработки уже отслежены perf-smoke; эта фаза — полный масштаб, soak и окончательные бюджеты.
+Prove moderate app overhead at full scale and no resource growth during long operation. Regressions during development have already been tracked by perf-smoke; this phase is the full scale, the soak and the final budgets.
 
-## Зависимости
+## Dependencies
 
-Жёсткие: 05, 06, 07, 08 (измеряется готовая функциональность).
+Hard: 05, 06, 07, 08 (finished functionality is measured).
 
-## Входные материалы
+## Inputs
 
 - [PERFORMANCE.md](../PERFORMANCE.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
@@ -19,45 +19,45 @@
 - [ACCEPTANCE.md](../ACCEPTANCE.md)
 - [validation/perf-smoke.md](../validation/perf-smoke.md)
 
-## Шаги
+## Steps
 
-- **09.1** Проанализировать журнал perf-smoke: тренды и принятые отклонения прошлых фаз.
-- **09.2** Воспроизводимый dataset 50 projects / 1000 saved sessions и fixture runtime профили P-A…P-F.
-- **09.3** Зафиксировать Release build, Mac, output rate, scrollback, renderer count, метод RAM / CPU и process tree.
-- **09.4** Измерить cold / warm start, popup search, far-tab switch p50 / p95, idle CPU, base RAM и per-session headless cost.
-- **09.5** Профилировать MainActor, invalidation SwiftUI lists, terminal render surfaces, watcher / Git churn, I/O queues и поток событий AttentionCenter.
-- **09.6** Исправлять измеренные узкие места: lazy list / tree, batching, disk segments, cache eviction; не делать преждевременную тотальную перепись.
-- **09.7** Прогнать 30 PTY и split, затем расширенный 60 fixture PTY profile. Скрытые PTY продолжают drain.
-- **09.8** 100 циклов create / run / close: descriptors / zombies и retained state, с учётом allocator RSS behavior.
-- **09.9** 4–8-часовой soak с bounded output: RAM / disk / CPU drift и disk rotation behavior.
-- **09.10** Принять или пересмотреть предварительные budgets по измерениям, записать причины и limits; обновить порог perf-smoke при необходимости.
-- **09.11** При доступном сопоставимом workflow пользователя сравнить overhead PhpStorm. Без baseline — не заявлять численную экономию.
-- **09.12** Сохранить сводку и краткий report с учётом helper и descendants; raw traces — локально в `validation/09-performance/raw/`. Повторить затронутые smoke после оптимизаций.
+- **09.1** Analyse the perf-smoke log: trends and accepted deviations of past phases.
+- **09.2** A reproducible dataset of 50 projects / 1000 saved sessions and fixture runtime profiles P-A…P-F.
+- **09.3** Record the Release build, the Mac, the output rate, the scrollback, the renderer count, the RAM / CPU method and the process tree.
+- **09.4** Measure cold / warm start, popup search, far-tab switch p50 / p95, idle CPU, base RAM and the per-session headless cost.
+- **09.5** Profile the MainActor, SwiftUI list invalidation, terminal render surfaces, watcher / Git churn, I/O queues and the AttentionCenter event flow.
+- **09.6** Fix the measured bottlenecks: lazy list / tree, batching, disk segments, cache eviction; do not do a premature total rewrite.
+- **09.7** Run 30 PTYs and split, then the extended 60 fixture PTY profile. Hidden PTYs keep draining.
+- **09.8** 100 create / run / close cycles: descriptors / zombies and retained state, taking the allocator RSS behaviour into account.
+- **09.9** A 4–8-hour soak with bounded output: RAM / disk / CPU drift and disk rotation behaviour.
+- **09.10** Accept or revise the preliminary budgets from the measurements, record the reasons and limits; update the perf-smoke threshold if needed.
+- **09.11** If a comparable user workflow is available, compare the PhpStorm overhead. Without a baseline, do not claim numeric savings.
+- **09.12** Save the summary and a short report that accounts for the helper and descendants; raw traces — locally in `validation/09-performance/raw/`. Repeat the affected smoke tests after optimizations.
 
-## Проверки
+## Checks
 
-- P-A…P-F с фактическими результатами и сводкой raw measurement.
-- UI отзывчив при пяти активных streams и 25 silent PTY.
-- Невидимые сессии не замораживаются ради меньшего CPU.
-- Нет устойчивой утечки retained objects / descriptors; архив и история bounded.
+- P-A…P-F with actual results and a summary of the raw measurements.
+- The UI is responsive with five active streams and 25 silent PTYs.
+- Invisible sessions are not frozen for the sake of lower CPU.
+- No steady leak of retained objects / descriptors; the archive and history are bounded.
 
-## Выходные материалы
+## Outputs
 
-- Нагрузочный harness / fixtures в `app/`
-- `validation/09-performance.md` со сводкой; raw traces локально
-- Уточнённые budgets и limits в `PERFORMANCE.md`
+- A load harness / fixtures in `app/`
+- `validation/09-performance.md` with the summary; raw traces locally
+- Refined budgets and limits in `PERFORMANCE.md`
 - Handoff
 
-## Критерии завершения
+## Completion criteria
 
-- [ ] Сценарий 30 PTY / 1000 metadata прошёл и измерен на целевом Mac.
-- [ ] Есть длительный soak, а не только минутный снимок.
-- [ ] Расходы app / runtime / CLI разделены; RAM policy не зависит от полного размера архива.
-- [ ] Предварительные latency / CPU goals достигнуты либо отклонения явно приняты; фаза не DONE с неразобранным критичным дефектом.
+- [ ] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac.
+- [ ] There is a long soak, not only a one-minute snapshot.
+- [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size.
+- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect.
 
-Связанные критерии: A14, A21–A23, A27, A33.
+Related criteria: A14, A21–A23, A27, A33.
 
-## Не входит в фазу
+## Out of scope
 
-- Массовая платная AI-нагрузка, SIGSTOP / kill скрытых агентов.
-- Заявление «в N раз легче» без сопоставимых измерений.
+- A mass paid AI load, SIGSTOP / kill of hidden agents.
+- A claim of "N times lighter" without comparable measurements.

@@ -1,30 +1,31 @@
-# Фазы и порядок разработки
+# Phases and development order
 
-## Объём и сроки
+## Scope and timing
 
-Оценки в таблице — **относительный объём фазы** в рабочих днях опытного macOS-разработчика с готовым terminal engine. Разработку ведут агенты (Claude / Codex) под надзором пользователя, поэтому календарный срок определяется числом сессий и временем на проверки и ответы пользователя. Фактические затраты каждой фазы записываются в `STATUS.md` и handoff; после 2–3 фаз оценки оставшихся пересчитываются по факту.
+The estimates in the table are the **relative scope of a phase** in working days of an experienced macOS developer with a ready-made terminal engine. Development is done by agents (Claude / Codex) under the user's supervision, so the calendar time is determined by the number of sessions and the time for checks and user answers. The actual effort of each phase is recorded in `STATUS.md` and the handoff; after 2–3 phases the estimates of the remaining ones are recalculated from the actuals.
 
-| ID | Файл фазы | Объём, дни | Результат |
+| ID | Phase file | Scope, days | Result |
 |---|---|---|---|
-| 00 | [feasibility](phases/00-feasibility.md) | 2–3 | Совместимость движка и CLI, сравнение готовых продуктов, baseline, ADR |
-| 01 | [foundation](phases/01-foundation.md) | 1–2 | Сборка, тесты, линтер, структура модулей |
-| 02 | [terminal-runtime](phases/02-terminal-runtime.md) | 2–4 | Настоящие PTY, lifecycle, perf-smoke |
-| 03 | [projects-tabs](phases/03-projects-tabs.md) | 2–3 | Рабочая оболочка, popup, split, горячие клавиши |
-| 04 | [attention](phases/04-attention.md) | 2–3 | Достоверные статусы, очередь внимания, уведомления, авто-название |
-| 05 | [persistence-history](phases/05-persistence-history.md) | 2–3 | Метаданные, bounded история, восстановление списка |
-| 06 | [files-editor](phases/06-files-editor.md) | 2–3 | Дерево, поиск, просмотр и редактирование |
-| 07 | [git-worktrees](phases/07-git-worktrees.md) | 2–3 | Worktree и diff в правильном окружении |
-| 08 | [timeline-history](phases/08-timeline-history.md) | 1–3 | Полные даты, интервалы задач, provider resume |
-| 09 | [performance](phases/09-performance.md) | 2–4 + soak | Проверенный масштаб и оптимизации |
-| 10 | [recovery](phases/10-recovery.md) | 2–4 | Надёжный жизненный цикл и обработка отказов |
-| 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + личная beta | Приёмка и реальный рабочий день |
-| 12 | [distribution](phases/12-distribution.md) | 2–4 | Опционально: установка, подпись, обновления |
+| 00 | [feasibility](phases/00-feasibility.md) | 2–3 | Engine and CLI compatibility, comparison of ready-made products, baseline, ADR |
+| 01 | [foundation](phases/01-foundation.md) | 1–2 | Build, tests, linter, module structure |
+| 02 | [terminal-runtime](phases/02-terminal-runtime.md) | 2–4 | Real PTYs, lifecycle, perf-smoke |
+| 03 | [projects-tabs](phases/03-projects-tabs.md) | 2–3 | Working shell, popup, split, hotkeys |
+| 04 | [attention](phases/04-attention.md) | 2–3 | Reliable statuses, attention queue, notifications, auto-title |
+| 05 | [persistence-history](phases/05-persistence-history.md) | 2–3 | Metadata, bounded history, list recovery |
+| 06 | [files-editor](phases/06-files-editor.md) | 2–3 | Tree, search, viewing and editing |
+| 07 | [git-worktrees](phases/07-git-worktrees.md) | 2–3 | Worktrees and diff in the right environment |
+| 08 | [timeline-history](phases/08-timeline-history.md) | 1–3 | Full dates, task intervals, provider resume |
+| 09 | [performance](phases/09-performance.md) | 2–4 + soak | Verified scale and optimizations |
+| 10 | [recovery](phases/10-recovery.md) | 2–4 | Reliable lifecycle and failure handling |
+| 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + personal beta | Acceptance and a real working day |
+| 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
+| 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
 
-Суммарный объём 00–11: 23–40 дней. Soak идёт без постоянной ручной работы, но требует календарного времени. Фаза 12 и долгоживущий helper (ADR-002) могут расширить срок. Если ADR-008 выберет форк готового продукта, фазы 01–03 пересматриваются до начала 01.
+Total scope of 00–11: 23–40 days, plus 1–2 days for phase 13. Soak runs without constant manual work but needs calendar time. Phase 12 and a long-lived helper (ADR-002) may extend the time. If ADR-008 chooses a fork of a ready-made product, phases 01–03 are revised before 01 starts.
 
-## Граф зависимостей
+## Dependency graph
 
-Жёсткие зависимости — то, без чего фаза технически не может начаться. Они же записаны в `STATUS.md`.
+Hard dependencies are what a phase technically cannot start without. They are also recorded in `STATUS.md`.
 
 ```mermaid
 graph LR
@@ -44,35 +45,36 @@ graph LR
   P09 --> P11[11 beta]
   P10 --> P11
   P11 --> P12[12 distribution]
+  P13[13 english, no hard deps]
 ```
 
-- 04 (внимание), 05 (хранение) и 06 (файлы) зависят только от 03 и не зависят друг от друга.
-- 08 (хронология) требует событий из 04 и хранилища из 05.
-- 09 (производительность) измеряет готовую функциональность: 05–08.
-- 10 (восстановление) требует хранилища (05) и resume (08). Рекомендуется после 09, чтобы изменения lifecycle перепроверялись на измеренной базе.
+- 04 (attention), 05 (persistence) and 06 (files) depend only on 03 and not on each other.
+- 08 (timeline) needs events from 04 and the store from 05.
+- 09 (performance) measures finished functionality: 05–08.
+- 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Рекомендованный порядок** для одного агента: 00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Если фаза заблокирована, можно взять другую с выполненными жёсткими зависимостями (например 06 при заблокированной 05) с записью в `STATUS.md`. Несколько фаз параллельно — только по отдельному заданию пользователя.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
 
-## Контрольные точки
+## Checkpoints
 
-- **После 00:** GO / условный GO / NO-GO по движку и CLI; решение ADR-008 «своё / форк / готовый продукт»; предложение ADR-002 подтверждено пользователем.
-- **После 02:** CLI действительно работает, переживает смену view; perf-smoke даёт первую базовую строку.
-- **После 04:** закрыта главная боль — видно, какой агент ждёт ответа, во всех проектах; уведомления macOS. Ранний dogfood по желанию пользователя (проекты и сессии пока не сохраняются между запусками).
-- **После 05:** полноценный dogfood на ограниченном наборе проектов: история, восстановление списка, честная политика Quit.
-- **После 08:** функционально завершённый личный MVP; статусы не обязаны быть одинаково подробными для всех CLI, но достоверны.
-- **После 10:** кандидат личной beta после нагрузочных и аварийных проверок.
-- **После 11:** пользовательская приёмка; только затем распространение.
+- **After 00:** GO / conditional GO / NO-GO for the engine and the CLIs; ADR-008 decision "own / fork / ready-made product"; the ADR-002 proposal confirmed by the user.
+- **After 02:** the CLI really works and survives a view change; perf-smoke gives the first baseline row.
+- **After 04:** the main pain is solved — it is visible which agent is waiting for a reply, across all projects; macOS notifications. Early dogfooding if the user wishes (projects and sessions are not yet saved between launches).
+- **After 05:** full dogfooding on a limited set of projects: history, list recovery, an honest Quit policy.
+- **After 08:** a functionally complete personal MVP; statuses need not be equally detailed for all CLIs, but they are reliable.
+- **After 10:** a personal beta candidate after load and crash checks.
+- **After 11:** user acceptance; only then distribution.
 
-## Производительность на каждой фазе
+## Performance in every phase
 
-С фазы 02 каждая фаза в конце прогоняет perf-smoke (P-S в `PERFORMANCE.md`) и добавляет строку в `validation/perf-smoke.md`. Регрессия больше 20% к предыдущей строке разбирается до DONE. Фаза 09 — полный масштаб, soak и окончательные бюджеты, а не первое знакомство с производительностью.
+From phase 02 on, every phase runs perf-smoke at the end (P-S in `PERFORMANCE.md`) and adds a row to `validation/perf-smoke.md`. A regression of more than 20% against the previous row is analysed before DONE. Phase 09 is the full scale, soak and final budgets, not the first encounter with performance.
 
-## Объём фазы 10
+## Scope of phase 10
 
-Базовая ветка (предложенный дефолт ADR-002): приложение владеет процессами; закрытие окна оставляет приложение работающим; явный Quit предупреждает о живых процессах; после падения — история и provider resume (`claude --resume` с заранее заданным `--session-id`, `codex resume`).
+Base branch (the proposed ADR-002 default): the app owns the processes; closing the window leaves the app running; an explicit Quit warns about live processes; after a crash — history and provider resume (`claude --resume` with a preset `--session-id`, `codex resume`).
 
-Дополнительная ветка по ADR-002: отдельный runtime / multiplexer, живые процессы переживают перезапуск UI. Решение принимается **в фазе 00**, интерфейс runtime делается пригодным для него в 01–02. Его реализация в 10 обычно добавляет 1–2 недели и повторные performance / lifecycle проверки. tmux на целевом Mac не установлен — его использование требует установки и отдельного согласия. Отсутствие решения нельзя маскировать обещанием reattach.
+Additional branch per ADR-002: a separate runtime / multiplexer, live processes survive a UI restart. The decision is made **in phase 00**; the runtime interface is made suitable for it in 01–02. Implementing it in 10 usually adds 1–2 weeks and repeated performance / lifecycle checks. tmux is not installed on the target Mac — using it requires installation and separate consent. A missing decision must not be masked by a promise of reattach.
 
-## Остановка и возобновление
+## Stopping and resuming
 
-Любая фаза продолжается новой сессией по таблице шагов в `handoffs/NN-name.md` и `git log`. Список файлов без результата проверок недостаточен. Частичный результат не меняет зависимость на DONE. Фаза 12 может быть DEFERRED для личной локальной сборки с явной записью причины.
+Any phase is continued by a new session from the step table in `handoffs/NN-name.md` and `git log`. A list of files without check results is not enough. A partial result does not turn a dependency into DONE. Phase 12 may be DEFERRED for a personal local build, with an explicit record of the reason.
