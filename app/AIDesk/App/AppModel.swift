@@ -121,6 +121,24 @@ final class AppModel {
         }
     }
 
+    /// A session whose launch needs no launch profile, such as the fixtures
+    /// of perf-smoke. `launch` gets the run's identity for the environment.
+    @discardableResult
+    func addResolvedSession(title: String, launch: (RunIdentity) -> ResolvedLaunch) throws(LaunchProblem)
+        -> SessionItem
+    {
+        let session = Session(
+            id: ids.makeID(), projectID: ids.makeID(), workspaceID: ids.makeID(), provider: .shell, title: title,
+            createdAt: time.now().wall)
+        let run = RunIdentity(session: session.id, run: ids.makeID())
+        let resolved = launch(run)
+        let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
+        sessions.append(item)
+        try runtime.start(resolved, as: run, size: TerminalSize(columns: 100, rows: 30))
+        item.isResolving = false
+        return item
+    }
+
     /// The graceful stop: the program's own exit, then the forced stop if it
     /// is still alive after a few seconds (ADR-002).
     func stop(_ item: SessionItem) {

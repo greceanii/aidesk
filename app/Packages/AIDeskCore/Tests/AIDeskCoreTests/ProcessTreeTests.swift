@@ -139,6 +139,25 @@ struct ProcessInspectorTests {
         #expect(ProcessInspector.record(of: 0) == nil)
     }
 
+    @Test func resourceUsageOfThisAndAnotherProcess() async throws {
+        let memory = try #require(ResourceUsage.ownMemory())
+        #expect(memory.resident > 1_000_000)
+        #expect(memory.footprint > 0)
+        let before = ResourceUsage.ownCPUTime()
+        var spin = 0
+        for value in 0..<2_000_000 { spin &+= value }
+        #expect(spin != 0)
+        #expect(ResourceUsage.ownCPUTime() > before)
+        // A child that burns CPU for a moment, measured from outside.
+        let fixture = try SessionFixture(
+            "/bin/zsh", ["-f", "-c", "for (( i = 0; i < 300000; i++ )); do :; done; sleep 5"])
+        defer { fixture.cleanUp() }
+        try await Task.sleep(for: .milliseconds(1500))
+        let used = try #require(ResourceUsage.cpuTime(of: fixture.pid))
+        #expect(used > .milliseconds(50))
+        #expect(used < .seconds(5))
+    }
+
     @Test func descriptorsAreMarkedCloseOnExec() throws {
         let descriptor = open("/dev/null", O_RDONLY)
         try #require(descriptor > 2)

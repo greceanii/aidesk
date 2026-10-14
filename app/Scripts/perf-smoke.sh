@@ -1,0 +1,69 @@
+#!/bin/zsh
+# perf-smoke: the P-S regression measurement of PERFORMANCE.md (phase 02.13).
+#
+# Builds Release, starts the app the way Finder does (launchd's variables
+# only; `open` from a terminal would pass this terminal's environment) with
+# --perf-smoke, waits until it quits and prints one row for
+# validation/perf-smoke.md. The app runs 30 fixture PTYs in its window
+# (5 print a line every 100 ms, 25 wait, 1 visible), warms up 60 s, measures
+# 60 s with no input, then 20 switches of the visible session, stops every
+# run and quits. About 2.5 minutes after the build; keep the window on screen.
+#
+# Usage: Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]
+#   --record  appends the row to validation/perf-smoke.md
+# The result JSON stays in build/perf-smoke/.
+set -euo pipefail
+source "${0:A:h}/common.sh"
+phase="--"; note=""; record=false
+while (( $# )); do
+  case $1 in
+    --phase) phase=$2; shift 2 ;;
+    --note) note=$2; shift 2 ;;
+    --record) record=true; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+app=$("${0:A:h}/build.sh" Release | tail -1)
+repo=${app_dir:h}
+commit=$(git -C "$repo" rev-parse --short HEAD)
+if [[ -n "$(git -C "$repo" status --porcelain -- app)" ]]; then
+  commit="$commit+changes"
+fi
+out_dir="$build_dir/perf-smoke"
+mkdir -p "$out_dir"
+result="$out_dir/$(date +%Y%m%d-%H%M%S).json"
+
+echo "perf-smoke: running $app (about 2.5 min)"
+env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
+  PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+  /usr/bin/open -n -W "$app" --args --perf-smoke "$result" --fixtures "$app_dir/Fixtures"
+if [[ ! -s "$result" ]]; then
+  echo "error: the app wrote no result ($result)" >&2
+  exit 1
+fi
+echo "result: ${result#$app_dir/}"
+
+row=$(/usr/bin/python3 -I - "$result" "$phase" "$commit" "$note" <<'PY'
+import json, sys, datetime
+path, phase, commit, note = sys.argv[1:5]
+r = json.load(open(path))
+if "error" in r:
+    sys.exit("error: perf-smoke failed: " + r["error"])
+notes = [f"app footprint {r['appFootprintMB']} MB",
+         f"descendants CPU {r['descendantsCPUPercentOfCore']}%",
+         f"{r['descendantCount']} descendants",
+         f"switch p50 {r['switchP50']:.1f} / max {r['switchMax']:.1f} ms",
+         f"after stop: {r['liveRunsAfterStop']} live, {r['zombiesAfterStop']} zombies"]
+if note:
+    notes.insert(0, note)
+print(f"| {datetime.date.today().isoformat()} | {phase} | {commit} | {r['appResidentMB']} | "
+      f"{r['descendantsResidentMB']} | {r['appCPUPercentOfCore']} | {r['switchP95']:.1f} | {r['renderers']} | "
+      + "; ".join(notes) + " |")
+PY
+)
+echo "$row"
+if $record; then
+  echo "$row" >> "$repo/validation/perf-smoke.md"
+  echo "recorded in validation/perf-smoke.md"
+fi

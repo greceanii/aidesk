@@ -11,9 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.logLaunchDiagnostics()
-        // Unit tests are hosted in the app; they bring their own environment
-        // and must not run the user's shell startup files.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+        if let options = PerfSmoke.Options(arguments: CommandLine.arguments) {
+            // perf-smoke runs fixtures only: no login shell probe, no user startup files.
+            let perfSmoke = PerfSmoke(model: model, options: options)
+            Task { await perfSmoke.run() }
+        } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            // Unit tests are hosted in the app; they bring their own
+            // environment and must not run the user's shell startup files.
             model.prefetchLaunchProfile()
         }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
