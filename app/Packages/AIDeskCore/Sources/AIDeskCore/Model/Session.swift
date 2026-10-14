@@ -51,10 +51,13 @@ public struct Session: Identifiable, Hashable, Sendable, Codable {
         titleSource = .user
     }
 
-    /// The program suggested a title. It becomes the title unless the user set one.
+    /// The program suggested a title. It becomes the title unless the user set
+    /// one. An empty suggestion, which programs send to reset the title (for
+    /// example on exit), is stored but never leaves the tab without a name.
     public mutating func observeTerminalTitle(_ suggestion: String) {
         terminalTitle = suggestion
-        if titleSource != .user {
+        let isBlank = suggestion.allSatisfy(\.isWhitespace)
+        if titleSource != .user && !isBlank {
             title = suggestion
             titleSource = .terminal
         }

@@ -6,7 +6,9 @@ import Foundation
 /// They make a launch from Finder visible without a terminal: phase 00 saw
 /// PATH `/usr/bin:/bin:/usr/sbin:/sbin`, no LANG and cwd `/` (00.11). Only
 /// the variables in `shownVariables` are read; the rest of the environment is
-/// only counted, because it may hold tokens (`AGENTS.md`, rule 9).
+/// only counted, because it may hold tokens (`AGENTS.md`, rule 9). Paths under
+/// the home directory are shown from `~`, so the user name stays out of the
+/// window and out of the system log.
 public struct LaunchDiagnostics: Hashable, Sendable {
     public struct Item: Hashable, Sendable, Identifiable {
         public let name: String
@@ -27,23 +29,26 @@ public struct LaunchDiagnostics: Hashable, Sendable {
 
     /// - Parameters:
     ///   - loginShell: the shell from the user database, not from `SHELL`.
+    ///   - homeDirectory: shown as `~` at the start of a path or of a PATH entry.
     ///   - extra: facts the caller knows, such as the app and engine versions.
     public init(
         environment: [String: String], loginShell: String?, loginShellIsExecutable: Bool, workingDirectory: String,
-        system: [Item] = [], extra: [Item] = []
+        homeDirectory: String? = nil, system: [Item] = [], extra: [Item] = []
     ) {
+        let home = HomeAbbreviation(homeDirectory)
         var items = system
         items += extra
         let shell: String
         if let loginShell {
-            shell = loginShellIsExecutable ? loginShell : "\(loginShell) (not executable)"
+            let path = home.apply(to: loginShell)
+            shell = loginShellIsExecutable ? path : "\(path) (not executable)"
         } else {
             shell = "not found"
         }
         items.append(Item(name: "login shell", value: shell))
-        items.append(Item(name: "working directory", value: workingDirectory))
+        items.append(Item(name: "working directory", value: home.apply(to: workingDirectory)))
         for name in Self.shownVariables {
-            items.append(Item(name: name, value: environment[name] ?? "not set"))
+            items.append(Item(name: name, value: environment[name].map(home.apply(to:)) ?? "not set"))
         }
         let hidden = environment.keys.filter { !Self.shownVariables.contains($0) }.count
         items.append(Item(name: "other variables", value: "\(hidden) (not shown)"))
@@ -58,6 +63,7 @@ public struct LaunchDiagnostics: Hashable, Sendable {
             loginShell: loginShell,
             loginShellIsExecutable: loginShell.map(FileManager.default.isExecutableFile(atPath:)) ?? false,
             workingDirectory: FileManager.default.currentDirectoryPath,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
             system: [
                 Item(name: "macOS", value: ProcessInfo.processInfo.operatingSystemVersionString),
                 Item(name: "CPU architecture", value: cpuArchitecture),
@@ -79,5 +85,32 @@ public struct LaunchDiagnostics: Hashable, Sendable {
         guard let entry = getpwuid(getuid()), let shell = entry.pointee.pw_shell else { return nil }
         let path = String(cString: shell)
         return path.isEmpty ? nil : path
+    }
+}
+
+/// Replaces the home directory with `~` in a path or in a colon-separated
+/// list of paths such as PATH. Only whole leading components match:
+/// `/Users/someoneelse` is not under `/Users/someone`.
+private struct HomeAbbreviation {
+    private let home: String?
+
+    init(_ homeDirectory: String?) {
+        var home = homeDirectory ?? ""
+        while home.count > 1 && home.hasSuffix("/") {
+            home.removeLast()
+        }
+        // A home of "/" would turn every path into one under "~".
+        self.home = home.count > 1 ? home : nil
+    }
+
+    func apply(to value: String) -> String {
+        guard let home else { return value }
+        return value.split(separator: ":", omittingEmptySubsequences: false)
+            .map { part in
+                if part == home { return "~" }
+                if part.hasPrefix(home + "/") { return "~" + part.dropFirst(home.count) }
+                return String(part)
+            }
+            .joined(separator: ":")
     }
 }

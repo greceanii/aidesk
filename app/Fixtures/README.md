@@ -1,6 +1,6 @@
 # Fixtures
 
-Deterministic test programs. They need no network, model, API key or user sources, and they exit or are killed by the test that started them (`AIDeskTestSupport.FixtureProcessRunner`).
+Deterministic test programs. They need no network, model, API key or user sources, and they exit or are killed by the test that started them (`AIDeskTestSupport.FixtureProcessRunner`). Every zsh here runs with `-f`, so the user's shell startup files (`~/.zshenv` and the rest) never change what a fixture does.
 
 | File | What it does |
 |---|---|

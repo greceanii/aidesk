@@ -34,6 +34,18 @@ struct SessionStateTests {
         #expect(session.terminalTitle == "other topic")
     }
 
+    /// Programs reset their title with an empty OSC 0 / 2, for example on exit.
+    @Test func blankTerminalTitleKeepsTheName() {
+        var session = makeSession()
+        session.observeTerminalTitle("MR 2370 code review")
+        session.observeTerminalTitle("")
+        #expect(session.title == "MR 2370 code review")
+        #expect(session.terminalTitle == "")
+        session.observeTerminalTitle("  ")
+        #expect(session.title == "MR 2370 code review")
+        #expect(session.titleSource == .terminal)
+    }
+
     @Test func knownAgentStateNeedsEvidence() {
         let time = ManualTimeSource().now().wall
         #expect(throws: AgentStatus.Problem.missingEvidence) {
@@ -48,6 +60,27 @@ struct SessionStateTests {
         }
         let inferred = try AgentStatus(state: .working, source: .heuristic, confidence: .inferred, since: time)
         #expect(inferred.confidence == .inferred)
+    }
+
+    @Test func decodingKeepsValidStatuses() throws {
+        let hook = try AgentStatus(
+            state: .waitingForInput, source: .providerHook, confidence: .confirmed,
+            since: ManualTimeSource().now().wall)
+        for status in [AgentStatus.unknown, hook] {
+            let data = try JSONEncoder().encode(status)
+            #expect(try JSONDecoder().decode(AgentStatus.self, from: data) == status)
+        }
+    }
+
+    /// A stored record goes through the same checks as the initializer.
+    @Test(arguments: [
+        #"{"state":"taskCompleted","source":"heuristic","confidence":"confirmed","since":0}"#,
+        #"{"state":"working","source":"providerHook","confidence":"unknown","since":0}"#,
+        #"{"state":"waitingForInput","confidence":"confirmed"}"#,
+        #"{"state":"unknown","source":"runtime","confidence":"unknown"}"#,
+    ])
+    func decodingRejectsStatusesWithoutEvidence(json: String) {
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(AgentStatus.self, from: Data(json.utf8)) }
     }
 
     @Test func confirmedHookStatusIsAccepted() throws {

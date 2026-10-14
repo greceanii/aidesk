@@ -16,7 +16,17 @@ struct TerminalHostView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: TerminalContainerView, context: Context) {
-        container.attach(surface)
+        Self.update(container, to: surface)
+    }
+
+    /// Attaches only a different surface. Attaching the same one on every
+    /// SwiftUI update would let two hosts of one surface take its view from
+    /// each other in update order; a host takes a surface's view when it is
+    /// created or switches to that surface.
+    static func update(_ container: TerminalContainerView, to surface: TerminalSurface) {
+        if container.surface !== surface {
+            container.attach(surface)
+        }
     }
 
     static func dismantleNSView(_ container: TerminalContainerView, coordinator: ()) {
@@ -32,6 +42,10 @@ struct TerminalHostView: NSViewRepresentable {
 @MainActor
 final class TerminalContainerView: NSView {
     private(set) weak var surface: TerminalSurface?
+    /// The view attached here, kept apart from `surface`: a surface released
+    /// while attached leaves its view among the subviews, and `detach` must
+    /// still remove it.
+    private weak var attachedView: NSView?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -41,13 +55,13 @@ final class TerminalContainerView: NSView {
         setAccessibilityRole(.group)
         setAccessibilityLabel("Terminal")
         setAccessibilityIdentifier("terminal-host")
-        updateAccessibilityValue()
         // SwiftTerm's view does not accept drops itself; the container does.
         registerForDraggedTypes([.fileURL])
     }
 
+    /// A container has no size of its own until SwiftUI lays it out.
     convenience init() {
-        self.init(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+        self.init(frame: .zero)
     }
 
     @available(*, unavailable)
@@ -61,25 +75,38 @@ final class TerminalContainerView: NSView {
         let view = surface.view
         // A view has one superview: this takes it from its previous container.
         view.removeFromSuperview()
-        view.frame = bounds
-        view.autoresizingMask = [.width, .height]
+        // Every frame change resizes the terminal grid (and, with a program,
+        // its PTY). A container that is not laid out yet leaves the view at its
+        // own size, so the grid changes once, to the real size.
+        if !bounds.isEmpty {
+            view.frame = bounds
+        }
         addSubview(view)
         self.surface = surface
-        updateAccessibilityValue()
+        attachedView = view
     }
 
     func detach() {
-        if let view = surface?.view, view.superview === self {
-            view.removeFromSuperview()
+        if let attachedView, attachedView.superview === self {
+            attachedView.removeFromSuperview()
         }
+        attachedView = nil
         surface = nil
-        updateAccessibilityValue()
     }
 
-    /// "attached" while a surface's view is shown here, "empty" otherwise.
-    private func updateAccessibilityValue() {
-        let attached = surface.map { $0.view.superview === self } ?? false
-        setAccessibilityValue(attached ? "attached" : "empty")
+    /// The terminal fills the container. Its frame is set directly, not by
+    /// autoresizing, which applies size differences and would go wrong for a
+    /// container that starts with no size. A container with no size, such as
+    /// a collapsed pane, leaves the terminal at its last grid.
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        guard let attachedView, attachedView.superview === self, !bounds.isEmpty else { return }
+        attachedView.frame = bounds
+    }
+
+    /// "attached" while a surface's view is shown here, "empty" otherwise,
+    /// including after another container took the view.
+    override func accessibilityValue() -> Any? {
+        attachedView?.superview === self ? "attached" : "empty"
     }
 
     // MARK: Drag and drop

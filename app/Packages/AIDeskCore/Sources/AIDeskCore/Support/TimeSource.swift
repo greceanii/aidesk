@@ -18,13 +18,24 @@ public struct MonotonicInstant: Hashable, Comparable, Sendable, Codable {
     /// The time from `earlier` to `self`; zero if `earlier` is later.
     public func duration(since earlier: MonotonicInstant) -> Duration {
         guard nanoseconds > earlier.nanoseconds else { return .zero }
-        return .nanoseconds(Int64(nanoseconds - earlier.nanoseconds))
+        return .nanoseconds(Int64(clamping: nanoseconds - earlier.nanoseconds))
     }
 
+    /// Stops at the ends of the clock instead of overflowing, so a huge
+    /// duration such as `.seconds(Int64.max)`, used as "no deadline", gives
+    /// the latest instant rather than a crash.
     public func advanced(by duration: Duration) -> MonotonicInstant {
         let (seconds, attoseconds) = duration.components
-        let delta = seconds * 1_000_000_000 + attoseconds / 1_000_000_000
-        return MonotonicInstant(nanoseconds: UInt64(max(0, Int64(nanoseconds) + delta)))
+        let (wholeSeconds, secondsOverflow) = seconds.multipliedReportingOverflow(by: 1_000_000_000)
+        let (delta, sumOverflow) = wholeSeconds.addingReportingOverflow(attoseconds / 1_000_000_000)
+        if secondsOverflow || sumOverflow {
+            return MonotonicInstant(nanoseconds: seconds < 0 ? 0 : .max)
+        }
+        if delta >= 0 {
+            let (sum, overflow) = nanoseconds.addingReportingOverflow(delta.magnitude)
+            return MonotonicInstant(nanoseconds: overflow ? .max : sum)
+        }
+        return MonotonicInstant(nanoseconds: nanoseconds > delta.magnitude ? nanoseconds - delta.magnitude : 0)
     }
 }
 

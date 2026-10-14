@@ -42,6 +42,32 @@ public struct AgentStatus: Hashable, Sendable, Codable {
         self.confidence = confidence
         self.since = since
     }
+
+    /// Decoding goes through the same checks as the initializer, so a stored
+    /// or damaged record cannot bring back a status without evidence or a
+    /// confirmed heuristic.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let state = try container.decode(AgentState.self, forKey: .state)
+        let source = try container.decodeIfPresent(EventSource.self, forKey: .source)
+        let confidence = try container.decode(Confidence.self, forKey: .confidence)
+        let since = try container.decodeIfPresent(Date.self, forKey: .since)
+        if source == nil, since == nil, state == .unknown, confidence == .unknown {
+            self = .unknown
+            return
+        }
+        guard let source, let since else {
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath, debugDescription: "a known agent status needs a source and a time"))
+        }
+        do {
+            try self.init(state: state, source: source, confidence: confidence, since: since)
+        } catch {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "invalid agent status", underlyingError: error))
+        }
+    }
 }
 
 /// How a session appears in the UI and in history. Independent of the

@@ -1,4 +1,5 @@
 import AIDeskCore
+import Foundation
 import Testing
 
 struct RunLifecycleTests {
@@ -67,6 +68,56 @@ struct RunLifecycleTests {
         #expect(error?.from == .notStarted)
         #expect(error?.event == .exited(code: 0))
         #expect(lifecycle.state == .notStarted)
+    }
+
+    /// An immediate exit or a stop during a slow launch can end the process
+    /// before its identity is read; the run must still end, not stay live.
+    @Test func processCanEndBeforeItsIdentityIsKnown() throws {
+        var exited = RunLifecycle()
+        try exited.apply(.launchRequested)
+        try exited.apply(.exited(code: 127))
+        #expect(exited.state == .exited)
+        #expect(exited.exitCode == 127)
+        #expect(exited.leader == nil)
+        #expect(!exited.state.isLive)
+
+        var stopped = RunLifecycle()
+        try stopped.apply(.launchRequested)
+        try stopped.apply(.terminated(signal: 15, requestedStop: true))
+        #expect(stopped.state == .interrupted)
+        #expect(stopped.stopWasRequested)
+        #expect(!stopped.state.isLive)
+    }
+
+    @Test func lostProcessCanStillReportHowItEnded() throws {
+        var lifecycle = RunLifecycle()
+        try lifecycle.apply(.launchRequested)
+        try lifecycle.apply(.started(leader))
+        try lifecycle.apply(.lost)
+        try lifecycle.apply(.terminated(signal: 9, requestedStop: false))
+        #expect(lifecycle.state == .interrupted)
+        #expect(lifecycle.leader == leader)
+        #expect(throws: RunLifecycle.InvalidTransition.self) { try lifecycle.apply(.lost) }
+    }
+
+    @Test func decodingKeepsRealRuns() throws {
+        var lifecycle = RunLifecycle()
+        try lifecycle.apply(.launchRequested)
+        try lifecycle.apply(.started(leader))
+        try lifecycle.apply(.exited(code: 3))
+        let data = try JSONEncoder().encode(lifecycle)
+        #expect(try JSONDecoder().decode(RunLifecycle.self, from: data) == lifecycle)
+    }
+
+    @Test(arguments: [
+        #"{"state":"exited","stopWasRequested":false}"#,
+        #"{"state":"running","stopWasRequested":false}"#,
+        #"{"state":"failed","stopWasRequested":false}"#,
+        #"{"state":"starting","stopWasRequested":false,"exitCode":0}"#,
+        #"{"state":"exited","stopWasRequested":false,"exitCode":0,"terminationSignal":9}"#,
+    ])
+    func decodingRejectsRunsTheStateMachineCannotProduce(json: String) {
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(RunLifecycle.self, from: Data(json.utf8)) }
     }
 
     @Test func quitAsksOnlyWhenRunsAreLive() {

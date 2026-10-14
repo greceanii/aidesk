@@ -11,7 +11,14 @@ swift format lint --strict --recursive --configuration .swift-format \
   Packages/AIDeskCore/Package.swift Packages/AIDeskCore/Sources Packages/AIDeskCore/Tests
 echo "swift format lint: no findings"
 
-if grep -rnE '^\s*(@testable )?import (SwiftUI|AppKit|Cocoa|UIKit|SwiftTerm|Carbon)\b' \
+# Any import form counts: attributes (@testable, @preconcurrency, @_exported,
+# @_spi(...)), an access level (public, package, internal, ...) and a kind
+# (import struct SwiftUI.Text).
+attributes='(@[[:alnum:]_]+(\([^)]*\))?[[:space:]]+)*'
+access='((public|package|internal|fileprivate|private)[[:space:]]+)?'
+kind='((typealias|struct|class|enum|protocol|let|var|func)[[:space:]]+)?'
+forbidden='(SwiftUI|AppKit|Cocoa|UIKit|SwiftTerm|Carbon)\b'
+if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}${forbidden}" \
   Packages/AIDeskCore/Sources; then
   echo "error: AIDeskCore must not depend on the UI or the terminal engine" >&2
   exit 1

@@ -1,6 +1,6 @@
 # Phase 01 handoff — app structure, build and code quality
 
-Updated: 2026-10-14
+Updated: 2026-10-14 (PR #3 review fixes)
 Status: DONE
 Phase file: [phases/01-foundation.md](../phases/01-foundation.md)
 Phase start commit: 0dbcc36 (branch `phase-01`, created from `main` = `origin/main`)
@@ -38,14 +38,14 @@ Source of truth for resuming: the next session continues from the first step tha
 - Domain (`app/Packages/AIDeskCore/Sources/AIDeskCore`): `EntityID<Entity>` (ProjectID, WorkspaceID, SessionID, RunID, SessionEventID; encoded as a UUID string), `RunIdentity`, `ProviderSessionRef`; Project, Workspace, Session (user title wins over the terminal title), Run, SessionEvent with EventSource / Confidence; `RunLifecycle` state machine (rejects impossible transitions); `AgentStatus` (a known state needs evidence, a heuristic is never confirmed); `SessionPresentation`; `QuitPolicy` (ADR-002); `LaunchDiagnostics` (allow-listed variables only); `TimeSource` (wall + monotonic, CLOCK_MONOTONIC counts sleep), `IDSource`, `AppPaths`.
 - Interfaces ready for phase 02 (not implemented, per the assignment): 02.3 — `LaunchProfileResolver`, `LaunchRequest`, `ResolvedLaunch`, `LaunchProblem`; 02.6 — `TerminalKeyInterceptor` (run by `TerminalKeyRouting` from the app's local key monitor, because SwiftTerm's `keyDown` is not overridable), `TerminalFileDropHandler` (the drop target is `TerminalContainerView`, drops are refused without a handler), `TerminalSurface.paste` (bracketed paste); 02.9 — `ProcessTreeController`, `ProcessTreeSnapshot`, `EscalationPolicy`, `ProcessIdentity` (PID + start time), `StopMode`, `StopOutcome`, the `FD_CLOEXEC` contract in `SessionRuntime`.
 - App (`app/AIDesk`): SwiftUI `Window` with the terminal host and the launch diagnostics; `AppDelegate` owns `AppModel` for the whole launch; closing the window does not quit; Quit consults `QuitPolicy` (no live runs yet). The diagnostics are written to the unified log (subsystem `dev.aidesk.AIDesk`). The terminal container is an accessibility group (SwiftTerm has none on macOS).
-- Tests: 33 Core / test-support tests (incl. fixture runner: exit code, exact env and cwd with a space and Cyrillic, killing leftover children, timeout), 9 app unit tests (attach / detach keeps the same view, input hook plumbing), 2 UI smoke tests (window, terminal attached, diagnostics with the pinned engine; closing the window keeps the app running).
+- Tests: 44 Core / test-support tests (incl. fixture runner: exit code, exact env and cwd with a space and Cyrillic, shell startup files ignored, an unusable cwd fails, killing leftover children, timeout; decoding checks of `RunLifecycle` / `AgentStatus`), 12 app unit tests (attach / detach keeps the same view and the terminal size, a released surface leaves no view, a SwiftUI update does not take a shared view back, input hook plumbing), 2 UI smoke tests (window, terminal attached, diagnostics with the pinned engine; closing the window keeps the app running).
 - Scripts (`app/Scripts`): `check.sh`, `lint.sh` (+ layering check), `build.sh`, `test.sh`, `verify-dependencies.sh`; all output in `app/build/`.
 - Docs: `app/docs/BUILD.md`, `app/AGENTS.md`, `app/CLAUDE.md`; ADR-004 (new), ADR-006 → accepted, ADR-003 evidence; `ARCHITECTURE.md`, `RISKS.md` (Q23, new Q25), `README.md`, `phases/02-terminal-runtime.md` (links to the interfaces), `STATUS.md`, `ACCEPTANCE.md` (A01).
 
 ## Not implemented
 
 - By the assignment, interfaces only for 02.3 / 02.6 / 02.9: no launch profile, no Ctrl+letter normalizer, no shell-escaping drop handler, no process tree stop.
-- No runtime, so the Quit confirmation dialog does not exist yet: with live runs Quit is refused (logged), never silent; phase 02 / 10 add the dialog.
+- No runtime, so the Quit confirmation dialog does not exist yet: with live runs Quit is refused, logged and explained in an alert (the refusal also cancels a logout / restart, which macOS reports only by the app name), never silent; phase 02 / 10 add the dialog.
 - No hook command target (`AIDeskHook`) — phase 04, with the agent adapters.
 - No SQLite in the app — phase 05 (ADR-004).
 
@@ -60,11 +60,11 @@ User assignment for this phase (2026-10-14): work in the local branch `phase-01`
 
 ## Checks
 
-Report: [validation/01-foundation.md](../validation/01-foundation.md), T01–T17 — all PASS.
+Report: [validation/01-foundation.md](../validation/01-foundation.md), T01–T17 — all PASS; PR #3 review fixes — T18–T20, all PASS.
 
 ```sh
 cd /Users/macbook/Sites/aidesk/app
-Scripts/check.sh                 # T02–T07: lint, 33 core + 9 unit tests, Debug + Release builds
+Scripts/check.sh                 # T02–T07, T18: lint, 44 core + 12 unit tests, Debug + Release builds
 Scripts/test.sh ui               # T08: 2 UI tests; approve the Automation Mode prompt
 Scripts/verify-dependencies.sh   # T09: clean resolve, SwiftTerm 1.99.0 at 2dad6a1
 (cd ../experiments/phase-01-sqlite && swift test)   # T11: GRDB probe, 7 tests
@@ -87,6 +87,6 @@ Phase 01 is DONE. The next ready phase is **02 terminal-runtime** (hard dependen
 ## Completion criteria
 
 - [x] A new session can build, lint and test the app from the saved instructions — `app/docs/BUILD.md`, `app/AGENTS.md`, `app/Scripts/*.sh`; every command was run from them (T02–T09).
-- [x] Tests run and have an actual result — 33 + 9 + 2 tests PASS, GRDB probe 7 PASS (T06–T08, T11).
+- [x] Tests run and have an actual result — 33 + 9 + 2 tests PASS at the phase commit, GRDB probe 7 PASS (T06–T08, T11); after the PR #3 fixes 44 + 12 + 2 PASS (T18, T20).
 - [x] The domain does not depend on the UI; runtime ownership is compatible with ADR-002 — `AIDeskCore` is Foundation only, enforced by `Scripts/lint.sh` (T02); the runtime is owned by `AppModel` / the app delegate, views only attach terminal views, closing the window does not quit (T07, T08), Quit never stops live runs silently (`QuitPolicy`).
 - [x] No real user data / tokens in the repository; `git status` is clean after the build — T15; diagnostics are allow-listed (T06, T12–T14).

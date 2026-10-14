@@ -23,6 +23,59 @@ struct TerminalHostTests {
         #expect(first.subviews.isEmpty)
         #expect(surface.view === view)
         #expect(second.accessibilityValue() as? String == "attached")
+        #expect(first.accessibilityValue() as? String == "empty")
+    }
+
+    /// Two hosts of one surface: a SwiftUI update of the host that lost the
+    /// view does not take it back; switching that host to another surface does.
+    @Test func updateDoesNotTakeTheViewBack() {
+        let surface = TerminalSurface()
+        let first = TerminalContainerView()
+        let second = TerminalContainerView()
+        first.attach(surface)
+        second.attach(surface)
+        TerminalHostView.update(first, to: surface)
+        #expect(surface.view.superview === second)
+        let other = TerminalSurface()
+        TerminalHostView.update(first, to: other)
+        #expect(other.view.superview === first)
+        #expect(surface.view.superview === second)
+    }
+
+    /// A session closed while shown releases its surface; its view must not
+    /// stay under the next terminal.
+    @Test func releasedSurfaceLeavesNoViewBehind() throws {
+        let container = TerminalContainerView()
+        var closing: TerminalSurface? = TerminalSurface()
+        container.attach(try #require(closing))
+        closing = nil
+        try #require(container.surface == nil, "the surface was not released")
+        container.detach()
+        #expect(container.subviews.isEmpty)
+        let next = TerminalSurface()
+        container.attach(next)
+        #expect(container.subviews.count == 1)
+        #expect(next.view.superview === container)
+    }
+
+    /// Every frame change resizes the grid. A new container keeps the view's
+    /// size until it is laid out, then the view follows the container, except
+    /// to zero size.
+    @Test func terminalSizeChangesOnlyWithTheLaidOutContainer() {
+        let surface = TerminalSurface()
+        let shown = NSSize(width: 1000, height: 700)
+        surface.view.setFrameSize(shown)
+        let container = TerminalContainerView()
+        container.attach(surface)
+        #expect(surface.view.frame.size == shown)
+
+        let laidOut = NSSize(width: 800, height: 500)
+        container.setFrameSize(laidOut)
+        #expect(surface.view.frame.size == laidOut)
+        container.setFrameSize(.zero)
+        #expect(surface.view.frame.size == laidOut)
+        container.setFrameSize(shown)
+        #expect(surface.view.frame.size == shown)
     }
 
     @Test func detachKeepsTheViewWithItsSurface() {
@@ -118,7 +171,7 @@ struct TerminalInputHookTests {
         let surface = TerminalSurface()
         let interceptor = RecordingInterceptor(consumes: true)
         surface.keyInterceptors = [interceptor]
-        let container = TerminalContainerView()
+        let container = TerminalContainerView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
         let window = NSWindow(contentRect: container.frame, styleMask: [], backing: .buffered, defer: false)
         // ARC owns the window; the AppKit default would release it again on close.
         window.isReleasedWhenClosed = false

@@ -29,6 +29,27 @@ struct FixtureProcessRunnerTests {
         #expect(result.output.contains("TMPDIR unset\n"))
     }
 
+    /// zsh reads `$ZDOTDIR/.zshenv` even with an empty environment unless it
+    /// runs with `-f`. A startup file made for this test must not reach the
+    /// fixtures or the zsh that `spawn-tree.sh` starts inside.
+    @Test func fixturesIgnoreShellStartupFiles() async throws {
+        let startupDirectory = try FixturePaths.makeTemporaryDirectory(named: "zdotdir")
+        defer { try? FileManager.default.removeItem(at: startupDirectory) }
+        try "echo STARTUP-FILE-READ\nexport FIXTURE_VALUE=changed-by-startup\n".write(
+            to: startupDirectory.appending(path: ".zshenv"), atomically: true, encoding: .utf8)
+        var environment = FixtureProcessRunner.finderEnvironment
+        environment["ZDOTDIR"] = startupDirectory.path
+        environment["FIXTURE_VALUE"] = "requested-by-test"
+
+        let context = try await FixtureProcessRunner.run(
+            FixturePaths.fixture("print-context.sh"), environment: environment)
+        #expect(context.output.contains("VALUE requested-by-test\n"))
+        #expect(!context.output.contains("STARTUP-FILE-READ"))
+        let tree = try await FixtureProcessRunner.run(FixturePaths.fixture("spawn-tree.sh"), environment: environment)
+        #expect(tree.output.contains("TREE-READY\n"))
+        #expect(!tree.output.contains("STARTUP-FILE-READ"))
+    }
+
     @Test func killsChildrenTheFixtureLeftBehind() async throws {
         let result = try await FixtureProcessRunner.run(FixturePaths.fixture("spawn-tree.sh"))
         #expect(result.termination == .exited(0))
@@ -55,6 +76,16 @@ struct FixtureProcessRunnerTests {
         await #expect(throws: FixtureLaunchError.self) {
             try await FixtureProcessRunner.run("/nonexistent/aidesk-fixture")
         }
+    }
+
+    /// A working directory the fixture cannot get is an error, not a run in
+    /// the test process's directory.
+    @Test func unusableWorkingDirectoryThrows() async {
+        let tooLong = "/" + String(repeating: "a", count: Int(PATH_MAX) + 1)
+        let error = await #expect(throws: FixtureLaunchError.self) {
+            try await FixtureProcessRunner.run(FixturePaths.fixture("print-context.sh"), workingDirectory: tooLong)
+        }
+        #expect(error?.code == ENAMETOOLONG)
     }
 
     /// The path as `pwd -P` prints it. Foundation's `resolvingSymlinksInPath`

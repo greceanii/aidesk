@@ -37,7 +37,9 @@ final class LaunchSmokeTests: XCTestCase {
 
         window.buttons["_XCUI:CloseWindow"].click()
         XCTAssertTrue(window.waitForNonExistence(timeout: 5), "the window did not close")
-        XCTAssertNotEqual(app.state, .notRunning)
+        // A quit caused by the close comes a moment after it, so the app is
+        // watched for a while rather than checked once.
+        XCTAssertFalse(app.wait(for: .notRunning, timeout: 3), "the app quit after its window closed")
         app.terminate()
     }
 }

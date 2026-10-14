@@ -23,6 +23,17 @@ struct TimeTests {
         #expect(earlier.advanced(by: .milliseconds(1)) == MonotonicInstant(nanoseconds: 1_001_000))
     }
 
+    /// A huge duration, such as one used as "no deadline", saturates instead of trapping.
+    @Test func advancingStopsAtTheEndsOfTheClock() {
+        let start = MonotonicInstant(nanoseconds: 5)
+        #expect(start.advanced(by: .seconds(Int64.max)).nanoseconds == UInt64.max)
+        #expect(start.advanced(by: .seconds(-Int64.max)).nanoseconds == 0)
+        #expect(start.advanced(by: .nanoseconds(-6)).nanoseconds == 0)
+        #expect(MonotonicInstant(nanoseconds: .max - 1).advanced(by: .nanoseconds(5)).nanoseconds == UInt64.max)
+        #expect(MonotonicInstant(nanoseconds: .max).advanced(by: .nanoseconds(-1)).nanoseconds == UInt64.max - 1)
+        #expect(MonotonicInstant(nanoseconds: .max).duration(since: start) == .nanoseconds(Int64.max))
+    }
+
     @Test func systemMonotonicClockDoesNotGoBack() {
         let clock = SystemTimeSource()
         let first = clock.now().monotonic
@@ -82,6 +93,22 @@ struct LaunchDiagnosticsTests {
         #expect(value(diagnostics, "LANG") == "not set")
         #expect(value(diagnostics, "working directory") == "/")
         #expect(value(diagnostics, "login shell") == "/bin/zsh")
+    }
+
+    /// The items are logged as public, so the user name in home paths is
+    /// replaced by `~`; other users' paths are left as they are.
+    @Test func showsTheHomeDirectoryAsTilde() {
+        let diagnostics = LaunchDiagnostics(
+            environment: [
+                "PATH": "/Users/someone/.local/bin:/usr/bin:/Users/someone:/Users/someoneelse/bin",
+                "SHELL": "/Users/someone/bin/zsh",
+            ],
+            loginShell: "/Users/someone/bin/zsh", loginShellIsExecutable: false,
+            workingDirectory: "/Users/someone/proj \u{043F}", homeDirectory: "/Users/someone/")
+        #expect(value(diagnostics, "PATH") == "~/.local/bin:/usr/bin:~:/Users/someoneelse/bin")
+        #expect(value(diagnostics, "SHELL") == "~/bin/zsh")
+        #expect(value(diagnostics, "login shell") == "~/bin/zsh (not executable)")
+        #expect(value(diagnostics, "working directory") == "~/proj \u{043F}")
     }
 
     @Test func reportsAMissingOrBrokenShell() {

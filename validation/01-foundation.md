@@ -26,6 +26,20 @@ All commands run from `app/` unless stated otherwise; logs — `app/build/logs/`
 | T15 | `git status --short` after the builds, the tests and the Xcode launch | Only the phase's own changes; no build output, user data or tokens | Only source / document changes; `app/build/`, `xcuserdata/`, `.build/` are ignored | PASS |
 | T16 | `python3 validation/check_translation.py scan`; `python3 validation/validate_bundle.py` | No new Cyrillic; the plan is consistent | `scan: PASS` (Cyrillic in the new tests is written as `\u{…}` escapes); `"status": "PASS"`, 14 phases | PASS |
 | T17 | `Scripts/test.sh` with no arguments and with an unknown suite (self-review of the scripts) | Default `core unit`; an unknown suite fails | After a fix (zsh does not split `${@:-core unit}`): default ran core + unit, PASS; `bogus` → "unknown suite", exit 2 | PASS |
+| T18 | PR #3 review fixes: `Scripts/check.sh`; `swift test --filter FixtureProcessRunnerTests` 5 times in a row | Lint, tests and both builds pass; no compiler warnings | "swift format lint: no findings", "layering: …"; 44 Core tests in 7 suites passed; `** TEST SUCCEEDED **`, 12 unit tests in 2 suites; Debug and Release `** BUILD SUCCEEDED **`, no `.swift:…: warning:` lines in the build and test logs; the fixture suite passed 5 of 5 runs | PASS |
+| T19 | Negative layering check after the review fix: probe files in `AIDeskCore` with `@preconcurrency import AppKit`, `public import SwiftUI`, `internal import SwiftTerm`, one at a time, then `Scripts/lint.sh` | The script fails for every import form | exit 1 for each of the three probes (before the fix the pattern matched none of them); probe file removed | PASS |
+| T20 | `Scripts/test.sh ui` after the review fixes (terminal container, `testClosingTheWindowKeepsTheAppRunning` now waits 3 s for a delayed quit) | Both UI smoke tests pass | With the user's Automation Mode approval: `** TEST SUCCEEDED **`, `Executed 2 tests, with 0 failures` in 14.1 s | PASS |
+
+## PR #3 review fixes (2026-10-14)
+
+Findings of two code reviews of PR #3 at `c933ca6`, fixed in the branch:
+
+- Fixtures run `zsh -f` (also the inner zsh of `spawn-tree.sh`): before, a `.zshenv` changed `FIXTURE_VALUE` even with an empty environment (reproduced with a test `ZDOTDIR`; new test `fixturesIgnoreShellStartupFiles`). `spawn-tree.sh` reads the grandchild PID through a coprocess instead of `sleep 0.2`.
+- `FixtureProcessRunner`: every `posix_spawn` setup call is checked (`addchdir_np` returned `ENAMETOOLONG` for a long cwd and the fixture ran in the test's directory; new test); a failed `waitid` / `waitpid` throws `FixtureWaitError` and signals no group.
+- `RunLifecycle`: `exited` / `terminated` are accepted from `starting` (the process ended before its identity was read) and from `unknown`; decoding rejects fields `apply` cannot produce. `AgentStatus` decoding goes through the validating initializer.
+- `TerminalContainerView`: tracks the attached view itself (a released surface no longer leaves its view under the next one); a new container has no placeholder size, so attaching does not resize the grid to 640×400 and back; the view follows the container without autoresizing deltas and keeps its grid in a zero-size container; a SwiftUI update re-attaches only a different surface; the accessibility value is computed.
+- An empty or blank terminal title is stored but does not replace the session title.
+- Launch diagnostics show the home directory as `~` (they are logged as public). A refused Quit shows an alert (it also cancels logout / restart). `MonotonicInstant.advanced(by:)` saturates instead of trapping. `Scripts/lint.sh` catches attributed, access-level and kind imports.
 
 ## Performance, if measured
 

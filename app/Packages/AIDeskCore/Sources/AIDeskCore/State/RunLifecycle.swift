@@ -38,6 +38,11 @@ public enum RunLifecycleEvent: Hashable, Sendable, Codable {
 /// It accepts only transitions that can really happen, so a late or repeated
 /// event cannot bring a finished run back to life. A rejected event leaves the
 /// state unchanged.
+///
+/// A process may end before the runtime learns its identity (an immediate
+/// exit, a stop during a slow launch), and a lost process may still report how
+/// it ended, so an exit or a signal is accepted from `starting` and `unknown`
+/// as well as from `running`.
 public struct RunLifecycle: Hashable, Sendable, Codable {
     public private(set) var state: ProcessState = .notStarted
     public private(set) var leader: ProcessIdentity?
@@ -63,10 +68,12 @@ public struct RunLifecycle: Hashable, Sendable, Codable {
         case (.starting, .failedToStart(let reason)):
             failureReason = reason
             state = .failed
-        case (.running, .exited(let code)):
+        case (.starting, .exited(let code)), (.running, .exited(let code)), (.unknown, .exited(let code)):
             exitCode = code
             state = .exited
-        case (.running, .terminated(let signal, let requestedStop)):
+        case (.starting, .terminated(let signal, let requestedStop)),
+            (.running, .terminated(let signal, let requestedStop)),
+            (.unknown, .terminated(let signal, let requestedStop)):
             terminationSignal = signal
             stopWasRequested = requestedStop
             state = .interrupted
@@ -74,6 +81,40 @@ public struct RunLifecycle: Hashable, Sendable, Codable {
             state = .unknown
         default:
             throw InvalidTransition(from: state, event: event)
+        }
+    }
+
+    /// Decoding checks that the fields are ones `apply` could have produced,
+    /// so a damaged record cannot become, say, an exit without a code.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        state = try container.decode(ProcessState.self, forKey: .state)
+        leader = try container.decodeIfPresent(ProcessIdentity.self, forKey: .leader)
+        exitCode = try container.decodeIfPresent(Int32.self, forKey: .exitCode)
+        terminationSignal = try container.decodeIfPresent(Int32.self, forKey: .terminationSignal)
+        stopWasRequested = try container.decode(Bool.self, forKey: .stopWasRequested)
+        failureReason = try container.decodeIfPresent(String.self, forKey: .failureReason)
+        guard fieldsMatchState else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "run fields do not match the state \(state)"))
+        }
+    }
+
+    private var fieldsMatchState: Bool {
+        let noExit = exitCode == nil && terminationSignal == nil && !stopWasRequested
+        switch state {
+        case .notStarted, .starting:
+            return leader == nil && noExit && failureReason == nil
+        case .running:
+            return leader != nil && noExit && failureReason == nil
+        case .unknown:
+            return noExit && failureReason == nil
+        case .exited:
+            return exitCode != nil && terminationSignal == nil && !stopWasRequested && failureReason == nil
+        case .interrupted:
+            return terminationSignal != nil && exitCode == nil && failureReason == nil
+        case .failed:
+            return failureReason != nil && leader == nil && noExit
         }
     }
 }
