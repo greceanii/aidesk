@@ -7,29 +7,291 @@ import SwiftTerm
 /// The state that lives as long as the app process, independent of windows.
 ///
 /// Views read it but never create it: closing and reopening the window makes
-/// new views, not new sessions (ADR-002).
+/// new views, not new sessions or runs (ADR-002). The runtime it owns holds
+/// every PTY until the app quits.
 @MainActor
 @Observable
 final class AppModel {
     static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "dev.aidesk.AIDesk"
 
     let diagnostics: LaunchDiagnostics
-    /// The terminal of the start screen. Phase 02 adds the sessions'
-    /// surfaces, created by the runtime, not by views.
+    /// What the launch profile found: the login shell's PATH, LANG and the
+    /// CLIs. Filled after the first probe.
+    private(set) var profileDiagnostics: [LaunchDiagnostics.Item] = []
+    /// The terminal shown when no session is selected.
     let welcomeSurface: TerminalSurface
-    /// The process runtime arrives in phase 02. It is owned here, by the app,
-    /// for the whole launch.
-    private(set) var runtime: (any SessionRuntime)?
+    let runtime: PTYSessionRuntime
+    private(set) var sessions: [SessionItem] = []
+    var selectedSessionID: SessionID?
+    /// Where new sessions start; the user's home until they choose another.
+    var workingDirectory: String
+    var optionAsMeta: Bool {
+        didSet {
+            runtime.optionAsMeta = optionAsMeta
+            UserDefaults.standard.set(optionAsMeta, forKey: Self.optionAsMetaKey)
+        }
+    }
 
-    var liveRunCount: Int { runtime?.liveRuns.count ?? 0 }
+    @ObservationIgnored private let resolver: LoginShellLaunchProfileResolver
+    @ObservationIgnored private let pathProbe: LoginShellPathProbe
+    @ObservationIgnored private let ids: any IDSource
+    @ObservationIgnored private let time: any TimeSource
+    @ObservationIgnored private var eventsTask: Task<Void, Never>?
+    /// Runs whose leftovers are being followed (`followLeftovers`).
+    @ObservationIgnored private var followedLeftovers: Set<RunIdentity> = []
+    @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "sessions")
 
-    init(diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts)) {
+    private static let optionAsMetaKey = "optionAsMeta"
+
+    /// What Quit asks about: the runs the runtime holds, including finished
+    /// runs with leftovers, and the launches still being resolved.
+    var liveRunCount: Int { runtime.liveRuns.count + sessions.filter(\.isResolving).count }
+
+    var selectedSession: SessionItem? {
+        sessions.first { $0.id == selectedSessionID }
+    }
+
+    init(
+        diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts),
+        host: LoginShellLaunchProfileResolver.Host = .current(), ids: any IDSource = RandomIDSource(),
+        time: any TimeSource = SystemTimeSource()
+    ) {
         self.diagnostics = diagnostics
+        self.ids = ids
+        self.time = time
+        runtime = PTYSessionRuntime(time: time)
+        let shell = host.loginShell?.commandWrapper ?? "/bin/zsh"
+        // The probe shell sees what a session sees, so startup files that
+        // look at TERM or LANG set the same PATH.
+        let probeEnvironment = ChildEnvironment.make(
+            appEnvironment: host.appEnvironment, path: host.appEnvironment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin",
+            lang: host.lang, run: nil)
+        pathProbe = LoginShellPathProbe(shell: shell, environment: probeEnvironment)
+        resolver = LoginShellLaunchProfileResolver(host: host, pathSource: pathProbe, ids: ids)
+        workingDirectory = host.homeDirectory
+        let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
+        self.optionAsMeta = optionAsMeta
+        runtime.optionAsMeta = optionAsMeta
         welcomeSurface = TerminalSurface()
         welcomeSurface.showMessage([
-            "AIDesk \(Self.appVersion) — foundation build.",
-            "This terminal shows no program yet: the terminal runtime comes in phase 02.",
+            "AIDesk \(Self.appVersion) — terminal runtime build.",
+            "Start a shell, Claude Code or Codex from the sidebar.",
         ])
+        let events = runtime.events()
+        eventsTask = Task { [weak self] in
+            for await event in events {
+                self?.handle(event)
+            }
+        }
+    }
+
+    // MARK: Sessions
+
+    /// Starts a new session with one run in `workingDirectory`.
+    @discardableResult
+    func newSession(_ provider: SessionProvider, arguments: [String] = []) -> SessionItem {
+        let session = Session(
+            id: ids.makeID(), projectID: ids.makeID(), workspaceID: ids.makeID(), provider: provider,
+            title: Self.defaultTitle(provider), createdAt: time.now().wall)
+        let run = RunIdentity(session: session.id, run: ids.makeID())
+        let item = SessionItem(session: session, run: run, workingDirectory: workingDirectory)
+        sessions.append(item)
+        selectedSessionID = item.id
+        let request = LaunchRequest(provider: provider, workingDirectory: workingDirectory, arguments: arguments)
+        Task { await launch(item, request) }
+        return item
+    }
+
+    private func launch(_ item: SessionItem, _ request: LaunchRequest) async {
+        do throws(LaunchProblem) {
+            let launch = try await resolver.resolve(request, for: item.run)
+            // Stopped while the launch was resolved. No await from here to
+            // the start, so a Stop cannot slip in between.
+            guard item.isResolving else { return }
+            item.providerSessionRef = launch.providerSessionRef
+            try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
+            item.isResolving = false
+            copyLifecycle(to: item)
+            if let terminal = runtime.terminal(for: item.run) {
+                let signals = terminal.signals()
+                Task { [weak item] in
+                    for await signal in signals {
+                        if case .title(let title) = signal { item?.observeTerminalTitle(title) }
+                    }
+                }
+            }
+        } catch {
+            guard item.isResolving else { return }
+            // The run never started; nothing pretends that it runs (02.12).
+            item.isResolving = false
+            item.problem = error.description
+            logger.error("launch failed: \(error.description, privacy: .public)")
+        }
+    }
+
+    /// A session whose launch needs no launch profile, such as the fixtures
+    /// of perf-smoke. `launch` gets the run's identity for the environment.
+    @discardableResult
+    func addResolvedSession(title: String, launch: (RunIdentity) -> ResolvedLaunch) throws(LaunchProblem)
+        -> SessionItem
+    {
+        let session = Session(
+            id: ids.makeID(), projectID: ids.makeID(), workspaceID: ids.makeID(), provider: .shell, title: title,
+            createdAt: time.now().wall)
+        let run = RunIdentity(session: session.id, run: ids.makeID())
+        let resolved = launch(run)
+        let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
+        sessions.append(item)
+        do throws(LaunchProblem) {
+            try runtime.start(resolved, as: run, size: TerminalSize(columns: 100, rows: 30))
+        } catch {
+            item.isResolving = false
+            item.problem = error.description
+            throw error
+        }
+        item.isResolving = false
+        copyLifecycle(to: item)
+        return item
+    }
+
+    /// The graceful stop: the program's own exit, then the forced stop if it
+    /// is still alive after a few seconds (ADR-002).
+    func stop(_ item: SessionItem) {
+        stop(item, mode: .graceful(timeout: .seconds(4), then: .standard))
+    }
+
+    func forceStop(_ item: SessionItem) {
+        stop(item, mode: .forced(.standard))
+    }
+
+    private func stop(_ item: SessionItem, mode: StopMode) {
+        if item.isResolving {
+            cancelLaunch(item)
+            return
+        }
+        Task {
+            _ = await runtime.stop(item.run, mode: mode)
+            // What survived the stop stays visible.
+            followLeftovers(of: item)
+        }
+    }
+
+    /// Stops every live session, for Quit after the user confirmed it:
+    /// launches being resolved never start, runs and their leftovers stop.
+    func stopAll(mode: StopMode) async {
+        for item in sessions where item.isResolving {
+            cancelLaunch(item)
+        }
+        await runtime.stopAll(mode: mode)
+    }
+
+    private func cancelLaunch(_ item: SessionItem) {
+        item.isResolving = false
+        item.launchWasCancelled = true
+        logger.notice("launch of run \(item.run.run, privacy: .public) cancelled before the start")
+    }
+
+    /// Removes a finished session from the list and releases its terminal.
+    /// A live session is never closed this way: stopping it is a separate action.
+    func close(_ item: SessionItem) {
+        guard !item.isLive else { return }
+        // The runtime decides: the item's copy of the state may lag behind it.
+        if runtime.lifecycle(of: item.run) != nil, !runtime.discard(item.run) { return }
+        sessions.removeAll { $0 === item }
+        if selectedSessionID == item.id { selectedSessionID = sessions.last?.id }
+    }
+
+    func surface(for item: SessionItem) -> TerminalSurface? {
+        runtime.terminal(for: item.run)?.surface
+    }
+
+    /// Probes the login shell at launch, so the first session does not wait
+    /// for it and the diagnostics show the session PATH at once.
+    func prefetchLaunchProfile() {
+        Task { await refreshProfileDiagnostics() }
+    }
+
+    /// The next session probes the login shell again (after the user changed
+    /// the startup files).
+    func refreshLoginShellPath() {
+        Task {
+            await pathProbe.forget()
+            await refreshProfileDiagnostics()
+        }
+    }
+
+    private func handle(_ event: RunEvent) {
+        guard let item = sessions.first(where: { $0.run == event.run }) else { return }
+        copyLifecycle(to: item)
+        if !item.lifecycle.state.isLive { followLeftovers(of: item) }
+    }
+
+    private func copyLifecycle(to item: SessionItem) {
+        if let lifecycle = runtime.lifecycle(of: item.run) { item.lifecycle = lifecycle }
+    }
+
+    /// Shows what a finished run left running and follows it until it ends,
+    /// so the session offers Stop instead of Close meanwhile.
+    private func followLeftovers(of item: SessionItem) {
+        item.leftoverProcesses = runtime.leftovers(of: item.run).count
+        guard item.leftoverProcesses > 0, followedLeftovers.insert(item.run).inserted else { return }
+        Task { [weak self, weak item] in
+            while true {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, let item else { return }
+                item.leftoverProcesses = runtime.leftovers(of: item.run).count
+                if item.leftoverProcesses == 0 {
+                    followedLeftovers.remove(item.run)
+                    return
+                }
+            }
+        }
+    }
+
+    private static func defaultTitle(_ provider: SessionProvider) -> String {
+        switch provider {
+        case .shell: "Shell"
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        }
+    }
+
+    // MARK: Diagnostics
+
+    private func refreshProfileDiagnostics() async {
+        let home = resolver.host.homeDirectory
+        func shown(_ path: String) -> String {
+            path.split(separator: ":", omittingEmptySubsequences: false)
+                .map { $0 == home ? "~" : $0.hasPrefix(home + "/") ? "~" + $0.dropFirst(home.count) : String($0) }
+                .joined(separator: ":")
+        }
+        var items: [LaunchDiagnostics.Item] = []
+        do throws(LaunchProblem) {
+            let probe = try await pathProbe.probe()
+            items.append(.init(name: "session PATH", value: shown(probe.path)))
+            items.append(
+                .init(
+                    name: "PATH probe", value: "\(probe.duration.formatted(.units(allowed: [.seconds, .milliseconds])))"
+                ))
+            for (name, provider) in [("claude", SessionProvider.claude), ("codex", .codex)] {
+                let value: String
+                do throws(LaunchProblem) {
+                    value = shown(
+                        try ExecutableLocator.locate(
+                            name, for: provider, path: probe.path, extraDirectories: resolver.host.extraDirectories))
+                } catch {
+                    value = "not found"
+                }
+                items.append(.init(name: name, value: value))
+            }
+        } catch {
+            items.append(.init(name: "session PATH", value: error.description))
+        }
+        items.append(.init(name: "session LANG", value: resolver.host.lang))
+        profileDiagnostics = items
+        for item in items {
+            logger.notice("\(item.name, privacy: .public): \(item.value, privacy: .public)")
+        }
     }
 
     /// Writes the launch diagnostics to the unified log. They hold only

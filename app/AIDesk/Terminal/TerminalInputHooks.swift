@@ -1,12 +1,8 @@
 import AppKit
 import SwiftTerm
 
-/// Handles a key press before the terminal engine does.
-///
-/// Phase 02.6 adds the Ctrl+letter normalizer of ADR-003: with a non-Latin
-/// layout SwiftTerm sends the code of the layout character, which Codex does
-/// not read (verified workaround:
-/// `experiments/phase-00/Spike/Sources/SpikeApp/ControlKeyNormalizer.swift`).
+/// Handles a key press before the terminal engine does, such as the
+/// Ctrl+letter normalizer of ADR-003 (`ControlKeyNormalizer`).
 @MainActor
 protocol TerminalKeyInterceptor {
     /// Returns true when the key was handled and must not reach the engine.
@@ -15,9 +11,8 @@ protocol TerminalKeyInterceptor {
 
 /// Turns files dropped on a terminal into the text to insert.
 ///
-/// SwiftTerm does not accept drops, so the app does (ADR-003). Phase 02.6
-/// adds the shell-escaping handler; a path with control characters is sent
-/// as `$'…'`, because a raw newline would arrive as Enter.
+/// SwiftTerm does not accept drops, so the app does (ADR-003): the
+/// shell-escaping `PathDropHandler`.
 @MainActor
 protocol TerminalFileDropHandler {
     /// Nil refuses the drop.

@@ -11,6 +11,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.logLaunchDiagnostics()
+        if let options = PerfSmoke.Options(arguments: CommandLine.arguments) {
+            // perf-smoke runs fixtures only: no login shell probe, no user startup files.
+            let perfSmoke = PerfSmoke(model: model, options: options)
+            Task { await perfSmoke.run() }
+        } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            // Unit tests are hosted in the app; they bring their own
+            // environment and must not run the user's shell startup files.
+            model.prefetchLaunchProfile()
+        }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
         // run in a local monitor before the engine sees the key (phase 02.6).
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -28,24 +37,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .quitNow:
             return .terminateNow
         case .confirmStopping(let runs):
-            // The confirmation and the stop of the runs come with the runtime
-            // (phase 02, ADR-002). Until then Quit is refused rather than
-            // ending live runs silently. The refusal is explained: it also
+            // ADR-002: the app owns the processes, so Quit ends them, but only
+            // after the user agreed. Cancel keeps everything running; it also
             // cancels a logout, restart or shutdown, where macOS names only the app.
-            logger.error("Quit refused: \(runs, privacy: .public) live runs and no stop confirmation yet")
-            explainRefusedQuit(liveRuns: runs)
-            return .terminateCancel
+            guard confirmStopping(liveRuns: runs) else {
+                logger.notice("Quit cancelled with \(runs, privacy: .public) live runs")
+                return .terminateCancel
+            }
+            logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
+            Task {
+                await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
         }
     }
 
-    private func explainRefusedQuit(liveRuns: Int) {
+    private func confirmStopping(liveRuns: Int) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "AIDesk did not quit"
         let sessions = liveRuns == 1 ? "1 session is" : "\(liveRuns) sessions are"
+        alert.messageText = "\(sessions) still running"
         alert.informativeText =
-            "\(sessions) still running. This build cannot stop sessions on Quit; end them in their terminals, then quit again."
+            "Quitting stops the shells and agents in them and everything they started. "
+            + "An agent conversation can be continued later with the CLI's resume."
+        alert.addButton(withTitle: "Stop and Quit")
+        alert.addButton(withTitle: "Cancel")
         NSApp.activate()
-        alert.runModal()
+        return alert.runModal() == .alertFirstButtonReturn
     }
 }

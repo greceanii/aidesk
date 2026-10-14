@@ -3,8 +3,8 @@
 /// rule 10).
 public enum StopMode: Hashable, Sendable {
     /// The program's own exit: for Claude Code and Codex, Ctrl+C twice, which
-    /// also ends their MCP servers. If the run is still alive after `timeout`,
-    /// the stop continues as `forced`.
+    /// also ends their MCP servers. If the run is still alive `timeout` after
+    /// the stop began (the key presses included), the stop continues as `forced`.
     case graceful(timeout: Duration, then: EscalationPolicy)
     /// Snapshot the descendant tree, SIGTERM / SIGHUP the leader, then end the
     /// remaining process groups with SIGTERM and SIGKILL (ADR-002).
@@ -53,7 +53,8 @@ public struct RunEvent: Hashable, Sendable {
 /// would block the agent (`ARCHITECTURE.md`, "Lifetime").
 @MainActor
 public protocol SessionRuntime: AnyObject {
-    /// Runs that are starting or running.
+    /// Runs that are starting or running, and finished runs whose leader
+    /// left processes of its tree running: Quit asks before stopping them.
     var liveRuns: [RunIdentity] { get }
 
     /// Starts a new run. Exactly one call per launch: a view that appears
@@ -66,6 +67,7 @@ public protocol SessionRuntime: AnyObject {
 
     func resize(_ run: RunIdentity, to size: TerminalSize)
 
+    /// Stops a live run, or what a finished run left of its tree.
     func stop(_ run: RunIdentity, mode: StopMode) async -> StopOutcome
 
     /// Lifecycle events of all runs from now on, in the order they happened.

@@ -1,11 +1,22 @@
 # Fixtures
 
-Deterministic test programs. They need no network, model, API key or user sources, and they exit or are killed by the test that started them (`AIDeskTestSupport.FixtureProcessRunner`). Every zsh here runs with `-f`, so the user's shell startup files (`~/.zshenv` and the rest) never change what a fixture does.
+Deterministic test programs. They need no network, model, API key or user sources, and they exit or are killed by the test that started them (`AIDeskTestSupport`: `FixtureProcessRunner`, `SessionFixture`, or the PTY runtime in the app tests). Every zsh here runs with `-f`, so the user's shell startup files (`~/.zshenv` and the rest) never change what a fixture does. The Python fixtures use `/usr/bin/python3 -I` (Xcode command line tools), not the user's Python.
 
 | File | What it does |
 |---|---|
 | `exit-with.sh <code>` | Prints `EXIT <code>` and exits with that code |
 | `print-context.sh` | Prints the working directory, PATH, `FIXTURE_VALUE` and whether `TMPDIR` was inherited |
 | `spawn-tree.sh [--wait]` | Starts a child and a grandchild in its process group; without `--wait` exits and leaves them behind |
+| `own-group-tree.sh [--ignore-term]` | Starts a child, a grandchild and a process in its own process group (like Codex MCP servers), prints `CHILD` / `GRANDCHILD` / `OWN-GROUP <pid>`, then `TREE-READY`, and waits; with `--ignore-term` it survives SIGTERM and SIGHUP |
+| `silent.sh` | Prints `SILENT-READY` and waits for one line of input, like an agent waiting for the user |
+| `interrupt-twice.sh` | Prints `INTERRUPT-READY`; exits with code 0 on the second Ctrl+C (SIGINT from the terminal), like the CLIs with an empty input field |
+| `ticker.sh [interval]` | Prints a numbered 80-byte line every interval seconds (default 0.1) until killed |
+| `burst.sh [n]` | Prints n numbered 80-byte lines (default 100000) as fast as the terminal reads them, then `BURST-DONE n`, then waits for Enter |
+| `winch.sh` | Prints `SIZE <rows> <cols>` at start and after every SIGWINCH |
+| `osc-emitter.sh` | Prints OSC 0/2/7/9/99/777/133/52 and BEL, then `cat`s `escape-in-file.txt`, which has the same codes inside ordinary text |
+| `altscreen.py` | Enters the alternate screen, draws a box, exits it on `x` |
+| `keybytes.py [--kitty N] [--bracketed]` | Prints the bytes it receives as hex, one line per read; exits on `QUIT` |
+| `unicode.txt` | Cyrillic, CJK, emoji, combining marks, RTL and box drawing (Cyrillic test data, `validation/13-english-translation.md`) |
+| `red-square.png` | A small PNG for the image paste and drop checks |
 
-Phase 02 adds the PTY fixtures (input, Unicode, alternate screen, resize, burst, OSC / BEL, a process in its own group); the verified versions are in `experiments/phase-00/fixtures/`.
+The PTY fixtures are the verified versions of `experiments/phase-00/fixtures/`, rewritten in zsh where that needs no Python.

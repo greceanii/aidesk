@@ -12,6 +12,7 @@ struct TerminalHostView: NSViewRepresentable {
     func makeNSView(context: Context) -> TerminalContainerView {
         let container = TerminalContainerView()
         container.attach(surface)
+        container.focusTerminalSoon()
         return container
     }
 
@@ -26,6 +27,7 @@ struct TerminalHostView: NSViewRepresentable {
     static func update(_ container: TerminalContainerView, to surface: TerminalSurface) {
         if container.surface !== surface {
             container.attach(surface)
+            container.focusTerminalSoon()
         }
     }
 
@@ -84,6 +86,17 @@ final class TerminalContainerView: NSView {
         addSubview(view)
         self.surface = surface
         attachedView = view
+    }
+
+    /// Gives the shown terminal the keyboard focus once the view is in a
+    /// window. Deferred, because SwiftUI attaches it during an update.
+    func focusTerminalSoon() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let view = self.attachedView, view.superview === self, let window = self.window else {
+                return
+            }
+            window.makeFirstResponder(view)
+        }
     }
 
     func detach() {

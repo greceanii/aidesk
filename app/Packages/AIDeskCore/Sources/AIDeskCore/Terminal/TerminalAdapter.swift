@@ -37,6 +37,9 @@ public protocol TerminalAdapter: AnyObject {
     /// program enabled it, so a newline is not Enter (phase 02.6, dropped paths).
     func paste(_ text: String)
 
-    /// Signals from now on, in output order. Each call returns a new stream.
+    /// Signals from now on. Each call returns a new stream. Signals of one
+    /// kind keep their output order; across kinds the order is approximate,
+    /// because SwiftTerm reports titles and the directory through its
+    /// delegate and the other sequences through a separate observer.
     func signals() -> AsyncStream<TerminalSignal>
 }

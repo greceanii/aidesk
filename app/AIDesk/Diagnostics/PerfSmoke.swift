@@ -1,0 +1,268 @@
+import AIDeskCore
+import AppKit
+import OSLog
+
+/// perf-smoke, the P-S profile of `PERFORMANCE.md` (phase 02.13), run by the
+/// Release app itself when it is started with `--perf-smoke <result.json>`
+/// (`Scripts/perf-smoke.sh` does that, like a launch from Finder).
+///
+/// Profile: 30 fixture PTYs in the real window, 5 printing a line every
+/// 100 ms (`ticker.sh`, about 800 bytes/s each), 25 waiting for input
+/// (`silent.sh`), 1 visible; warm-up, then CPU and memory over the sample
+/// window with no input, then 20 switches of the visible session. The
+/// switch time runs from the selection change until the new terminal is in
+/// the window and the window finished drawing it. The app and its
+/// descendants are measured separately. At the end every run is stopped and
+/// the app quits.
+///
+/// The window is put on the primary screen (the one with the menu bar) at a
+/// fixed size, because drawing cost depends on the screen: a Retina screen
+/// has four times the pixels of a 1080p one. The screen, its refresh rate,
+/// whether the window was visible and the system load are recorded with the
+/// result, so a changed number can be told from a changed setup.
+@MainActor
+final class PerfSmoke {
+    struct Options {
+        var output: URL
+        var fixtures: URL
+        var warmup: Duration = .seconds(60)
+        var sample: Duration = .seconds(60)
+        var switches = 20
+        var producing = 5
+        var waiting = 25
+        /// The session shown during the sample: 0 is a ticker (the profile),
+        /// a number from `producing` on is a waiting one (for analysis only).
+        var visible = 0
+
+        /// `--perf-smoke <result.json> --fixtures <dir> [--warmup s] [--sample s] [--visible n]`;
+        /// nil without `--perf-smoke`.
+        init?(arguments: [String]) {
+            func value(_ name: String) -> String? {
+                guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+                return arguments[index + 1]
+            }
+            guard let output = value("--perf-smoke"), let fixtures = value("--fixtures") else { return nil }
+            self.output = URL(filePath: output)
+            self.fixtures = URL(filePath: fixtures, directoryHint: .isDirectory)
+            if let seconds = value("--warmup").flatMap(Int.init) { warmup = .seconds(seconds) }
+            if let seconds = value("--sample").flatMap(Int.init) { sample = .seconds(seconds) }
+            if let index = value("--visible").flatMap(Int.init), (0..<(producing + waiting)).contains(index) {
+                visible = index
+            }
+        }
+    }
+
+    private let model: AppModel
+    private let options: Options
+    private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "perf-smoke")
+    private let signposter = OSSignposter(subsystem: AppModel.bundleIdentifier, category: "perf-smoke")
+
+    init(model: AppModel, options: Options) {
+        self.model = model
+        self.options = options
+    }
+
+    func run() async {
+        var result: [String: Any] = ["profile": profile]
+        do {
+            try await measure(into: &result)
+        } catch {
+            result["error"] = "\(error)"
+            logger.error("perf-smoke failed: \(String(describing: error), privacy: .public)")
+        }
+        await model.runtime.stopAll(
+            mode: .forced(EscalationPolicy(terminateGrace: .seconds(2), killGrace: .seconds(1))))
+        result["liveRunsAfterStop"] = model.runtime.liveRuns.count
+        result["zombiesAfterStop"] = ProcessInspector.zombieChildren(of: getpid()).count
+        write(result)
+        if model.runtime.liveRuns.isEmpty {
+            NSApp.terminate(nil)
+        } else {
+            // Quit would ask about the live runs; the result already says they survived.
+            exit(1)
+        }
+    }
+
+    private var profile: [String: Any] {
+        [
+            "ptys": options.producing + options.waiting, "producing": options.producing, "waiting": options.waiting,
+            "outputPerProducer": "81 bytes every 100 ms", "visible": 1, "warmupSeconds": seconds(options.warmup),
+            "sampleSeconds": seconds(options.sample), "switches": options.switches,
+            "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
+        ]
+    }
+
+    private func measure(into result: inout [String: Any]) async throws {
+        let sessions = try startFixtures()
+        model.selectedSessionID = sessions[options.visible].id
+        let window = placeWindow()
+        result["environment"] = environment
+        logger.notice("perf-smoke: \(sessions.count, privacy: .public) runs started, warming up")
+        try await Task.sleep(for: options.warmup)
+
+        // CPU over the sample window, with no input.
+        let leaders = Set(sessions.compactMap { model.runtime.lifecycle(of: $0.run)?.leader?.pid })
+        let clock = ContinuousClock()
+        let start = clock.now
+        let visibleAtStart = window?.occlusionState.contains(.visible) ?? false
+        let ownBefore = ResourceUsage.ownCPUTime()
+        let descendantsBefore = descendantCPU(of: leaders)
+        try await Task.sleep(for: options.sample)
+        let elapsed = clock.now - start
+        let ownUsed = ResourceUsage.ownCPUTime() - ownBefore
+        let descendantsUsed = descendantCPU(of: leaders) - descendantsBefore
+        let memory = ResourceUsage.ownMemory()
+        let descendants = ProcessInspector.allProcesses().filter { leaders.contains($0.session) }
+        let descendantResident = descendants.compactMap { ProcessInspector.residentBytes(of: $0.identity.pid) }
+            .reduce(0, +)
+        result["appCPUPercentOfCore"] = percent(ownUsed, of: elapsed)
+        result["descendantsCPUPercentOfCore"] = percent(descendantsUsed, of: elapsed)
+        result["appResidentMB"] = megabytes(memory?.resident ?? 0)
+        result["appFootprintMB"] = megabytes(memory?.footprint ?? 0)
+        result["descendantsResidentMB"] = megabytes(descendantResident)
+        result["descendantCount"] = descendants.count
+        result["renderers"] = renderers
+        result["liveRuns"] = model.runtime.liveRuns.count
+        result["window"] = windowFacts(window, visibleAtStart: visibleAtStart, visible: sessions[options.visible])
+
+        // Switches of the visible session, across producing and waiting ones.
+        var times: [Double] = []
+        var index = 0
+        for step in 1...options.switches {
+            index = (index + 7) % sessions.count
+            times.append(try await switchTo(sessions[index], step: step))
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        let sorted = times.sorted()
+        result["switchMilliseconds"] = times.map { ($0 * 10).rounded() / 10 }
+        result["switchP50"] = rank(sorted, 0.50)
+        result["switchP95"] = rank(sorted, 0.95)
+        result["switchMax"] = sorted.last ?? 0
+        result["renderersAfterSwitches"] = renderers
+    }
+
+    private func startFixtures() throws -> [SessionItem] {
+        let environment = ProcessInfo.processInfo.environment
+        var items: [SessionItem] = []
+        for number in 0..<(options.producing + options.waiting) {
+            let producing = number < options.producing
+            let script = options.fixtures.appending(path: producing ? "ticker.sh" : "silent.sh").path
+            let item = try model.addResolvedSession(title: producing ? "ticker \(number + 1)" : "silent \(number + 1)")
+            {
+                run in
+                ResolvedLaunch(
+                    executable: "/bin/zsh", arguments: ["-f", script] + (producing ? ["0.1"] : []),
+                    workingDirectory: NSTemporaryDirectory(),
+                    environment: ChildEnvironment.make(
+                        appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
+                        run: run))
+            }
+            items.append(item)
+        }
+        return items
+    }
+
+    /// The main window on the primary screen, 1280 × 760 points, in front.
+    private func placeWindow() -> NSWindow? {
+        guard let window = NSApp.windows.first(where: { $0.title == "AIDesk" && $0.isVisible }),
+            let screen = NSScreen.screens.first
+        else { return nil }
+        let size = NSSize(width: 1280, height: 760)
+        let area = screen.visibleFrame
+        window.setFrame(
+            NSRect(
+                x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height),
+            display: true)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        return window
+    }
+
+    private func windowFacts(_ window: NSWindow?, visibleAtStart: Bool, visible item: SessionItem) -> [String: Any] {
+        var load = [Double](repeating: 0, count: 3)
+        let loads = getloadavg(&load, 3)
+        let screen = window?.screen
+        let grid = model.runtime.terminal(for: item.run)?.size
+        return [
+            "screen": screen?.localizedName ?? "none", "screenFPS": screen?.maximumFramesPerSecond ?? 0,
+            "backingScale": screen?.backingScaleFactor ?? 0, "screens": NSScreen.screens.count,
+            "visibleAtSampleStart": visibleAtStart,
+            "visibleAtSampleEnd": window?.occlusionState.contains(.visible) ?? false,
+            "isKey": window?.isKeyWindow ?? false,
+            "terminalGrid": grid.map { "\($0.columns)x\($0.rows)" } ?? "none",
+            "loadAverage1m": loads > 0 ? (load[0] * 100).rounded() / 100 : -1,
+        ]
+    }
+
+    /// Milliseconds from the selection change to the drawn terminal.
+    private func switchTo(_ item: SessionItem, step: Int) async throws -> Double {
+        guard let terminal = model.runtime.terminal(for: item.run) else { throw PerfSmokeError.noTerminal }
+        let interval = signposter.beginInterval("switch", id: signposter.makeSignpostID(), "\(step)")
+        let clock = ContinuousClock()
+        let start = clock.now
+        model.selectedSessionID = item.id
+        // SwiftUI applies the selection in its next update.
+        while terminal.view.window == nil {
+            guard clock.now - start < .seconds(5) else { throw PerfSmokeError.switchTimedOut }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        terminal.view.window?.displayIfNeeded()
+        let elapsed = clock.now - start
+        signposter.endInterval("switch", interval)
+        return seconds(elapsed) * 1000
+    }
+
+    /// Terminal views in a window: the renderers (`PERFORMANCE.md`).
+    private var renderers: Int {
+        model.runtime.renderingTerminalCount + (model.welcomeSurface.view.window == nil ? 0 : 1)
+    }
+
+    private func descendantCPU(of leaders: Set<Int32>) -> Duration {
+        ProcessInspector.allProcesses().filter { leaders.contains($0.session) }
+            .compactMap { ResourceUsage.cpuTime(of: $0.identity.pid) }
+            .reduce(.zero, +)
+    }
+
+    private var environment: [String: Any] {
+        [
+            "macOS": ProcessInfo.processInfo.operatingSystemVersionString,
+            "app": AppModel.buildFacts.map { "\($0.name) \($0.value)" }.joined(separator: ", "),
+            "cpuCores": ProcessInfo.processInfo.activeProcessorCount,
+            "memoryGB": Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824,
+            "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
+        ]
+    }
+
+    private func write(_ result: [String: Any]) {
+        do {
+            let data = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: options.output)
+        } catch {
+            logger.error("perf-smoke result not written: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Nearest rank: with 20 samples p95 is the 19th smallest.
+    private func rank(_ sorted: [Double], _ quantile: Double) -> Double {
+        guard !sorted.isEmpty else { return 0 }
+        let position = Int((quantile * Double(sorted.count)).rounded(.up)) - 1
+        return sorted[min(max(position, 0), sorted.count - 1)]
+    }
+
+    private func percent(_ used: Duration, of elapsed: Duration) -> Double {
+        (seconds(used) / seconds(elapsed) * 10_000).rounded() / 100
+    }
+
+    private func megabytes(_ bytes: UInt64) -> Double {
+        (Double(bytes) / 1_048_576 * 10).rounded() / 10
+    }
+
+    private func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+    }
+}
+
+enum PerfSmokeError: Error {
+    case noTerminal
+    case switchTimedOut
+}

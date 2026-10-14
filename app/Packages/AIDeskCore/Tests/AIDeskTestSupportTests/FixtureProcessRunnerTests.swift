@@ -6,7 +6,7 @@ import Testing
 struct FixtureProcessRunnerTests {
     @Test func reportsTheExitCodeAndOutput() async throws {
         let result = try await FixtureProcessRunner.run(FixturePaths.fixture("exit-with.sh"), ["3"])
-        #expect(result.termination == .exited(3))
+        #expect(result.termination == .exited(code: 3))
         #expect(result.output == "EXIT 3\n")
         #expect(!result.timedOut)
     }
@@ -20,7 +20,7 @@ struct FixtureProcessRunnerTests {
         environment["FIXTURE_VALUE"] = "a b \"c\""
         let result = try await FixtureProcessRunner.run(
             FixturePaths.fixture("print-context.sh"), workingDirectory: directory.path, environment: environment)
-        #expect(result.termination == .exited(0))
+        #expect(result.termination == .exited(code: 0))
         #expect(result.output.contains("CWD \(Self.realPath(directory))\n"))
         #expect(result.output.contains("PATH /usr/bin:/bin:/usr/sbin:/sbin\n"))
         #expect(result.output.contains("VALUE a b \"c\"\n"))
@@ -52,7 +52,7 @@ struct FixtureProcessRunnerTests {
 
     @Test func killsChildrenTheFixtureLeftBehind() async throws {
         let result = try await FixtureProcessRunner.run(FixturePaths.fixture("spawn-tree.sh"))
-        #expect(result.termination == .exited(0))
+        #expect(result.termination == .exited(code: 0))
         let pids = Self.pids(in: result.output)
         #expect(pids.count == 2)
         for pid in pids {
