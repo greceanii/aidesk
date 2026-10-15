@@ -136,32 +136,16 @@ struct ResizeGap: View {
     }
 }
 
-/// A banner with a feedback colour and a 1 pt border: the problem banner
-/// now, the attention banner in phase 04.
-struct FeedbackBanner<Content: View>: View {
-    enum Kind {
-        case info
-        case warning
-        case error
-        case success
-    }
+/// The feedback colours of `DESIGN-SYSTEM.md` ("Feedback and statuses"):
+/// a background with a 1 pt border, for banners and badges.
+enum FeedbackKind {
+    case info
+    case warning
+    case error
+    case success
 
-    let kind: Kind
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
-                    .fill(background)
-                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
-                    .strokeBorder(border, lineWidth: 1)
-            }
-    }
-
-    private var background: ThemeColor {
-        switch kind {
+    var background: ThemeColor {
+        switch self {
         case .info: DesignTokens.infoBackground
         case .warning: DesignTokens.warningBackground
         case .error: DesignTokens.errorBackground
@@ -169,12 +153,41 @@ struct FeedbackBanner<Content: View>: View {
         }
     }
 
-    private var border: ThemeColor {
-        switch kind {
+    /// An icon or a short word on the feedback background.
+    var foreground: ThemeColor {
+        switch self {
+        case .info: DesignTokens.textLink
+        case .warning: DesignTokens.textWarning
+        case .error: DesignTokens.textError
+        case .success: DesignTokens.textSuccess
+        }
+    }
+
+    var border: ThemeColor {
+        switch self {
         case .info: DesignTokens.infoBorder
         case .warning: DesignTokens.warningBorder
         case .error: DesignTokens.errorBorder
         case .success: DesignTokens.successBorder
         }
+    }
+}
+
+/// A banner with a feedback colour and a 1 pt border: the problem banner and
+/// the attention banner (phase 04).
+struct FeedbackBanner<Content: View>: View {
+    let kind: FeedbackKind
+    var padding: EdgeInsets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(padding)
+            .background {
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .fill(kind.background)
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .strokeBorder(kind.border, lineWidth: 1)
+            }
     }
 }

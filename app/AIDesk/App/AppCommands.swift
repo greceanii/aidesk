@@ -10,8 +10,8 @@ import SwiftUI
 /// menu unless the program asked for them), so these shortcuts work from a
 /// focused terminal and never take terminal input.
 ///
-/// Not bound yet, reserved for their phases: Cmd+Shift+U (next waiting
-/// agent, 04), Cmd+P (find file, 06), Cmd+S (save, 06).
+/// Not bound yet, reserved for their phases: Cmd+P (find file, 06), Cmd+S
+/// (save, 06). Cmd+Shift+U shows the next session that needs the user (04).
 struct AppCommands: Commands {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -65,6 +65,9 @@ struct AppCommands: Commands {
                     .disabled(!model.isSplitOpen)
                 Button("Focus Terminal") { model.shell.terminalFocusRequest += 1 }
                     .keyboardShortcut("j", modifiers: .command)
+                Button("Show Next Waiting Session") { model.showNextAttention() }
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
+                    .disabled(model.attention.items.isEmpty)
                 Divider()
                 SessionActions(model: model, item: model.currentSession)
             }
@@ -148,6 +151,12 @@ struct SessionActions: View {
             .disabled(item == nil)
         Button("Close Tab") { if let item { model.closeTab(item) } }
             .disabled(item?.hasTab != true)
+        if let item, model.attentionItem(of: item) != nil {
+            Button("Mark as Read") { model.markRead(item.id) }
+        } else {
+            Button("Mark as Unread") { if let item { model.markUnread(item) } }
+                .disabled(item == nil)
+        }
         Divider()
         Button("Archive Session") {
             guard let item else { return }

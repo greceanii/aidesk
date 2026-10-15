@@ -25,6 +25,11 @@ struct TopBar: View {
                     .padding(.leading, 6)
             }
             Spacer(minLength: 12)
+            if let elsewhere = model.attentionElsewhere {
+                AttentionBanner(model: model, item: elsewhere.item, entry: elsewhere.entry)
+                    .layoutPriority(-1)
+                Spacer(minLength: 12)
+            }
             if model.selectedProject != nil {
                 NewSessionMenu(model: model, label: "Session")
                     .topBarControl("new-session", shell: model.shell)
@@ -44,6 +49,45 @@ struct TopBar: View {
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
         .windowTitleBarBehaviour()
+    }
+}
+
+/// The oldest session that needs the user and is not on screen (`UX.md`:
+/// "Claude in AI Radar is waiting for a reply · Open"), in the feedback
+/// colours of its reason. "Open" shows it; ⇧⌘U walks the whole queue.
+struct AttentionBanner: View {
+    let model: AppModel
+    let item: SessionItem
+    let entry: AttentionItem
+
+    var body: some View {
+        let kind = entry.reason.feedbackKind
+        let project = model.projects.project(item.projectID)?.name ?? ""
+        let text =
+            "\(item.provider.displayName) in \(project) \(entry.reason.phrase(detail: item.agentStatus.detail))"
+        FeedbackBanner(kind: kind, padding: EdgeInsets(top: 3, leading: 8, bottom: 3, trailing: 4)) {
+            HStack(spacing: 6) {
+                Image(systemName: "bell.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(kind.foreground)
+                Text(text)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help("\(text)\n\(item.title)")
+                Button("Open") { model.open(item) }
+                    .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
+                    .font(DesignTokens.secondaryFont.weight(.semibold))
+                    .padding(.horizontal, 4)
+                    .help("Show this session (⇧⌘U shows the next one)")
+                    .accessibilityIdentifier("attention-open")
+            }
+        }
+        .topBarControl("attention-banner", shell: model.shell)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(text)
+        .accessibilityIdentifier("attention-banner")
     }
 }
 
@@ -149,7 +193,7 @@ struct StatusBar: View {
                     .lineLimit(1)
                     .truncationMode(.head)
                     .help(item.workingDirectory)
-                Text(item.stateDescription)
+                Text(item.statusLine)
                     .lineLimit(1)
             }
             Spacer(minLength: 12)

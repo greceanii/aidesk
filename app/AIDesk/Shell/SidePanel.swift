@@ -31,7 +31,18 @@ struct SidePanel: View {
                 fact("created", Self.format.full(item.session.createdAt))
                 if let started = item.startedAt { fact("started", Self.format.full(started)) }
                 if let ended = item.endedAt { fact("ended", Self.format.full(ended)) }
-                fact("agent status", "unknown until phase 04")
+            }
+            if item.provider != .shell {
+                PanelSection("Agent") {
+                    fact("status", agentStatusText(item), id: "agent.status")
+                    fact("hooks", hooksText(item.hooks), id: "agent.hooks")
+                    if let event = item.lastAgentEvent {
+                        fact("last event", eventText(event), id: "agent.last-event")
+                    }
+                    if let reference = item.providerSessionRef {
+                        fact("provider session", reference.value, id: "agent.provider-session")
+                    }
+                }
             }
         }
         PanelSection("Runtime") {
@@ -45,6 +56,9 @@ struct SidePanel: View {
                         id: "runtime.renderers")
                     fact("sessions", "\(model.sessions.count)", id: "runtime.sessions")
                     fact("theme", themeDescription, id: "runtime.theme")
+                    fact("agent events", hubDescription, id: "runtime.agent-events")
+                    fact("attention", "\(model.attention.items.count)", id: "runtime.attention")
+                    fact("notifications", model.notifier.stateDescription, id: "runtime.notifications")
                 }
             }
         }
@@ -60,6 +74,38 @@ struct SidePanel: View {
                 }
             }
         }
+    }
+
+    /// "waiting for permission · hook · 14:02:11", or why it is unknown.
+    private func agentStatusText(_ item: SessionItem) -> String {
+        let status = item.agentStatus
+        var parts = [item.agentDescription ?? (status.detail == .ended ? "unknown (the agent ended)" : "unknown")]
+        if let source = item.agentSourceDescription { parts.append(source) }
+        if let since = status.since { parts.append(Self.format.full(since)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func hooksText(_ hooks: HookAttachment) -> String {
+        switch hooks {
+        case .none: "none"
+        case .off: "off in Settings: terminal signals only"
+        case .attached: "attached for this run"
+        case .unavailable(let reason): "unavailable: \(reason)"
+        }
+    }
+
+    private func eventText(_ event: SessionEvent) -> String {
+        let name = event.metadata["event"] ?? event.metadata["signal"] ?? event.kind.rawValue
+        return "\(name) · \(event.source.rawValue) · \(Self.format.full(event.occurredAt))"
+    }
+
+    /// "listening · 12 accepted · 0 refused", or why sessions have no hooks.
+    private var hubDescription: String {
+        let hub = model.hub
+        guard hub.endpoint != nil else { return hub.problem ?? "off" }
+        var text = "listening · \(hub.accepted) accepted · \(hub.refused) refused"
+        if let refusal = hub.lastRefusal { text += " (last: \(refusal))" }
+        return text
     }
 
     /// "Dark (System)": what the window draws and the choice behind it.

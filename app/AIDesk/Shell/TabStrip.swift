@@ -89,6 +89,8 @@ struct ScrollArrow: View {
 
 /// One tab: a status dot, the agent's mark and the title, cut short with
 /// the full name on hover (`UX.md`, "Session tabs"). Double click renames.
+/// The dot shows the agent's state (phase 04) and a ring while the session
+/// needs the user.
 ///
 /// An Islands tab (`DESIGN-SYSTEM.md`, "Tabs"): the selected tab is a pill
 /// with a 1 pt border, in its inactive colours while the window is not key;
@@ -103,11 +105,12 @@ struct TabButton: View {
     @Environment(\.appearsActive) private var windowIsKey
 
     var body: some View {
+        let needsAttention = model.attentionItem(of: item) != nil
         Button {
             model.activate(item)
         } label: {
             HStack(spacing: 6) {
-                StatusDot(status: item.processStatus)
+                StatusDot(indicator: item.indicator, isUnread: needsAttention)
                 Text(item.provider.mark)
                     .font(DesignTokens.markFont)
                     .foregroundStyle(DesignTokens.textMuted)
@@ -132,7 +135,7 @@ struct TabButton: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
-        .help("\(item.title)\n\(item.provider.displayName) · \(item.stateDescription)")
+        .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
         .contextMenu {
             SessionActions(model: model, item: item)
             Divider()
@@ -142,7 +145,10 @@ struct TabButton: View {
         .id(item.id)
         .accessibilityIdentifier("tab")
         .accessibilityLabel(item.title)
-        .accessibilityValue("\(item.provider.displayName), \(item.stateDescription)\(isActive ? ", selected" : "")")
+        .accessibilityValue(
+            "\(item.provider.displayName), \(item.statusLine)\(needsAttention ? ", needs attention" : "")"
+                + (isActive ? ", selected" : "")
+        )
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
@@ -204,32 +210,6 @@ struct AllSessionsButton: View {
             isPresented: model.shell.sessionList == scope, edge: .bottom,
             onClose: { model.shell.sessionListClosedByOutsideClick() },
             content: { SessionListPopup(model: model, scope: scope) })
-    }
-}
-
-/// The process state as a coloured dot; the words are in the accessible
-/// value of the element that shows it (03.11). The agent states of phase 04
-/// will use the same status tokens.
-struct StatusDot: View {
-    let status: ProcessStatus
-
-    var body: some View {
-        let hollow = status == .unknown || status == .notStarted
-        Circle()
-            .strokeBorder(color, lineWidth: hollow ? 1.2 : 0)
-            .background(Circle().fill(hollow ? AnyShapeStyle(.clear) : AnyShapeStyle(color)))
-            .frame(width: 7, height: 7)
-            .help(status.rawValue)
-            .accessibilityHidden(true)
-    }
-
-    private var color: ThemeColor {
-        switch status {
-        case .running: DesignTokens.statusSuccess
-        case .starting: DesignTokens.statusWarning
-        case .failed: DesignTokens.statusError
-        case .ended, .notStarted, .unknown: DesignTokens.statusNeutral
-        }
     }
 }
 

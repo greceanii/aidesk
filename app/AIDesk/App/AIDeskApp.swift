@@ -23,5 +23,8 @@ struct AIDeskApp: App {
         .commands {
             AppCommands(model: appDelegate.model)
         }
+        Settings {
+            SettingsView(settings: appDelegate.model.attentionSettings)
+        }
     }
 }

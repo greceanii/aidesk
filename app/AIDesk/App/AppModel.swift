@@ -30,6 +30,18 @@ final class AppModel {
     let shell = ShellState()
     /// System / Light / Dark (14.4); a theme change recolours every terminal.
     let appearance: AppearanceSetting
+    /// Agent events: the event socket, the hook command and the adapters (phase 04).
+    let hub: AgentHub
+    /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
+    let attention = AttentionModel()
+    let attentionSettings: AttentionSettings
+    @ObservationIgnored let notifier: any AttentionNotifier
+    /// Notices waiting a moment before they are posted (`scheduleNotice`).
+    @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
+    /// Sessions with a posted notice: an escalation does not post again.
+    @ObservationIgnored var postedNotices: Set<SessionID> = []
+    /// Sessions the user marked unread while looking at them (`markUnread`).
+    @ObservationIgnored var markedWhileShown: Set<SessionID> = []
     /// Opens the main window again; set by `AppCommands` from SwiftUI's
     /// `openWindow` (`MainWindow`).
     @ObservationIgnored var openMainWindow: (() -> Void)?
@@ -85,16 +97,28 @@ final class AppModel {
     /// runs with leftovers, and the launches still being resolved.
     var liveRunCount: Int { runtime.liveRuns.count + sessions.filter(\.isResolving).count }
 
+    /// - Parameters:
+    ///   - agentEventsRoot: where the event socket goes (the app's data
+    ///     directory); nil starts sessions without hooks (most tests).
+    ///   - notifier: notifications and the Dock counter; the default only
+    ///     records them, so tests never ask macOS for a permission.
     init(
         diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts),
         host: LoginShellLaunchProfileResolver.Host = .current(),
         projectStore: any ProjectStore = InMemoryProjectStore(), ids: any IDSource = RandomIDSource(),
-        time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil)
+        time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
+        attentionSettings: AttentionSettings = AttentionSettings(store: nil),
+        notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
+        agents: AgentAdapters = AgentAdapters()
     ) {
         self.diagnostics = diagnostics
         self.appearance = appearance
+        self.attentionSettings = attentionSettings
+        self.notifier = notifier
         self.ids = ids
         self.time = time
+        hub = AgentHub(adapters: agents)
+        if let agentEventsRoot { hub.start(root: agentEventsRoot) }
         runtime = PTYSessionRuntime(time: time)
         projects = ProjectList(store: projectStore, ids: ids, time: time)
         let shell = host.loginShell?.commandWrapper ?? "/bin/zsh"
@@ -104,7 +128,7 @@ final class AppModel {
             appEnvironment: host.appEnvironment, path: host.appEnvironment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin",
             lang: host.lang, run: nil)
         pathProbe = LoginShellPathProbe(shell: shell, environment: probeEnvironment)
-        resolver = LoginShellLaunchProfileResolver(host: host, pathSource: pathProbe, ids: ids)
+        resolver = LoginShellLaunchProfileResolver(host: host, pathSource: pathProbe, ids: ids, agents: agents)
         let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
         self.optionAsMeta = optionAsMeta
         runtime.optionAsMeta = optionAsMeta
@@ -115,6 +139,8 @@ final class AppModel {
                 self?.handle(event)
             }
         }
+        hub.onMessage = { [weak self] message in self?.receiveHook(message) }
+        attentionSettings.onChange = { [weak self] in self?.updateBadge() }
     }
 
     /// Keeps SwiftUI's window opener for code outside the views (`MainWindow`).
@@ -126,6 +152,8 @@ final class AppModel {
     /// `defer` at the start, so it is the action's last change.
     func navigationChanged() {
         navigationRevision &+= 1
+        // A session the window shows now is read (phase 04).
+        markSeenSessionsRead()
     }
 
     /// Loads the saved project list and selects the project opened last.
@@ -155,7 +183,11 @@ final class AppModel {
         let item = SessionItem(session: session, run: run, workingDirectory: project.rootPath)
         sessions.append(item)
         if pane == .secondary { showInSecondPane(item) } else { activate(item) }
-        let request = LaunchRequest(provider: provider, workingDirectory: project.rootPath, arguments: arguments)
+        // Hooks only while the user wants them and the app can receive them (ADR-005).
+        let wantsHooks = attentionSettings.hooksEnabled(for: provider)
+        let request = LaunchRequest(
+            provider: provider, workingDirectory: project.rootPath, arguments: arguments,
+            hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil)
         Task { await launch(item, request) }
         return item
     }
@@ -167,23 +199,30 @@ final class AppModel {
             // the start, so a Stop cannot slip in between.
             guard item.isResolving else { return }
             item.providerSessionRef = launch.providerSessionRef
+            item.hooks = launch.hooks
             try start(launch, for: item)
             item.isResolving = false
             copyLifecycle(to: item)
-            if let terminal = runtime.terminal(for: item.run) {
-                let signals = terminal.signals()
-                Task { [weak item] in
-                    for await signal in signals {
-                        if case .title(let title) = signal { item?.observeTerminalTitle(title) }
-                    }
-                }
-            }
+            followSignals(of: item)
         } catch {
             guard item.isResolving else { return }
             // The run never started; nothing pretends that it runs (02.12).
             item.isResolving = false
             item.problem = error.description
             logger.error("launch failed: \(error.description, privacy: .public)")
+        }
+    }
+
+    /// Titles, notifications, bells and program statuses of the run's
+    /// terminal, for as long as it lives (04.6, 04.10).
+    private func followSignals(of item: SessionItem) {
+        guard let terminal = runtime.terminal(for: item.run) else { return }
+        let signals = terminal.signals()
+        Task { [weak self, weak item] in
+            for await signal in signals {
+                guard let self, let item else { return }
+                receiveTerminalSignal(signal, for: item)
+            }
         }
     }
 
@@ -197,11 +236,12 @@ final class AppModel {
     /// of perf-smoke and the tests. `launch` gets the run's identity for the
     /// environment. The session gets a tab but does not become active.
     @discardableResult
-    func addResolvedSession(title: String, in projectID: ProjectID, launch: (RunIdentity) -> ResolvedLaunch)
-        throws(LaunchProblem) -> SessionItem
-    {
+    func addResolvedSession(
+        title: String, in projectID: ProjectID, provider: SessionProvider = .shell,
+        launch: (RunIdentity) -> ResolvedLaunch
+    ) throws(LaunchProblem) -> SessionItem {
         defer { navigationChanged() }
-        let session = makeSession(.shell, title: title, in: projectID)
+        let session = makeSession(provider, title: title, in: projectID)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
         let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
@@ -215,7 +255,9 @@ final class AppModel {
             throw error
         }
         item.isResolving = false
+        item.hooks = resolved.hooks
         copyLifecycle(to: item)
+        followSignals(of: item)
         return item
     }
 
@@ -310,6 +352,7 @@ final class AppModel {
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
         leaveNavigation(item)
         sessions.removeAll { $0 === item }
+        attentionChanged(attention.remove(item.id))
         return true
     }
 
@@ -370,7 +413,10 @@ final class AppModel {
         case .launchRequested: break
         }
         copyLifecycle(to: item)
-        if !item.lifecycle.state.isLive { followLeftovers(of: item) }
+        if !item.lifecycle.state.isLive {
+            followLeftovers(of: item)
+            agentRunEnded(item, at: event.at.wall)
+        }
     }
 
     private func copyLifecycle(to item: SessionItem) {

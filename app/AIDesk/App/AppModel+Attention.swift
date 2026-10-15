@@ -1,0 +1,209 @@
+import AIDeskCore
+import AppKit
+import Foundation
+
+/// Agent statuses and the attention queue (phase 04).
+///
+/// Events come from two places: the hook command through `AgentHub`, and the
+/// terminal signals of each run. Both go through the session's adapter and
+/// status machine; only a change of the status, or a confirmed attention
+/// signal, reaches the queue. A session shown in the key window of the active
+/// app is read at once: no badge, no notification.
+extension AppModel {
+    // MARK: Events in
+
+    /// A message of the hook command. It is accepted only for a run of this
+    /// launch that is alive and of the same provider (ADR-005); anything else
+    /// is refused and only counted.
+    func receiveHook(_ message: HookMessage) {
+        guard let item = sessions.first(where: { $0.run == message.run }) else {
+            hub.refuse("no run \(message.run.run) in this launch")
+            return
+        }
+        guard item.lifecycle.state.isLive else {
+            hub.refuse("run \(message.run.run) is not alive")
+            return
+        }
+        guard item.provider == message.provider else {
+            hub.refuse("a \(message.provider.rawValue) event for a \(item.provider.rawValue) session")
+            return
+        }
+        hub.countAccepted()
+        receive(.hook(message), for: item, messageID: message.id)
+    }
+
+    /// A signal of a run's terminal: a title becomes a name suggestion, the
+    /// rest goes to the agent adapter.
+    func receiveTerminalSignal(_ signal: TerminalSignal, for item: SessionItem) {
+        if case .title(let title) = signal {
+            item.observeTerminalTitle(title)
+            return
+        }
+        receive(.terminal(signal), for: item, messageID: nil)
+    }
+
+    private func receive(_ input: AgentInput, for item: SessionItem, messageID: UUID?) {
+        let now = time.now().wall
+        let observations = hub.adapters.adapter(for: item.provider).interpret(input, for: item.run)
+        for (index, observation) in observations.enumerated() {
+            let outcome = item.applyAgent(
+                observation, of: item.run, messageID: index == 0 ? messageID : nil, receivedAt: now,
+                eventID: ids.makeID())
+            switch outcome {
+            case .duplicate, .otherRun, .stale: continue
+            case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
+            case .unchanged: break
+            }
+            if observation.kind == .attentionSignal {
+                attentionChanged(
+                    attention.signal(item.id, confidence: observation.confidence, at: observation.occurredAt ?? now))
+            }
+            // Codex names its session only in its hooks (ADR-005): the
+            // reference for `codex resume`.
+            if item.provider == .codex, item.providerSessionRef == nil,
+                let reference = observation.metadata["providerSession"], !reference.isEmpty
+            {
+                item.providerSessionRef = ProviderSessionRef(provider: .codex, value: reference)
+            }
+        }
+    }
+
+    /// The run ended: its agent's status is unknown from now on. A finished
+    /// turn the user has not seen stays in the queue.
+    func agentRunEnded(_ item: SessionItem, at time: Date) {
+        _ = item.agentRunEnded(at: time)
+    }
+
+    // MARK: The queue
+
+    func attentionChanged(_ change: AttentionChange?) {
+        guard let change else { return }
+        switch change {
+        case .added(let entry), .escalated(let entry):
+            if entry.reason != .userMark, isSeen(entry.session) {
+                markRead(entry.session)
+                return
+            }
+            if case .escalated = change { scheduleNotice(entry, escalated: true) } else { scheduleNotice(entry) }
+        case .removed(let session):
+            pendingNotices.removeValue(forKey: session)?.cancel()
+            postedNotices.remove(session)
+            notifier.withdraw(session)
+        }
+        updateBadge()
+    }
+
+    /// The user is looking at the session: a pane of the key window shows it
+    /// while the app is active.
+    func isSeen(_ session: SessionID) -> Bool {
+        guard shell.isWindowOpen, shell.isWindowKey, shell.isAppActive else { return false }
+        return activeSession?.id == session || secondarySession?.id == session
+    }
+
+    /// Reads every session the window shows. Called after navigation and
+    /// when the window or the app takes the focus.
+    func markSeenSessionsRead() {
+        let shown = [activeSession?.id, secondarySession?.id].compactMap { $0 }
+        // A session the user marked while looking at it stays marked until
+        // it was out of sight once.
+        markedWhileShown.formIntersection(shown)
+        guard shell.isWindowOpen, shell.isWindowKey, shell.isAppActive else { return }
+        for session in shown where attention.item(for: session) != nil && !markedWhileShown.contains(session) {
+            markRead(session)
+        }
+    }
+
+    func markRead(_ session: SessionID) {
+        attentionChanged(attention.markRead(session))
+    }
+
+    /// "Mark as Unread": the user's own mark, kept until the session is read.
+    func markUnread(_ item: SessionItem) {
+        if isSeen(item.id) { markedWhileShown.insert(item.id) }
+        attentionChanged(attention.markUnread(item.id, at: time.now().wall))
+    }
+
+    /// Cmd+Shift+U: the next session of the queue, oldest first, wrapping
+    /// around. Showing it reads it, so pressing again goes on to the next.
+    func showNextAttention() {
+        guard let entry = attention.next(after: currentSession?.id), let item = session(entry.session) else {
+            NSSound.beep()
+            return
+        }
+        open(item)
+    }
+
+    /// Opens a session from a notification or the Attention section: the
+    /// window comes back if it was closed.
+    func open(_ item: SessionItem) {
+        if !shell.isWindowOpen { openMainWindow?() }
+        activate(item)
+    }
+
+    /// The window or the app took or lost the focus.
+    func focusChanged(windowIsKey: Bool? = nil, appIsActive: Bool? = nil) {
+        if let windowIsKey, shell.isWindowKey != windowIsKey { shell.isWindowKey = windowIsKey }
+        if let appIsActive, shell.isAppActive != appIsActive { shell.isAppActive = appIsActive }
+        markSeenSessionsRead()
+    }
+
+    func updateBadge() {
+        notifier.setBadge(attentionSettings.dockBadge ? attention.items.count : 0)
+    }
+
+    // MARK: Notifications
+
+    /// Waits a moment before notifying, so the signals of one moment (Codex's
+    /// OSC 9 and its Stop hook, a permission hook and Claude's status) give
+    /// one notification with the most specific reason. An escalation notifies
+    /// again only when it asks for input.
+    private func scheduleNotice(_ entry: AttentionItem, escalated: Bool = false) {
+        guard attentionSettings.notifications, entry.reason != .userMark else { return }
+        if escalated, postedNotices.contains(entry.session), entry.reason != .inputRequired { return }
+        pendingNotices[entry.session]?.cancel()
+        pendingNotices[entry.session] = Task { [weak self] in
+            try? await Task.sleep(for: Self.noticeDelay)
+            guard !Task.isCancelled else { return }
+            self?.postNotice(entry.session)
+        }
+    }
+
+    static let noticeDelay = Duration.milliseconds(300)
+
+    private func postNotice(_ session: SessionID) {
+        pendingNotices[session] = nil
+        guard let entry = attention.item(for: session), !isSeen(session), let item = self.session(session) else {
+            return
+        }
+        let project = projects.project(item.projectID)?.name ?? "a removed project"
+        notifier.post(
+            AttentionNotice(
+                session: session,
+                title: "\(item.provider.displayName) \(entry.reason.phrase(detail: item.agentStatus.detail))",
+                body: "\(item.title) · \(project)", sound: attentionSettings.notificationSound))
+        postedNotices.insert(session)
+    }
+
+    // MARK: For views
+
+    /// The session's queue item, for its badge.
+    func attentionItem(of item: SessionItem) -> AttentionItem? {
+        attention.item(for: item.id)
+    }
+
+    /// Items of a project's sessions, most urgent first.
+    func attentionItems(in project: ProjectID) -> [AttentionItem] {
+        attention.items
+            .filter { session($0.session)?.projectID == project }
+            .sorted { $0.reason.urgency > $1.reason.urgency }
+    }
+
+    /// The oldest item the window does not show: the banner's subject.
+    var attentionElsewhere: (item: SessionItem, entry: AttentionItem)? {
+        let shown = Set([activeSession?.id, secondarySession?.id].compactMap { $0 })
+        for entry in attention.items where !shown.contains(entry.session) {
+            if let item = session(entry.session) { return (item, entry) }
+        }
+        return nil
+    }
+}

@@ -23,6 +23,14 @@ struct ProjectSidebar: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if !model.attention.items.isEmpty {
+                        SectionHeader(title: "Attention", isCollapsible: false, isExpanded: true) {}
+                        ForEach(model.attention.items, id: \.session) { entry in
+                            if let item = model.session(entry.session) {
+                                AttentionRow(model: model, item: item, entry: entry)
+                            }
+                        }
+                    }
                     ForEach(model.projects.sections) { section in
                         SectionHeader(
                             title: section.title, isCollapsible: isGroup(section), isExpanded: isExpanded(section)
@@ -90,9 +98,10 @@ private struct SectionHeader: View {
     }
 }
 
-/// One project: its name, its sessions and how many run (03.11). The
-/// attention badge joins it in phase 04. The second line follows the
-/// mockup; the row is at least `rowHeight` high.
+/// One project: its name, its sessions and how many run (03.11), and how
+/// many of its sessions need the user (phase 04), in the colours of the most
+/// urgent reason. The second line follows the mockup; the row is at least
+/// `rowHeight` high.
 struct ProjectRow: View {
     let model: AppModel
     let project: Project
@@ -103,6 +112,7 @@ struct ProjectRow: View {
     var body: some View {
         let total = model.sessions(of: project.id).count
         let live = model.liveSessionCount(of: project.id)
+        let attention = model.attentionItems(in: project.id)
         Button {
             model.selectProject(project.id)
         } label: {
@@ -116,6 +126,11 @@ struct ProjectRow: View {
                         .foregroundStyle(DesignTokens.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    Spacer(minLength: 4)
+                    if let urgent = attention.first {
+                        AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
+                            .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
+                    }
                 }
                 Text(summary(total: total, live: live))
                     .font(DesignTokens.secondaryFont)
@@ -137,14 +152,72 @@ struct ProjectRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
         .accessibilityLabel(project.name)
-        .accessibilityValue(summary(total: total, live: live))
+        .accessibilityValue(summary(total: total, live: live, attention: attention.count))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func summary(total: Int, live: Int) -> String {
+    private func summary(total: Int, live: Int, attention: Int = 0) -> String {
         guard total > 0 else { return "no sessions" }
         let sessions = total == 1 ? "1 session" : "\(total) sessions"
-        return live > 0 ? "\(sessions) · \(live) running" : sessions
+        var text = live > 0 ? "\(sessions) · \(live) running" : sessions
+        if attention > 0 { text += " · \(attention) need\(attention == 1 ? "s" : "") attention" }
+        return text
+    }
+}
+
+/// A session that needs the user, in the Attention section: every project's,
+/// oldest first (`UX.md`, "Attention and notifications"). A click opens it.
+struct AttentionRow: View {
+    let model: AppModel
+    let item: SessionItem
+    let entry: AttentionItem
+    @State private var isHovered = false
+    private static let format = ActivityTimeFormat()
+
+    var body: some View {
+        let project = model.projects.project(item.projectID)?.name ?? ""
+        let reason = entry.reason.phrase(detail: item.agentStatus.detail)
+        Button {
+            model.open(item)
+        } label: {
+            HStack(alignment: .top, spacing: 6) {
+                StatusDot(indicator: item.indicator, isUnread: true)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(verbatim: "\(project) · \(item.provider.displayName) \(reason)")
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                Text(Self.format.short(entry.since, now: model.time.now().wall))
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .lineLimit(1)
+                    .help(Self.format.full(entry.since))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: false, isHovered: isHovered))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, DesignTokens.rowSelectionInset)
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Open") { model.open(item) }
+            Button("Mark as Read") { model.markRead(item.id) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("attention-row")
+        .accessibilityLabel(item.title)
+        .accessibilityValue("\(project), \(item.provider.displayName) \(reason)")
     }
 }
 

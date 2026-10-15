@@ -80,10 +80,16 @@ struct ReadabilityMeasureTests {
         window.window.orderFront(nil)
         defer { window.close() }
         #expect(await eventually { terminal.text.contains("ANSI-READY") })
-        try await Task.sleep(for: .milliseconds(500))
         let directory = try FixturePaths.makeTemporaryDirectory(named: "readability")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let result = try #require(RealCLITheme.capture(terminal, "ansi-light", in: directory))
+        // The window draws on the main thread, which other suites share: wait
+        // for a drawn picture instead of a fixed pause (phase 04).
+        var captured: RealCLITheme.Readability?
+        _ = await eventually(.seconds(10)) {
+            captured = RealCLITheme.capture(terminal, "ansi-light", in: directory)
+            return (captured?.textCells ?? 0) > 150
+        }
+        let result = try #require(captured)
         // Two rows of "colour N", the attribute row, the samples, ANSI-READY.
         #expect(result.textCells > 150, "\(result)")
         #expect(result.below3 > 10, "\(result)")
