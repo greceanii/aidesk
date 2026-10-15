@@ -13,8 +13,8 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 14.1 | DONE | this commit; "Check of the sources" below | Every colour token, the geometry and the tab painter match `cc8a0a8`; the terminal palette was the Classic terminal's — replaced by the Reworked terminal's (user decision), light foreground `#080808` → `#000000` |
-| 14.2 | DONE | `AIDesk/Design/DesignTokens.swift`; `DesignTokensTests` | Colour tokens as `ThemeColor` (SwiftUI shape style + dynamic `NSColor`), terminal palette, geometry, type; `AccentColor` asset = `accent` |
+| 14.1 | DONE | 1f8a269; "Check of the sources" below | Every colour token, the geometry and the tab painter match `cc8a0a8`; the terminal palette was the Classic terminal's — replaced by the Reworked terminal's (user decision), light foreground `#080808` → `#000000` |
+| 14.2 | DONE | d8545af; `AIDesk/Design/DesignTokens.swift`, `DesignTokensTests` | Colour tokens as `ThemeColor` (SwiftUI shape style + dynamic `NSColor`), terminal palette, geometry, type; `AccentColor` asset = `accent` |
 | 14.3 | DONE | `DesignTokensTests` (8 tests, both appearances) | Reads every table of `DESIGN-SYSTEM.md` (42 colours, 4 terminal, 16 ANSI, 12 geometry, type) and the accent asset; WCAG contrast thresholds |
 | 14.4 | DONE | `Design/Appearance.swift`, View → Appearance; `AppearanceSettingTests`, `IslandsUITests` (needs Automation Mode) | System / Light / Dark through `NSApp.appearance`, kept in the user defaults (a plist in `--data-root` for tests), `--appearance` forces one for a launch |
 | 14.5 | DONE | `Shell/WindowChrome.swift`, `Shell/TopBar.swift`; snapshots | `.hiddenTitleBar`, window controls centred in the 40 pt top bar, drag and double-click zoom (`IslandsUITests`), status bar |
@@ -25,15 +25,15 @@ Source of truth for resuming: the next session continues from the first step tha
 | 14.10 | DONE | `Terminal/TerminalPalette.swift`; `TerminalThemeTests` (3) | SF Mono 13, palette on every new terminal, live switch into every terminal (hidden too), `updateColorScheme` → `CSI ? 997 ; 1/2 n`, OSC 10/11/4 answer the new colours; bottom corners clipped at the container layer |
 | 14.11 | DONE | `Scripts/lint.sh` | No system / raw colours, hex literals or literal radii outside `DesignTokens.swift` (checked to fail on a probe file) |
 | 14.12 | DONE | `RealCLIThemeTests` (`Scripts/test.sh cli-theme`), raw pictures; config checksums unchanged | Claude Code 2.1.300 readable in both themes and follows a live switch; Codex 0.162.1 readable when started in the theme, does not follow a live switch (RISKS Q29) |
-| 14.13 | IN_PROGRESS | snapshots of both themes done | perf-smoke, UI tests (Automation Mode) and the user's comparison with PhpStorm pending |
-| 14.14 | TODO | | |
+| 14.13 | IN_PROGRESS | snapshots T06 PASS; perf-smoke T10 to repeat; UI tests T07, comparison T11, Finder T12 NOT_RUN | **Checkpoint:** waiting for the user — Automation Mode for the UI tests, an idle Mac for perf-smoke, the comparison with PhpStorm ("Running and manual checks") |
+| 14.14 | DONE | `UX.md`, `ARCHITECTURE.md`, `app/docs/BUILD.md`, `app/AGENTS.md`, `DESIGN-SYSTEM.md`, `RISKS.md` Q29, `validation/14-design-system.md` | Final STATUS / ACCEPTANCE after the manual checks |
 
 ## Environment
 
 - Dirty files / changes by other authors: none (clean working tree at 1369fbe).
 - macOS / CPU / RAM: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB.
 - Xcode / Swift / SDK / scheme: Xcode 26.3 (17C529), Swift 6.2.4, SDK 26.2, swift-format 6.2.3; project `app/AIDesk.xcodeproj`, scheme `AIDesk`.
-- Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1).
+- Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code 2.1.300, Codex CLI 0.162.1 (14.12).
 - Visual reference: the user's PhpStorm 2026.2.1 (PS-262.9437.196).
 
 ## Check of the sources (14.1)
@@ -48,29 +48,74 @@ JetBrains `intellij-community` at `cc8a0a837382f0d9ea7fca7602533a2f0e6cf7a9`, fi
 
 ## Implemented
 
-(in progress)
+- `AIDesk/Design/`: `DesignTokens.swift` (every colour, size and font of `DESIGN-SYSTEM.md`; `ThemeColor` is a SwiftUI shape style resolved by the colour scheme and a dynamic `NSColor` for AppKit; `RGBA` written as in the document), `Appearance.swift` (`AppearanceMode`, `AppearanceSetting` — `NSApp.appearance`, the effective appearance followed by KVO, `onThemeChange`; `PreferenceStore`: user defaults, or `preferences.plist` in `--data-root`), `IslandComponents.swift` (`.island()`, `separatorBelow()`, `HoverButtonStyle`, `HoverBackground`, `RowBackground`, `ResizeGap`, `FeedbackBanner`), `IslandPopup.swift` (borderless key panel for "All N" / Cmd+K: outside click, Escape, focus back), `Assets.xcassets/AccentColor` (= `accent`, `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`).
+- Window: `.windowStyle(.hiddenTitleBar)`; `Shell/WindowChrome.swift` (window background, transparent title bar, the window controls centred in the top bar after every resize / full-screen change; `WindowDragArea`: drag, double click per `AppleActionOnDoubleClick`), `Shell/TopBar.swift` (top bar with the projects toggle, project name and folder, "+ Session", split and side panel toggles; status bar with the session and the running count), `Shell/IslandLayout.swift` (widths of the islands, gap drags, split panes), `MainWindowView` / `WorkspaceView` rewritten as islands (no `HSplitView`); `ShellState` keeps the island widths, the split fraction and the popup toggle.
+- Restyled with tokens: tabs (Islands pills), project list (own rows instead of the sidebar `List`), side panel, session popup (rows, filters, separators), pane headers and focus mark, empty states, problem banner, status dots. `running-summary` moved from the sidebar footer to the status bar; the footer keeps "Add Project".
+- Terminal: `Terminal/TerminalPalette.swift`; `RunTerminal` starts with SF Mono 13 and the current palette (scheme recorded, not announced); `PTYSessionRuntime.palette` installs a new palette in every terminal and announces it; `AppModel` connects it to `AppearanceSetting`; `TerminalContainerView` clips the terminal with the island's bottom corners.
+- Commands: View → Appearance (System / Light / Dark). Launch option `--appearance`. Side panel: "theme" fact (`runtime.theme`).
+- Tests: `DesignTokensTests`, `TerminalThemeTests`, `IslandLayoutTests`, `AppearanceSettingTests`, `ReadabilityMeasureTests`, opt-in `RealCLIThemeTests` (`Scripts/test.sh cli-theme`), `SnapshotTests` rewritten (both themes, the app's window style, `validation/14-design-system/raw/snapshots/`); UI: the phase 02–03 classes run in both themes (`…Dark` subclasses), `IslandsUITests` (Appearance menu and relaunch, top bar drag and zoom, gaps, popup button). Fixtures `ansi-colors.sh`, `colorscheme.py`.
+- Scripts: `lint.sh` design-token rule; `perf-smoke.sh` / `PerfSmoke` add 10 theme switches with the app's CPU before / after.
+- Docs: `DESIGN-SYSTEM.md` (terminal palette, notes on rows, button radius, selection text, popup, top bar, status bar), ADR-010, `SOURCES.md`, `UX.md`, `ARCHITECTURE.md`, `app/docs/BUILD.md`, `app/AGENTS.md`, `RISKS.md` Q29, `app/Fixtures/README.md`.
 
 ## Not implemented
 
-(in progress)
+- The branch in the top bar: there is no Git yet (phase 07); the top bar shows name and folder.
+- Agent status colours (phase 04), editor and diff colours (06, 07), the high-contrast theme and "Increase contrast" (out of scope, ADR-010).
+- The app does not change the CLIs' themes (by design): Codex does not follow a live switch (RISKS Q29).
+- Pending manual checks (T07, T10, T11, T12): see "Running and manual checks".
 
 ## Decisions
 
 - Phase questions: none (ADR-010, decided 2026-10-15): Islands look with native controls, tokens in one Swift file checked against `DESIGN-SYSTEM.md`, SF Mono in the terminal.
 - 14.1: the terminal ANSI palette is the Reworked terminal's (`BLOCK_TERMINAL_*`), user decision 2026-10-15.
 
+Routine decisions (reversible, recorded in `DESIGN-SYSTEM.md` where they touch the look): the popups are a borderless panel instead of a popover (a popover has an arrow and its own material); the project list uses its own rows instead of the sidebar `List` (its selection and material cannot take the Islands colours); `rowHeight` is the height of a one-line row and the two-line rows of the mockup grow with their second line; `tabRadius` also rounds the toolbar-like buttons; the selection text in the terminal is `terminalForeground`; the window has no `NSToolbar` (its view takes every click in the title bar region) and the window controls are moved to the middle of the 40 pt top bar; the status bar shows the current session and the running count (moved from the sidebar footer); tab and list selections use the inactive colours when the window is not key; the island widths default to the phase 03 ideal widths (240 / 260 pt) and stay within their phase 03 ranges; perf-smoke gained the 10 theme switches of the phase checks.
+
+Contract changes: `RunTerminal.init` takes the palette; `PTYSessionRuntime.palette` (like `optionAsMeta`); `AppModel.init` takes an `AppearanceSetting`; `LaunchOptions.appearance`, `preferenceStore()`. The domain (`AIDeskCore`) is unchanged.
+
 ## Checks
 
-(in progress)
+Report: [validation/14-design-system.md](../validation/14-design-system.md) — T01–T06, T08, T09 PASS; T10 to repeat; T07, T11, T12 waiting for the user.
+
+```sh
+cd /Users/macbook/Sites/aidesk/app
+Scripts/check.sh                    # T02–T05: lint (+ design tokens), 99 core + 97 app tests (89 run, 8 opt-in), Debug + Release
+Scripts/test.sh snapshots           # T06: 16 pictures in validation/14-design-system/raw/snapshots/
+Scripts/test.sh cli-theme           # T08: real CLIs, 8 short paid requests in total; raw/cli/
+Scripts/test.sh ui                  # T07: needs Automation Mode (the user's password / Touch ID)
+Scripts/perf-smoke.sh --phase 14    # T10: about 3.5 min, the Mac idle; --record after the analysis
+```
+
+perf-smoke, first run (d8545af, not comparable — the window was covered and not key during the sample): RSS 86.3 MB, descendants 32.3 MB, app CPU 8.36%, switch p95 44.2 ms, 1 renderer; 10 theme switches 41–97 ms each, app CPU 1.52% before / 1.46% after (window covered), 30 live.
+
+Side effects: none on the user's data or the global CLI configuration (checksums unchanged). The real CLI sessions are in the CLIs' usual history; the user's global Claude hooks ran for them (Q21). Tests keep the theme in their own data directory; the app's user defaults were not written by any check.
 
 ## Running and manual checks
 
-(in progress)
+**Checkpoint (2026-10-15):** the code, the automated checks, the real CLI check and the docs are done; the phase waits for the user's checks below. Resume at 14.13.
+
+1. **UI tests (T07), about 15–20 minutes, Automation Mode.** Run `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui` (or ask the agent to run it) while at the Mac; approve the macOS prompt that enables Automation Mode with the password or Touch ID; do not use the mouse or keyboard until it prints "Executed 20 tests" (LaunchSmoke ×2 themes, Tabs ×2 themes, Islands).
+2. **perf-smoke (T10), about 4 minutes, right after.** `Scripts/perf-smoke.sh --phase 14` with the Mac idle and nothing covering the window; the note must say `visible True/True`.
+3. **Visual comparison with PhpStorm (T11) and the Finder launch (T12).**
+   1. `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click `AIDesk.app` in Finder.
+   2. Use the fixture projects (`/private/tmp/aidesk-fixtures/phase-00/proj-a`, `proj-b`); in one, open a shell, a Claude Code and a Codex session; in the shell run `zsh -f /Users/macbook/Sites/aidesk/app/Fixtures/ansi-colors.sh` (the 16 ANSI colours).
+   3. View → Appearance → Light; PhpStorm in Islands Light next to it (Settings → Appearance & Behavior → Appearance → Theme). Compare: the window background and the islands with their gaps and corners, the top bar (window controls centred, name and folder), the tab row (the selected tab a pill with a border; hover; the inactive look when another app is in front), the project list selection, "All N" (Cmd+E) and Cmd+K popups, the status bar, the terminal colours and font.
+   4. View → Appearance → Dark; PhpStorm in Islands Dark; the same comparison.
+   5. With the three sessions running, switch Light ↔ Dark a few times: nothing restarts, typed but unsent text stays; Claude Code redraws in the new theme; Codex keeps its old blocks (known, RISKS Q29).
+   6. Drag the window by the empty top bar, double-click it (zoom and back); drag the gaps between the islands; hide / show the panels (toolbar buttons, Cmd+B); the minimum window; Cmd+D split.
+   7. Quit (Stop and Quit), launch again from Finder: the theme chosen is back.
+
+CLI themes (RISKS Q29), for the user: Claude Code follows the app's theme; if it ever looks wrong, Claude Code's own `/theme` command chooses its theme (stored in Claude's settings; the app never sets it). Codex takes its colours from the terminal when it starts: after switching the app's theme, start a new Codex session in that project, or quit Codex (Ctrl+C twice) and run `codex resume` to continue the same conversation in the new theme; Codex's `/theme` only changes its syntax highlighting.
 
 ## Next actions
 
-14.2 `DesignTokens` in the app target.
+Run the manual checks above (T07, T10, T11, T12), analyse and record the perf-smoke row, then STATUS / ACCEPTANCE (A35, A33; A04–A09 still hold) and the final phase commit. The next ready phase after 14 is 04 (attention); 05 and 06 are ready too.
 
 ## Completion criteria
 
-(in progress)
+- [ ] The light and the dark theme follow `DESIGN-SYSTEM.md`; System / Light / Dark switches at once without restarting sessions or terminals — tokens and switching: PASS (T04, `TerminalThemeTests`); UI in the real app: T07, T11.
+- [x] The token test and the contrast checks pass; the shell views use no colours outside `DesignTokens` (T02, T04).
+- [ ] The window has the Islands layout and keeps the phase 03 behaviour and minimum size — unit and pictures PASS; the UI tests of phase 03 in both themes: T07.
+- [x] The terminal uses the theme palette and SF Mono; a live switch keeps the run and the input; Claude Code and Codex readability in both themes is recorded (T04, T08).
+- [ ] The user confirmed the comparison with PhpStorm in Islands Light and Islands Dark (T11).
+- [ ] perf-smoke is recorded and compared with phase 03 (T10).

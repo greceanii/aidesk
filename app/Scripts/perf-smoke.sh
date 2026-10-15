@@ -62,7 +62,8 @@ notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingS
          f"switch p50 {r['switchP50']:.1f} / max {r['switchMax']:.1f} ms",
          *([f"{r['profile']['themeSwitches']} theme switches: max {r['themeSwitchMax']:.1f} ms, app CPU "
             f"{r['appCPUBeforeThemeSwitches']}% before / {r['appCPUAfterThemeSwitches']}% after, "
-            f"{r['liveRunsAfterThemeSwitches']} live"] if 'themeSwitchMax' in r else []),
+            f"{r['liveRunsAfterThemeSwitches']} live, visible "
+            f"{'/'.join(str(v) for v in r.get('themeWindowVisible', []))}"] if 'themeSwitchMax' in r else []),
          f"after stop: {r['liveRunsAfterStop']} live, {r['zombiesAfterStop']} zombies"]
 if note:
     notes.insert(0, note)

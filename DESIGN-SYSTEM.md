@@ -147,6 +147,7 @@ The terminal uses the colours of the IDE's terminal — the Reworked terminal, t
 
 - ANSI 0–15 follow the order of `BlockTerminalColors.KEYS` (7 = `WHITE`, 8 = `BLACK_BRIGHT`, 15 = `WHITE_BRIGHT`), the palette `TerminalSessionColorSchemeUpdating` sends to the Reworked terminal; the Islands schemes override none of these keys. Checked at the pinned commit in phase 14.
 - The default foreground and background come from `CONSOLE_NORMAL_OUTPUT` / `CONSOLE_BACKGROUND_KEY` because neither scheme sets `BLOCK_TERMINAL_DEFAULT_FOREGROUND` / `_BACKGROUND`. The light scheme does not override `CONSOLE_NORMAL_OUTPUT`, so the light foreground is Default's `#000000`, not the editor text `#080808`.
+- Selected text is drawn in `terminalForeground`. The IDE keeps each cell's colour in a selection (`SELECTION_FOREGROUND` is empty in both schemes); SwiftTerm 1.99.0 draws a selection in one colour, black by default, which would be unreadable on the dark selection.
 - 256-colour and truecolor output is not remapped. Claude Code and Codex draw most of their UI in truecolor and choose their own palette; the app tells them the theme (below) but does not change their configuration.
 - Known limitation inherited from the IDE palette: some ANSI colours are low-contrast on their background — on light ANSI 7 (≈1.8:1), 11 (≈1.9:1) and 15 (≈1.5:1), on dark ANSI 0 (≈1.2:1) and 8 (≈2.2:1). Accepted as in the IDE; the contrast tests do not cover the ANSI table.
 - On a theme switch the app installs the new palette in every live terminal, hidden ones included, then calls SwiftTerm `updateColorScheme`. Programs that subscribed with `CSI ? 2031 h` get the change notice; OSC 10 / 11 / 12 queries and `CSI ? 996 n` answer with the current colours (SwiftTerm 1.99.0, ADR-003).
@@ -173,6 +174,9 @@ The terminal uses the colours of the IDE's terminal — the Reworked terminal, t
 | `topBarHeight` | 40 pt | AIDesk value |
 | `statusBarHeight` | 24 pt | AIDesk value |
 
+- `rowHeight` is the height of a one-line row. The project rows and the popup's session rows keep the second line of the mockup (counts, folder) and grow with it.
+- `tabRadius` also rounds the hover and pressed backgrounds of the top-bar and tab-row buttons: the IDE draws its toolbar buttons with the same `MainToolbar.Button.arc`. Small buttons inside lists, popups and banners use `controlRadius`.
+
 Compact mode (`Island.arc.compact`, `Island.borderWidth.compact`) is not adopted.
 
 ## Layout
@@ -191,13 +195,13 @@ Compact mode (`Island.arc.compact`, `Island.borderWidth.compact`) is not adopted
 ```
 
 - **Window:** transparent title bar with a full-size content view; the window controls sit on `windowBackground`. The top bar keeps dragging the window and the double-click zoom of a native title bar.
-- **Top bar:** on `windowBackground`, no border. It takes over the project header (name, folder, branch, actions) that phase 03 placed above the tab row — as the IDE's main toolbar does.
+- **Top bar:** on `windowBackground`, no border, `topBarHeight` high with the window controls centred in it. It takes over the project header (name, folder, branch, actions) that phase 03 placed above the tab row — as the IDE's main toolbar does. The branch arrives with Git (phase 07).
 - **Islands:** projects, workspace and side panel are islands on `islandBackground` with `islandRadius`, separated from each other and from the window edges by `islandGap`. No island shadow or border (`Island.borderColor` equals the island colour).
 - **Resizing:** the gap between two islands is the resize handle (resize cursor over the whole gap). Native split-view dividers are not drawn. The minimum window size 1000×680 and the panel minimums of phase 03 stay.
 - **Workspace island:** the tab row (`tabRowHeight`), a `separator`, the pane header, the terminal. The terminal fills the island and is clipped by its rounded corners.
 - **Split:** the two panes become two islands side by side, separated by `islandGap`. The left island keeps the tab row; the right island has its pane header (the session picker) on top. The focused pane is marked by the 2 pt `accent` line and the `selectionActiveMuted` header.
-- **Status bar:** on `windowBackground`, no border, `textMuted`.
-- **Popups ("All N", Cmd+K):** `popupBackground`, 1 pt `popupBorder`, `popupRadius`, the system shadow. Rows use `rowHeight`, `rowHover`, `selectionActive`.
+- **Status bar:** on `windowBackground`, no border, `textMuted`: the current session's agent, folder and process state on the left, the number of running sessions on the right.
+- **Popups ("All N", Cmd+K):** `popupBackground`, 1 pt `popupBorder`, `popupRadius`, the system shadow, no arrow (a borderless panel next to its button, with the behaviour of the phase 03 popover). Rows use `rowHeight`, `rowHover`, `selectionActive`.
 - **No translucency:** islands are opaque; the sidebar does not use the vibrant sidebar material.
 
 ## Out of scope

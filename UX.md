@@ -8,6 +8,8 @@ The "Message the agent…" field under the terminal in the mockup is part of the
 
 On the left — projects and global navigation. At the top of the selected project — the name, cwd / branch and actions. Below — one horizontal row of sessions. In the centre — the terminal. On the right — the file tree. Panels can be resized and hidden; the settings are restored.
 
+As implemented in phase 14 (`DESIGN-SYSTEM.md`, "Layout"): the top bar takes the place of the title bar — the window controls, the projects toggle, the selected project's name and folder (the branch comes with Git in phase 07), "+ Session", the split and the side panel toggles; dragging its empty part moves the window and a double click zooms it. Below it the projects, the workspace and the side panel are islands; the gaps between them resize them. The status bar shows the current session's agent, folder and state and how many sessions run. View → Appearance chooses System, Light or Dark; a switch recolours every terminal and restarts nothing.
+
 All main actions are available from the keyboard. Semantic element labels are needed both for VoiceOver and for UI tests. The minimum window size is 1000×680 pt (phase 03: the sidebar, the centre and the side panel fit at their minimum widths; the window does not get smaller). Do not turn a narrow window into a mobile interface; hide secondary panels in a controlled way.
 
 ## Session tabs
@@ -27,7 +29,7 @@ Search by name, agent, cwd / worktree name. A row contains the name, the environ
 
 Escape and a click outside the list close it. Clicks on the search / filters do not close it. Enter selects a row; arrows move the focus. After closing, the focus returns to the button. Search does not change the tabs and does not switch the session on its own.
 
-As implemented in phase 03: "All N" (Cmd+E) lists the project's sessions, Cmd+K lists matching projects and the sessions of every project. "Open" = tabs and closed tabs (their processes may run), "History" = archived sessions, "All" = both. The search field keeps the focus: ↑ / ↓ move the highlighted row, Return opens it. Closing without a choice leaves the focus where it was when the popup opened (the terminal after Cmd+E; the "All N" button only with Full Keyboard Access); choosing a session shows it as the active tab and focuses its terminal. A session chosen under "History" gets its tab back and is no longer archived. Until phase 04 the last-activity column is the last runtime event (created / started / ended), labelled as such.
+As implemented in phase 03: "All N" (Cmd+E) lists the project's sessions, Cmd+K lists matching projects and the sessions of every project. "Open" = tabs and closed tabs (their processes may run), "History" = archived sessions, "All" = both. The search field keeps the focus: ↑ / ↓ move the highlighted row, Return opens it. Closing without a choice leaves the focus where it was when the popup opened (the terminal after Cmd+E; the "All N" button only with Full Keyboard Access); choosing a session shows it as the active tab and focuses its terminal. A session chosen under "History" gets its tab back and is no longer archived. Until phase 04 the last-activity column is the last runtime event (created / started / ended), labelled as such. Since phase 14 the popup is an Islands panel without the popover's arrow; its behaviour is the same, and a click on its own button closes it.
 
 ## Terminal and split
 
@@ -42,7 +44,7 @@ Input that most often breaks in embedded terminals (checked by the phase 00 matr
 
 Split shows two independent terminals; focus, cwd and titles are visible separately. One NSView must not be attached to two parents at the same time. If the same SessionID is selected in both panes, the interface either forbids the duplicate or chooses an explicitly implemented strategy of two views of one buffer.
 
-As implemented in phase 03: the duplicate is forbidden. The second pane has a session picker (the project's sessions except the one in the main pane); choosing in the tab row the session of the second pane swaps the panes. The split belongs to its project. While it is open the side panel steps aside (Cmd+B shows it). Cmd+D with no other session leaves the second pane empty with New Shell / Claude Code / Codex buttons; nothing starts by itself. The menu commands act on the session of the focused pane.
+As implemented in phase 03: the duplicate is forbidden. Since phase 14 the two panes are two islands; the gap between them resizes them, the left one keeps the tab row, and the focused pane is marked by an accent line and a tinted header. The second pane has a session picker (the project's sessions except the one in the main pane); choosing in the tab row the session of the second pane swaps the panes. The split belongs to its project. While it is open the side panel steps aside (Cmd+B shows it). Cmd+D with no other session leaves the second pane empty with New Shell / Claude Code / Codex buttons; nothing starts by itself. The menu commands act on the session of the focused pane.
 
 ## Attention and notifications
 

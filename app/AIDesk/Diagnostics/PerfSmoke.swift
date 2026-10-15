@@ -158,6 +158,8 @@ final class PerfSmoke {
     private func measureThemeSwitches(back visible: SessionItem, into result: inout [String: Any]) async throws {
         model.activate(visible)
         try await Task.sleep(for: .seconds(3))
+        let window = MainWindow.current
+        let visibleAtStart = window?.occlusionState.contains(.visible) ?? false
         let before = try await ownCPU(over: options.themeSample)
         let clock = ContinuousClock()
         var times: [Double] = []
@@ -179,6 +181,7 @@ final class PerfSmoke {
         result["appCPUBeforeThemeSwitches"] = before
         result["appCPUAfterThemeSwitches"] = after
         result["liveRunsAfterThemeSwitches"] = model.runtime.liveRuns.count
+        result["themeWindowVisible"] = [visibleAtStart, window?.occlusionState.contains(.visible) ?? false]
     }
 
     /// The app's CPU, in percent of a core, over `duration` with no input.
