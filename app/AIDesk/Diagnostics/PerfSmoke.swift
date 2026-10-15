@@ -96,7 +96,9 @@ final class PerfSmoke {
         result["zombiesAfterStop"] = ProcessInspector.zombieChildren(of: getpid()).count
         write(result)
         if model.runtime.liveRuns.isEmpty {
-            NSApp.terminate(nil)
+            // From the run loop, not from this main-actor job: Quit waits for
+            // the last writes on the main actor (`AppDelegate.finishSaving`).
+            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         } else {
             // Quit would ask about the live runs; the result already says they survived.
             exit(1)
@@ -185,7 +187,13 @@ final class PerfSmoke {
 
     private func largeOutput(recorded: Bool) async throws -> [String: Any] {
         let run = RunIdentity(session: SessionID(UUID()), run: RunID(UUID()))
-        let recorder = recorded ? model.persistence.makeRecorder(for: run) { _, _ in } : nil
+        // A run of no session: its recording is not indexed in the database.
+        let recorder = model.persistence.paths.flatMap { paths in
+            recorded
+                ? TranscriptRecorder(
+                    run: run, directory: paths.transcriptDirectory(for: run), policy: model.persistence.policy,
+                    time: SystemTimeSource()) : nil
+        }
         let launch = ResolvedLaunch(
             executable: "/bin/zsh",
             arguments: ["-f", options.fixtures.appending(path: "burst.sh").path, "\(options.largeOutputLines)"],
@@ -280,6 +288,9 @@ final class PerfSmoke {
             "titleFramesSent": options.agents * Int(seconds(options.agentSample) * 10),
             "titleChangesApplied": titlesApplied, "noticesRecorded": notices,
             "hooks": model.hub.endpoint == nil ? (model.hub.problem ?? "off") : "attached",
+            "hubAcceptedTotal": model.hub.accepted, "hubRefusedTotal": model.hub.refused,
+            "hubLastRefusal": model.hub.lastRefusal ?? "",
+            "agentHooks": agents.map { "\($0.hooks)" }, "agentEvents": agents.map(\.agentEvents.count),
             "windowVisible": MainWindow.current?.occlusionState.contains(.visible) ?? false,
         ]
     }

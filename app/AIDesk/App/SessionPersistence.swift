@@ -141,15 +141,24 @@ final class SessionPersistence {
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
                 || layout != nil || !views.isEmpty
         else { return }
+        let ordered = events.sorted {
+            ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
+        }
         writer.enqueue("the sessions") { store in
-            for workspace in workspaces { try await store.save(workspace) }
-            try await store.save(sessions)
-            for run in runs { try await store.save(run) }
-            try await store.append(
-                events.sorted { ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence) })
-            for segment in segments { try await store.save(segment) }
-            for view in views { try await store.save(view) }
-            if let layout { try await store.save(layout) }
+            // Each part is tried, in the order the rows refer to each other:
+            // one that fails (reported) does not keep the others from being saved.
+            var failures: [any Error] = []
+            func attempt(_ write: () async throws -> Void) async {
+                do { try await write() } catch { failures.append(error) }
+            }
+            for workspace in workspaces { await attempt { try await store.save(workspace) } }
+            await attempt { try await store.save(sessions) }
+            for run in runs { await attempt { try await store.save(run) } }
+            await attempt { try await store.append(ordered) }
+            for segment in segments { await attempt { try await store.save(segment) } }
+            for view in views { await attempt { try await store.save(view) } }
+            if let layout { await attempt { try await store.save(layout) } }
+            if let first = failures.first { throw first }
         }
     }
 

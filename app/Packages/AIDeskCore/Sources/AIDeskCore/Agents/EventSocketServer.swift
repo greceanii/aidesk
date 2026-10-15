@@ -35,6 +35,15 @@ public final class EventSocketServer: Sendable {
 
     public let path: String
     private let onLine: @Sendable (Data) -> Void
+    /// A connection could not be accepted (the app ran out of descriptors):
+    /// the reason, at most once a minute. Hook commands then give up silently
+    /// after their timeout, so the app has to say it.
+    public var onAcceptFailure: (@Sendable (String) -> Void)? {
+        get { failureHandler.withLock { $0.handler } }
+        set { failureHandler.withLock { $0.handler = newValue } }
+    }
+    private let failureHandler = Mutex<(handler: (@Sendable (String) -> Void)?, last: ContinuousClock.Instant?)>(
+        (nil, nil))
     private let maximumLineBytes: Int
     private let queue = DispatchQueue(label: "dev.aidesk.events.accept")
     private let listener = Mutex<(descriptor: Int32, source: DispatchSourceRead?)>((-1, nil))
@@ -89,6 +98,23 @@ public final class EventSocketServer: Sendable {
         source.resume()
     }
 
+    /// The pending connection stays queued and would wake the source again at
+    /// once: accepting stops for a second instead of spinning, and the
+    /// failure is reported.
+    private func pauseAccepting(after code: Int32) {
+        let reason = "accept failed: \(String(cString: strerror(code)))"
+        let report = failureHandler.withLock { state -> (@Sendable (String) -> Void)? in
+            let now = ContinuousClock.now
+            if let last = state.last, now - last < .seconds(60) { return nil }
+            state.last = now
+            return state.handler
+        }
+        report?(reason)
+        guard let source = listener.withLock({ $0.source }) else { return }
+        source.suspend()
+        queue.asyncAfter(deadline: .now() + 1) { source.resume() }
+    }
+
     /// Stops listening and removes the socket file. Connections being read finish.
     public func stop() {
         let source = listener.withLock { state -> DispatchSourceRead? in
@@ -104,7 +130,9 @@ public final class EventSocketServer: Sendable {
         while true {
             let client = accept(descriptor, nil, nil)
             if client < 0 {
-                if errno == EINTR { continue }
+                let code = errno
+                if code == EINTR { continue }
+                if code != EAGAIN && code != EWOULDBLOCK { pauseAccepting(after: code) }
                 return  // EAGAIN: nothing more to accept
             }
             _ = fcntl(client, F_SETFD, FD_CLOEXEC)

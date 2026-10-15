@@ -137,6 +137,25 @@ import Testing
         #expect(directoryMode == 0o700)
     }
 
+    /// A run holds no descriptor between writes: 30 live runs must not take
+    /// 30 of the app's 256 (the hook socket needs them; phase 05 perf-smoke).
+    @Test func aRecordingHoldsNoDescriptorBetweenWrites() throws {
+        func openDescriptors() -> Int {
+            ((try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd")) ?? []).count
+        }
+        let recorders = (0..<10).map { _ in
+            TranscriptRecorder(
+                run: RunIdentity(session: SessionID(UUID()), run: RunID(UUID())),
+                directory: directory.appending(path: UUID().uuidString), policy: TranscriptPolicy(flushBytes: 1),
+                time: time)
+        }
+        let before = openDescriptors()
+        for recorder in recorders { recorder.record(Array("output".utf8)[...]) }
+        #expect(recorders.allSatisfy { $0.recording.recordedBytes == 6 })
+        #expect(openDescriptors() <= before)
+        for recorder in recorders { recorder.finish() }
+    }
+
     /// Output waits in memory at most the flush interval.
     @Test func pendingOutputIsWrittenSoon() async throws {
         let recorder = recorder(TranscriptPolicy(flushInterval: .milliseconds(50), flushBytes: 1 << 20))

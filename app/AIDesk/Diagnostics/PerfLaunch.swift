@@ -47,7 +47,9 @@ struct PerfLaunch {
             Logger(subsystem: AppModel.bundleIdentifier, category: "perf-launch")
                 .error("result not written: \(String(describing: error), privacy: .public)")
         }
-        NSApp.terminate(nil)
+        // From the run loop, not from this main-actor job: Quit waits for the
+        // last writes on the main actor (`AppDelegate.finishSaving`).
+        RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
     }
 
     /// The time since the kernel started this process (its start time from

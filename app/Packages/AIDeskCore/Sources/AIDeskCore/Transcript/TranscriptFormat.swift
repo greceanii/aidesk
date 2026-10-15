@@ -195,10 +195,11 @@ public enum TranscriptFormat {
     /// A closed segment is compressed with LZFSE (Foundation; terminal output
     /// shrinks several times). The compressed file holds the same bytes.
     public static func compress(_ data: Data) throws -> Data {
-        try (data as NSData).compressed(using: .lzfse) as Data
+        // The bridged result is autoreleased; the pool frees it with the call.
+        try autoreleasepool { try (data as NSData).compressed(using: .lzfse) as Data }
     }
 
     public static func decompress(_ data: Data) throws -> Data {
-        try (data as NSData).decompressed(using: .lzfse) as Data
+        try autoreleasepool { try (data as NSData).decompressed(using: .lzfse) as Data }
     }
 }

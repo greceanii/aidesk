@@ -12,6 +12,10 @@ import Synchronization
 /// there is no fsync per write. Writing on the IO thread keeps the PTY's own
 /// backpressure: a slow disk slows the program, it never fills memory.
 ///
+/// The segment file is open only while a buffer is written: a run holds no
+/// descriptor between writes, so 30 live runs do not take 30 more of the
+/// app's 256 (the hook socket needs them).
+///
 /// Only what the PTY sends to the terminal is recorded (output, and the
 /// echo the screen shows), never the input the app writes to the PTY. Files are created for
 /// the user only (directories 0700, files 0600). A failed write stops the
@@ -39,7 +43,6 @@ public final class TranscriptRecorder: Sendable {
     private struct State {
         var recording: RunRecording
         var segment: TranscriptSegment?
-        var descriptor: Int32 = -1
         /// Encoded records not written yet.
         var buffer: [UInt8] = []
         /// Output bytes inside `buffer`: lost if the write fails.
@@ -172,12 +175,13 @@ public final class TranscriptRecorder: Sendable {
             stop(&state, as: .failed, lost: 0, at: now, reason: Self.reason(error), events: &events)
             return false
         }
+        // Created for the user only; written by `flush`, which opens it to append.
         let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else {
             stop(&state, as: .failed, lost: 0, at: now, reason: Self.errnoReason(), events: &events)
             return false
         }
-        state.descriptor = descriptor
+        close(descriptor)
         state.nextIndex += 1
         state.segment = segment
         state.buffer.append(contentsOf: TranscriptFormat.header(firstOffset: state.offset))
@@ -186,16 +190,25 @@ public final class TranscriptRecorder: Sendable {
         return true
     }
 
-    /// Writes the buffer to the open segment. A failure stops the recording.
+    /// Appends the buffer to the open segment's file, opened for this write
+    /// only. A failure stops the recording.
     private func flush(_ state: inout State, at now: Date, events: inout [Event]) {
-        guard !state.buffer.isEmpty, state.descriptor >= 0 else { return }
-        let written = state.buffer.withUnsafeBytes { Self.writeAll(state.descriptor, $0) }
-        if written {
+        guard !state.buffer.isEmpty, let segment = state.segment else { return }
+        let path = directory.appending(path: segment.fileName).path
+        var failure: Int32 = 0
+        let descriptor = open(path, O_WRONLY | O_APPEND | O_CLOEXEC)
+        if descriptor < 0 {
+            failure = errno
+        } else {
+            if !state.buffer.withUnsafeBytes({ Self.writeAll(descriptor, $0) }) { failure = errno }
+            close(descriptor)
+        }
+        if failure == 0 {
             state.segment?.storedBytes += Int64(state.buffer.count)
             state.segment?.outputBytes += state.bufferedOutput
             state.recording.recordedBytes += state.bufferedOutput
         } else {
-            let reason = Self.errnoReason()
+            let reason = String(cString: strerror(failure))
             let lost = state.bufferedOutput
             state.buffer.removeAll(keepingCapacity: true)
             state.bufferedOutput = 0
@@ -231,10 +244,6 @@ public final class TranscriptRecorder: Sendable {
         flush(&state, at: now, events: &events)
         // A failed write stops the recording, which closes the segment.
         guard var segment = state.segment else { return }
-        if state.descriptor >= 0 {
-            close(state.descriptor)
-            state.descriptor = -1
-        }
         segment.isClosed = true
         state.segment = nil
         events.append(.segmentClosed(segment))
@@ -274,8 +283,10 @@ public final class TranscriptRecorder: Sendable {
     }
 
     /// Compression and delayed flushes; one serial queue for every run, so
-    /// they never run in parallel with each other.
-    static let queue = DispatchQueue(label: "dev.aidesk.transcripts", qos: .utility)
+    /// they never run in parallel with each other. Each work item drains its
+    /// autorelease pool: Foundation's compression returns autoreleased data
+    /// of a segment's size, which would otherwise stay until the thread ends.
+    static let queue = DispatchQueue(label: "dev.aidesk.transcripts", qos: .utility, autoreleaseFrequency: .workItem)
 
     static func makeDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(
