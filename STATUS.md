@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Next phase: 05-persistence-history.**
+Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — IN_PROGRESS (persistence and history, branch `phase-05`).**
 
 ## Paths and environment
 
@@ -30,7 +30,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | DONE | [handoff](handoffs/03-projects-tabs.md), [report](validation/03-projects-tabs.md) | 1 / 2 |
 | 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | DONE | [handoff](handoffs/14-design-system.md), [report](validation/14-design-system.md) | 1 / 1 |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | DONE | [handoff](handoffs/04-attention.md), [report](validation/04-attention.md) | 1 / 1 |
-| 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
+| 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | IN_PROGRESS | [handoff](handoffs/05-persistence-history.md) | — |
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
 | 07 | [Git, worktree, diff](phases/07-git-worktrees.md) | 06 | TODO | — | — |
 | 08 | [Task timeline, dates, resume](phases/08-timeline-history.md) | 04, 05 | TODO | — | — |
