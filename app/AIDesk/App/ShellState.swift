@@ -33,6 +33,9 @@ final class ShellState {
     var splitFraction: CGFloat = 0.5
     /// The open popup; nil when it is closed.
     var sessionList: SessionListScope?
+    /// Where the top bar's buttons are, in the window's top-left coordinates:
+    /// a double click elsewhere in the top bar is a title bar double click.
+    @ObservationIgnored var topBarControlFrames: [String: CGRect] = [:]
     /// The popup a click outside it closed, and when: the same click on its
     /// button must not open it again (`toggleSessionList`).
     @ObservationIgnored private var closedByOutsideClick: (scope: SessionListScope, time: ContinuousClock.Instant)?

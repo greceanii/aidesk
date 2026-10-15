@@ -11,6 +11,7 @@ import SwiftUI
 /// AppKit lays the title bar out again on a resize or a full-screen change,
 /// so the height is set again after each one.
 struct WindowChrome: NSViewRepresentable {
+    let shell: ShellState
     /// Whether the window is in full screen, where macOS hides the controls.
     @Binding var isFullScreen: Bool
 
@@ -19,6 +20,7 @@ struct WindowChrome: NSViewRepresentable {
         view.onFullScreenChange = { value in
             if isFullScreen != value { isFullScreen = value }
         }
+        view.controlFrames = { [weak shell] in shell?.topBarControlFrames.values.map { $0 } ?? [] }
         return view
     }
 
@@ -27,7 +29,10 @@ struct WindowChrome: NSViewRepresentable {
 
 final class WindowChromeView: NSView {
     var onFullScreenChange: ((Bool) -> Void)?
+    /// The top bar's buttons, where a double click is theirs.
+    var controlFrames: () -> [CGRect] = { [] }
     private var observers: [NSObjectProtocol] = []
+    private var doubleClickMonitor: Any?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -51,6 +56,27 @@ final class WindowChromeView: NSView {
                 })
         }
         placeWindowControls()
+        watchTitleBarDoubleClicks()
+    }
+
+    /// SwiftUI's hosting view takes the presses in the title bar region: it
+    /// moves the window on a drag, but a double click there reaches no view
+    /// or gesture. So the window's double clicks are looked at before they
+    /// are sent: one in the top bar, not on one of its buttons, does the
+    /// title bar's action.
+    private func watchTitleBarDoubleClicks() {
+        if let doubleClickMonitor { NSEvent.removeMonitor(doubleClickMonitor) }
+        doubleClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self, let window = self.window, event.window === window, event.clickCount == 2 else {
+                return event
+            }
+            // Top-left coordinates, as SwiftUI's frames in the window.
+            let point = NSPoint(x: event.locationInWindow.x, y: window.frame.height - event.locationInWindow.y)
+            guard point.y < DesignTokens.topBarHeight, !self.controlFrames().contains(where: { $0.contains(point) })
+            else { return event }
+            TitleBarDoubleClick.perform(on: window)
+            return nil
+        }
     }
 
     /// Centres the close, minimize and zoom buttons in the top bar.
@@ -75,34 +101,47 @@ final class WindowChromeView: NSView {
     override func removeFromSuperview() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        if let doubleClickMonitor { NSEvent.removeMonitor(doubleClickMonitor) }
+        doubleClickMonitor = nil
         super.removeFromSuperview()
     }
 }
 
-/// The empty part of the top bar: dragging moves the window and a double
-/// click does what the user chose for a title bar in System Settings (zoom
-/// by default, minimize, or nothing), as a native title bar does.
-struct WindowDragArea: NSViewRepresentable {
-    func makeNSView(context: Context) -> WindowDragAreaView {
-        WindowDragAreaView()
+/// What a double click on a title bar does, as chosen in System Settings
+/// (Desktop & Dock): zoom by default, minimize, or nothing.
+@MainActor
+enum TitleBarDoubleClick {
+    static func perform(on window: NSWindow?) {
+        guard let window else { return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": window.performMiniaturize(nil)
+        case "None": break
+        default: window.performZoom(nil)
+        }
     }
-
-    func updateNSView(_ view: WindowDragAreaView, context: Context) {}
 }
 
-final class WindowDragAreaView: NSView {
-    override var mouseDownCanMoveWindow: Bool { true }
+extension View {
+    /// The empty part of the top bar moves the window, also below the title
+    /// bar region (where AppKit does not); a double click there is handled
+    /// by `WindowChromeView`.
+    func windowTitleBarBehaviour() -> some View {
+        background {
+            Rectangle()
+                .fill(.clear)
+                .contentShape(Rectangle())
+                .gesture(WindowDragGesture())
+                .allowsWindowActivationEvents(true)
+        }
+    }
 
-    override func mouseDown(with event: NSEvent) {
-        guard let window else { return }
-        if event.clickCount == 2 {
-            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
-            case "Minimize": window.performMiniaturize(nil)
-            case "None": break
-            default: window.performZoom(nil)
-            }
-        } else {
-            window.performDrag(with: event)
+    /// Reports this control's frame, so a double click on it is not taken
+    /// for a title bar double click.
+    func topBarControl(_ identifier: String, shell: ShellState) -> some View {
+        onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: { frame in
+            shell.topBarControlFrames[identifier] = frame
         }
     }
 }

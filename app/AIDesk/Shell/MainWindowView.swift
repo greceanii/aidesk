@@ -32,7 +32,7 @@ struct MainWindowView: View {
         // The top bar takes the place of the transparent title bar.
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
-        .background(WindowChrome(isFullScreen: $isFullScreen))
+        .background(WindowChrome(shell: model.shell, isFullScreen: $isFullScreen))
         .background(WindowFocusObserver(shell: model.shell))
         .sessionDialogs(model: model)
         .projectDialogs(model: model)

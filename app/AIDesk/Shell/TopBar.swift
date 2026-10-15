@@ -4,7 +4,8 @@ import SwiftUI
 /// The top bar (14.5): on `windowBackground` without a border, where a title
 /// bar would be, as the IDE's main toolbar. It shows the selected project's
 /// name and folder (the branch arrives with Git in phase 07) and the window's
-/// actions. Its empty part moves the window and zooms it on a double click.
+/// actions. Its empty part moves the window and zooms it on a double click
+/// (`windowTitleBarBehaviour`).
 struct TopBar: View {
     let model: AppModel
     let isFullScreen: Bool
@@ -18,6 +19,7 @@ struct TopBar: View {
                 symbol: "sidebar.left", label: "Projects", isOn: model.shell.isSidebarVisible,
                 identifier: "toggle-sidebar"
             ) { model.shell.isSidebarVisible.toggle() }
+            .topBarControl("toggle-sidebar", shell: model.shell)
             if let project = model.selectedProject {
                 ProjectTitle(project: project)
                     .padding(.leading, 6)
@@ -25,20 +27,23 @@ struct TopBar: View {
             Spacer(minLength: 12)
             if model.selectedProject != nil {
                 NewSessionMenu(model: model, label: "Session")
+                    .topBarControl("new-session", shell: model.shell)
                 HeaderToggle(
                     symbol: "rectangle.split.2x1", label: "Split (⌘D, ⇧⌘D)", isOn: model.isSplitOpen,
                     identifier: "toggle-split"
                 ) { model.isSplitOpen ? model.closeSplit() : model.openSplit() }
+                .topBarControl("toggle-split", shell: model.shell)
             }
             HeaderToggle(
                 symbol: "sidebar.right", label: "Side Panel (⌘B)",
                 isOn: model.shell.isSidePanelShown(split: model.isSplitOpen), identifier: "toggle-side-panel"
             ) { model.shell.toggleSidePanel(split: model.isSplitOpen) }
+            .topBarControl("toggle-side-panel", shell: model.shell)
         }
         .padding(.leading, isFullScreen ? 10 : Self.windowControlsWidth)
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
-        .background(WindowDragArea())
+        .windowTitleBarBehaviour()
     }
 }
 

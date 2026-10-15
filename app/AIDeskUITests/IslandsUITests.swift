@@ -66,7 +66,9 @@ final class IslandsUITests: XCTestCase {
         app.launch()
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        waitForValue(window, "frame.size.width == 1100")
+        // A block: a key path into the frame (`NSValue`) is not readable by KVC.
+        expectation(for: NSPredicate { _, _ in abs(window.frame.width - 1100) < 1 }, evaluatedWith: window)
+        waitForExpectations(timeout: 10)
         let before = window.frame
         // The middle of the top bar, between the project title and the buttons.
         let bar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.width / 2, dy: 20))
@@ -86,6 +88,14 @@ final class IslandsUITests: XCTestCase {
         let restored = NSPredicate { _, _ in abs(window.frame.width - moved.width) < 2 }
         expectation(for: restored, evaluatedWith: window)
         waitForExpectations(timeout: 5)
+
+        // A double click on a button of the top bar is the button's: the side
+        // panel hides and comes back, the window keeps its size.
+        let panel = app.buttons["toggle-side-panel"]
+        panel.doubleClick()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(window.frame.width, moved.width, accuracy: 2, "a double click on a button zoomed the window")
+        XCTAssertEqual(panel.value as? String, "on")
         app.terminate()
     }
 
