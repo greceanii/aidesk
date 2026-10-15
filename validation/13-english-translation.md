@@ -142,6 +142,8 @@ Only test data that checks Cyrillic / Unicode input, and lines that quote it:
 | `experiments/phase-00/tests/cli_input.py:68` | The drop path with a Cyrillic file name | Drop-path test (00.7) |
 | `phases/13-english-translation.md:26` | Names the drop-path test data | Quotes the test data |
 | `handoffs/00-feasibility.md:89` | The fixture directory with the Cyrillic drop file | Quotes the test data path |
+| `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/NavigationTests.swift` (3 lines) | A Cyrillic folder name, session title, project name and search query | Unicode test data of the phase 03 search and naming |
+| `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/ProjectStoreTests.swift` (2 lines) | A Cyrillic directory and project name in the saved list | Unicode round trip of `projects.json` (phase 03) |
 
 The same list is encoded in `KEEP` of `validation/check_translation.py`, so T01 can be repeated by any later phase.
 

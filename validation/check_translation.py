@@ -39,6 +39,9 @@ KEEP = {
     # Test data that checks Cyrillic / Unicode input.
     'experiments/phase-00/fixtures/unicode.txt': None,
     'app/Fixtures/unicode.txt': None,  # the same fixture, used by the app's PTY tests (phase 02)
+    # Phase 03: a Cyrillic project path, title and search query (Unicode test data).
+    'app/Packages/AIDeskCore/Tests/AIDeskCoreTests/NavigationTests.swift': {'\u043f\u0440\u043e\u0435\u043a\u0442', '\u041c\u0438\u0433\u0440\u0430\u0446\u0438\u044f', '\u043f\u043b\u0430\u0442\u0435\u0436\u0435\u0439', '\u041f\u0440\u043e\u0435\u043a\u0442', '\u043c\u0438\u0433\u0440\u0430\u0446\u0438\u044f'},
+    'app/Packages/AIDeskCore/Tests/AIDeskCoreTests/ProjectStoreTests.swift': {'\u041f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430', '\u043f\u0440\u043e\u0435\u043a\u0442'},
     'experiments/phase-00/tests/test_runtime.py': set(SAMPLE.split()),
     'experiments/phase-00/tests/cli_input.py': {PRIVET, KADR},
     # Documents that quote this test data.
