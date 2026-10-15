@@ -35,7 +35,9 @@ final class SessionItem: Identifiable {
     var endedAt: Date?
     /// Whether the run has the app's hooks (phase 04).
     var hooks: HookAttachment = .none
-    /// The newest agent event of the run that changed or confirmed something.
+    /// The agent event that set the current status. Only a change replaces
+    /// it: a busy agent repeats its state several times a second, and every
+    /// view that shows this would be redrawn for each repeat.
     private(set) var lastAgentEvent: SessionEvent?
 
     /// The agent status of the run, from its hooks and terminal signals.
@@ -54,6 +56,8 @@ final class SessionItem: Identifiable {
     static let titleInterval = Duration.milliseconds(500)
     /// Title changes that reached the session (perf-smoke counts them).
     @ObservationIgnored private(set) var appliedTitleCount = 0
+    /// The clock of the title interval; tests move it on without waiting.
+    @ObservationIgnored var titleClock: @MainActor () -> ContinuousClock.Instant = { .now }
 
     nonisolated var id: SessionID { run.session }
     var projectID: ProjectID { session.projectID }
@@ -87,11 +91,13 @@ final class SessionItem: Identifiable {
     func observeTerminalTitle(_ title: String) {
         let suggestion = TerminalTitle.suggestion(from: title)
         guard suggestion != (pendingTitle ?? appliedTitle) else { return }
-        if let applied = titleAppliedAt, ContinuousClock.now - applied < Self.titleInterval {
+        if let applied = titleAppliedAt, titleClock() - applied < Self.titleInterval {
             pendingTitle = suggestion
             guard titleTask == nil else { return }
             titleTask = Task { [weak self] in
                 try? await Task.sleep(until: applied.advanced(by: Self.titleInterval), clock: .continuous)
+                // A newer title was applied directly in the meantime.
+                guard !Task.isCancelled else { return }
                 self?.applyPendingTitle()
             }
             return
@@ -106,10 +112,15 @@ final class SessionItem: Identifiable {
         if pending != appliedTitle { applyTitle(pending) }
     }
 
+    /// Applies the newest title; an older one still waiting is dropped, so
+    /// it can never follow this one.
     private func applyTitle(_ suggestion: String) {
+        pendingTitle = nil
+        titleTask?.cancel()
+        titleTask = nil
         appliedTitleCount += 1
         appliedTitle = suggestion
-        titleAppliedAt = .now
+        titleAppliedAt = titleClock()
         session.observeTerminalTitle(suggestion)
     }
 
@@ -118,10 +129,11 @@ final class SessionItem: Identifiable {
     var agentStatus: AgentStatus { session.agentStatus }
 
     /// Applies an adapter's observation of this session's run and keeps the
-    /// event. Only the status machine decides what it changes.
+    /// event. Only the status machine decides what it changes. That the
+    /// observation belongs to this run is checked before: a hook message by
+    /// its run (`AppModel.receiveHook`), a terminal signal by its terminal.
     func applyAgent(
-        _ observation: AgentObservation, of run: RunIdentity, messageID: UUID?, receivedAt: Date,
-        eventID: SessionEventID
+        _ observation: AgentObservation, messageID: UUID?, receivedAt: Date, eventID: SessionEventID
     ) -> AgentStatusMachine.Outcome {
         let outcome = agentMachine.apply(observation, of: run, messageID: messageID, receivedAt: receivedAt)
         switch outcome {
@@ -136,7 +148,7 @@ final class SessionItem: Identifiable {
         nextSequence += 1
         agentEvents.append(event)
         if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
-        if outcome != .stale { lastAgentEvent = event }
+        if case .changed = outcome { lastAgentEvent = event }
         return outcome
     }
 

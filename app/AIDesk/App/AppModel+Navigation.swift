@@ -137,14 +137,16 @@ extension AppModel {
     }
 
     /// Archives a session without a live process: it leaves "Open" and is
-    /// listed under "History". Returns false for a live one, which has to be
-    /// stopped first.
+    /// listed under "History", and leaves the attention queue (badges, the
+    /// banner, ⇧⌘U), as the user is done with it. Returns false for a live
+    /// one, which has to be stopped first.
     @discardableResult
     func archive(_ item: SessionItem) -> Bool {
         defer { navigationChanged() }
         guard !item.isLive else { return false }
         leaveNavigation(item)
         item.setVisibility(.archived, at: time.now().wall)
+        markRead(item.id)
         return true
     }
 

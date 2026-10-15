@@ -1,3 +1,5 @@
+import Foundation
+
 /// A control sequence the terminal engine found in a run's output
 /// (`CLI-INTEGRATION.md`, "Terminal signals").
 ///
@@ -21,6 +23,20 @@ public enum TerminalSignal: Hashable, Sendable {
     case clipboardAccessDenied
 }
 
+/// A terminal signal with the time the terminal engine read it from the
+/// output. An agent status from the terminal is ordered against the hook
+/// messages by this time, not by when the main actor got to the signal
+/// (phase 04).
+public struct TimedTerminalSignal: Hashable, Sendable {
+    public let signal: TerminalSignal
+    public let at: Date
+
+    public init(_ signal: TerminalSignal, at: Date) {
+        self.signal = signal
+        self.at = at
+    }
+}
+
 /// Feeds one run's PTY stream into the terminal engine and reports the
 /// terminal signals (phase 02).
 ///
@@ -41,5 +57,5 @@ public protocol TerminalAdapter: AnyObject {
     /// kind keep their output order; across kinds the order is approximate,
     /// because SwiftTerm reports titles and the directory through its
     /// delegate and the other sequences through a separate observer.
-    func signals() -> AsyncStream<TerminalSignal>
+    func signals() -> AsyncStream<TimedTerminalSignal>
 }

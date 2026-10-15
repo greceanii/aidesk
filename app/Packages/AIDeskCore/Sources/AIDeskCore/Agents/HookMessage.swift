@@ -18,11 +18,10 @@ public struct HookMessage: Hashable, Sendable {
     /// A message is a few hundred bytes; anything longer is not one.
     public static let maximumLineBytes = 64 * 1024
     /// The payload fields kept, each cut to `maximumFieldLength`. They name
-    /// what happened, never what was said.
-    public static let payloadFields: Set<String> = [
-        "hook_event_name", "session_id", "notification_type", "source", "reason", "tool_name", "turn_id", "error",
-    ]
-    public static let maximumFieldLength = 200
+    /// what happened, never what was said; the hook command keeps the same
+    /// ones (`HookWire`).
+    public static let payloadFields = HookWire.payloadFields
+    public static let maximumFieldLength = HookWire.maximumFieldLength
 
     /// New for every run of the hook command: a message delivered twice is a duplicate.
     public let id: UUID

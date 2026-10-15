@@ -219,9 +219,9 @@ final class AppModel {
         guard let terminal = runtime.terminal(for: item.run) else { return }
         let signals = terminal.signals()
         Task { [weak self, weak item] in
-            for await signal in signals {
+            for await timed in signals {
                 guard let self, let item else { return }
-                receiveTerminalSignal(signal, for: item)
+                receiveTerminalSignal(timed.signal, at: timed.at, for: item)
             }
         }
     }

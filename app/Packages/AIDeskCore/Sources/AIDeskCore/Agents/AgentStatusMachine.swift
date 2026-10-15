@@ -8,14 +8,27 @@ import Foundation
 /// - An observation of another run is refused (A19): a session shows only
 ///   what its current run reports.
 /// - A hook message delivered twice (the same message ID) counts once.
-/// - An observation older than the evidence of the current status is stale:
-///   events are ordered by when they happened (the hook command's clock, or
-///   the time a terminal signal arrived), not by when they arrived.
+/// - An observation older than the newest accepted report is stale, even
+///   when that report only repeated the status: events are ordered by when
+///   they happened (the hook command's clock, or the time the terminal engine
+///   read a terminal signal), not by when they arrived.
+/// - Once the run ended, nothing changes the status any more: whatever still
+///   arrives describes an agent that is gone.
 /// - `idle` does not erase a finished or failed turn: the user has not seen
 ///   that report yet, and "nothing to report" adds nothing to it.
+/// - A wait for permissions ends when the agent reports another state, or
+///   when every tool it asked for has finished; another tool finishing beside
+///   them (a parallel call, a subagent) leaves the wait as it is.
 public struct AgentStatusMachine: Sendable {
     public let run: RunIdentity
     public private(set) var status: AgentStatus = .unknown
+    /// When the newest accepted report happened. Separate from `status.since`,
+    /// the start of the state, which a report of the same state keeps.
+    private var latestReport: Date?
+    /// The tool calls the agent waits to be allowed, oldest first; empty when
+    /// the wait does not name them.
+    private var waitingTools: [String] = []
+    private var hasEnded = false
     /// IDs of the last hook messages, to drop repeats; bounded.
     private var recentMessages: [UUID] = []
     private static let rememberedMessages = 256
@@ -30,6 +43,7 @@ public struct AgentStatusMachine: Sendable {
         /// The observation agrees with the status, or reports no state.
         case unchanged
         case duplicate
+        /// Older than the newest report, or after the end of the run.
         case stale
         case otherRun
     }
@@ -46,9 +60,25 @@ public struct AgentStatusMachine: Sendable {
             recentMessages.append(messageID)
             if recentMessages.count > Self.rememberedMessages { recentMessages.removeFirst() }
         }
+        guard !hasEnded else { return .stale }
         guard let state = observation.state else { return .unchanged }
         let time = observation.occurredAt ?? receivedAt
-        if let since = status.since, time < since { return .stale }
+        if let latestReport, time < latestReport { return .stale }
+        if state == .working, let tool = observation.tool, status.state == .waitingForInput, !waitingTools.isEmpty {
+            // A tool finished during a wait for permissions: only one of the
+            // calls waiting ends it.
+            guard let index = waitingTools.firstIndex(of: tool) else { return .unchanged }
+            waitingTools.remove(at: index)
+            latestReport = time
+            if !waitingTools.isEmpty { return .unchanged }
+        } else if state == .waitingForInput {
+            // The hook and the terminal report the same wait: each adds what it knows.
+            if status.state != .waitingForInput { waitingTools = [] }
+            if let tool = observation.tool { waitingTools.append(tool) }
+        } else {
+            waitingTools = []
+        }
+        latestReport = time
         if state == status.state && observation.detail == status.detail { return .unchanged }
         if state == .idle && (status.state == .taskCompleted || status.state == .error) { return .unchanged }
         // The adapters only report states with evidence, so this never throws;
@@ -66,6 +96,8 @@ public struct AgentStatusMachine: Sendable {
     /// The run ended: whatever the agent said last no longer describes a
     /// live agent. The runtime is the source.
     public mutating func runEnded(at time: Date) -> Outcome {
+        hasEnded = true
+        waitingTools = []
         guard status.state != .unknown || status.source != nil else { return .unchanged }
         let previous = status
         status =

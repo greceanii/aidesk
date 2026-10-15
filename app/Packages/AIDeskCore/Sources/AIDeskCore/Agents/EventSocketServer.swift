@@ -54,14 +54,13 @@ public final class EventSocketServer: Sendable {
     public var isListening: Bool { listener.withLock { $0.descriptor >= 0 } }
 
     public func start() throws(Problem) {
-        guard path.utf8.count <= Self.maximumPathBytes else { throw .pathTooLong(path) }
+        guard var address = HookWire.socketAddress(path) else { throw .pathTooLong(path) }
         // A socket file left by an app that crashed with this PID.
         unlink(path)
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw .socket(call: "socket", code: errno) }
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
-        var address = Self.address(path)
         // The umask covers the moment between bind and chmod: the socket is
         // never open to others, even briefly.
         let previousMask = umask(0o077)
@@ -149,17 +148,6 @@ public final class EventSocketServer: Sendable {
             if pending.count > limit { return }
         }
         if !pending.isEmpty, pending.count <= limit { onLine(pending) }
-    }
-
-    static func address(_ path: String) -> sockaddr_un {
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            raw.copyBytes(from: bytes.prefix(raw.count - 1))
-            raw[min(bytes.count, raw.count - 1)] = 0
-        }
-        return address
     }
 }
 

@@ -7,20 +7,16 @@ import Foundation
 // happened (never the prompt, the reply or a tool's input), adds the run's
 // IDs from its environment and sends one line to the app's unix socket
 // (`AIDESK_EVENTS_SOCKET`). The line format is `HookMessage` in AIDeskCore;
-// the app's tests run this program against it.
+// the app's tests run this program against it. The fields it keeps and the
+// socket address come from `HookWire.swift` of AIDeskCore, compiled into this
+// target too.
 //
 // It never writes to stdout or stderr (a CLI may read hook output as
 // instructions or context) and always exits with 0 within two seconds, so a
 // closed app or a full socket cannot change or hold up what the CLI does.
 
-enum Limits {
-    /// The same list as `HookMessage.payloadFields`.
-    static let payloadFields: Set<String> = [
-        "hook_event_name", "session_id", "notification_type", "source", "reason", "tool_name", "turn_id", "error",
-    ]
-    static let maximumFieldLength = 200
-    static let maximumInputBytes = 8 * 1024 * 1024
-}
+/// The most of the hook's JSON read; the fields kept are at its start.
+let maximumInputBytes = 8 * 1024 * 1024
 
 // Whatever happens, the CLI waits at most two seconds for this hook.
 signal(SIGALRM) { _ in _exit(0) }
@@ -46,14 +42,14 @@ func readInput(limit: Int) -> Data {
 func summary(of input: Data) -> [String: String] {
     guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any] else { return [:] }
     var fields: [String: String] = [:]
-    for (key, value) in object where Limits.payloadFields.contains(key) {
+    for (key, value) in object where HookWire.payloadFields.contains(key) {
         let text: String
         switch value {
         case let string as String: text = string
         case let number as NSNumber: text = number.stringValue
         default: continue
         }
-        fields[key] = String(text.prefix(Limits.maximumFieldLength))
+        fields[key] = String(text.prefix(HookWire.maximumFieldLength))
     }
     return fields
 }
@@ -64,14 +60,7 @@ func send(_ line: Data, to path: String) {
     defer { close(descriptor) }
     var noSigPipe: Int32 = 1
     setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-    var address = sockaddr_un()
-    address.sun_family = sa_family_t(AF_UNIX)
-    let bytes = Array(path.utf8)
-    guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return }
-    withUnsafeMutableBytes(of: &address.sun_path) { raw in
-        raw.copyBytes(from: bytes)
-        raw[bytes.count] = 0
-    }
+    guard var address = HookWire.socketAddress(path) else { return }
     let connected = withUnsafePointer(to: &address) {
         $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
             connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
@@ -83,7 +72,7 @@ func send(_ line: Data, to path: String) {
     _ = message.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
 }
 
-let input = readInput(limit: Limits.maximumInputBytes)
+let input = readInput(limit: maximumInputBytes)
 let environment = ProcessInfo.processInfo.environment
 let arguments = CommandLine.arguments
 if arguments.count == 3, let socketPath = environment["AIDESK_EVENTS_SOCKET"],

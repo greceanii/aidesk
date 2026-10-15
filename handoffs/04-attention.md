@@ -88,6 +88,19 @@ Manual checks T11 (the user):
 
 Phase 04 is DONE. The next ready phase is **05 persistence and history** (recommended order; hard dependency 03 met); 06 is ready too; 08 now has 04 and needs 05. Carry over: the user adds the `AIDESK_SESSION_ID` filter to their global hooks if they want them silent in AIDesk (`validation/04-attention.md`, "The user's global hooks"); phase 05 stores the in-memory agent events (`SessionItem.agentEvents`) through `SessionStore.append` and keeps the provider session references (Claude's preset ID, Codex's from its hooks); RISKS Q24 / Q30 on CLI updates and signing; the agent-load cost and Q28 for phase 09. The branch is not pushed: the user pushes it and opens the PR.
 
+## Review of PR #6 (2026-10-15, after DONE)
+
+Findings of two code reviews were fixed on `phase-04` (`validation/04-attention.md`, "Review of PR #6": R1–R17, with the test of each). Contract refinements recorded here, as `app/AGENTS.md` asks:
+
+- `TerminalAdapter.signals()` yields `TimedTerminalSignal` (the signal and when SwiftTerm's parser read it); `AgentInput.terminal(_:at:)`.
+- `AgentObservation.tool`: the tool call a permission is for, or the one that finished (`HookMessage.toolKey`: `tool_name`, with `agent_id` inside a subagent). `agent_id` is a kept hook field.
+- `AgentStatusMachine`: stale against the newest accepted report; a wait for permissions ends only by one of its tools or another state; nothing changes after `runEnded`.
+- `AttentionCenter` / `AttentionQueue`: `AttentionChange.lowered`; marks survive the agent's reasons; `.unknown` removes a wait.
+- `CodexHookTrust(probe:retryAfter:)`: a failed probe stands for 5 minutes.
+- `HookWire.swift` in `AIDeskCore` is compiled into the `AIDeskHook` target too.
+
+Open after the review: `Scripts/test.sh ui` (the user's Automation Mode approval) and `Scripts/test.sh cli-attention` (paid, opt-in) were not run again. A known limit, not changed: Claude Code's provider session reference stays the launch's `--session-id`; after `/clear` Claude starts a new session ID (phase 05 decides which one `claude --resume` gets).
+
 ## Completion criteria
 
 - [x] A waiting or finished agent is visible from any project; notifications and the jump work — T06, T09, the UI tests T11a, the real notification and its click in the Release app T11b.

@@ -33,13 +33,15 @@ extension AppModel {
     }
 
     /// A signal of a run's terminal: a title becomes a name suggestion, the
-    /// rest goes to the agent adapter.
-    func receiveTerminalSignal(_ signal: TerminalSignal, for item: SessionItem) {
+    /// rest goes to the agent adapter. `time` is when the terminal read it
+    /// (`TimedTerminalSignal`); nil means now. Once the run ended, the
+    /// session's status machine refuses what still arrives.
+    func receiveTerminalSignal(_ signal: TerminalSignal, at time: Date? = nil, for item: SessionItem) {
         if case .title(let title) = signal {
             item.observeTerminalTitle(title)
             return
         }
-        receive(.terminal(signal), for: item, messageID: nil)
+        receive(.terminal(signal, at: time ?? self.time.now().wall), for: item, messageID: nil)
     }
 
     private func receive(_ input: AgentInput, for item: SessionItem, messageID: UUID?) {
@@ -47,8 +49,7 @@ extension AppModel {
         let observations = hub.adapters.adapter(for: item.provider).interpret(input, for: item.run)
         for (index, observation) in observations.enumerated() {
             let outcome = item.applyAgent(
-                observation, of: item.run, messageID: index == 0 ? messageID : nil, receivedAt: now,
-                eventID: ids.makeID())
+                observation, messageID: index == 0 ? messageID : nil, receivedAt: now, eventID: ids.makeID())
             switch outcome {
             case .duplicate, .otherRun, .stale: continue
             case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
@@ -59,19 +60,22 @@ extension AppModel {
                     attention.signal(item.id, confidence: observation.confidence, at: observation.occurredAt ?? now))
             }
             // Codex names its session only in its hooks (ADR-005): the
-            // reference for `codex resume`.
-            if item.provider == .codex, item.providerSessionRef == nil,
-                let reference = observation.metadata["providerSession"], !reference.isEmpty
+            // reference for `codex resume`. A new session in the same
+            // process (`/new`) brings a new one.
+            if item.provider == .codex, let reference = observation.metadata["providerSession"], !reference.isEmpty,
+                item.providerSessionRef?.value != reference
             {
                 item.providerSessionRef = ProviderSessionRef(provider: .codex, value: reference)
             }
         }
     }
 
-    /// The run ended: its agent's status is unknown from now on. A finished
-    /// turn the user has not seen stays in the queue.
+    /// The run ended: its agent's status is unknown from now on. A wait
+    /// leaves the queue, nobody is left to answer it; a finished or failed
+    /// turn the user has not seen stays.
     func agentRunEnded(_ item: SessionItem, at time: Date) {
-        _ = item.agentRunEnded(at: time)
+        guard case .changed = item.agentRunEnded(at: time) else { return }
+        attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
     }
 
     // MARK: The queue
@@ -85,12 +89,20 @@ extension AppModel {
                 return
             }
             if case .escalated = change { scheduleNotice(entry, escalated: true) } else { scheduleNotice(entry) }
+        case .lowered(let entry):
+            withdrawNotice(of: entry.session)
         case .removed(let session):
-            pendingNotices.removeValue(forKey: session)?.cancel()
-            postedNotices.remove(session)
-            notifier.withdraw(session)
+            withdrawNotice(of: session)
         }
         updateBadge()
+    }
+
+    /// The agent's reason is gone: a notice still waiting is not posted, a
+    /// posted one goes away.
+    private func withdrawNotice(of session: SessionID) {
+        pendingNotices.removeValue(forKey: session)?.cancel()
+        postedNotices.remove(session)
+        notifier.withdraw(session)
     }
 
     /// The user is looking at the session: a pane of the key window shows it
@@ -172,9 +184,10 @@ extension AppModel {
 
     private func postNotice(_ session: SessionID) {
         pendingNotices[session] = nil
-        guard let entry = attention.item(for: session), !isSeen(session), let item = self.session(session) else {
-            return
-        }
+        // Notifications may have been switched off while the notice waited.
+        guard attentionSettings.notifications, let entry = attention.item(for: session), !isSeen(session),
+            let item = self.session(session)
+        else { return }
         let project = projects.project(item.projectID)?.name ?? "a removed project"
         notifier.post(
             AttentionNotice(

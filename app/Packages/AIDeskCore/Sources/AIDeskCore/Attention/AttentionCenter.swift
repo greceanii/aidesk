@@ -44,6 +44,9 @@ public enum AttentionChange: Hashable, Sendable {
     case added(AttentionItem)
     /// The session's item got a more urgent reason.
     case escalated(AttentionItem)
+    /// The agent's reason ended, but the user had marked the session: the
+    /// item is the user's mark again.
+    case lowered(AttentionItem)
     case removed(SessionID)
 }
 
@@ -63,8 +66,9 @@ public protocol AttentionCenter: AnyObject {
     var items: [AttentionItem] { get }
 
     /// The session's agent status changed. A confirmed wait, failure or
-    /// finished turn adds the session; the agent working again removes it
-    /// (the user answered).
+    /// finished turn adds the session; the agent working again ends the
+    /// agent's reason (the user answered), and so does the agent's end for a
+    /// wait. The user's own mark stays until the session is read.
     @discardableResult
     func statusChanged(of session: SessionID, to status: AgentStatus) -> AttentionChange?
 

@@ -125,3 +125,38 @@ No metric regressed by more than 20%. The app now runs the event socket and keep
 - `ReadabilityMeasureTests` (phase 14) failed once in the full run: it captured the window after a fixed 500 ms while the new suites kept the main thread busy; it now waits until the picture is drawn (up to 10 s). It passed alone before and after.
 - `HotkeyTests` expected ⇧⌘U to be unbound (reserved for 04) and `NavigationTests` expected Claude's star in a tab title; both now check the phase 04 behaviour.
 - A test fixture wrote its actions into a directory named after the session's current title, which the terminal title had changed; the test now keeps the directory per session.
+
+## Review of PR #6 (2026-10-15, after DONE)
+
+Two code reviews of PR #6 (0753143): 15 candidates from Claude Code's `/code-review`, 4 from a second agent (2 of them the same as the first review). 17 distinct findings, each checked against the code before a change: 15 fixed with a regression test, 1 cleanup with no behaviour change, 1 not a defect (left as it is).
+
+| # | Finding | Verdict | Change | Test |
+|---|---|---|---|---|
+| R1 | Any PostToolUse ends a wait for permission, also a parallel call's or another subagent's (both reviews) | Fixed | The status machine keeps the tool calls a wait is for (`AgentObservation.tool` = `tool_name`, with `agent_id` inside a subagent; `HookMessage.toolKey`); only one of them finishing ends the wait, any other state report ends it, a wait that names no tool ends as before. `agent_id` added to the kept hook fields. PermissionRequest has `tool_name` but no `tool_use_id` (Claude Code hooks reference); the same tool name in PermissionRequest and PostToolUse was seen in phase 04's debug log (`PermissionRequest:Bash`, `PostToolUse:Bash`) | `onlyTheToolAPermissionWasForEndsTheWait`, `aWaitForTwoPermissionsEndsWithTheSecond`, `aReportWithoutAToolEndsTheWait`, adapters' `permissionsAndFinishedToolsNameTheirCall`, app `aParallelToolDoesNotEndAWaitForPermission` |
+| R2 | SessionStart `source: compact` (also after an automatic compaction mid-turn) shows a working agent as ready | Fixed | No observation for it | `aSessionStartAfterACompactionIsNotIdle` |
+| R3 | The end of a run leaves a wait, its badge, banner and notice | Fixed | `agentRunEnded` passes the change to the queue; `.unknown` (run end, SessionEnd, OSC 7501 `clear`) removes an `inputRequired` item, a finished or failed turn stays | `theEndOfTheAgentEndsAWaitOnly`, app `theEndOfARunEndsItsWait` |
+| R4 | Terminal signals dated when the main actor handles them, hooks by the hook's clock | Fixed | `TerminalAdapter.signals()` yields `TimedTerminalSignal` dated on SwiftTerm's parser queue; `AgentInput.terminal(_, at:)`; adapters set `occurredAt` | `readsTheProgramStatus` (time), app `aTerminalSignalIsOrderedByWhenItWasRead` |
+| R5 | A stale throttled title can follow a newer one applied directly | Fixed | Applying a title drops the pending one and cancels its task; the task checks cancellation | app `aNewerTitleIsNeverFollowedByAnOlderOne` (with `SessionItem.titleClock`, so no test blocks the main thread) |
+| R6 | The agent working again removes the user's own mark | Fixed | The queue remembers marks: working never removes a mark, an agent reason over a mark gives it back when it ends (`AttentionChange.lowered`); reading or deleting clears it | `theUsersMarkOutlivesTheAgentsReasons`, app `theUsersMarkStaysWhileTheAgentWorks` |
+| R7 | An archived session keeps its item; ⇧⌘U or the banner brings it back | Fixed | `archive` reads the session | app `anArchivedSessionLeavesTheQueue` |
+| R8 | Terminal signals after the run end change the status and add items (both reviews) | Fixed | The status machine refuses everything after `runEnded` (`.stale`) | `theEndOfTheRunMakesTheStatusUnknown`, app `theEndOfARunEndsItsWait` |
+| R9 | The Codex session reference is taken from the first hook only (`/new`) | Fixed | A newer, not stale `session_id` replaces it | app `aNewCodexSessionInTheSameProcessUpdatesTheReference` |
+| R10 | `AgentHub` and the notifiers are not observable, so the side panel's facts go stale | Not a defect | The two facts sit inside the side panel's `TimelineView(.periodic(by: 1))` with the runtime counters and are read again every second | — |
+| R11 | Every leading symbol of a title is dropped (`✅ Tests passed`, `*scratch*`) | Fixed | Only spinner frames: braille, Claude Code's stars, dots and circle spinners | `dropsTheProgressMark` (4 new cases) |
+| R12 | A failed Codex trust probe is run again for every launch (up to 8 s each) | Fixed | A failure stands for 5 minutes per binary (`retryAfter`) | `aFailedProbeStandsForAWhile` |
+| R13 | The hook command copies the field list and the socket address | Fixed | One file, `AIDeskCore/Agents/HookWire.swift`, compiled into the hook target too (`AIDesk.xcodeproj`); the hook stays Foundation only | the bundled hook test now also checks `agent_id` |
+| R14 | `applyAgent(_:of:run:)` always gets the item's run | Cleanup | Parameter removed; the item's run is used | builds |
+| R15 | `lastAgentEvent` reassigned on every repeat, redrawing the side panel | Fixed | Replaced only by a change of the status | app `aParallelToolDoesNotEndAWaitForPermission` |
+| R16 | A repeat of the same state does not move the stale line: working@10, working@30, waiting@20 ends in waiting (second review) | Fixed | The machine keeps the time of the newest accepted report besides the start of the state | `aRepeatedReportIsNewerEvidenceThanTheStateStart` |
+| R17 | Notifications switched off during the 300 ms delay are still posted (second review) | Fixed | `postNotice` checks the setting again | app `noticesWaitingWhenNotificationsAreSwitchedOffAreNotPosted` |
+
+Checks after the fixes (`cd app`):
+
+| Command | Result |
+|---|---|
+| `Scripts/check.sh` | lint no findings; core: 147 tests in 27 suites passed (137 before); app: 131 tests in 23 suites, 120 passed and 11 opt-in skipped (123 before; 8 new); Debug and Release "BUILD SUCCEEDED" |
+| `xcodebuild test … -only-testing:AIDeskTests/AttentionTests -only-testing:AIDeskTests/RuntimeTests` | 42 tests passed |
+| Found on the way | The first version of the title test blocked the main thread for 0.7 s and made `RuntimeTests.hiddenBurstDoesNotBlockTheProgramOrTheMainThread` fail in parallel (gap 0.93 s); replaced by the injected title clock. `oneTurnGivesOneNotification` failed once in the full run (no notice within a fixed 500 ms while other suites loaded the main actor; it passed 3 of 3 alone and in the next full run); it now waits for the notice and then checks that it stays the only one |
+| `Scripts/test.sh ui` | NOT_RUN: needs the user's Automation Mode approval |
+| `Scripts/test.sh cli-attention` | NOT_RUN: paid, opt-in; recommended after these changes (the tool names of real PermissionRequest / PostToolUse pairs, Codex in particular) |
+| `Scripts/perf-smoke.sh --phase 04` | NOT_RUN: takes the screen for about 5.5 min; the changes add a `Date()` per OSC sequence and reduce redraws (`lastAgentEvent`) |

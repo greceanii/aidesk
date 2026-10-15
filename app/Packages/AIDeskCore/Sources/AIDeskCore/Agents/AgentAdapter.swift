@@ -79,7 +79,9 @@ public struct LaunchContext: Sendable {
 public enum AgentInput: Hashable, Sendable {
     /// One message from the hook command, already checked to belong to the run.
     case hook(HookMessage)
-    case terminal(TerminalSignal)
+    /// A signal of the run's terminal and when the terminal engine read it
+    /// (`TimedTerminalSignal`).
+    case terminal(TerminalSignal, at: Date)
 }
 
 /// What an adapter concluded from one input. The app adds the IDs, the
@@ -92,20 +94,27 @@ public struct AgentObservation: Hashable, Sendable {
     /// attention signal, a title).
     public let state: AgentState?
     public let detail: AgentStatusDetail?
-    /// The provider's own time, when it reports one.
+    /// The tool call a permission is asked for, or the one that finished,
+    /// when the source names it: a finished tool ends only a wait for the
+    /// same call (`AgentStatusMachine`). The adapter decides what makes two
+    /// calls the same (`HookMessage.toolKey`).
+    public let tool: String?
+    /// When it happened: the provider's own time, or when the terminal engine
+    /// read a terminal signal.
     public let occurredAt: Date?
     /// A short summary. Never prompt or reply text (`SessionEvent.metadata`).
     public let metadata: [String: String]
 
     public init(
         kind: SessionEvent.Kind, source: EventSource, confidence: Confidence, state: AgentState? = nil,
-        detail: AgentStatusDetail? = nil, occurredAt: Date? = nil, metadata: [String: String] = [:]
+        detail: AgentStatusDetail? = nil, tool: String? = nil, occurredAt: Date? = nil, metadata: [String: String] = [:]
     ) {
         self.kind = kind
         self.source = source
         self.confidence = confidence
         self.state = state
         self.detail = detail
+        self.tool = tool
         self.occurredAt = occurredAt
         self.metadata = metadata
     }
@@ -132,15 +141,16 @@ extension AgentAdapter {
     /// 99 / 777) is the program's confirmed request for attention, a bell only
     /// an inferred one (`CLI-INTEGRATION.md`, "Terminal signals"). Titles
     /// become name suggestions in the app, not statuses.
-    func attentionObservation(for signal: TerminalSignal) -> AgentObservation? {
+    func attentionObservation(for signal: TerminalSignal, at time: Date) -> AgentObservation? {
         switch signal {
         case .notification(let code):
             return AgentObservation(
-                kind: .attentionSignal, source: .terminalSignal, confidence: .confirmed,
+                kind: .attentionSignal, source: .terminalSignal, confidence: .confirmed, occurredAt: time,
                 metadata: ["signal": "OSC \(code)"])
         case .bell:
             return AgentObservation(
-                kind: .attentionSignal, source: .terminalSignal, confidence: .inferred, metadata: ["signal": "BEL"])
+                kind: .attentionSignal, source: .terminalSignal, confidence: .inferred, occurredAt: time,
+                metadata: ["signal": "BEL"])
         default:
             return nil
         }

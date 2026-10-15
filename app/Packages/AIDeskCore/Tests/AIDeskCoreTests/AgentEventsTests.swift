@@ -44,6 +44,7 @@ struct HookMessageTests {
             fields: ["session_id": "abc", "prompt": "secret text", "tool_name": String(repeating: "x", count: 500)])
         #expect(message.fields["prompt"] == nil)
         #expect(message.fields["tool_name"]?.count == HookMessage.maximumFieldLength)
+        #expect(HookMessage.payloadFields.contains("agent_id"), "a subagent's tool calls are told apart")
         let parsed = try HookMessage.parse(message.encoded())
         #expect(parsed == message)
     }
@@ -94,10 +95,12 @@ struct AgentStatusMachineTests {
     private let run = RunIdentity(session: SessionID(UUID()), run: RunID(UUID()))
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func hook(_ state: AgentState, at seconds: Double, _ detail: AgentStatusDetail? = nil) -> AgentObservation {
+    private func hook(
+        _ state: AgentState, at seconds: Double, _ detail: AgentStatusDetail? = nil, tool: String? = nil
+    ) -> AgentObservation {
         AgentObservation(
             kind: .agentStateReported, source: .providerHook, confidence: .confirmed, state: state, detail: detail,
-            occurredAt: start.addingTimeInterval(seconds))
+            tool: tool, occurredAt: start.addingTimeInterval(seconds))
     }
 
     @Test func followsTheEventsOfItsRun() {
@@ -139,6 +142,64 @@ struct AgentStatusMachineTests {
         #expect(machine.status.state == .taskCompleted)
     }
 
+    /// Delivered as working@10, working@30, waiting@20: the wait is older
+    /// than the newest report, although the status started at 10.
+    @Test func aRepeatedReportIsNewerEvidenceThanTheStateStart() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: 10), of: run, receivedAt: start)
+        #expect(machine.apply(hook(.working, at: 30), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.apply(hook(.waitingForInput, at: 20, .permission), of: run, receivedAt: start) == .stale)
+        #expect(machine.status.state == .working)
+        #expect(machine.status.since == start.addingTimeInterval(10))
+    }
+
+    /// A tool finishing beside a permission request (a parallel call, a
+    /// subagent) does not end the wait; the tool the permission was for does.
+    @Test func onlyTheToolAPermissionWasForEndsTheWait() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: 1), of: run, receivedAt: start)
+        _ = machine.apply(hook(.waitingForInput, at: 2, .permission, tool: "Bash"), of: run, receivedAt: start)
+        #expect(machine.apply(hook(.working, at: 3, tool: "Read"), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.apply(hook(.working, at: 4, tool: "agent-1/Bash"), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.status.state == .waitingForInput)
+        #expect(machine.apply(hook(.working, at: 5, tool: "Bash"), of: run, receivedAt: start) != .unchanged)
+        #expect(machine.status.state == .working)
+        #expect(machine.status.since == start.addingTimeInterval(5))
+    }
+
+    @Test func aWaitForTwoPermissionsEndsWithTheSecond() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.waitingForInput, at: 1, .permission, tool: "a/Bash"), of: run, receivedAt: start)
+        // The terminal reports the same wait without naming the tool.
+        let blocked = AgentObservation(
+            kind: .inputRequired, source: .terminalSignal, confidence: .confirmed, state: .waitingForInput,
+            detail: .permission, occurredAt: start.addingTimeInterval(1.5))
+        #expect(machine.apply(blocked, of: run, receivedAt: start) == .unchanged)
+        _ = machine.apply(hook(.waitingForInput, at: 2, .permission, tool: "b/Edit"), of: run, receivedAt: start)
+        #expect(machine.apply(hook(.working, at: 3, tool: "a/Bash"), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.status.state == .waitingForInput)
+        _ = machine.apply(hook(.working, at: 4, tool: "b/Edit"), of: run, receivedAt: start)
+        #expect(machine.status.state == .working)
+    }
+
+    /// The agent's own report of another state ends the wait at once; a wait
+    /// that names no tool ends with any finished tool, as before.
+    @Test func aReportWithoutAToolEndsTheWait() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.waitingForInput, at: 1, .permission, tool: "Bash"), of: run, receivedAt: start)
+        _ = machine.apply(hook(.working, at: 2), of: run, receivedAt: start)
+        #expect(machine.status.state == .working)
+        _ = machine.apply(hook(.waitingForInput, at: 3, .question), of: run, receivedAt: start)
+        _ = machine.apply(hook(.working, at: 4, tool: "Read"), of: run, receivedAt: start)
+        #expect(machine.status.state == .working)
+        // A new wait after another state does not inherit the old tools.
+        _ = machine.apply(hook(.waitingForInput, at: 5, .permission, tool: "Bash"), of: run, receivedAt: start)
+        _ = machine.apply(hook(.taskCompleted, at: 6), of: run, receivedAt: start)
+        _ = machine.apply(hook(.waitingForInput, at: 7, .permission, tool: "Edit"), of: run, receivedAt: start)
+        _ = machine.apply(hook(.working, at: 8, tool: "Bash"), of: run, receivedAt: start)
+        #expect(machine.status.state == .waitingForInput)
+    }
+
     @Test func theSameStateAgainChangesNothing() {
         var machine = AgentStatusMachine(run: run)
         _ = machine.apply(hook(.waitingForInput, at: 1, .permission), of: run, receivedAt: start)
@@ -169,12 +230,19 @@ struct AgentStatusMachineTests {
     }
 
     @Test func theEndOfTheRunMakesTheStatusUnknown() {
+        var silent = AgentStatusMachine(run: run)
+        #expect(silent.runEnded(at: start) == .unchanged)
         var machine = AgentStatusMachine(run: run)
-        #expect(machine.runEnded(at: start) == .unchanged)
         _ = machine.apply(hook(.working, at: 1), of: run, receivedAt: start)
         #expect(machine.runEnded(at: start.addingTimeInterval(2)) != .unchanged)
         #expect(machine.status.state == .unknown)
         #expect(machine.status.source == .runtime)
+        #expect(machine.status.detail == .ended)
+        // A signal read before the exit but delivered after it changes nothing.
+        #expect(machine.apply(hook(.waitingForInput, at: 1.5, .permission), of: run, receivedAt: start) == .stale)
+        #expect(machine.apply(hook(.taskCompleted, at: 3), of: run, receivedAt: start) == .stale)
+        let notice = AgentObservation(kind: .attentionSignal, source: .terminalSignal, confidence: .confirmed)
+        #expect(machine.apply(notice, of: run, receivedAt: start) == .stale)
         #expect(machine.status.detail == .ended)
     }
 }
@@ -223,6 +291,27 @@ struct ClaudeAdapterTests {
         #expect(adapter.interpret(.hook(message("PreCompact")), for: run).isEmpty)
     }
 
+    /// After a compaction, automatic ones in the middle of a turn included,
+    /// SessionStart says nothing about the state; the other sources do.
+    @Test func aSessionStartAfterACompactionIsNotIdle() {
+        #expect(adapter.interpret(.hook(message("SessionStart", ["source": "compact"])), for: run).isEmpty)
+        for source in ["startup", "resume", "clear"] {
+            #expect(
+                adapter.interpret(.hook(message("SessionStart", ["source": source])), for: run).first?.state == .idle)
+        }
+    }
+
+    @Test func permissionsAndFinishedToolsNameTheirCall() {
+        let asked = adapter.interpret(.hook(message("PermissionRequest", ["tool_name": "Bash"])), for: run).first
+        #expect(asked?.tool == "Bash")
+        let finished = adapter.interpret(
+            .hook(message("PostToolUse", ["tool_name": "Bash", "agent_id": "a1"])), for: run
+        ).first
+        #expect(finished?.tool == "a1/Bash")
+        #expect(adapter.interpret(.hook(message("PostToolUse")), for: run).first?.tool == nil)
+        #expect(adapter.interpret(.hook(message("Stop", ["tool_name": "Bash"])), for: run).first?.tool == nil)
+    }
+
     @Test(arguments: [
         ("state=working", AgentState?.some(.working), AgentStatusDetail?.none),
         ("state=blocked:kind=permission:msg=Q2xhdWRl", .waitingForInput, .permission),
@@ -233,22 +322,26 @@ struct ClaudeAdapterTests {
         ("state=thinking", nil, nil),
     ])
     func readsTheProgramStatus(payload: String, state: AgentState?, detail: AgentStatusDetail?) {
-        let observation = adapter.interpret(.terminal(.programStatus(payload)), for: run).first
+        let read = Date(timeIntervalSince1970: 1_800_000_001)
+        let observation = adapter.interpret(.terminal(.programStatus(payload), at: read), for: run).first
         #expect(observation?.state == state)
         #expect(observation?.detail == detail)
         if let observation {
             #expect(observation.source == .terminalSignal)
+            #expect(observation.occurredAt == read, "dated when the terminal read it")
             #expect(observation.metadata.values.allSatisfy { !$0.contains("Q2xhdWRl") }, "the message is not kept")
         }
     }
 
     @Test func notificationsAndBellsAreAttentionSignals() {
-        let osc = adapter.interpret(.terminal(.notification(code: 9)), for: run).first
+        let read = Date(timeIntervalSince1970: 1_800_000_001)
+        let osc = adapter.interpret(.terminal(.notification(code: 9), at: read), for: run).first
         #expect(osc?.kind == .attentionSignal)
         #expect(osc?.confidence == .confirmed)
         #expect(osc?.state == nil)
-        #expect(adapter.interpret(.terminal(.bell), for: run).first?.confidence == .inferred)
-        #expect(adapter.interpret(.terminal(.title("x")), for: run).isEmpty)
+        #expect(osc?.occurredAt == read)
+        #expect(adapter.interpret(.terminal(.bell, at: read), for: run).first?.confidence == .inferred)
+        #expect(adapter.interpret(.terminal(.title("x"), at: read), for: run).isEmpty)
     }
 
     @Test func settingsAddEveryHookThroughTheVariable() throws {
@@ -285,9 +378,19 @@ struct CodexAdapterTests {
         #expect(observation.metadata["providerSession"] == "019a…")
     }
 
+    @Test func permissionsAndFinishedToolsNameTheirCall() {
+        for event in ["PermissionRequest", "PostToolUse"] {
+            let message = HookMessage(
+                id: UUID(), run: run, provider: .codex, event: event, sentAt: Date(), fields: ["tool_name": "Bash"])
+            #expect(CodexAdapter().interpret(.hook(message), for: run).first?.tool == "Bash")
+        }
+    }
+
     @Test func aProgramStatusInACodexSessionIsNotAStatus() {
-        #expect(CodexAdapter().interpret(.terminal(.programStatus("state=working")), for: run).isEmpty)
-        #expect(CodexAdapter().interpret(.terminal(.notification(code: 9)), for: run).first?.kind == .attentionSignal)
+        #expect(CodexAdapter().interpret(.terminal(.programStatus("state=working"), at: Date()), for: run).isEmpty)
+        #expect(
+            CodexAdapter().interpret(.terminal(.notification(code: 9), at: Date()), for: run).first?.kind
+                == .attentionSignal)
     }
 
     @Test func hookArgumentsDefineEveryEventWithTheVariable() {
@@ -332,6 +435,35 @@ struct CodexAdapterTests {
         #expect(calls.withLock { $0 } == 2)
     }
 
+    /// A Codex whose app-server fails is not asked again for every launch.
+    @Test func aFailedProbeStandsForAWhile() async throws {
+        let directory = try FixturePaths.makeTemporaryDirectory(named: "codex-trust-failure")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let codex = directory.appending(path: "codex")
+        try "#!/bin/sh\n".write(to: codex, atomically: true, encoding: .utf8)
+        struct Hung: Error {}
+        let calls = Mutex(0)
+        let probe: CodexHookTrust.Probe = { _, _, _, _, _ in
+            calls.withLock { $0 += 1 }
+            throw Hung()
+        }
+        let trust = CodexHookTrust(probe: probe)
+        for _ in 0..<3 {
+            await #expect(throws: CodexHookTrust.Problem.self) {
+                try await trust.arguments(codex: codex.path, directory: "/a", environment: [:])
+            }
+        }
+        #expect(calls.withLock { $0 } == 1)
+        // Once the time is over, the binary is asked again.
+        let impatient = CodexHookTrust(probe: probe, retryAfter: .zero)
+        for _ in 0..<2 {
+            await #expect(throws: CodexHookTrust.Problem.self) {
+                try await impatient.arguments(codex: codex.path, directory: "/a", environment: [:])
+            }
+        }
+        #expect(calls.withLock { $0 } == 3)
+    }
+
     @Test func withoutHooksOnlyTheNotificationMethodIsAdded() async {
         let context = LaunchContext(executable: "/x/codex", workingDirectory: "/p", environment: [:], hooks: nil)
         let additions = await CodexAdapter().launchAdditions(for: run, context: context)
@@ -369,11 +501,41 @@ struct AttentionQueueTests {
         let a = SessionID(UUID())
         _ = queue.statusChanged(of: a, to: status(.waitingForInput, at: 1))
         #expect(queue.statusChanged(of: a, to: status(.idle, at: 2)) == nil)
-        #expect(queue.statusChanged(of: a, to: status(.unknown, at: 2)) == nil)
         #expect(queue.items.count == 1)
         #expect(queue.statusChanged(of: a, to: status(.working, at: 3)) == .removed(a))
         #expect(queue.items.isEmpty)
         #expect(queue.statusChanged(of: a, to: status(.taskCompleted, at: 4, confidence: .inferred)) == nil)
+    }
+
+    /// The agent is gone: its question can no longer be answered, but what
+    /// it finished or failed stays until the user saw it.
+    @Test func theEndOfTheAgentEndsAWaitOnly() {
+        let queue = AttentionQueue()
+        let waiting = SessionID(UUID())
+        let finished = SessionID(UUID())
+        _ = queue.statusChanged(of: waiting, to: status(.waitingForInput, at: 1))
+        _ = queue.statusChanged(of: finished, to: status(.taskCompleted, at: 2))
+        #expect(queue.statusChanged(of: waiting, to: status(.unknown, at: 3)) == .removed(waiting))
+        #expect(queue.statusChanged(of: finished, to: status(.unknown, at: 3)) == nil)
+        #expect(queue.items.map(\.session) == [finished])
+    }
+
+    /// "Mark as Unread" is kept until the session is read: the agent working
+    /// again does not remove it, and an agent reason over it gives it back.
+    @Test func theUsersMarkOutlivesTheAgentsReasons() {
+        let queue = AttentionQueue()
+        let a = SessionID(UUID())
+        _ = queue.markUnread(a, at: start)
+        #expect(queue.statusChanged(of: a, to: status(.working, at: 1)) == nil)
+        #expect(queue.items.map(\.reason) == [.userMark])
+        _ = queue.statusChanged(of: a, to: status(.taskCompleted, at: 2))
+        #expect(queue.items.map(\.reason) == [.taskCompleted])
+        #expect(
+            queue.statusChanged(of: a, to: status(.working, at: 3))
+                == .lowered(.init(session: a, reason: .userMark, since: start)))
+        _ = queue.markRead(a)
+        _ = queue.statusChanged(of: a, to: status(.taskCompleted, at: 4))
+        #expect(queue.statusChanged(of: a, to: status(.working, at: 5)) == .removed(a), "read: the mark is gone")
     }
 
     @Test func aSignalNeverReplacesAReasonButAReasonReplacesASignal() {
@@ -419,6 +581,10 @@ struct TerminalTitleTests {
         ("~/Sites/aidesk", "~/Sites/aidesk"),
         ("Fix the 👨‍💻 tab", "Fix the 👨‍💻 tab"),
         ("bad\u{7}title\u{1B}", "badtitle"),
+        ("◐ Installing", "Installing"),
+        ("✅ Tests passed", "✅ Tests passed"),
+        ("*scratch*", "*scratch*"),
+        ("★ Starred", "★ Starred"),
         ("", ""),
         ("✳ ", ""),
     ])

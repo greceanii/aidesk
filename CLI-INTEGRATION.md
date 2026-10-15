@@ -81,8 +81,8 @@ Where each agent state comes from, by provider and version. "Unknown" is shown w
 
 | State | Claude Code 2.1.300, hooks on | Claude Code, hooks off | Codex CLI 0.162.1, hooks on | Codex, hooks off | Shell |
 |---|---|---|---|---|---|
-| idle | hook SessionStart; OSC 7501 `idle` (also after Esc) | OSC 7501 `idle` | hook SessionStart (with the first prompt), Interrupt | unknown | unknown |
-| working | hook UserPromptSubmit, PostToolUse(Failure); OSC 7501 `working` | OSC 7501 `working` | hook UserPromptSubmit, PostToolUse | unknown | unknown |
+| idle | hook SessionStart (not after a compaction); OSC 7501 `idle` (also after Esc) | OSC 7501 `idle` | hook SessionStart (with the first prompt), Interrupt | unknown | unknown |
+| working | hook UserPromptSubmit, PostToolUse(Failure) (during a wait for permission only the tool asked for); OSC 7501 `working` | OSC 7501 `working` | hook UserPromptSubmit, PostToolUse (the same rule) | unknown | unknown |
 | waiting for permission / answer | hook PermissionRequest; Notification `elicitation_dialog`; OSC 7501 `blocked:kind=permission` | OSC 7501 `blocked` | hook PermissionRequest | unknown (OSC 9 asks for attention) | unknown |
 | task finished | hook Stop; OSC 7501 `done` | OSC 7501 `done` | hook Stop | unknown (OSC 9 asks for attention) | unknown |
 | turn failed | hook StopFailure | unknown | — (no hook) | unknown | unknown |
@@ -102,7 +102,7 @@ Control sequences that the CLI writes to the terminal are an event source indepe
 | OSC 7 | Current shell directory | `cwdReported` for shell sessions |
 | OSC 133 | Shell prompt / command markup | Command boundaries in shell sessions |
 
-Any program in the terminal can output these sequences (for example `cat` of a file with escape codes), so the source is labelled `terminalSignal`, not `providerHook`. This is more reliable than searching the output for keywords, but it is not equal to a confirmed provider event.
+Any program in the terminal can output these sequences (for example `cat` of a file with escape codes), so the source is labelled `terminalSignal`, not `providerHook`. Since phase 04 each signal is dated when SwiftTerm's parser read it (`TimedTerminalSignal`), so a status from the terminal is ordered against the hook messages by when it happened; after the run ended none changes the status. This is more reliable than searching the output for keywords, but it is not equal to a confirmed provider event.
 
 ## Statuses and task boundaries
 

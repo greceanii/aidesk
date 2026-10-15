@@ -210,6 +210,8 @@ struct AttentionTests {
         let codex = try bench.agent("Codex", in: bench.projectB, provider: .codex)
         try await bench.playTogether(["notify", "hook Stop"], in: codex)
         #expect(await eventually { bench.model.attention.item(for: codex.id)?.reason == .taskCompleted })
+        // Waited for, not timed: the main actor may lag while other suites run.
+        #expect(await eventually { !bench.notifier.posted.isEmpty })
         try await Task.sleep(for: .milliseconds(500))
         #expect(bench.notifier.posted.map(\.title) == ["Codex finished its task"])
         await bench.finish()
@@ -352,6 +354,172 @@ struct AttentionTests {
         await bench.finish()
     }
 
+    // MARK: Review of phase 04 (PR #6)
+
+    /// A tool finishing beside a permission request (a subagent, a parallel
+    /// call) keeps the wait, its item and its notice; the tool the permission
+    /// was for ends it.
+    @Test func aParallelToolDoesNotEndAWaitForPermission() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        let item = try bench.agent("Agent", in: bench.projectB)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        let start = Date()
+        func send(_ event: String, at seconds: Double, _ fields: [String: String] = [:]) throws {
+            try HookCommand.send(
+                HookMessage(
+                    id: UUID(), run: item.run, provider: .claude, event: event,
+                    sentAt: start.addingTimeInterval(seconds), fields: fields), to: socket)
+        }
+        try send("UserPromptSubmit", at: 0)
+        try send("PermissionRequest", at: 1, ["tool_name": "Bash"])
+        #expect(await eventually { bench.model.attention.item(for: item.id)?.reason == .inputRequired })
+        #expect(await eventually { bench.notifier.posted.count == 1 })
+        try send("PostToolUse", at: 2, ["tool_name": "Read", "agent_id": "a1"])
+        try send("PostToolUse", at: 3, ["tool_name": "Bash", "agent_id": "a1"])
+        #expect(await eventually { item.agentEvents.count { $0.metadata["event"] == "PostToolUse" } == 2 })
+        #expect(item.agentStatus.state == .waitingForInput)
+        #expect(bench.model.attention.item(for: item.id)?.reason == .inputRequired)
+        #expect(bench.notifier.withdrawn.isEmpty)
+        #expect(item.lastAgentEvent?.metadata["event"] == "PermissionRequest", "only a change replaces it")
+        try send("PostToolUse", at: 4, ["tool_name": "Bash"])
+        #expect(await eventually { item.agentStatus.state == .working })
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        await bench.finish()
+    }
+
+    /// A terminal signal is ordered by when the terminal read it: one read
+    /// before a hook but handled after it does not undo the hook.
+    @Test func aTerminalSignalIsOrderedByWhenItWasRead() async throws {
+        let bench = try Bench()
+        let item = try bench.agent("Agent", in: bench.projectA)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        let start = Date()
+        try HookCommand.send(
+            HookMessage(id: UUID(), run: item.run, provider: .claude, event: "PermissionRequest", sentAt: start),
+            to: socket)
+        #expect(await eventually { item.agentStatus.state == .waitingForInput })
+        bench.model.receiveTerminalSignal(
+            .programStatus("state=working"), at: start.addingTimeInterval(-0.08), for: item)
+        #expect(item.agentStatus.state == .waitingForInput)
+        bench.model.receiveTerminalSignal(.programStatus("state=working"), at: start.addingTimeInterval(1), for: item)
+        #expect(item.agentStatus.state == .working)
+        await bench.finish()
+    }
+
+    /// The run ends while its agent waits: the wait and its notice go, a
+    /// finished turn stays. A signal the terminal read before the end but
+    /// handed over after it changes nothing.
+    @Test func theEndOfARunEndsItsWait() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        let waiting = try bench.agent("Waiting", in: bench.projectB)
+        let finished = try bench.agent("Finished", in: bench.projectB)
+        try await bench.play("hook PermissionRequest", in: waiting)
+        try await bench.play("hook Stop", in: finished)
+        #expect(await eventually { bench.notifier.posted.count == 2 })
+        bench.model.forceStop(waiting)
+        bench.model.forceStop(finished)
+        #expect(await eventually { waiting.agentStatus.detail == .ended && finished.agentStatus.detail == .ended })
+        #expect(bench.model.attention.items.map(\.session) == [finished.id])
+        #expect(bench.notifier.withdrawn == [waiting.id])
+        #expect(bench.notifier.badge == 1)
+
+        let beforeTheEnd = try #require(waiting.endedAt).addingTimeInterval(-0.05)
+        bench.model.receiveTerminalSignal(
+            .programStatus("state=blocked:kind=permission"), at: beforeTheEnd, for: waiting)
+        bench.model.receiveTerminalSignal(.notification(code: 9), at: beforeTheEnd, for: waiting)
+        #expect(waiting.agentStatus.detail == .ended)
+        #expect(bench.model.attention.item(for: waiting.id) == nil)
+        await bench.finish()
+    }
+
+    /// "Mark as Unread" on the session in view stays while the user goes on
+    /// working in it; reading it later removes it.
+    @Test func theUsersMarkStaysWhileTheAgentWorks() async throws {
+        let bench = try Bench()
+        let item = try bench.agent("Marked", in: bench.projectA)
+        bench.look(at: item)
+        bench.model.markUnread(item)
+        try await bench.play("hook UserPromptSubmit", in: item)
+        #expect(await eventually { item.agentStatus.state == .working })
+        #expect(bench.model.attention.item(for: item.id)?.reason == .userMark)
+        bench.look(at: try bench.agent("Other", in: bench.projectA))
+        bench.look(at: item)
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        await bench.finish()
+    }
+
+    /// An archived session leaves the queue: no badge, no banner.
+    @Test func anArchivedSessionLeavesTheQueue() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        let item = try bench.agent("Done", in: bench.projectB)
+        try await bench.play("hook Stop", in: item)
+        #expect(await eventually { bench.model.attention.item(for: item.id)?.reason == .taskCompleted })
+        bench.model.forceStop(item)
+        #expect(await eventually { !item.isLive })
+        #expect(bench.model.archive(item))
+        #expect(bench.model.attention.items.isEmpty)
+        #expect(bench.model.attentionElsewhere == nil)
+        #expect(bench.notifier.badge == 0)
+        #expect(item.visibility == .archived)
+        await bench.finish()
+    }
+
+    /// `/new` in Codex: the hooks bring a new session ID, and `codex resume`
+    /// needs the newest one.
+    @Test func aNewCodexSessionInTheSameProcessUpdatesTheReference() async throws {
+        let bench = try Bench()
+        let item = try bench.agent("Codex", in: bench.projectA, provider: .codex)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        let start = Date()
+        for (seconds, reference) in [(1.0, "019a-first"), (2.0, "019b-second")] {
+            try HookCommand.send(
+                HookMessage(
+                    id: UUID(), run: item.run, provider: .codex, event: "SessionStart",
+                    sentAt: start.addingTimeInterval(seconds), fields: ["session_id": reference]), to: socket)
+            #expect(await eventually { item.providerSessionRef?.value == reference })
+        }
+        await bench.finish()
+    }
+
+    /// Notifications switched off while a notice waits its moment: it is not
+    /// posted. The Dock counter is a setting of its own.
+    @Test func noticesWaitingWhenNotificationsAreSwitchedOffAreNotPosted() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        let item = try bench.agent("Elsewhere", in: bench.projectB)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        try HookCommand.send(
+            HookMessage(id: UUID(), run: item.run, provider: .claude, event: "Stop", sentAt: Date()), to: socket)
+        #expect(await eventually { bench.model.attention.item(for: item.id) != nil })
+        bench.model.attentionSettings.set(.notifications, false)
+        try await Task.sleep(for: AppModel.noticeDelay * 2)
+        #expect(bench.notifier.posted.isEmpty)
+        #expect(bench.notifier.badge == 1)
+        await bench.finish()
+    }
+
+    /// A title applied directly once the interval is over drops an older one
+    /// still waiting, also when the main actor was too busy to apply that one
+    /// in time.
+    @Test func aNewerTitleIsNeverFollowedByAnOlderOne() async throws {
+        let bench = try Bench(hooks: false)
+        let item = try bench.agent("Agent", in: bench.projectA, provider: .codex)
+        item.observeTerminalTitle("First")
+        item.observeTerminalTitle("Second")
+        #expect(item.title == "First", "the second waits for the interval")
+        // The interval is over, but the task of the second has not run yet
+        // (the main actor was busy): the third is applied directly.
+        item.titleClock = { .now + .seconds(1) }
+        item.observeTerminalTitle("Third")
+        #expect(item.title == "Third")
+        try await Task.sleep(for: SessionItem.titleInterval + .milliseconds(300))
+        #expect(item.title == "Third")
+        await bench.finish()
+    }
+
     /// The bundled hook command: one line in `HookMessage` format with the
     /// allowed fields only, nothing on stdout, exit 0 — also without an app.
     @Test func theBundledHookCommandSendsOnlyTheAllowedFields() async throws {
@@ -367,7 +535,7 @@ struct AttentionTests {
 
         let run = RunIdentity.make()
         let input = """
-            {"hook_event_name":"PermissionRequest","session_id":"s-1","prompt":"secret prompt",
+            {"hook_event_name":"PermissionRequest","session_id":"s-1","prompt":"secret prompt","agent_id":"a1",
             "tool_name":"Bash","tool_input":{"command":"rm -rf /"},"cwd":"/Users/u/p","stop_hook_active":false}
             """
         let result = try await HookCommand.run(["claude", "PermissionRequest"], run: run, socket: socket, input: input)
@@ -378,7 +546,10 @@ struct AttentionTests {
         #expect(message.run == run)
         #expect(message.provider == .claude)
         #expect(message.event == "PermissionRequest")
-        #expect(message.fields == ["hook_event_name": "PermissionRequest", "session_id": "s-1", "tool_name": "Bash"])
+        #expect(
+            message.fields == [
+                "hook_event_name": "PermissionRequest", "session_id": "s-1", "tool_name": "Bash", "agent_id": "a1",
+            ])
         #expect(abs(message.sentAt.timeIntervalSinceNow) < 10)
 
         // No app: still nothing printed and exit 0, at once.

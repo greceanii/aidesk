@@ -29,7 +29,7 @@ final class RunTerminal: TerminalAdapter {
     private let delegateProxy = TerminalDelegateProxy()
     private let processDelegate = ProcessDelegate()
     private var oscObservation: TerminalOscObservation?
-    private var signalStreams: [UUID: AsyncStream<TerminalSignal>.Continuation] = [:]
+    private var signalStreams: [UUID: AsyncStream<TimedTerminalSignal>.Continuation] = [:]
     private let geometry: Geometry
     /// Signals the consumers did not take before newer ones replaced them.
     private(set) var droppedSignals = 0
@@ -53,9 +53,13 @@ final class RunTerminal: TerminalAdapter {
         surface.keyInterceptors = [ControlKeyNormalizer()]
         surface.fileDropHandler = PathDropHandler()
         oscObservation = view.observeOscEvents { [weak self] event in
-            // SwiftTerm calls this on a private queue; signals are delivered on the main actor.
+            // SwiftTerm calls this on a private queue; signals are delivered on
+            // the main actor. The time is taken here, when the sequence was
+            // read, so a busy main actor does not reorder an agent status
+            // against the hook messages (`AgentStatusMachine`).
             guard let signal = Self.signal(for: event) else { return }
-            Task { @MainActor in self?.emit(signal) }
+            let read = Date()
+            Task { @MainActor in self?.emit(signal, at: read) }
         }
     }
 
@@ -68,9 +72,9 @@ final class RunTerminal: TerminalAdapter {
         surface.paste(text)
     }
 
-    func signals() -> AsyncStream<TerminalSignal> {
+    func signals() -> AsyncStream<TimedTerminalSignal> {
         let (stream, continuation) = AsyncStream.makeStream(
-            of: TerminalSignal.self, bufferingPolicy: .bufferingNewest(512))
+            of: TimedTerminalSignal.self, bufferingPolicy: .bufferingNewest(512))
         let id = UUID()
         signalStreams[id] = continuation
         continuation.onTermination = { [weak self] _ in
@@ -96,9 +100,11 @@ final class RunTerminal: TerminalAdapter {
             ControlKeyNormalizer.encoding(letter: "c", shift: false, alt: false, flags: view.keyboardEnhancementFlags))
     }
 
-    func emit(_ signal: TerminalSignal) {
+    /// - Parameter time: when the terminal read the signal; now for the ones
+    ///   SwiftTerm reports through its delegate on the main actor.
+    func emit(_ signal: TerminalSignal, at time: Date = Date()) {
         for continuation in signalStreams.values {
-            if case .dropped = continuation.yield(signal) {
+            if case .dropped = continuation.yield(TimedTerminalSignal(signal, at: time)) {
                 droppedSignals += 1
             }
         }

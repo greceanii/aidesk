@@ -24,8 +24,15 @@ public enum TerminalTitle {
         return String(String(String.UnicodeScalarView(printable)).prefix(maximumLength))
     }
 
-    /// Symbols (braille spinners, stars, circles) and the dots used as marks.
+    /// The frames CLIs animate: braille spinners, Claude Code's stars, the
+    /// dots and circles of other spinners. Only these: a title may start with
+    /// a symbol of its own (`✅ Tests passed`, `*scratch*`).
     static func isProgressMark(_ scalar: Unicode.Scalar) -> Bool {
-        scalar.properties.generalCategory == .otherSymbol || ["·", "•", "∙", "⋅", "*"].contains(scalar)
+        (0x2800...0x28FF).contains(scalar.value) || progressMarks.contains(scalar)
     }
+
+    private static let progressMarks: Set<Unicode.Scalar> = [
+        "✳", "✶", "✻", "✽", "✢", "✺", "✹", "✷", "✸", "✴", "✵", "·", "•", "∙", "⋅", "◐", "◓", "◑", "◒", "◴", "◷", "◶",
+        "◵",
+    ]
 }

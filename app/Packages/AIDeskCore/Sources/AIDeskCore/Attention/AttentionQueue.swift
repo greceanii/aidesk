@@ -6,9 +6,14 @@ import Foundation
 /// One item per session, in the order the events happened. An item is
 /// replaced only by a more urgent reason, so the queue does not move when the
 /// same wait is reported twice (a hook and a terminal signal).
+///
+/// The user's mark outlives the agent's reasons: an agent reason that
+/// replaced it and ends gives the mark back, until the session is read.
 @MainActor
 public final class AttentionQueue: AttentionCenter {
     public private(set) var items: [AttentionItem] = []
+    /// Sessions the user marked to come back to.
+    private var marks: Set<SessionID> = []
 
     public init() {}
 
@@ -18,14 +23,22 @@ public final class AttentionQueue: AttentionCenter {
 
     @discardableResult
     public func statusChanged(of session: SessionID, to status: AgentStatus) -> AttentionChange? {
-        if status.state == .working { return remove(session) }
-        guard status.confidence == .confirmed, let since = status.since else { return nil }
+        let reason: AttentionItem.Reason
         switch status.state {
-        case .waitingForInput: return upsert(session, .inputRequired, since)
-        case .error: return upsert(session, .agentError, since)
-        case .taskCompleted: return upsert(session, .taskCompleted, since)
-        case .unknown, .idle, .working: return nil
+        case .working:
+            return endAgentReason(of: session)
+        case .unknown:
+            // The agent is gone: nobody is left to answer its question. A
+            // finished or failed turn stays until the user saw it.
+            guard item(for: session)?.reason == .inputRequired else { return nil }
+            return endAgentReason(of: session)
+        case .idle: return nil
+        case .waitingForInput: reason = .inputRequired
+        case .error: reason = .agentError
+        case .taskCompleted: reason = .taskCompleted
         }
+        guard status.confidence == .confirmed, let since = status.since else { return nil }
+        return upsert(session, reason, since)
     }
 
     @discardableResult
@@ -41,7 +54,8 @@ public final class AttentionQueue: AttentionCenter {
 
     @discardableResult
     public func markUnread(_ session: SessionID, at time: Date) -> AttentionChange? {
-        upsert(session, .userMark, time)
+        marks.insert(session)
+        return upsert(session, .userMark, time)
     }
 
     public func next(after session: SessionID?) -> AttentionItem? {
@@ -50,12 +64,26 @@ public final class AttentionQueue: AttentionCenter {
         return items[(index + 1) % items.count]
     }
 
-    /// A session that no longer exists (deleted) leaves the queue.
+    /// A session that no longer exists (deleted) leaves the queue, its mark included.
     @discardableResult
     public func remove(_ session: SessionID) -> AttentionChange? {
+        marks.remove(session)
         guard let index = items.firstIndex(where: { $0.session == session }) else { return nil }
         items.remove(at: index)
         return .removed(session)
+    }
+
+    /// The agent's reason no longer holds: the item goes, or becomes the
+    /// user's mark again in the same place. A mark alone stays.
+    private func endAgentReason(of session: SessionID) -> AttentionChange? {
+        guard let index = items.firstIndex(where: { $0.session == session }), items[index].reason != .userMark
+        else { return nil }
+        guard marks.contains(session) else {
+            items.remove(at: index)
+            return .removed(session)
+        }
+        items[index] = AttentionItem(session: session, reason: .userMark, since: items[index].since)
+        return .lowered(items[index])
     }
 
     private func upsert(_ session: SessionID, _ reason: AttentionItem.Reason, _ since: Date) -> AttentionChange? {

@@ -12,8 +12,8 @@ public struct ShellAdapter: AgentAdapter {
     }
 
     public func interpret(_ input: AgentInput, for run: RunIdentity) -> [AgentObservation] {
-        guard case .terminal(let signal) = input else { return [] }
-        return attentionObservation(for: signal).map { [$0] } ?? []
+        guard case .terminal(let signal, let time) = input else { return [] }
+        return attentionObservation(for: signal, at: time).map { [$0] } ?? []
     }
 }
 

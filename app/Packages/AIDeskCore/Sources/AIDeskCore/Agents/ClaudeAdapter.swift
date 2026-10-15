@@ -45,27 +45,35 @@ public struct ClaudeAdapter: AgentAdapter {
         switch input {
         case .hook(let message):
             return hookObservation(message).map { [$0] } ?? []
-        case .terminal(.programStatus(let text)):
-            return ProgramStatus(text).map { [$0.observation] } ?? []
-        case .terminal(let signal):
-            return attentionObservation(for: signal).map { [$0] } ?? []
+        case .terminal(.programStatus(let text), let time):
+            return ProgramStatus(text, at: time).map { [$0.observation] } ?? []
+        case .terminal(let signal, let time):
+            return attentionObservation(for: signal, at: time).map { [$0] } ?? []
         }
     }
 
     private func hookObservation(_ message: HookMessage) -> AgentObservation? {
-        func observe(_ kind: SessionEvent.Kind, _ state: AgentState, _ detail: AgentStatusDetail? = nil)
-            -> AgentObservation
-        {
+        func observe(
+            _ kind: SessionEvent.Kind, _ state: AgentState, _ detail: AgentStatusDetail? = nil, tool: String? = nil
+        ) -> AgentObservation {
             AgentObservation(
-                kind: kind, source: .providerHook, confidence: .confirmed, state: state, detail: detail,
+                kind: kind, source: .providerHook, confidence: .confirmed, state: state, detail: detail, tool: tool,
                 occurredAt: message.sentAt, metadata: message.summary)
         }
         switch message.event {
-        case "SessionStart": return observe(.agentStateReported, .idle)
+        case "SessionStart":
+            // Claude Code also starts its session again after a compaction,
+            // an automatic one in the middle of a turn included: that says
+            // nothing about whether the agent works.
+            guard message.fields["source"] != "compact" else { return nil }
+            return observe(.agentStateReported, .idle)
         case "UserPromptSubmit": return observe(.taskStarted, .working)
-        case "PermissionRequest": return observe(.inputRequired, .waitingForInput, .permission)
-        // A tool ran: after a permission the agent works again.
-        case "PostToolUse", "PostToolUseFailure": return observe(.agentStateReported, .working)
+        case "PermissionRequest":
+            return observe(.inputRequired, .waitingForInput, .permission, tool: message.toolKey)
+        // A tool ran: after a permission for it the agent works again. Tools
+        // run in parallel (subagents, parallel calls), so the tool says which
+        // wait it ends.
+        case "PostToolUse", "PostToolUseFailure": return observe(.agentStateReported, .working, tool: message.toolKey)
         case "Stop": return observe(.taskCompleted, .taskCompleted)
         case "StopFailure": return observe(.taskCompleted, .error)
         case "SessionEnd": return observe(.agentStateReported, .unknown, .ended)
@@ -86,7 +94,7 @@ public struct ClaudeAdapter: AgentAdapter {
     struct ProgramStatus {
         let observation: AgentObservation
 
-        init?(_ text: String) {
+        init?(_ text: String, at time: Date) {
             let parts = text.split(separator: ":")
             guard let first = parts.first, first.hasPrefix("state=") else { return nil }
             let kind = parts.dropFirst().first { $0.hasPrefix("kind=") }.map { String($0.dropFirst(5)) }
@@ -99,7 +107,7 @@ public struct ClaudeAdapter: AgentAdapter {
                 // its own machine-readable report, though not a hook.
                 return AgentObservation(
                     kind: event, source: .terminalSignal, confidence: .confirmed, state: state, detail: detail,
-                    metadata: metadata)
+                    occurredAt: time, metadata: metadata)
             }
             switch first.dropFirst(6) {
             case "working": observation = observe(.agentStateReported, .working)
@@ -120,9 +128,18 @@ extension HookMessage {
     var summary: [String: String] {
         var summary = ["event": event]
         if let session = fields["session_id"] { summary["providerSession"] = session }
-        for key in ["notification_type", "source", "reason", "tool_name", "error"] {
+        for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error"] {
             if let value = fields[key] { summary[key] = value }
         }
         return summary
+    }
+
+    /// The tool call a permission request or a finished tool is about: the
+    /// tool, and the subagent that called it when the hook ran inside one.
+    /// Nil when the hook does not name the tool.
+    var toolKey: String? {
+        guard let tool = fields["tool_name"], !tool.isEmpty else { return nil }
+        guard let agent = fields["agent_id"], !agent.isEmpty else { return tool }
+        return "\(agent)/\(tool)"
     }
 }

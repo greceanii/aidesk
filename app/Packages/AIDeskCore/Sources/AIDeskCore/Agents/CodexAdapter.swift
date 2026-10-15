@@ -44,26 +44,28 @@ public struct CodexAdapter: AgentAdapter {
         switch input {
         case .hook(let message):
             return hookObservation(message).map { [$0] } ?? []
-        case .terminal(let signal):
+        case .terminal(let signal, let time):
             // Codex has no status sequence; a spinner in its title is not a status.
-            return attentionObservation(for: signal).map { [$0] } ?? []
+            return attentionObservation(for: signal, at: time).map { [$0] } ?? []
         }
     }
 
     private func hookObservation(_ message: HookMessage) -> AgentObservation? {
-        func observe(_ kind: SessionEvent.Kind, _ state: AgentState, _ detail: AgentStatusDetail? = nil)
-            -> AgentObservation
-        {
+        func observe(
+            _ kind: SessionEvent.Kind, _ state: AgentState, _ detail: AgentStatusDetail? = nil, tool: String? = nil
+        ) -> AgentObservation {
             AgentObservation(
-                kind: kind, source: .providerHook, confidence: .confirmed, state: state, detail: detail,
+                kind: kind, source: .providerHook, confidence: .confirmed, state: state, detail: detail, tool: tool,
                 occurredAt: message.sentAt, metadata: message.summary)
         }
         switch message.event {
         // Codex sends it with the first prompt, not when its window opens.
         case "SessionStart": return observe(.agentStateReported, .idle)
         case "UserPromptSubmit": return observe(.taskStarted, .working)
-        case "PermissionRequest": return observe(.inputRequired, .waitingForInput, .permission)
-        case "PostToolUse": return observe(.agentStateReported, .working)
+        case "PermissionRequest":
+            return observe(.inputRequired, .waitingForInput, .permission, tool: message.toolKey)
+        // As with Claude Code: a finished tool ends only the wait for its own call.
+        case "PostToolUse": return observe(.agentStateReported, .working, tool: message.toolKey)
         case "Stop": return observe(.taskCompleted, .taskCompleted)
         case "Interrupt": return observe(.agentStateReported, .idle, .interrupted)
         case "SessionEnd": return observe(.agentStateReported, .unknown, .ended)
@@ -83,7 +85,9 @@ public struct CodexAdapter: AgentAdapter {
 ///
 /// The answer depends only on the Codex binary and the hook definitions, so it
 /// is cached per binary (path, size, modification time); a Codex update asks
-/// again.
+/// again. A failure is kept for `retryAfter` too: a Codex whose app-server
+/// does not answer would otherwise hold every new session for the probe's
+/// timeout and start one more app-server each time.
 public actor CodexHookTrust {
     /// The hook events the app listens to (Codex 0.162.1 knows these; it
     /// ignores unknown names without an error).
@@ -119,11 +123,19 @@ public actor CodexHookTrust {
         let modified: Date
     }
 
-    private var cache: [Binary: [String]] = [:]
-    private let probe: Probe
+    private struct Answer {
+        let result: Result<[String], Problem>
+        let at: ContinuousClock.Instant
+    }
 
-    public init(probe: @escaping Probe = CodexHookTrust.appServer) {
+    private var cache: [Binary: Answer] = [:]
+    private let probe: Probe
+    private let retryAfter: Duration
+
+    /// - Parameter retryAfter: how long a failed probe stands for its binary.
+    public init(probe: @escaping Probe = CodexHookTrust.appServer, retryAfter: Duration = .seconds(300)) {
         self.probe = probe
+        self.retryAfter = retryAfter
     }
 
     /// `-c hooks.<Event>=…` for every event, then the trust table.
@@ -131,16 +143,29 @@ public actor CodexHookTrust {
         async throws(Problem) -> [String]
     {
         let binary = Self.binary(codex)
-        if let binary, let cached = cache[binary] { return cached }
+        if let binary, let cached = cache[binary] {
+            switch cached.result {
+            case .success: return try cached.result.get()
+            case .failure: if ContinuousClock.now - cached.at < retryAfter { return try cached.result.get() }
+            }
+        }
+        let result = await ask(codex: codex, directory: directory, environment: environment)
+        if let binary { cache[binary] = Answer(result: result, at: .now) }
+        return try result.get()
+    }
+
+    private func ask(
+        codex: String, directory: String, environment: [String: String]
+    ) async -> Result<[String], Problem> {
         let output: String
         do {
             output = try await probe(codex, Self.hookArguments, directory, environment, Self.requests(directory))
         } catch {
-            throw .probeFailed(String(describing: error))
+            return .failure(.probeFailed(String(describing: error)))
         }
-        let arguments = Self.hookArguments + ["-c", try Self.trustTable(fromAppServerOutput: output)]
-        if let binary { cache[binary] = arguments }
-        return arguments
+        return Result { () throws(Problem) in
+            Self.hookArguments + ["-c", try Self.trustTable(fromAppServerOutput: output)]
+        }
     }
 
     public static var hookArguments: [String] {
