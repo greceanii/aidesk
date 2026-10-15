@@ -21,7 +21,7 @@ All main actions are available from the keyboard. Semantic element labels are ne
 - Choosing from the popup activates the session and makes its tab visible. When a project is selected, its last session is restored.
 - Switching a tab does not stop the process, does not restart the CLI and does not lose unfinished user input.
 - Deleting / archiving / stopping a session are different actions. Closing a visual tab must not silently destroy the process and the history. Details — "Closing, archiving, stopping".
-- The default tab title is the terminal title set by the CLI (OSC 0/2); after a manual rename the CLI title does not change it.
+- The default tab title is the terminal title set by the CLI (OSC 0/2); after a manual rename the CLI title does not change it. Since phase 04 the animated mark in front of it (Claude's star, Codex's spinner) is dropped, and a tab takes at most two title changes a second.
 
 ## Popup of all sessions
 
@@ -59,6 +59,8 @@ Agent states are shown only from confirmed sources (hooks, terminal signals, run
 - A session is considered read when it is shown in focus.
 - Settings: notifications, sound, hooks separately for each provider.
 
+As implemented in phase 04 (ADR-005; colours in `DESIGN-SYSTEM.md`, "Session states"): the dot of a tab, a popup row and the pane header is filled with the agent's reported state (working, waiting, finished, turn failed, ready) and a ring when only the process is known; a session that needs the user gets an outer ring, and its tab and popup row say "needs attention" in their accessible value. The pane header and the status bar say the state in words; the popup's state column uses the short form ("needs permission") and its time column names the event ("Waiting since …"). The project row has a count badge in the colours of its most urgent reason. The Attention section at the top of the sidebar lists the queue across all projects, oldest first; a click opens the session. The banner in the top bar shows the oldest session that needs the user and is not on screen, with Open. A notification (title "Claude Code is waiting for permission", body "<session> · <project>") waits 300 ms so the signals of one moment give one notice; it is withdrawn when the session is read. The Dock counter is the number of queued sessions. Session → Show Next Waiting Session (⇧⌘U) opens the oldest item, which is then read; Mark as Read / Mark as Unread are in the session menus. AIDesk → Settings… (⌘,) has Claude Code hooks, Codex hooks, notifications, their sound and the Dock counter, all on by default; a hooks change applies to sessions started after it. A shown session is read only while the window is key and the app active: in the background a finished turn of the visible session still notifies.
+
 ## Hotkeys
 
 Agreed with the user on 2026-10-14 (phase 03) as proposed.
@@ -83,7 +85,7 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Rename session | double click on the tab / context menu |
 | Stop session | menu / context menu only, with confirmation, no hotkey |
 
-Details of the phase 03 implementation: Cmd+T starts a session of the current tab's agent (a shell when the project has none); "+ Session" chooses the agent. Cmd+W with no tab closes the window (not Quit). Cmd+Shift+W closes the window. Cmd+B shows / hides the right side panel, where the tree arrives in phase 06. Cmd+Shift+U (04), Cmd+P and Cmd+S (06) are reserved and unbound until their phases. The system's own Edit items (dictation, emoji) keep their Globe-key shortcuts.
+Details of the phase 03 implementation: Cmd+T starts a session of the current tab's agent (a shell when the project has none); "+ Session" chooses the agent. Cmd+W with no tab closes the window (not Quit). Cmd+Shift+W closes the window. Cmd+B shows / hides the right side panel, where the tree arrives in phase 06. Cmd+Shift+U is bound since phase 04; Cmd+P and Cmd+S (06) are reserved and unbound until their phase. The system's own Edit items (dictation, emoji) keep their Globe-key shortcuts.
 
 ## Closing, archiving, stopping
 

@@ -1,12 +1,12 @@
 # ADR-005 — Claude / Codex event sources and binding to a session
 
-Date: 2026-10-13
-Status: proposed (preliminary after phase 00; final — phase 04, step 04.2)
-Phase: 00
+Date: 2026-10-13 (proposed, phase 00); 2026-10-15 (accepted, phase 04)
+Status: accepted
+Phases: 00 (feasibility), 04 (implementation and final decision)
 
 ## Context and requirement
 
-The user's main pain is figuring out which agent is waiting for a reply. The status must not be derived from silence or keywords (`AGENTS.md`, rule 8). Confirmed events are needed, bound to a specific session and launch, without changing the global CLI configuration (rule 12).
+The user's main pain is figuring out which agent is waiting for a reply. The status must not be derived from silence or keywords (`AGENTS.md`, rule 8). Confirmed events are needed, bound to a specific session and launch, without changing the global CLI configuration (rule 12). The user enabled hooks for the sessions AIDesk starts, through launch parameters only, with a switch in the settings (phase 04, question 1).
 
 ## Options
 
@@ -14,36 +14,43 @@ The user's main pain is figuring out which agent is waiting for a reply. The sta
 2. Terminal signals from the engine (OSC 7501 / 9 / 0/2, BEL).
 3. Reading the private transcript files of the CLI — rejected (not an API).
 4. Global installation of hooks (as Superset and `cmux hooks setup` do) — rejected by rule 12.
+5. Trusting Codex hooks with `--dangerously-bypass-hook-trust` — rejected: it disables the trust check for every hook of the process, the user's included.
 
-## Decision (preliminary)
+## Decision
 
-Use 1 and 2 together, with a reliability label.
+Use 1 and 2 together. Each status names its source and confidence; with no evidence the status is `unknown`.
 
-**Binding.** Every Run gets `AIDESK_SESSION_ID`, `AIDESK_RUN_ID`, `AIDESK_EVENTS_SOCKET`, `AIDESK_HOOK` in its PTY environment. The hook command (`AIDeskHook <provider> <event>`, part of the bundle) reads the JSON from stdin, adds these IDs, sends one line to the socket (0600, `FD_CLOEXEC`), writes nothing to stdout and always exits with 0. The app accepts an event only if the SessionID / RunID pair exists and the Run is alive. The payload is stored as a summary without the text of prompts and replies.
+**Transport.** A unix stream socket per app process: `<data root>/sockets/events-<pid>.sock` (directory 0700 owned by the user, socket 0600, created under `umask 077`; the user's private temporary directory when that path is longer than a socket address). A connection from another user is closed unread (`getpeereid`). No network listener. Sockets of processes that are gone are removed at the next start. `EventSocketServer`, `EventSocketLocation` (AIDeskCore). Threat model: the socket keeps out other users; a process of the same user could write to it, but a message counts only for a live SessionID / RunID pair (random UUIDs known to that run's processes), and a status only changes what the window shows and notifies — it never starts, stops or types into anything.
 
-**Claude Code 2.1.296.** `claude --session-id <uuid> --settings <app file>`; the file contains the SessionStart, UserPromptSubmit, Notification, PermissionRequest, Stop, StopFailure, SessionEnd hooks with the command `"$AIDESK_HOOK" claude <Event>`. Hooks from `--settings` are **added** to the user's hooks (verified with the debug log); the user's hooks are not disabled. Observed sequence: PermissionRequest ≈ when the dialog is shown, Notification `permission_prompt` ≈6 s later, Notification `idle_prompt` after 60 s of idle, Stop at the end of a turn.
+**Hook command.** `aidesk-hook` — a separate command-line target of the app, copied into `AIDesk.app/Contents/MacOS/` and signed with the bundle; Foundation only, ≈130 KB, ≈15–120 ms per event. The CLI runs `"$AIDESK_HOOK" <provider> <Event>`; the command reads the hook JSON from stdin to its end, keeps only `hook_event_name`, `session_id`, `notification_type`, `source`, `reason`, `tool_name`, `turn_id`, `error` (each cut to 200 characters; never the prompt, the reply or a tool's input), adds `AIDESK_SESSION_ID` / `AIDESK_RUN_ID` and a message ID, and writes one line (`HookMessage`, version 1) to `AIDESK_EVENTS_SOCKET`. It never writes to stdout / stderr and always exits 0 within 2 s (`alarm`). Nothing is installed outside the bundle: the CLI finds the command through the run's environment.
 
-**Codex CLI 0.162.1.** `-c hooks.<Event>=[{hooks=[{type="command",command=…,timeout=3}]}]` for SessionStart, UserPromptSubmit, PermissionRequest, Stop, SessionEnd, Interrupt. Trust is also per launch: Codex reads `hooks.state` from session flags as well; the app gets the key and the `currentHash` of each of its hooks from Codex itself (`codex app-server` → `hooks/list`, ≈0.4 s, can be cached by Codex version and hook text) and passes `-c 'hooks.state={"<key>"={trusted_hash="…"}}'` as one inline table (the key contains a dot). Without `--dangerously-bypass-hook-trust` and without writing to `~/.codex`. SessionStart arrives on the first turn, not when the TUI starts. The Codex session identifier is taken from the `session_id` of SessionStart (UUIDv7, compare it in full).
+**Binding.** The app accepts a message only when its SessionID / RunID pair names a run of this launch that is alive and of the same provider; anything else is refused and counted (side panel, "agent events"). The per-run `AgentStatusMachine` then drops a message ID seen before, refuses another run's observations and ignores an observation older than the evidence of the current status (events are ordered by the hook command's clock, or the arrival of a terminal signal). `idle` does not erase a finished or failed turn the user has not seen. When the run ends the status becomes `unknown` (source `runtime`).
 
-**Terminal signals** (source `terminalSignal`):
+**Claude Code 2.1.300.** `claude --session-id <uuid> --settings '<json>'`, the JSON inline (no file), with the hooks SessionStart, UserPromptSubmit, PermissionRequest, PostToolUse, PostToolUseFailure, Notification, Stop, StopFailure, SessionEnd → `"$AIDESK_HOOK" claude <Event>`. Hooks from `--settings` are added to the user's; the user's keep running (verified again with the debug log). Mapping: SessionStart → `idle`; UserPromptSubmit → `working`; PermissionRequest → `waitingForInput` (permission); PostToolUse(Failure) → `working` (the user answered); Stop → `taskCompleted`; StopFailure → `error`; SessionEnd → `unknown` (ended); Notification `elicitation_dialog` → `waitingForInput` (question). Notification `permission_prompt` (it repeats PermissionRequest about 6 s later, and did not come when the user answered within a second) and `idle_prompt` are ignored. Claude's OSC 7501 is a second source (`terminalSignal`, confirmed in a Claude session): `working`, `blocked:kind=permission` → waiting, `done` → finished, `idle` → idle (also after an interrupt, which no hook reports), `clear` → unknown; its `msg` is never kept. Observed in phase 04: PermissionRequest 2.8 s after Enter, OSC 7501 `blocked` at the same moment, PostToolUse and Stop after the approval, SessionEnd before the exit.
+
+**Codex CLI 0.162.1.** `-c hooks.<Event>=[{hooks=[{type="command",command="\"$AIDESK_HOOK\" codex <Event>",timeout=3}]}]` for SessionStart, UserPromptSubmit, PermissionRequest, PostToolUse, Stop, Interrupt, SessionEnd, and `-c 'hooks.state={"<key>"={trusted_hash="<hash>"},…}'` as one inline table. The keys (`/<session-flags>/config.toml:<event>:0:0`) and hashes come from the installed Codex: `codex app-server` with the same hook arguments, `initialize` + `hooks/list` (no model request, ≈0.4 s), its input kept open through a FIFO until the answer arrives (it ends at the end of its input before answering). The answer is cached per Codex binary (path, size, modification time). The user's own hooks (`~/.codex/hooks.json`) stay trusted with this override (checked). If the probe fails, Codex starts without hooks and the session says why ("unavailable: …"); no bypass, no write to `~/.codex`. Every Codex launch also gets `-c tui.notification_method="osc9"` (OSC 9 instead of BEL; its text, the agent's reply, is not kept). Mapping: SessionStart → `idle` (it arrives with the first prompt); UserPromptSubmit → `working`; PermissionRequest → `waitingForInput` (permission); PostToolUse → `working`; Stop → `taskCompleted`; Interrupt → `idle` (interrupted); SessionEnd → `unknown`. The Codex session ID is taken from `session_id` of the hooks (UUIDv7, compared in full) and kept as the provider session reference for `codex resume`. Observed: PermissionRequest 5.7 s after Enter, OSC 9 at the approval request and at the end of the turn. Codex has no status sequence: without hooks its status is `unknown`; a spinner in its title is never a status.
+
+**Terminal signals** (source `terminalSignal`, any session):
 
 | Signal | Meaning | Reliability |
 |---|---|---|
-| Claude OSC 7501 `state=working / blocked:kind=permission / done / idle / clear` | machine-readable program status | high for Claude, but any process can output OSC 7501 |
-| Codex OSC 9 with `-c tui.notification_method="osc9"` | end of a turn / attention request (text = the agent's reply — do not store) | `terminalSignal`, refine the type by a hook |
-| BEL | attention request (Codex by default at the end of a turn) | `inferred` |
-| OSC 0/2 | a name suggestion (Claude — the task topic without `-n`; Codex — "<topic> \| <directory>" and a spinner while working) | for the title, not for the status |
+| Claude OSC 7501 `state=…` | the program's own status | confirmed in a Claude session; not a status in a shell or Codex session |
+| OSC 9 / 99 / 777 | the program asked for attention | confirmed; enters the attention queue as "asks for attention" unless a more specific reason exists |
+| BEL | attention request | inferred; never enters the queue |
+| OSC 0/2 | a name suggestion | not a status; the CLI's animated progress mark is dropped (`TerminalTitle`) and a tab changes at most twice a second |
 
-**Failure.** If the hooks did not arrive (the CLI was updated, a hook is not trusted, the socket is unavailable), the status is `unknown` and the terminal works. An unknown SessionID / RunID pair — the event is rejected and written to diagnostics.
+**Attention.** The queue (`AttentionQueue`) has one item per session: a confirmed wait, a failed turn, a finished turn, a confirmed attention signal or the user's own mark; the agent working again removes it. A session shown in a pane of the key window of the active app is read at once (no badge, no notification). Notifications wait 300 ms, so the signals of one moment give one notification with the most specific reason.
+
+**Failure.** Hooks off in the settings, no hook command in the bundle, a socket that cannot be created or stops, an untrusted or unlisted Codex hook: the status comes from terminal signals only — `unknown` for Codex and shells, OSC 7501 for Claude — and the terminal works (checked by removing the socket under a live session).
 
 ## Evidence
 
-`validation/00-feasibility.md`, 00.8–00.10: two concurrent sessions of each CLI, 18/18 events accepted with the right IDs; resume of both CLIs; the checksums of the global configs before and after matched. `experiments/phase-00/scripts/codex_hooks.py`, `fixtures/claude-hooks.json`.
+`validation/00-feasibility.md` (00.8–00.10); `validation/04-attention.md`: core tests (hook message, status machine, adapters, Codex trust, queue, socket), app tests with fixture agents through the real `aidesk-hook` (two concurrent runs, a hidden waiting session, duplicate / late / stale messages, transport failure, the alternate screen), the real Claude Code 2.1.300 and Codex 0.162.1 smoke tests (`Scripts/test.sh cli-attention`), the checksums of the global configs before and after.
 
 ## Affected contracts
 
-`CLI-INTEGRATION.md` (CLI capabilities, binding, terminal signals), `ARCHITECTURE.md` (AgentAdapters), phase 04 (04.1–04.6, 04.10), phase 02 (02.4 — environment variables).
+`CLI-INTEGRATION.md` (capability matrix, binding, terminal signals), `ARCHITECTURE.md` (AgentAdapters, AttentionCenter, the hook target, data files), `DATA-MODEL.md` (agent state `idle`, event `agentStateReported`), `UX.md` (attention as implemented), `DESIGN-SYSTEM.md` (session states), `app/docs/BUILD.md`.
 
 ## Revision conditions
 
-A new version of Claude / Codex changes the hooks, the trust format or OSC 7501; the final decision of phase 04; the user does not enable hooks (then only terminal signals and unknown).
+A new version of Claude / Codex changes the hooks, the hook payload fields, the trust format or OSC 7501 (re-run `Scripts/test.sh cli-attention`); the user turns hooks off (then only terminal signals and unknown); a need to keep events between restarts (phase 05) or task intervals (phase 08).

@@ -44,7 +44,7 @@ Do not automatically extend a check of one version to all future ones. Package v
 
 ## Capabilities of the installed CLIs
 
-Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behaviour verified in phase 00 (`validation/00-feasibility.md`, 00.7–00.10; ADR-005); phase 04 re-checks it for the current versions.
+Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behaviour verified in phase 00 (`validation/00-feasibility.md`, 00.7–00.10; ADR-005) and re-checked in phase 04 (2026-10-15) with Claude Code 2.1.300 and Codex CLI 0.162.1 (`validation/04-attention.md`, T01, T09).
 
 | CLI | Capability | Why the app needs it |
 |---|---|---|
@@ -52,13 +52,15 @@ Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behavio
 | Claude | `-r` / `--resume <id>`, `-c` / `--continue`, `--fork-session` | Provider resume after Quit / a crash; fork creates a new ID |
 | Claude | `--settings <file-or-json>` | Hooks only for this launch, without changing `~/.claude/settings.json`. Verified (Q21): hooks from `--settings` are added to the user's hooks; the user's hooks keep running |
 | Claude | `-n` / `--name <name>` | Display name of the session on the CLI side |
-| Claude | Hooks: SessionStart, UserPromptSubmit, Notification (with a subtype), Stop, SessionEnd and others per the documentation | Start / waiting / completion events; the payload contains session_id and cwd |
+| Claude | Hooks (2.1.300 binary): SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure, Notification (`permission_prompt`, `idle_prompt`, `elicitation_dialog`, `auth_success`, …), Stop, StopFailure, SubagentStop, SessionEnd, PreCompact, PostCompact and others | Start / waiting / completion events; the payload contains session_id and cwd. The app listens to SessionStart, UserPromptSubmit, PermissionRequest, PostToolUse(Failure), Notification, Stop, StopFailure, SessionEnd (ADR-005) |
 | Claude | Terminal title | Without `-n` — the task topic (for example a Russian title, "Reply OK-B" in translation), with `-n` — the given name. Source of the auto-title |
 | Claude | OSC 7501 (program status) | `state=working / blocked:kind=permission / done / idle / clear` — machine-readable status in the terminal stream |
 | Claude | Directory trust dialog | On the first launch in a directory; the answer is written to `~/.claude.json` (not settings.json) |
 | Codex | `codex resume [SESSION_ID]`, `--last` | Provider resume by UUID or session name |
 | Codex | `-c key=value`, `-p profile` | Configuration override for one launch without writing to `~/.codex/config.toml` |
-| Codex | Hooks with a trust model (do not use `--dangerously-bypass-hook-trust`) | Verified: hooks via `-c hooks.<Event>=…`, trust for one launch via `-c 'hooks.state={"<key>"={trusted_hash="…"}}'`; the key and the hash are returned by Codex itself (`codex app-server` → `hooks/list`). `~/.codex` does not change |
+| Codex | Hooks with a trust model (do not use `--dangerously-bypass-hook-trust`) | Verified: hooks via `-c hooks.<Event>=…`, trust for one launch via `-c 'hooks.state={"<key>"={trusted_hash="…"}}'`; the key (`/<session-flags>/config.toml:<event>:0:0`) and the hash are returned by Codex itself (`codex app-server` → `hooks/list`). Events of 0.162.1: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PostToolUse, Stop, SessionEnd, Interrupt, SubagentStop, PreCompact (unknown names are ignored without an error). `~/.codex` does not change; the user's own hooks stay trusted |
+| Codex | `codex app-server` (stdio JSON-RPC) | `initialize` + `hooks/list` answer without a model request in ≈0.4 s; it ends at the end of its input before answering, so the input stays open until the answer arrives |
+| Codex | `approval_policy` / `-a` | 0.162.1 accepts `on-request` and `never`; `untrusted` was removed ("no longer supported", phase 04). A read-only sandbox with `on-request` asks before writing |
 | Codex | `-c 'projects={"<cwd>"={trust_level="trusted"}}'` | Directory trust without the dialog and without writing to config.toml |
 | Codex | `-c tui.notification_method="osc9"` | OSC 9 at the end of a turn instead of BEL (the text is the agent's reply, do not store it) |
 | Codex | `--no-daemon` | The agent and MCP are descendants of the PTY process regardless of the user's daemon |
@@ -66,10 +68,26 @@ Found in `--help` on 2026-10-13: Claude Code 2.1.296, Codex CLI 0.162.1. Behavio
 
 ## Binding events to a session
 
-1. The runtime passes `AIDESK_SESSION_ID`, `AIDESK_RUN_ID` and the event socket path into the environment of every Run.
-2. The hook command (part of the app) reads the event JSON from stdin and these variables, sends one message to a local unix socket with user-only permissions and exits immediately. A delivery error does not affect the CLI.
-3. The app accepts an event only if the SessionID / RunID pair exists and the Run is alive; otherwise the event is recorded as rejected for diagnostics.
-4. Hooks are attached to a launch via `claude --settings` / `codex -c`. Global configuration files do not change; the check is a checksum before and after in the phase 04 tests.
+Implemented in phase 04 (ADR-005, accepted).
+
+1. The runtime passes `AIDESK_SESSION_ID` and `AIDESK_RUN_ID` into the environment of every Run; a run with hooks also gets `AIDESK_HOOK` (the bundled `aidesk-hook`) and `AIDESK_EVENTS_SOCKET` (`<data root>/sockets/events-<pid>.sock`, 0700 directory, 0600 socket). The user's environment overrides cannot change these.
+2. The hook command reads the event JSON from stdin and these variables, keeps only the short fields that name the event (never prompt, reply or tool input), sends one line to the socket and exits 0 within 2 s. It writes nothing to stdout / stderr. A delivery error does not affect the CLI.
+3. The app accepts an event only if the SessionID / RunID pair names a live run of this launch with the same provider; otherwise it is refused and counted for diagnostics (side panel, "agent events"). Duplicates (the same message ID), events older than the current status and events of another run do not change the status.
+4. Hooks are attached to a launch via `claude --settings '<json>'` / `codex -c` only while the user has them on (Settings → Agent events). Global configuration files do not change; the check is a checksum before and after the phase 04 tests.
+
+### Capability matrix (phase 04)
+
+Where each agent state comes from, by provider and version. "Unknown" is shown without an alarm colour.
+
+| State | Claude Code 2.1.300, hooks on | Claude Code, hooks off | Codex CLI 0.162.1, hooks on | Codex, hooks off | Shell |
+|---|---|---|---|---|---|
+| idle | hook SessionStart; OSC 7501 `idle` (also after Esc) | OSC 7501 `idle` | hook SessionStart (with the first prompt), Interrupt | unknown | unknown |
+| working | hook UserPromptSubmit, PostToolUse(Failure); OSC 7501 `working` | OSC 7501 `working` | hook UserPromptSubmit, PostToolUse | unknown | unknown |
+| waiting for permission / answer | hook PermissionRequest; Notification `elicitation_dialog`; OSC 7501 `blocked:kind=permission` | OSC 7501 `blocked` | hook PermissionRequest | unknown (OSC 9 asks for attention) | unknown |
+| task finished | hook Stop; OSC 7501 `done` | OSC 7501 `done` | hook Stop | unknown (OSC 9 asks for attention) | unknown |
+| turn failed | hook StopFailure | unknown | — (no hook) | unknown | unknown |
+| attention request | — | — | OSC 9 (`tui.notification_method="osc9"`) | OSC 9 | OSC 9 / 99 / 777 (confirmed), BEL (inferred, not queued) |
+| run ended | runtime; hook SessionEnd, OSC 7501 `clear` | runtime | runtime; hook SessionEnd | runtime | runtime |
 
 ## Terminal signals
 
@@ -77,7 +95,7 @@ Control sequences that the CLI writes to the terminal are an event source indepe
 
 | Signal | Meaning | Reliability and use |
 |---|---|---|
-| OSC 0 / OSC 2 | Window / tab title | Session title suggestion; a spinner change in the title is at most `inferred` for "working" |
+| OSC 0 / OSC 2 | Window / tab title | Session title suggestion. Phase 04: never a status; the animated progress mark in front (Claude's star, Codex's spinner, ~10 changes per second) is dropped, and a tab changes at most twice a second |
 | OSC 9, OSC 99, OSC 777;notify | Desktop notification from a program | `confirmed` that the program requested attention; the type (waiting / completion) only together with a hook event |
 | BEL | Bell | Attention request, `inferred`. Codex rings at the end of a turn by default; SwiftTerm merges BELs within 100 ms |
 | OSC 7501 | Program status (Claude Code) | `state=working / blocked / done` — `terminalSignal`; refine the waiting type with a hook event |

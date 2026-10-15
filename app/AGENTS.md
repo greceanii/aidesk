@@ -20,6 +20,7 @@ Scripts/lint.sh                  # swift format lint --strict, domain layering
 Scripts/build.sh Release         # prints the .app path
 Scripts/test.sh core unit        # Scripts/test.sh ui needs the user's Automation Mode approval
 Scripts/test.sh cli              # real Claude / Codex smoke: opt-in, paid requests, fixture directory only
+Scripts/test.sh cli-attention    # real Claude / Codex permission and finish through the app's hooks (phase 04): opt-in, paid
 Scripts/perf-smoke.sh --phase NN # P-S row for validation/perf-smoke.md (--record appends it)
 Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 ```

@@ -69,8 +69,7 @@ notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingS
          *([f"{r['profile']['agents']} busy agents (title spinner 10/s, a hook event every 0.5 s each): app CPU "
             f"{a['appCPUBefore']}% before / {a['appCPUDuring']}% during / {a['appCPUAfter']}% after, "
             f"{a['hookMessagesAccepted']} hook messages, {a['titleChangesApplied']} of {a['titleFramesSent']} "
-            f"title frames applied, {a['noticesRecorded']} notices, hooks {a['hooks']}"]
-           for a in [r['agentLoad']] if 'agentLoad' in r),
+            f"title frames applied, {a['noticesRecorded']} notices, hooks {a['hooks']}"] if (a := r.get('agentLoad')) else []),
          f"after stop: {r['liveRunsAfterStop']} live, {r['zombiesAfterStop']} zombies"]
 if note:
     notes.insert(0, note)
