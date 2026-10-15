@@ -16,7 +16,7 @@ public struct AttentionItem: Hashable, Sendable {
         case userMark
 
         /// Higher is more urgent; a more urgent reason replaces a less urgent one.
-        var urgency: Int {
+        public var urgency: Int {
             switch self {
             case .inputRequired: 4
             case .agentError: 3
