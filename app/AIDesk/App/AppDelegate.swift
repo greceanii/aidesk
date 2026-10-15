@@ -72,9 +72,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 model.prefetchLaunchProfile()
             }
             let options = options
+            let perfLaunch = PerfLaunch(arguments: CommandLine.arguments)
             Task {
                 await prepareStore()
+                let clock = ContinuousClock()
+                let start = clock.now
                 await model.loadProjects()
+                if let perfLaunch {
+                    await perfLaunch.finish(model: model, restore: clock.now - start)
+                    return
+                }
                 options.seed(model)
                 await options.applyWindowSize(model)
             }
