@@ -52,6 +52,8 @@ final class SessionItem: Identifiable {
     @ObservationIgnored private var titleTask: Task<Void, Never>?
     /// At most two title changes a second reach the tab, whatever the program sends.
     static let titleInterval = Duration.milliseconds(500)
+    /// Title changes that reached the session (perf-smoke counts them).
+    @ObservationIgnored private(set) var appliedTitleCount = 0
 
     nonisolated var id: SessionID { run.session }
     var projectID: ProjectID { session.projectID }
@@ -105,6 +107,7 @@ final class SessionItem: Identifiable {
     }
 
     private func applyTitle(_ suggestion: String) {
+        appliedTitleCount += 1
         appliedTitle = suggestion
         titleAppliedAt = .now
         session.observeTerminalTitle(suggestion)

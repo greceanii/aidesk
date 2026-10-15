@@ -15,8 +15,13 @@ import OSLog
 /// descendants are measured separately. Since phase 14 the theme is then
 /// switched 10 times with every terminal live (each switch installs the
 /// palette in all 30), and the app's CPU over 20 s before and after the
-/// switches shows whether they leave load behind. At the end every run is
-/// stopped and the app quits.
+/// switches shows whether they leave load behind. Since phase 04 a waiting
+/// session is then shown and 5 more sessions play busy agents
+/// (`agent-load.sh`): a title spinner ten times a second each and a hook
+/// event every half second each through the real hook command and the event
+/// socket; the app's CPU over the same window before, during and after that
+/// load shows whether agent events and flickering titles keep it busy (RISKS
+/// Q14). At the end every run is stopped and the app quits.
 ///
 /// Since phase 03 the runs are tabs of one project (its list is kept in
 /// memory only), so the window has its tab row, and a switch is a tab
@@ -37,6 +42,8 @@ final class PerfSmoke {
         var switches = 20
         var themeSwitches = 10
         var themeSample: Duration = .seconds(20)
+        var agents = 5
+        var agentSample: Duration = .seconds(30)
         var producing = 5
         var waiting = 25
         /// The session shown during the sample: 0 is a ticker (the profile),
@@ -99,6 +106,7 @@ final class PerfSmoke {
             "sampleSeconds": seconds(options.sample), "switches": options.switches,
             "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
             "themeSwitches": options.themeSwitches, "themeSampleSeconds": seconds(options.themeSample),
+            "agents": options.agents, "agentSampleSeconds": seconds(options.agentSample),
         ]
     }
 
@@ -150,6 +158,55 @@ final class PerfSmoke {
         result["switchMax"] = sorted.last ?? 0
         result["renderersAfterSwitches"] = renderers
         try await measureThemeSwitches(back: sessions[options.visible], into: &result)
+        try await measureAgentLoad(showing: sessions[options.producing], into: &result)
+    }
+
+    /// Phase 04: busy agents in hidden tabs while a waiting session is shown
+    /// (a streaming terminal on screen would hide the difference). The app's
+    /// CPU before, during and after the load, the hook messages it took and
+    /// the title changes that reached the tabs.
+    private func measureAgentLoad(showing waiting: SessionItem, into result: inout [String: Any]) async throws {
+        model.activate(waiting)
+        try await Task.sleep(for: .seconds(3))
+        let before = try await ownCPU(over: options.agentSample)
+        let accepted = model.hub.accepted
+        let script = options.fixtures.appending(path: "agent-load.sh").path
+        let environment = ProcessInfo.processInfo.environment
+        let hooks = model.hub.endpoint?.environment ?? [:]
+        let project = waiting.projectID
+        var agents: [SessionItem] = []
+        for number in 1...options.agents {
+            agents.append(
+                try model.addResolvedSession(title: "agent \(number)", in: project, provider: .codex) { run in
+                    ResolvedLaunch(
+                        executable: "/bin/zsh", arguments: ["-f", script, "codex"],
+                        workingDirectory: NSTemporaryDirectory(),
+                        environment: ChildEnvironment.make(
+                            appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
+                            run: run, agent: hooks),
+                        hooks: hooks.isEmpty ? .unavailable(reason: model.hub.problem ?? "") : .attached)
+                })
+        }
+        try await Task.sleep(for: .seconds(5))
+        let titles = agents.map(\.appliedTitleCount).reduce(0, +)
+        let during = try await ownCPU(over: options.agentSample)
+        let titlesApplied = agents.map(\.appliedTitleCount).reduce(0, +) - titles
+        let messages = model.hub.accepted - accepted
+        let notices = (model.notifier as? RecordingAttentionNotifier)?.posted.count ?? -1
+        for agent in agents {
+            _ = await model.runtime.stop(
+                agent.run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        }
+        try await Task.sleep(for: .seconds(3))
+        let after = try await ownCPU(over: options.agentSample)
+        result["agentLoad"] = [
+            "appCPUBefore": before, "appCPUDuring": during, "appCPUAfter": after,
+            "hookMessagesAccepted": messages, "hookMessagesRefused": model.hub.refused,
+            "titleFramesSent": options.agents * Int(seconds(options.agentSample) * 10),
+            "titleChangesApplied": titlesApplied, "noticesRecorded": notices,
+            "hooks": model.hub.endpoint == nil ? (model.hub.problem ?? "off") : "attached",
+            "windowVisible": MainWindow.current?.occlusionState.contains(.visible) ?? false,
+        ]
     }
 
     /// 10 theme switches with every terminal live (14.10): how long one

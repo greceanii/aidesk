@@ -7,8 +7,10 @@
 # validation/perf-smoke.md. The app runs 30 fixture PTYs in its window
 # (5 print a line every 100 ms, 25 wait, 1 visible), warms up 60 s, measures
 # 60 s with no input, then 20 switches of the visible session, then 10 theme
-# switches with the app's CPU 20 s before and after them (phase 14), stops
-# every run and quits. About 3.5 minutes after the build. The app puts its
+# switches with the app's CPU 20 s before and after them (phase 14), then 5
+# busy agents (title spinners, hook events) in hidden tabs with the app's CPU
+# 30 s before, during and after (phase 04), stops every run and quits. About
+# 5.5 minutes after the build. The app puts its
 # window on the primary screen at a fixed size; do not cover it or use the
 # Mac meanwhile.
 #
@@ -37,7 +39,7 @@ out_dir="$build_dir/perf-smoke"
 mkdir -p "$out_dir"
 result="$out_dir/$(date +%Y%m%d-%H%M%S).json"
 
-echo "perf-smoke: running $app (about 3.5 min)"
+echo "perf-smoke: running $app (about 5.5 min)"
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
   /usr/bin/open -n -W "$app" --args --perf-smoke "$result" --fixtures "$app_dir/Fixtures"
@@ -64,6 +66,11 @@ notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingS
             f"{r['appCPUBeforeThemeSwitches']}% before / {r['appCPUAfterThemeSwitches']}% after, "
             f"{r['liveRunsAfterThemeSwitches']} live, visible "
             f"{'/'.join(str(v) for v in r.get('themeWindowVisible', []))}"] if 'themeSwitchMax' in r else []),
+         *([f"{r['profile']['agents']} busy agents (title spinner 10/s, a hook event every 0.5 s each): app CPU "
+            f"{a['appCPUBefore']}% before / {a['appCPUDuring']}% during / {a['appCPUAfter']}% after, "
+            f"{a['hookMessagesAccepted']} hook messages, {a['titleChangesApplied']} of {a['titleFramesSent']} "
+            f"title frames applied, {a['noticesRecorded']} notices, hooks {a['hooks']}"]
+           for a in [r['agentLoad']] if 'agentLoad' in r),
          f"after stop: {r['liveRunsAfterStop']} live, {r['zombiesAfterStop']} zombies"]
 if note:
     notes.insert(0, note)
