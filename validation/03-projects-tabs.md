@@ -1,6 +1,6 @@
 # Validation report 03 — projects, horizontal tabs, popup and split
 
-Date / commit: 2026-10-14; phase start 9544b47 (branch `phase-03` from `main` = `origin/main`, PR #4 merged); automated checks on 1576f3e and repeated on 6333859, UI tests and perf-smoke on 6333859 (2026-10-15) (see `git log`).
+Date / commit: 2026-10-14; phase start 9544b47 (branch `phase-03` from `main` = `origin/main`, PR #4 merged); automated checks on 1576f3e and repeated on 6333859, UI tests and perf-smoke on 6333859, the user's checks on 0103d8f (2026-10-15) (see `git log`).
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, mains power, three screens (built-in Retina XDR 120 Hz × 2, two 1080p); Xcode 26.3 (17C529), SDK 26.2, Swift 6.2.4, swift-format 6.2.3; Debug for the tests, Release for perf-smoke.
 Engine: SwiftTerm 1.99.0 (2dad6a1). Real CLIs: not run in this phase (the runtime, the engine and the launch profile are unchanged; see "Not run").
 Fixture paths: test-owned temporary directories (`$TMPDIR/aidesk-tests-*`, `$TMPDIR/aidesk-ui-*`), `app/Fixtures/silent.sh`, `ticker.sh`, `keybytes.py`. No test reads or writes the user's `~/Library/Application Support/dev.aidesk.AIDesk/`.
@@ -16,8 +16,8 @@ Raw data: `validation/03-projects-tabs/raw/` (outside Git): window pictures (`sn
 | T06 | `Scripts/test.sh ui` with the user's Automation Mode approval (2026-10-15, Russian keyboard layout active) | 3 launch tests + 5 tab tests pass | Run 1: 3 passed, 5 failed; run 2: 5 passed, 3 failed (both causes below); run 3 on 6333859: "Executed 8 tests, with 0 failures" (127 s) | PASS |
 | T07 | `Scripts/test.sh snapshots` | Pictures of the window for the visual check | 9 PNG in `raw/snapshots/` (light / dark, 1280 × 760 and the minimum 1000 × 680, split, popup of one project and of everything, no project, an empty project); looked at by the agent: no overlap at the minimum size, one tab row, "All 1024", filters with counts, the exact time in the tooltip column | PASS (agent's look; the comparison with the mockup is T09) |
 | T08 | `Scripts/perf-smoke.sh --phase 03` and the phase 02 code (9544b47, a temporary worktree) right after it | A row; a change of more than 20% analysed | Row recorded (6333859, window visible, load 8.4): RSS 81.6 MB, CPU 10.17%, switch p95 47.8 ms; RSS and CPU within 20% of 70859b4, the switch analysed and accepted (see "Performance", RISKS Q28) | PASS |
-| T09 | Visual comparison of the Release app with `prototypes/` by the user | Layout follows the mockup; light / dark; long names | — waits for the user | NOT_RUN |
-| T10 | Release `.app` double-clicked in Finder by the user: projects persist across a relaunch, tabs, popup, split | As in T03 / T06 in the real app | — waits for the user | NOT_RUN |
+| T09 | Visual comparison of the Release app with `prototypes/` by the user (steps: handoff, "Running and manual checks") | Layout follows the mockup; light / dark; long names | Confirmed by the user on 2026-10-15 ("ok") | PASS |
+| T10 | Release `.app` double-clicked in Finder by the user: projects persist across a relaunch, tabs, popup, split, unfinished input across a project switch, Quit | As in T03 / T06 in the real app | Confirmed by the user on 2026-10-15 ("ok"). App log (pid 71988, 07:50): Release build, launch PATH `/usr/bin:/bin:/usr/sbin:/sbin`, cwd `/`, LANG not set (a Finder launch); PATH probe 1.1 s, `claude` and `codex` found; two runs started; "Quit: stopping 2 live runs", both exited with code 0 | PASS |
 
 ## Phase checks (phase file "Checks")
 
@@ -79,4 +79,5 @@ Recorded in `validation/perf-smoke.md` (2026-10-15, 03, 6333859), with the compa
 - Sessions, tabs, the active session per project, the split and panel sizes live only as long as the app; only the project list is saved (ADR-009; the rest in phase 05).
 - "Last runtime event" is the session's creation, start or end; output and input times come with phase 04 / 05.
 - Two instances with the same bundle identifier (a Debug and a Release build) share `projects.json`; the last write wins.
+- A profiler run (`xctrace record --launch`) started a Debug copy of the app from Xcode's own DerivedData through LaunchServices; it waited for a window and was ended by the agent (no runs, no leftovers). Not needed for the checks.
 - The window pictures are rendered from the views in memory: the terminal's own drawing is not always in them, and a dark window behind the content area is not drawn; they are for the layout only.

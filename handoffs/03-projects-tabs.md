@@ -1,7 +1,7 @@
 # Phase 03 handoff — projects, horizontal tabs, popup and split
 
 Updated: 2026-10-15
-Status: IN_PROGRESS
+Status: DONE
 Phase file: [phases/03-projects-tabs.md](../phases/03-projects-tabs.md)
 Phase start commit: 9544b47 (branch `phase-03`, created from `main` fast-forwarded to `origin/main`; PR #4 with phase 02 merged)
 Last commit: the "Phase 03: …" commit after 6333859 (see `git log`); `main` was fast-forwarded to 92cb9fa on the user's request (2026-10-15)
@@ -25,7 +25,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 03.10 | DONE | 7af14fc, 1576f3e; T06 (`testMinimumWindowSizeKeepsThePanelsApart`), T07 pictures | Minimum 1000 × 680 (window cannot get smaller), sidebar / side panel hidden with buttons, View menu and Cmd+B, side panel steps aside during a split; light / dark from system colours; long names cut with tooltips. The user's look is T09 |
 | 03.11 | DONE | 7af14fc; T03 | Runtime-only state in the tab (dot + accessible value), the popup row (state column) and the project row ("N sessions · M running") |
 | 03.12 | DONE | 7af14fc, cf09fbc; T02 (`JSONProjectStoreTests`), T03 (`ProjectListTests`); ADR-009 | `ProjectStore` (part of `SessionStore`), `JSONProjectStore` (atomic, versioned, damaged file kept aside), `AppPaths` root = bundle identifier; phase 05 step 05.12 added |
-| 03.13 | IN_PROGRESS | T01–T08 PASS | Only the user's checks remain: T09 visual comparison with the mockup, T10 the Finder launch ("Running and manual checks") |
+| 03.13 | DONE | T01–T10 PASS | T09 visual comparison and T10 Finder launch confirmed by the user on 2026-10-15; the app log shows the Finder launch (pid 71988) |
 | 03.14 | DONE | T08; row 6333859 in `validation/perf-smoke.md` | RSS +14%, CPU +19% (grid +21%), switch p95 47.8 ms (+38% against the phase 02 code run right after, +95% against the baseline row): analysed, one more 120 Hz frame of shell drawing per switch, accepted (RISKS Q28) |
 
 ## Environment
@@ -75,7 +75,7 @@ Found SwiftUI behaviour: a view can be updated while an action is half done and 
 
 ## Checks
 
-Report: [validation/03-projects-tabs.md](../validation/03-projects-tabs.md) — T01–T08 PASS; T09, T10 NOT_RUN (the user's checks).
+Report: [validation/03-projects-tabs.md](../validation/03-projects-tabs.md) — T01–T10 PASS (T09, T10 confirmed by the user on 2026-10-15).
 
 ```sh
 cd /Users/macbook/Sites/aidesk/app
@@ -93,7 +93,7 @@ Side effects: none on the user's data or global configuration. UI tests, unit te
 
 ## Running and manual checks
 
-What is left for the user (T09, T10), about 10 minutes:
+The user's checks T09 / T10 (done 2026-10-15, "ok"); repeat them after changes to the shell:
 
 1. `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click `AIDesk.app` in the Finder window (a real Finder launch).
 2. Add two folders as projects: `/private/tmp/aidesk-fixtures/phase-00/proj-a` and `proj-b` (fixture folders; this writes the real `~/Library/Application Support/dev.aidesk.AIDesk/projects.json`). Pin one, move the other into a new group.
@@ -102,11 +102,10 @@ What is left for the user (T09, T10), about 10 minutes:
 5. Type text without Enter in a shell, switch to the other project and back: the text is still there.
 6. Quit (it asks about the live sessions; "Stop and Quit"), launch again from Finder: the projects, the pin and the group are back; the sessions are not (phase 05).
 
-Report: "OK" or what looks wrong. Then T09 / T10 are recorded and the phase is DONE.
 
 ## Next actions
 
-After the user's confirmation of T09 / T10: record them in the report and the handoff, set 03.13 and the phase to DONE in `STATUS.md`, final commit "Phase 03: …". Next ready phases: 04 attention (recommended), 05, 06.
+Phase 03 is DONE. The next ready phase is **04 attention** (recommended order; hard dependency 03 met); 05 and 06 are ready too. Carry over: RISKS Q27 / Q28 (drawing and switch cost, phase 09); the reserved hotkey Cmd+Shift+U for 04; the side panel is the place of the tree (06); ADR-009 import in 05.12. `main` is fast-forwarded locally, not pushed: the user pushes and opens the PR.
 
 ## Completion criteria
 
@@ -116,4 +115,4 @@ After the user's confirmation of T09 / T10: record them in the report and the ha
 - [x] The hotkeys and the close policy are agreed with the user and implemented — agreed 2026-10-14 (`UX.md`), the menu matches the table (T03), Cmd+W / Archive / Stop behaviour (T03, T06).
 - [x] The desktop layout does not overlap elements at the accepted minimum window size — 1000 × 680, panels apart (T06), pictures (T07).
 
-The criteria are met by automated checks. The phase stays IN_PROGRESS until the user's T09 / T10 (AGENTS.md rule 16: the phase's checks must be run).
+The criteria are met by automated checks, and the user confirmed the visual comparison and the Finder launch (T09, T10).
