@@ -297,6 +297,32 @@ struct AttentionTests {
         bench.model.hub.stop()
     }
 
+    /// A20: statuses and their times live outside the terminal: a full-screen
+    /// program on the alternate screen keeps exactly what it drew while
+    /// its session's status changes, and the app writes nothing to the PTY.
+    @Test func statusesNeverWriteIntoTheTerminal() async throws {
+        let bench = try Bench()
+        let item = try bench.model.addResolvedSession(title: "Full screen", in: bench.projectA, provider: .claude) {
+            FixtureLaunch.python("altscreen.py", run: $0)
+        }
+        let terminal = try #require(bench.model.runtime.terminal(for: item.run))
+        #expect(await eventually { terminal.bufferText(.alt).contains("press x to exit") })
+        let before = terminal.bufferText(.alt)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        for event in ["UserPromptSubmit", "PermissionRequest", "PostToolUse", "Stop"] {
+            try HookCommand.send(
+                HookMessage(id: UUID(), run: item.run, provider: .claude, event: event, sentAt: Date()), to: socket)
+        }
+        bench.model.receiveTerminalSignal(.programStatus("state=done"), for: item)
+        #expect(await eventually { item.agentStatus.state == .taskCompleted })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(terminal.bufferText(.alt) == before)
+        #expect(terminal.text == before, "the alternate screen is still the active one")
+        bench.model.runtime.write(Array("x".utf8), to: item.run)
+        #expect(await eventually { terminal.text.contains("ALT-EXIT") })
+        await bench.finish()
+    }
+
     /// 04.10, Q14: a spinner in the title renames nothing; real changes reach
     /// the tab at most twice a second, the last one last; a manual name stays.
     @Test func titlesAreSuggestionsAtMostTwiceASecond() async throws {
