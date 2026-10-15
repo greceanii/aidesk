@@ -12,7 +12,8 @@ import Synchronization
 /// there is no fsync per write. Writing on the IO thread keeps the PTY's own
 /// backpressure: a slow disk slows the program, it never fills memory.
 ///
-/// Only output is recorded, never the user's input. Files are created for
+/// Only what the PTY sends to the terminal is recorded (output, and the
+/// echo the screen shows), never the input the app writes to the PTY. Files are created for
 /// the user only (directories 0700, files 0600). A failed write stops the
 /// recording, never the run: the loss is counted and reported (`Event`).
 public final class TranscriptRecorder: Sendable {

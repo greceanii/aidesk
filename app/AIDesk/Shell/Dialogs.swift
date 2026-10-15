@@ -57,10 +57,8 @@ struct SessionDialogs: ViewModifier {
             .alert(deleteTitle, isPresented: isPresent(\.deleting), presenting: model.shell.deleting) { item in
                 Button("Delete", role: .destructive) { model.delete(item) }
                 Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text(
-                    "The session and its terminal output kept in memory are deleted. "
-                        + "Files in the project folder are not touched.")
+            } message: { item in
+                Text(deleteMessage(item))
             }
     }
 
@@ -75,6 +73,18 @@ struct SessionDialogs: ViewModifier {
 
     private var deleteTitle: String {
         "Delete “\(model.shell.deleting?.title ?? "")”?"
+    }
+
+    /// The history goes with the session; its size is stated (`UX.md`,
+    /// "Closing, archiving, stopping": delete history).
+    private func deleteMessage(_ item: SessionItem) -> String {
+        let bytes = model.persistence.recordingBytes(of: item.id)
+        let recording =
+            bytes > 0
+            ? "its terminal recordings (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) on disk)"
+            : "its terminal output"
+        return "The session, its event log and \(recording) are deleted. A resumed agent conversation of the CLI "
+            + "itself is not touched, nor are the files in the project folder."
     }
 
     private func isPresent<Value>(_ path: ReferenceWritableKeyPath<ShellState, Value?>) -> Binding<Bool> {
@@ -139,10 +149,15 @@ struct ProjectDialogs: ViewModifier {
             return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
         }
         let finished = model.sessions(of: id).count
+        let bytes = model.sessions(of: id).reduce(Int64(0)) { $0 + model.persistence.recordingBytes(of: $1.id) }
+        let recordings =
+            bytes > 0
+            ? ", with \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of terminal recordings,"
+            : ""
         let sessions =
             finished == 0
             ? ""
-            : " Its \(finished == 1 ? "finished session is" : "\(finished) finished sessions are") deleted from the list."
+            : " Its \(finished == 1 ? "finished session is" : "\(finished) finished sessions are")\(recordings) deleted with it."
         return "The folder and its files are not touched.\(sessions)"
     }
 

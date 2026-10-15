@@ -2,8 +2,11 @@ import Foundation
 
 /// What became of a run's terminal recording (phase 05).
 ///
-/// The recording holds the program's output only, never what the user
-/// typed. A loss is never hidden: output that was not recorded is counted in
+/// The recording holds what the terminal received from the PTY: the
+/// program's output, and the echo of typed text that the program or the
+/// terminal driver prints (as on screen). The user's input itself is never
+/// recorded, so text typed without echo, such as a password, is not in it.
+/// A loss is never hidden: output that was not recorded is counted in
 /// `lostBytes`, and a state other than `complete` says why.
 public struct RunRecording: Hashable, Sendable, Codable {
     public enum State: String, Hashable, Sendable, Codable, CaseIterable {

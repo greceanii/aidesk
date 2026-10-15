@@ -26,18 +26,24 @@ struct TerminalPane: View {
                 .separatorBelow()
             if let item {
                 if let surface = model.surface(for: item) {
+                    // A run of this launch; once it ended, its output is read-only.
+                    if item.hasEndedRun { RunBanner(model: model, item: item, mode: .ended) }
                     TerminalHostView(
                         surface: surface, role: role, caption: "Terminal: \(item.title)",
                         focusesOnAttach: model.shell.focusedPane == role,
                         focusRequest: model.shell.focusedPane == role ? model.shell.terminalFocusRequest : nil)
-                } else {
-                    // No terminal: the launch failed, was cancelled, or a record never ran.
+                } else if item.isResolving || item.problem != nil || item.launchWasCancelled {
+                    // No terminal: the launch is resolved, failed or was cancelled.
+                    if !item.isResolving { RunBanner(model: model, item: item, mode: .ended) }
                     Text(item.stateDescription)
                         .foregroundStyle(DesignTokens.textMuted)
                         .multilineTextAlignment(.center)
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityIdentifier("launch-problem")
+                } else {
+                    // A run of an earlier launch: its recording, read-only (phase 05).
+                    HistoryPane(model: model, item: item, role: role)
                 }
             } else {
                 EmptyPane(model: model, project: project, role: role)
@@ -70,6 +76,15 @@ struct PaneHeader: View {
                     .accessibilityIdentifier("pane-title")
             }
             if let item {
+                if model.showsHistory(of: item) {
+                    FeedbackChip(kind: .info, text: "History")
+                        .help("The saved output of an earlier run, read-only")
+                        .accessibilityIdentifier(role == .primary ? "history-chip" : "history-chip.secondary")
+                } else if item.resumed != nil, item.isLive {
+                    FeedbackChip(kind: .info, text: "Resumed")
+                        .help("This run continues the agent's earlier conversation (provider resume)")
+                        .accessibilityIdentifier(role == .primary ? "resumed-chip" : "resumed-chip.secondary")
+                }
                 Text(item.workingDirectory.abbreviatingHome)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textMuted)

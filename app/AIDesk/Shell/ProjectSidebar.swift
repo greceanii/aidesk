@@ -16,6 +16,11 @@ struct ProjectSidebar: View {
             SearchEverythingButton(model: model)
                 .padding([.horizontal, .top], 8)
                 .padding(.bottom, 6)
+            if let problem = model.persistence.problem {
+                ProblemBanner(text: problem) { model.persistence.problem = nil }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
+            }
             if let problem = model.projects.problem {
                 ProblemBanner(text: problem) { model.projects.problem = nil }
                     .padding(.horizontal, 8)

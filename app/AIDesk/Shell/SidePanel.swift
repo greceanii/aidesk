@@ -31,6 +31,8 @@ struct SidePanel: View {
                 fact("created", Self.format.full(item.session.createdAt))
                 if let started = item.startedAt { fact("started", Self.format.full(started)) }
                 if let ended = item.endedAt { fact("ended", Self.format.full(ended)) }
+                if let resumed = item.resumed { fact("resumed", resumed.value, id: "session.resumed") }
+                fact("recording", recordingText(item), id: "session.recording")
             }
             if item.provider != .shell {
                 PanelSection("Agent") {
@@ -83,6 +85,20 @@ struct SidePanel: View {
         if let source = item.agentSourceDescription { parts.append(source) }
         if let since = status.since { parts.append(Self.format.full(since)) }
         return parts.joined(separator: " · ")
+    }
+
+    /// "recording · 1.2 MB", "complete · 3 MB", "failed: …" (phase 05).
+    private func recordingText(_ item: SessionItem) -> String {
+        let recording = item.recording
+        let size = ByteCountFormatter.string(fromByteCount: recording.recordedBytes, countStyle: .file)
+        switch recording.state {
+        case .none: return model.persistence.paths == nil ? "off in this launch" : "none"
+        case .recording: return "recording · \(size)"
+        case .complete: return "complete · \(size)"
+        case .interrupted: return "interrupted by the app's end · \(size)"
+        case .stoppedAtLimit, .failed: return "\(recording.problem ?? "stopped") · \(size)"
+        case .removedByLimit: return "removed to keep the total limit"
+        }
     }
 
     private func hooksText(_ hooks: HookAttachment) -> String {

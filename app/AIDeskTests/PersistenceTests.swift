@@ -120,6 +120,9 @@ final class PersistenceTests {
         let project = first.addProject(directory: projectFolder.path).id
         let item = try fixture(first, "Crashed", in: project)
         try await waitForOutput(first, item, "SILENT-READY")
+        // The start reached the log: nothing of the first launch is on its
+        // way when the second one reads the database.
+        #expect(await eventually { item.startedAt != nil })
         item.recorder?.flushNow()
         await first.persistence.flush()
         // The first launch "crashes": its state stays as saved while it ran.

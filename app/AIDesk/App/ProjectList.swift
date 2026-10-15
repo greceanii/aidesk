@@ -141,7 +141,14 @@ final class ProjectList {
             projects.append(project)
         }
         projects = Project.inListOrder(projects)
-        enqueue { store in try await store.save(project) }
+        let id = project.id
+        enqueue { [weak self] store in
+            // The project as it is when the write runs, so a snapshot queued
+            // earlier never overwrites a later change (the time it was opened).
+            // Removed meanwhile: its removal is queued after this.
+            guard let current = await self?.project(id) else { return }
+            try await store.save(current)
+        }
     }
 
     private func enqueue(_ write: @escaping @Sendable (any ProjectStore) async throws -> Void) {

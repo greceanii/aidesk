@@ -47,6 +47,10 @@ struct ProjectListTests {
         #expect(loaded.first?.isFavorite == true)
         #expect(loaded.last?.group == "Clients 2")
         #expect(second.selectedProjectID == radar, "the project opened last is selected")
+        // An older snapshot queued earlier never overwrites the time it was opened.
+        let saved = try #require(loaded.first?.lastOpenedAt)
+        let opened = try #require(first.projects.project(radar)?.lastOpenedAt)
+        #expect(abs(saved.timeIntervalSince(opened)) < 0.002, "the database keeps milliseconds")
         #expect(second.sessions.map(\.title) == ["a record"])
         #expect(second.projects.sections.map(\.title) == ["Pinned", "Clients 2"])
 

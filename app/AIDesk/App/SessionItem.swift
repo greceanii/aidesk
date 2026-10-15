@@ -431,6 +431,11 @@ final class SessionItem: Identifiable {
     /// Archive and Delete.
     var isLive: Bool { isResolving || lifecycle.state.isLive || leftoverProcesses > 0 }
 
+    /// The current run started and ended (or was lost): its output is read-only.
+    var hasEndedRun: Bool {
+        !isLive && (lifecycle.state.isFinal || lifecycle.state == .unknown)
+    }
+
     /// The short state of a tab, a popup row and a project (03.11). Runtime
     /// facts only; agent statuses come in phase 04.
     var processStatus: ProcessStatus {

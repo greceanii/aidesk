@@ -197,6 +197,12 @@ extension AppModel {
         }
     }
 
+    /// The pane shows the session's recording instead of a terminal: its
+    /// run is of an earlier launch (`HistoryPane`).
+    func showsHistory(of item: SessionItem) -> Bool {
+        surface(for: item) == nil && !item.isResolving && item.problem == nil && !item.launchWasCancelled
+    }
+
     /// Whether the session's agent conversation can be continued.
     func canResume(_ item: SessionItem) -> Bool {
         !item.isLive && item.provider != .shell && item.providerSessionRef != nil

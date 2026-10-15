@@ -325,6 +325,7 @@ struct SessionRowContent: View {
         switch item.processStatus {
         case .running where item.leftoverProcesses > 0: return "leftovers running"
         case .ended: return item.lifecycle.state == .exited ? "exited (\(item.lifecycle.exitCode ?? -1))" : "ended"
+        case .unknown where item.wasLostAtRestart: return "interrupted"
         default: return item.processStatus.rawValue
         }
     }

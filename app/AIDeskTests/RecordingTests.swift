@@ -6,149 +6,172 @@ import Testing
 
 @testable import AIDesk
 
-/// The terminal recording of real PTY runs (05.5, 05.6): every output byte
-/// reaches the disk, memory stays bounded, and a replay shows what the live
-/// terminal showed.
-@MainActor
-@Suite(.serialized) final class RecordingTests {
-    private let harness = RuntimeHarness()
-    private let base: URL
+extension RuntimeTests {
+    /// The terminal recording of real PTY runs (05.5, 05.6): every output byte
+    /// reaches the disk, memory stays bounded, and a replay shows what the live
+    /// terminal showed. Nested in `RuntimeTests`, so its bursts never run at
+    /// the same time as the runtime's measurement of the main thread.
+    @MainActor
+    @Suite(.serialized) final class RecordingTests {
+        private let harness = RuntimeHarness()
+        private let base: URL
 
-    init() throws {
-        base = FileManager.default.temporaryDirectory.appending(
-            path: "aidesk-recording-\(UUID().uuidString) ✳", directoryHint: .isDirectory)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: base)
-    }
-
-    private func recorder(for run: RunIdentity, policy: TranscriptPolicy = .standard) -> TranscriptRecorder {
-        TranscriptRecorder(
-            run: run, directory: base.appending(path: run.run.description), policy: policy, time: SystemTimeSource())
-    }
-
-    private func start(
-        _ launch: (RunIdentity) -> ResolvedLaunch, policy: TranscriptPolicy = .standard,
-        size: TerminalSize = TerminalSize(columns: 100, rows: 30)
-    ) throws -> (RunIdentity, RunTerminal, TranscriptRecorder) {
-        let run = RunIdentity.make()
-        let recorder = recorder(for: run, policy: policy)
-        try harness.runtime.start(launch(run), as: run, size: size, recorder: recorder)
-        return (run, try #require(harness.runtime.terminal(for: run)), recorder)
-    }
-
-    private func load(_ recorder: TranscriptRecorder, tail: Int64? = nil) async -> TranscriptReader.Loaded {
-        // The index as the recorder reported it; the files are closed by `finish`.
-        let directory = recorder.directory
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        let reconciled = TranscriptArchive.reconcile(run: recorder.run, directory: directory, startedAt: .now)
-        #expect(reconciled.problems.isEmpty, "\(names)")
-        return TranscriptReader.load(segments: reconciled.segments, in: directory, tailBytes: tail)
-    }
-
-    private func output(_ loaded: TranscriptReader.Loaded) -> String {
-        let bytes = loaded.records.reduce(into: Data()) { data, record in
-            if case .output(let chunk, _) = record { data.append(chunk) }
+        init() throws {
+            base = FileManager.default.temporaryDirectory.appending(
+                path: "aidesk-recording-\(UUID().uuidString) ✳", directoryHint: .isDirectory)
         }
-        return String(decoding: bytes, as: UTF8.self)
-    }
 
-    /// 60 000 lines (4.9 MB, two segments) through a hidden terminal: the
-    /// terminal keeps its 5000 lines, the disk has every line in order.
-    @Test func aLargeOutputIsOnDiskWhileTheTerminalStaysBounded() async throws {
-        let lines = 60_000
-        let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("burst.sh", ["\(lines)"], run: $0) })
-        // The screen only: reading the whole buffer every poll would slow the burst.
-        #expect(
-            await eventually(.seconds(120)) {
-                terminal.view.visibleRowsText(0..<30).contains { $0.contains("BURST-DONE \(lines)") }
-            })
-        harness.runtime.write(Array("\r".utf8), to: run)
-        #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
-        let final = recorder.finish()
-        #expect(final.state == .complete)
-        #expect(final.lostBytes == 0)
-        // 80 bytes and CR LF per line, the done line, the echoed Enter.
-        #expect(final.recordedBytes >= Int64(lines * 81))
-
-        let scrollback = terminal.text.split(whereSeparator: \.isNewline).count
-        #expect(scrollback <= RunTerminal.scrollbackLines + 40)
-
-        let loaded = await load(recorder)
-        #expect(loaded.problems.isEmpty)
-        let text = output(loaded)
-        // "\r\n" is one Character in Swift: split on any line break.
-        let numbers = text.split(whereSeparator: \.isNewline).compactMap { line -> Int? in
-            guard line.hasPrefix("burst line ") else { return nil }
-            return Int(line.dropFirst(11).prefix(8))
+        deinit {
+            try? FileManager.default.removeItem(at: base)
         }
-        #expect(numbers.count == lines)
-        let inOrder = numbers == Array(1...lines)
-        #expect(inOrder)
-        let stored = TranscriptArchive.storedBytes(in: recorder.directory)
-        print("RECORDING: \(final.recordedBytes) output bytes, \(stored) on disk, \(loaded.records.count) records")
-    }
 
-    /// The replay of a recording shows the same screen and scrollback as
-    /// the live terminal, with a resize in the middle. (SwiftTerm does not
-    /// expose cell colours; the same bytes go through the same engine.)
-    @Test func aReplayShowsWhatTheLiveTerminalShowed() async throws {
-        let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("ansi-colors.sh", run: $0) })
-        #expect(await eventually { terminal.text.contains("ANSI-READY") })
-        terminal.resize(to: TerminalSize(columns: 72, rows: 20))
-        #expect(await eventually { terminal.size == TerminalSize(columns: 72, rows: 20) })
-        harness.runtime.write(Array("done\r".utf8), to: run)
-        #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
-        recorder.finish()
+        private func recorder(for run: RunIdentity, policy: TranscriptPolicy = .standard) -> TranscriptRecorder {
+            TranscriptRecorder(
+                run: run, directory: base.appending(path: run.run.description), policy: policy, time: SystemTimeSource()
+            )
+        }
 
-        let history = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
-        await history.replay(await load(recorder))
-        #expect(history.view.terminalDimensions.cols == 72)
-        #expect(history.text == terminal.text)
-        #expect(!history.text.isEmpty)
-        // The screen rows match too: text, wrapping and cell widths.
-        let live = terminal.view.terminalStateSnapshot()
-        let replayed = history.view.terminalStateSnapshot()
-        #expect(live.visibleRows == replayed.visibleRows)
-        #expect(live.cursor.col == replayed.cursor.col && live.cursor.row == replayed.cursor.row)
-    }
+        private func start(
+            _ launch: (RunIdentity) -> ResolvedLaunch, policy: TranscriptPolicy = .standard,
+            size: TerminalSize = TerminalSize(columns: 100, rows: 30)
+        ) throws -> (RunIdentity, RunTerminal, TranscriptRecorder) {
+            let run = RunIdentity.make()
+            let recorder = recorder(for: run, policy: policy)
+            try harness.runtime.start(launch(run), as: run, size: size, recorder: recorder)
+            return (run, try #require(harness.runtime.terminal(for: run)), recorder)
+        }
 
-    @Test func aBurstPastTheScrollbackReplaysTheSameTail() async throws {
-        let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("burst.sh", ["12000"], run: $0) })
-        #expect(await eventually(.seconds(60)) { terminal.text.contains("BURST-DONE 12000") })
-        harness.runtime.write(Array("\r".utf8), to: run)
-        #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
-        recorder.finish()
-        let history = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
-        await history.replay(await load(recorder))
-        #expect(history.text == terminal.text)
-    }
+        /// The recording as the history reads it, off the main actor as in the
+        /// app: other suites measure the main thread meanwhile.
+        private func load(_ recorder: TranscriptRecorder, tail: Int64? = nil) async -> TranscriptReader.Loaded {
+            let directory = recorder.directory
+            let run = recorder.run
+            let (reconciled, loaded) = await Task.detached {
+                // The index rebuilt from the files, which `finish` closed.
+                let reconciled = TranscriptArchive.reconcile(run: run, directory: directory, startedAt: .now)
+                return (
+                    reconciled, TranscriptReader.load(segments: reconciled.segments, in: directory, tailBytes: tail)
+                )
+            }.value
+            #expect(reconciled.problems.isEmpty)
+            return loaded
+        }
 
-    /// A recording the app may not write: the run is not affected.
-    @Test func aDeniedRecordingLeavesTheRunWorking() async throws {
-        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: base.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: base.path) }
-        let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("silent.sh", run: $0) })
-        #expect(await eventually { terminal.text.contains("SILENT-READY") })
-        #expect(recorder.recording.state == .failed)
-        #expect(recorder.recording.lostBytes > 0)
-        harness.runtime.write(Array("still typing\r".utf8), to: run)
-        #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state == .exited })
-        #expect(harness.runtime.lifecycle(of: run)?.exitCode == 0)
-    }
+        private func output(_ loaded: TranscriptReader.Loaded) -> String {
+            let bytes = loaded.records.reduce(into: Data()) { data, record in
+                if case .output(let chunk, _) = record { data.append(chunk) }
+            }
+            return String(decoding: bytes, as: UTF8.self)
+        }
 
-    @Test func theRecordingHoldsOutputOnlyNeverInput() async throws {
-        let (run, terminal, recorder) = try start({ FixtureLaunch.python("keybytes.py", run: $0) })
-        #expect(await eventually { terminal.text.contains("READY") })
-        // Typed with echo off: the program prints the bytes as hex, never the text.
-        harness.runtime.write(Array("s3cret-typed\r".utf8), to: run)
-        harness.runtime.write(Array("QUIT\r".utf8), to: run)
-        #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
-        recorder.finish()
-        let text = output(await load(recorder))
-        #expect(text.contains("73 33 63"))  // "s3c" as the program printed it
-        #expect(!text.contains("s3cret-typed"))
+        /// 60 000 lines (4.9 MB, two segments) through a hidden terminal: the
+        /// terminal keeps its 5000 lines, the disk has every line in order.
+        @Test func aLargeOutputIsOnDiskWhileTheTerminalStaysBounded() async throws {
+            let lines = 60_000
+            let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("burst.sh", ["\(lines)"], run: $0) })
+            // The screen only: reading the whole buffer every poll would slow the burst.
+            #expect(
+                await eventually(.seconds(120)) {
+                    terminal.view.visibleRowsText(0..<30).contains { $0.contains("BURST-DONE \(lines)") }
+                })
+            harness.runtime.write(Array("\r".utf8), to: run)
+            #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+            let final = recorder.finish()
+            #expect(final.state == .complete)
+            #expect(final.lostBytes == 0)
+            // 80 bytes and CR LF per line, the done line, the echoed Enter.
+            #expect(final.recordedBytes >= Int64(lines * 81))
+
+            let buffer = terminal.text
+            let scrollback = await Task.detached { buffer.split(whereSeparator: \.isNewline).count }.value
+            #expect(scrollback <= RunTerminal.scrollbackLines + 40)
+
+            let loaded = await load(recorder)
+            #expect(loaded.problems.isEmpty)
+            // Off the main actor: other suites measure it meanwhile.
+            let numbers = await Task.detached { [loaded] in
+                let text = String(
+                    decoding: loaded.records.reduce(into: Data()) { data, record in
+                        if case .output(let chunk, _) = record { data.append(chunk) }
+                    }, as: UTF8.self)
+                // "\r\n" is one Character in Swift: split on any line break.
+                return text.split(whereSeparator: \.isNewline).compactMap { line -> Int? in
+                    guard line.hasPrefix("burst line ") else { return nil }
+                    return Int(line.dropFirst(11).prefix(8))
+                }
+            }.value
+            #expect(numbers.count == lines)
+            let inOrder = numbers == Array(1...lines)
+            #expect(inOrder)
+            let stored = TranscriptArchive.storedBytes(in: recorder.directory)
+            print("RECORDING: \(final.recordedBytes) output bytes, \(stored) on disk, \(loaded.records.count) records")
+        }
+
+        /// The replay of a recording shows the same screen and scrollback as
+        /// the live terminal, with a resize in the middle. (SwiftTerm does not
+        /// expose cell colours; the same bytes go through the same engine.)
+        @Test func aReplayShowsWhatTheLiveTerminalShowed() async throws {
+            let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("ansi-colors.sh", run: $0) })
+            #expect(await eventually { terminal.text.contains("ANSI-READY") })
+            terminal.resize(to: TerminalSize(columns: 72, rows: 20))
+            #expect(await eventually { terminal.size == TerminalSize(columns: 72, rows: 20) })
+            harness.runtime.write(Array("done\r".utf8), to: run)
+            #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+            recorder.finish()
+
+            let history = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
+            await history.replay(await load(recorder))
+            #expect(history.view.terminalDimensions.cols == 72)
+            #expect(history.text == terminal.text)
+            #expect(!history.text.isEmpty)
+            // The screen rows match too: text, wrapping and cell widths.
+            let live = terminal.view.terminalStateSnapshot()
+            let replayed = history.view.terminalStateSnapshot()
+            #expect(live.visibleRows == replayed.visibleRows)
+            #expect(live.cursor.col == replayed.cursor.col && live.cursor.row == replayed.cursor.row)
+        }
+
+        @Test func aBurstPastTheScrollbackReplaysTheSameTail() async throws {
+            let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("burst.sh", ["12000"], run: $0) })
+            #expect(
+                await eventually(.seconds(60)) {
+                    terminal.view.visibleRowsText(0..<30).contains { $0.contains("BURST-DONE 12000") }
+                })
+            harness.runtime.write(Array("\r".utf8), to: run)
+            #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+            recorder.finish()
+            let history = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
+            await history.replay(await load(recorder))
+            #expect(history.text == terminal.text)
+        }
+
+        /// A recording the app may not write: the run is not affected.
+        @Test func aDeniedRecordingLeavesTheRunWorking() async throws {
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: base.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: base.path) }
+            let (run, terminal, recorder) = try start({ FixtureLaunch.zsh("silent.sh", run: $0) })
+            #expect(await eventually { terminal.text.contains("SILENT-READY") })
+            #expect(recorder.recording.state == .failed)
+            #expect(recorder.recording.lostBytes > 0)
+            harness.runtime.write(Array("still typing\r".utf8), to: run)
+            #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state == .exited })
+            #expect(harness.runtime.lifecycle(of: run)?.exitCode == 0)
+        }
+
+        /// The input written to the PTY is not recorded: typed without echo
+        /// (raw mode, like a password prompt), the text never reaches the recording.
+        @Test func theRecordingHoldsOutputOnlyNeverInput() async throws {
+            let (run, terminal, recorder) = try start({ FixtureLaunch.python("keybytes.py", run: $0) })
+            #expect(await eventually { terminal.text.contains("READY") })
+            // Echo off: the program prints the bytes as hex, never the text.
+            harness.runtime.write(Array("s3cret-typed\r".utf8), to: run)
+            harness.runtime.write(Array("QUIT\r".utf8), to: run)
+            #expect(await eventually(.seconds(10)) { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+            recorder.finish()
+            let text = output(await load(recorder))
+            #expect(text.contains("73 33 63"))  // "s3c" as the program printed it
+            #expect(!text.contains("s3cret-typed"))
+        }
     }
 }

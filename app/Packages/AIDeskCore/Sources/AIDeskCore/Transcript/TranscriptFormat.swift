@@ -17,8 +17,9 @@ import Foundation
 ///     5  8  time: milliseconds since 1970 (UTC)
 ///     13 …  payload
 ///
-/// - output: the bytes exactly as the program wrote them to the terminal,
-///   escape sequences included (never what the user typed);
+/// - output: the bytes exactly as the PTY delivered them to the terminal,
+///   escape sequences and the echo of typed text included (never the input
+///   written to the PTY);
 /// - terminal size: columns and rows, 2 bytes each;
 /// - gap: the number of output bytes that were not recorded (8 bytes), then
 ///   the reason in UTF-8.

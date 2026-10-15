@@ -158,6 +158,11 @@ struct SessionActions: View {
                 .disabled(item == nil)
         }
         Divider()
+        Button(resumeTitle) { if let item { model.startNewRun(item, resuming: true) } }
+            .disabled(item.map { !model.canResume($0) } ?? true)
+        Button("Start New Run") { if let item { model.startNewRun(item, resuming: false) } }
+            .disabled(item == nil || item?.isLive == true)
+        Divider()
         Button("Archive Session") {
             guard let item else { return }
             if !model.archive(item) { model.shell.archivingLive = item }
@@ -169,6 +174,12 @@ struct SessionActions: View {
             .disabled(item?.isLive != true)
         Button("Delete Session…") { model.shell.deleting = item }
             .disabled(item == nil || item?.isLive == true)
+    }
+
+    /// "Resume Claude Code Conversation": the agent's own resume, in a new run.
+    private var resumeTitle: String {
+        guard let item, item.provider != .shell else { return "Resume Conversation" }
+        return "Resume \(item.provider.displayName) Conversation"
     }
 }
 

@@ -1,5 +1,6 @@
 import AIDeskCore
 import AppKit
+import Observation
 import SwiftTerm
 
 /// A run's saved output, shown read-only (phase 05, 05.6–05.7).
@@ -19,17 +20,18 @@ import SwiftTerm
 /// SwiftTerm 1.99.0 cannot save or restore its state, so there are no
 /// checkpoints: the recording is the only source.
 @MainActor
+@Observable
 final class HistoryTerminal {
     let run: RunIdentity
-    let view: TerminalView
-    let surface: TerminalSurface
+    @ObservationIgnored let view: TerminalView
+    @ObservationIgnored let surface: TerminalSurface
     /// What was loaded: the problems and whether earlier output exists.
     private(set) var loaded: TranscriptReader.Loaded?
     private(set) var isReplaying = false
     /// The output loaded when the history opens: the newest whole segments
     /// holding at least this much; earlier output on request.
     static let firstPart: Int64 = 4 << 20
-    private var geometry: (cell: NSSize, reserved: CGFloat)?
+    @ObservationIgnored private var geometry: (cell: NSSize, reserved: CGFloat)?
 
     init(run: RunIdentity, palette: TerminalPalette) {
         self.run = run
@@ -43,7 +45,7 @@ final class HistoryTerminal {
 
     /// Replays the records into a fresh screen, yielding to the main actor
     /// every `batchBytes` so the window stays responsive.
-    func replay(_ loaded: TranscriptReader.Loaded, batchBytes: Int = 256 << 10) async {
+    func replay(_ loaded: TranscriptReader.Loaded, batchBytes: Int = 64 << 10) async {
         self.loaded = loaded
         isReplaying = true
         defer { isReplaying = false }
