@@ -2,24 +2,27 @@ import AIDeskCore
 import AppKit
 import SwiftTerm
 
-/// The terminal of one run: SwiftTerm's `LocalProcessTerminalView`, which
-/// holds the PTY and the terminal state, inside a `TerminalSurface` that
-/// windows attach and detach (phase 02.1).
+/// The terminal of one run: the PTY and the terminal state (`PTYTerminalView`,
+/// SwiftTerm's `TerminalView` with its own `LocalProcess` since phase 05),
+/// inside a `TerminalSurface` that windows attach and detach (phase 02.1).
 ///
 /// SwiftTerm reads the PTY and parses the output on its own IO thread through
 /// a ring of four 64 KiB buffers; a full ring blocks the reader, so the child
 /// waits instead of the app buffering without limit (phase 02.5, 02.7). That
 /// happens whether or not a window shows the view: a hidden terminal keeps its
 /// state current but draws nothing, because its display link runs only in a
-/// window.
+/// window. Each batch of output is also handed to the run's recorder, when it
+/// has one, on the same thread before the parse (phase 05).
 @MainActor
 final class RunTerminal: TerminalAdapter {
     /// Lines kept above the screen: the starting setting of `PERFORMANCE.md`.
     static let scrollbackLines = 5000
 
     let run: RunIdentity
-    let view: LocalProcessTerminalView
+    let view: PTYTerminalView
     let surface: TerminalSurface
+    /// Where the run's output is recorded (phase 05); nil records nothing.
+    let recorder: TranscriptRecorder?
 
     /// Called once with the exit code SwiftTerm reports, after the last
     /// output was parsed; nil for a signal. The runtime pairs it with the
@@ -27,27 +30,34 @@ final class RunTerminal: TerminalAdapter {
     var onTerminated: ((Int32?) -> Void)?
 
     private let delegateProxy = TerminalDelegateProxy()
-    private let processDelegate = ProcessDelegate()
     private var oscObservation: TerminalOscObservation?
     private var signalStreams: [UUID: AsyncStream<TimedTerminalSignal>.Continuation] = [:]
     private let geometry: Geometry
     /// Signals the consumers did not take before newer ones replaced them.
     private(set) var droppedSignals = 0
 
-    init(run: RunIdentity, size: TerminalSize, optionAsMeta: Bool, palette: TerminalPalette) {
+    init(
+        run: RunIdentity, size: TerminalSize, optionAsMeta: Bool, palette: TerminalPalette,
+        recorder: TranscriptRecorder? = nil
+    ) {
         self.run = run
+        self.recorder = recorder
         var options = TerminalOptions.default
         options.scrollback = Self.scrollbackLines
-        view = LocalProcessTerminalView(
+        view = PTYTerminalView(
             frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont, options: options)
         view.optionAsMetaKey = optionAsMeta
         palette.install(in: view, notify: false)
         surface = TerminalSurface(view: view)
         geometry = Geometry.measure(view, size: size)
+        // The grid before the program starts; later changes come through the view.
+        recorder?.recordSize(size)
+        view.recorder = recorder
         delegateProxy.target = view
         view.terminalDelegate = delegateProxy
-        view.processDelegate = processDelegate
-        processDelegate.terminal = self
+        view.onTitle = { [weak self] title in self?.emit(.title(title)) }
+        view.onDirectory = { [weak self] directory in self?.emit(.workingDirectory(directory)) }
+        view.onTerminated = { [weak self] exitCode in self?.onTerminated?(exitCode) }
         delegateProxy.onBell = { [weak self] in self?.emit(.bell) }
         delegateProxy.onClipboardDenied = { [weak self] in self?.emit(.clipboardAccessDenied) }
         surface.keyInterceptors = [ControlKeyNormalizer()]
@@ -160,27 +170,6 @@ final class RunTerminal: TerminalAdapter {
             NSSize(
                 width: cell.width * CGFloat(size.columns) + reservedWidth + 0.5,
                 height: cell.height * CGFloat(size.rows) + 0.5)
-        }
-    }
-
-    /// SwiftTerm's process delegate; a separate object, so `RunTerminal`
-    /// keeps a plain initializer.
-    @MainActor
-    private final class ProcessDelegate: LocalProcessTerminalViewDelegate {
-        weak var terminal: RunTerminal?
-
-        func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-
-        func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
-            terminal?.emit(.title(title))
-        }
-
-        func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {
-            if let directory { terminal?.emit(.workingDirectory(directory)) }
-        }
-
-        func processTerminated(source: TerminalView, exitCode: Int32?) {
-            terminal?.onTerminated?(exitCode)
         }
     }
 }

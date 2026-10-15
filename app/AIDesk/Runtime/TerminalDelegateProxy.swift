@@ -6,7 +6,7 @@ import SwiftTerm
 ///
 /// - BEL is reported to the run instead of beeping. SwiftTerm handles BEL in
 ///   a protocol-extension default that a subclass cannot override.
-/// - OSC 52 clipboard access is denied: `LocalProcessTerminalView` would let
+/// - OSC 52 clipboard access is denied: SwiftTerm's own handling would let
 ///   any terminal output, even a `cat` of an untrusted file, read the
 ///   clipboard back through the PTY or replace it silently. The user's own
 ///   Copy and Paste do not go through these calls.
@@ -16,7 +16,7 @@ import SwiftTerm
 /// Everything else goes to the view's own implementation unchanged.
 @MainActor
 final class TerminalDelegateProxy: TerminalViewDelegate {
-    weak var target: LocalProcessTerminalView?
+    weak var target: PTYTerminalView?
     var onBell: (() -> Void)?
     var onClipboardDenied: (() -> Void)?
 
