@@ -1,0 +1,213 @@
+# Design system
+
+The visual style of AIDesk follows the **Islands** theme of the JetBrains IDEs (the default look of the IntelliJ Platform since 2025.3), in a light and a dark variant. The behaviour stays native macOS. Decision and alternatives — [ADR-010](decisions/ADR-010-design-system.md); implementation — [phase 14](phases/14-design-system.md).
+
+This document is the source of truth for colours, geometry and type. The code keeps every value in one place (`DesignTokens`), and a unit test compares that code with the tables below, so the two cannot drift apart. A change of a value starts here.
+
+## Principles
+
+1. **Islands look, macOS behaviour.** The window background, the islands, the gaps, the radii, the palette, the tabs, the popups, the status bar and the terminal follow Islands. Native buttons, text fields, checkboxes, menus, alerts, sheets, tooltips and the window controls stay native; they take the Islands blue through the app's accent colour.
+2. **Measured, not guessed.** Every value comes from the JetBrains sources listed below. Values that are not in the sources (for example the height of the top bar) are marked as AIDesk values.
+3. **Two themes, one set of names.** Each token has a light and a dark value and resolves through the current appearance. Views never use raw colours, system colours (`.secondary`, `textBackgroundColor`) or literal sizes for anything this document covers.
+4. **No JetBrains branding.** No JetBrains name, logo or icon in the app. Icons are SF Symbols. The colour values are taken from Apache-2.0 sources with attribution (`SOURCES.md`).
+5. **Colour never carries meaning alone.** Statuses keep their text label and accessible name (`UX.md`).
+
+## Sources
+
+- JetBrains `intellij-community`, commit `cc8a0a837382f0d9ea7fca7602533a2f0e6cf7a9` (2026-10-13), Apache License 2.0:
+  - `platform/platform-resources/src/themes/islands/ManyIslandsLight.theme.json` — "Islands Light", UI keys and named colours;
+  - `platform/platform-resources/src/themes/islands/ManyIslandsDark.theme.json` — "Islands Dark";
+  - `platform/platform-resources/src/themes/islands/IslandSchemeDark.xml` — the dark editor scheme (parent Darcula), and `platform/platform-resources/src/themes/expUI/expUI_lightScheme.xml` — the light editor scheme (parent Default);
+  - `platform/platform-resources/src/DefaultColorSchemesManager.xml` — the Default and Darcula schemes: the terminal ANSI colours (`BLOCK_TERMINAL_*`), the console colours and the defaults the two Islands schemes inherit;
+  - `plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalOptionsProvider.kt` (the default terminal engine is `REWORKED`), `plugins/terminal/frontend/src/com/intellij/terminal/frontend/view/impl/TerminalSessionColorSchemeUpdating.kt` and `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/BlockTerminalColorPalette.kt` (the 16 ANSI colours of that terminal), `platform/execution-impl/src/com/intellij/terminal/BlockTerminalColors.kt` (their order), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/TerminalUi.kt` (the default foreground and background), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/output/TerminalCaretPainter.kt` (the cursor);
+  - `platform/platform-impl/src/com/intellij/openapi/application/impl/islands/IslandsTabPainter.kt` and `platform/util/ui/src/com/intellij/util/ui/JBUI.java` — the tab geometry.
+- [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the meaning of the `Island.*` keys; arcs are diameters (`Island.arc` 20 → radius 10), the gap is `Island.borderWidth` − 1.
+- [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/) and [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the intent — clear separation of the work areas, a more visible active tab, distinct borders that make resizing easier.
+- Visual reference: `references/phpstorm-workflow.jpg` — the user's PhpStorm in Islands Light (local only, do not publish).
+
+The JSON gives arcs as diameters and colours as named palette entries; the tables below list the resolved values. `#RRGGBBAA` is a colour with alpha (`12` hex = 7%).
+
+## Themes
+
+| Mode | Behaviour |
+|---|---|
+| System (default) | Follows the macOS appearance and changes with it |
+| Light | Islands Light regardless of macOS |
+| Dark | Islands Dark regardless of macOS |
+
+- The choice is in the View menu ("Appearance") and is kept in the user defaults; it is a per-user preference, not project data.
+- The app sets `NSApp.appearance`; every token is a dynamic colour, so a switch takes effect at once in every window, popup and terminal. A switch never restarts a session, recreates a terminal view or changes a RunID.
+- When the window is not key, the selected tab and the list selection use their inactive values (as in the IDE). The rest of the window does not dim.
+- The app's `AccentColor` is `accent`. macOS uses it for native controls unless the user picked a specific accent colour in System Settings — then the user's choice wins for native controls; the custom views keep `accent`.
+
+## Colour tokens
+
+Token names are the Swift names in `DesignTokens`. "Source" is the Islands named colour (UI key in brackets where it helps).
+
+### Surfaces
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `windowBackground` | `main-window-bg` (`MainWindow.background`) | `#E9EAEE` | `#26282C` | Window, top bar, status bar, gaps between islands |
+| `islandBackground` | `tool-window-bg` / `editor-bg` | `#FFFFFF` | `#191A1C` | Every island: projects, workspace, side panel; the terminal |
+| `insetBackground` | `tool-window-bg-inline` | `#F7F8F9` | `#212326` | Fields and blocks inside an island (search field, empty states, code) |
+| `separator` | `editor-border` (`EditorTabs.underTabsBorderColor`) | `#E9EAEE` | `#26282C` | Lines inside an island (under the tab row, under a pane header) |
+| `popupBackground` | `popup-bg` | `#FFFFFF` | `#26282C` | "All N", Cmd+K and other custom popups |
+| `popupBorder` | `popup-border-windows` / `popup-border` | `#D1D3D9` | `#33353B` | 1 pt border of custom popups |
+| `controlBackground` | `control-bg` | `#FFFFFF` | `#191A1C` | Custom fields and chips |
+| `controlBorder` | `control-border` | `#D1D3D9` | `#40434A` | 1 pt border of custom fields and chips |
+
+### Text
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `textPrimary` | `text-default` | `#000000` | `#D1D3D9` | Main text, titles, the selected tab |
+| `textMuted` | `text-muted` | `#5F6269` | `#9FA2A8` | Secondary rows (paths, counts, times) |
+| `textSecondary` | `text-secondary` | `#73767C` | `#73767C` | Hints and shortcuts; only on `islandBackground` |
+| `textDisabled` | `text-disabled` | `#9FA2A8` | `#4C4F56` | Disabled items |
+| `textLink` | `text-link` | `#2F5EB9` | `#71A1FE` | Links, "Open" actions |
+| `textError` | `text-error` | `#C54E58` | `#F57E84` | Error text |
+| `textWarning` | `text-warning` | `#A56906` | `#D59637` | Warning text |
+| `textSuccess` | `text-success` | `#338555` | `#6DB083` | Success text |
+| `textOnAccent` | `text-over-accent` | `#FFFFFF` | `#FFFFFF` | Text on `accent` |
+
+### Accent, selection, interaction
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `accent` | `control-brand-bg` | `#3871E1` | `#3871E1` | `AccentColor`, focus ring, the focused-pane line, primary custom buttons |
+| `selectionActive` | `selection-bg-active` | `#D0DFFE` | `#2A4371` | Selected row of a focused list (projects, popups) |
+| `selectionActiveMuted` | `selection-bg-active-muted` | `#E3EBFE` | `#233558` | Focused-pane header, highlighted search row |
+| `selectionInactive` | `selection-bg-inactive` | `#E9EAEE` | `#33353B` | Selected row when the list or the window is not focused |
+| `rowHover` | `selection-bg-hovered` | `#00000008` | `#FFFFFF10` | Hovered list row |
+| `hoverBackground` | `toolbar-bg-hovered` | `#00000012` | `#FFFFFF17` | Hovered icon button, tab, scroll arrow |
+| `pressedBackground` | `toolbar-bg-pressed` | `#00000020` | `#FFFFFF29` | Pressed icon button |
+
+### Tabs
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `tabSelectedBackground` | `tab-selected-bg-active` (`EditorTabs.underlinedTabBackground`) | `#E3EBFE` | `#233558` | Selected tab, window key |
+| `tabSelectedBorder` | `tab-selected-border-active` (`EditorTabs.underlinedBorderColor`) | `#A7C5FF` | `#2E4D89` | Its 1 pt border |
+| `tabSelectedInactiveBackground` | `tab-selected-bg-inactive` | `#E9EAEE` | `#26282C` | Selected tab, window not key |
+| `tabSelectedInactiveBorder` | `tab-selected-border-inactive` | `#D1D3D9` | `#40434A` | Its 1 pt border |
+| `tabHoverBackground` | `tab-bg-hovered` | `#00000012` | `#FFFFFF17` | Hovered unselected tab |
+
+An unselected tab has no fill and no border; its title is `textPrimary` at 75% opacity (`EditorTabs.unselectedAlpha` 0.75).
+
+### Feedback and statuses
+
+Banners (the problem banner now, the attention banner in phase 04) use a background and a 1 pt border. The status dots use the solid colours. Which session state gets which colour is decided in phase 04; it may only use these tokens.
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `infoBackground` | `feedback-brand-bg` | `#F7F8FF` | `#233558` | Info banner |
+| `infoBorder` | `feedback-brand-border` | `#BDD3FF` | `#2E4D89` | Info banner border |
+| `warningBackground` | `feedback-warning-bg` | `#FFF6E9` | `#44321D` | Warning / waiting banner |
+| `warningBorder` | `feedback-warning-border` | `#F4CD9A` | `#694820` | Its border |
+| `errorBackground` | `feedback-error-bg` | `#FFF6F5` | `#56272B` | Error banner |
+| `errorBorder` | `feedback-error-border` | `#FFC4C5` | `#80383E` | Its border |
+| `successBackground` | `feedback-success-bg` | `#F5FAF3` | `#203B2A` | Success banner |
+| `successBorder` | `feedback-success-border` | `#BBDBC2` | `#29583C` | Its border |
+| `statusBrand` | `accent-brand-bg` | `#3871E1` | `#3871E1` | Status dot |
+| `statusWarning` | `accent-warning-bg` | `#C28013` | `#A56906` | Status dot |
+| `statusError` | `accent-error-bg` | `#E4656E` | `#C54E58` | Status dot |
+| `statusSuccess` | `accent-success-bg` | `#4E9D6C` | `#338555` | Status dot |
+| `statusNeutral` | `accent-neutral-bg` | `#8B8E94` | `#73767C` | Status dot (exited, unknown) |
+
+## Terminal palette
+
+The terminal uses the colours of the IDE's terminal — the Reworked terminal, the default engine at the pinned commit (PhpStorm 2026.2 included). It takes the editor scheme of the theme: Islands Dark (parent Darcula), Islands Light (scheme "Light", parent Default). The Classic terminal and the Run console use other ANSI colours (`CONSOLE_*`); they are not the reference (user decision 2026-10-15, phase 14).
+
+| Token | Source | Light | Dark |
+|---|---|---|---|
+| `terminalBackground` | `CONSOLE_BACKGROUND_KEY` (`TerminalUi.defaultBackground`) | `#FFFFFF` | `#191A1C` |
+| `terminalForeground` | `CONSOLE_NORMAL_OUTPUT` foreground (`TerminalUi.defaultForeground`) | `#000000` | `#BCBEC4` |
+| `terminalCursor` | `CARET_COLOR` | `#000000` | `#CED0D6` |
+| `terminalSelection` | `SELECTION_BACKGROUND` | `#A6D2FF` | `#214283` |
+
+| ANSI | Source | Light | Dark |
+|---|---|---|---|
+| 0 black | `BLOCK_TERMINAL_BLACK` | `#000000` | `#000000` |
+| 1 red | `BLOCK_TERMINAL_RED` | `#C93645` | `#F27481` |
+| 2 green | `BLOCK_TERMINAL_GREEN` | `#357D1F` | `#6BCC62` |
+| 3 yellow | `BLOCK_TERMINAL_YELLOW` | `#B2A400` | `#E0CE70` |
+| 4 blue | `BLOCK_TERMINAL_BLUE` | `#225CD6` | `#5594FA` |
+| 5 magenta | `BLOCK_TERMINAL_MAGENTA` | `#6E32E5` | `#C092FA` |
+| 6 cyan | `BLOCK_TERMINAL_CYAN` | `#007A80` | `#47CCBD` |
+| 7 white | `BLOCK_TERMINAL_WHITE` | `#BEC0C5` | `#CED0D6` |
+| 8 bright black | `BLOCK_TERMINAL_BLACK_BRIGHT` | `#6C707E` | `#4E5157` |
+| 9 bright red | `BLOCK_TERMINAL_RED_BRIGHT` | `#FF5462` | `#FF6B7A` |
+| 10 bright green | `BLOCK_TERMINAL_GREEN_BRIGHT` | `#3DCC3D` | `#67FF59` |
+| 11 bright yellow | `BLOCK_TERMINAL_YELLOW_BRIGHT` | `#D4BB00` | `#FFEC1A` |
+| 12 bright blue | `BLOCK_TERMINAL_BLUE_BRIGHT` | `#009DFF` | `#3399FF` |
+| 13 bright magenta | `BLOCK_TERMINAL_MAGENTA_BRIGHT` | `#D659FF` | `#D970FF` |
+| 14 bright cyan | `BLOCK_TERMINAL_CYAN_BRIGHT` | `#31C4B3` | `#40FFE9` |
+| 15 bright white | `BLOCK_TERMINAL_WHITE_BRIGHT` | `#D2D4D9` | `#FFFFFF` |
+
+- ANSI 0–15 follow the order of `BlockTerminalColors.KEYS` (7 = `WHITE`, 8 = `BLACK_BRIGHT`, 15 = `WHITE_BRIGHT`), the palette `TerminalSessionColorSchemeUpdating` sends to the Reworked terminal; the Islands schemes override none of these keys. Checked at the pinned commit in phase 14.
+- The default foreground and background come from `CONSOLE_NORMAL_OUTPUT` / `CONSOLE_BACKGROUND_KEY` because neither scheme sets `BLOCK_TERMINAL_DEFAULT_FOREGROUND` / `_BACKGROUND`. The light scheme does not override `CONSOLE_NORMAL_OUTPUT`, so the light foreground is Default's `#000000`, not the editor text `#080808`.
+- Selected text is drawn in `terminalForeground`. The IDE keeps each cell's colour in a selection (`SELECTION_FOREGROUND` is empty in both schemes); SwiftTerm 1.99.0 draws a selection in one colour, black by default, which would be unreadable on the dark selection.
+- 256-colour and truecolor output is not remapped. Claude Code and Codex draw most of their UI in truecolor and choose their own palette; the app tells them the theme (below) but does not change their configuration.
+- Known limitation inherited from the IDE palette: some ANSI colours are low-contrast on their background — on light ANSI 7 (≈1.8:1), 11 (≈1.9:1) and 15 (≈1.5:1), on dark ANSI 0 (≈1.2:1) and 8 (≈2.2:1). Accepted as in the IDE; the contrast tests do not cover the ANSI table.
+- On a theme switch the app installs the new palette in every live terminal, hidden ones included, then calls SwiftTerm `updateColorScheme`. Programs that subscribed with `CSI ? 2031 h` get the change notice; OSC 10 / 11 / 12 queries and `CSI ? 996 n` answer with the current colours (SwiftTerm 1.99.0, ADR-003).
+
+## Typography
+
+- **UI:** the system font (SF Pro), as the IDE uses on macOS. Body 13 pt; secondary rows 11 pt; the project name in the top bar 13 pt semibold. No custom UI font.
+- **Other UI text:** the empty window's title 15 pt, its icon 40 pt; a group's chevron 9 pt semibold; in SF Mono, the agent mark of a tab at the secondary size and the side panel's values 12 pt.
+- **Terminal:** SF Mono 13 pt (`NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)`). A font setting is out of scope; the size is one token (`terminalFontSize`).
+
+## Geometry
+
+| Token | Value | Source |
+|---|---|---|
+| `islandRadius` | 10 pt | `Island.arc` 20 |
+| `islandGap` | 5 pt | `Island.borderWidth` 6 − 1 |
+| `controlRadius` | 4 pt | `Component.arc` / `Button.arc` 8 |
+| `tabHeight` | 28 pt | `IslandsTabPainter` full height |
+| `tabRadius` | 6 pt | `MainToolbar.Button.arc` 12 |
+| `tabSpacing` | 4 pt each side | `IslandsTabPainter` horizontal offset |
+| `tabRowHeight` | 36 pt | 28 + the 8 pt minimum vertical offset |
+| `rowHeight` | 24 pt | `Tree.rowHeight` |
+| `rowSelectionRadius` | 4 pt, inset 4 pt from the island edge | AIDesk value, after the IDE's rounded selection |
+| `popupRadius` | 10 pt | AIDesk value, equal to the island |
+| `topBarHeight` | 40 pt | AIDesk value |
+| `statusBarHeight` | 24 pt | AIDesk value |
+
+- `rowHeight` is the height of a one-line row. The project rows and the popup's session rows keep the second line of the mockup (counts, folder) and grow with it.
+- `tabRadius` also rounds the hover and pressed backgrounds of the top-bar and tab-row buttons: the IDE draws its toolbar buttons with the same `MainToolbar.Button.arc`. Small buttons inside lists, popups and banners use `controlRadius`.
+
+Compact mode (`Island.arc.compact`, `Island.borderWidth.compact`) is not adopted.
+
+## Layout
+
+```
+┌───────────────────────────────────────────────────────────── windowBackground ──┐
+│ ● ● ●  [sidebar]  Project · ~/path · branch            [+ Session] [split] [▥] │  top bar
+│ ╭─────────────╮ ╭───────────────────────────────────────╮ ╭───────────────────╮ │
+│ │ Projects    │ │ [ Tab 1 ] Tab 2  Tab 3  …    All N  +  │ │ Side panel        │ │
+│ │             │ │───────────────────────────────────────│ │                   │ │
+│ │  island     │ │ pane header                           │ │  island           │ │
+│ │             │ │ terminal (terminalBackground)         │ │                   │ │
+│ ╰─────────────╯ ╰───────────────────────────────────────╯ ╰───────────────────╯ │
+│ status bar                                                                      │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Window:** transparent title bar with a full-size content view; the window controls sit on `windowBackground`. The top bar keeps dragging the window and the double-click zoom of a native title bar.
+- **Top bar:** on `windowBackground`, no border, `topBarHeight` high with the window controls centred in it. It takes over the project header (name, folder, branch, actions) that phase 03 placed above the tab row — as the IDE's main toolbar does. The branch arrives with Git (phase 07).
+- **Islands:** projects, workspace and side panel are islands on `islandBackground` with `islandRadius`, separated from each other and from the window edges by `islandGap`. No island shadow or border (`Island.borderColor` equals the island colour).
+- **Resizing:** the gap between two islands is the resize handle (resize cursor over the whole gap). Native split-view dividers are not drawn. The minimum window size 1000×680 and the panel minimums of phase 03 stay.
+- **Workspace island:** the tab row (`tabRowHeight`), a `separator`, the pane header, the terminal. The terminal fills the island and is clipped by its rounded corners.
+- **Split:** the two panes become two islands side by side, separated by `islandGap`. The left island keeps the tab row; the right island has its pane header (the session picker) on top. The focused pane is marked by the 2 pt `accent` line and the `selectionActiveMuted` header.
+- **Status bar:** on `windowBackground`, no border, `textMuted`: the current session's agent, folder and process state on the left, the number of running sessions on the right.
+- **Popups ("All N", Cmd+K):** `popupBackground`, 1 pt `popupBorder`, `popupRadius`, the system shadow, no arrow (a borderless panel next to its button, with the behaviour of the phase 03 popover). Rows use `rowHeight`, `rowHover`, `selectionActive`.
+- **No translucency:** islands are opaque; the sidebar does not use the vibrant sidebar material.
+
+## Out of scope
+
+- Custom-drawn buttons, text fields, checkboxes, scroll bars and a tool-window icon stripe (ADR-010, option "full copy").
+- The Islands high-contrast theme and the macOS "Increase contrast" setting (revision condition of ADR-010).
+- User themes, a theme editor, a font family setting.
+- Restyling the HTML mockup in `prototypes/`: it stays the reference for layout and behaviour; this document is the reference for the visual style.

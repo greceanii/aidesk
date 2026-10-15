@@ -6,7 +6,7 @@ import Foundation
 /// directory and never touch the user's data. History lives under `root`,
 /// never in `caches`: the system may purge caches.
 public struct AppPaths: Hashable, Sendable {
-    /// Application Support/AIDesk for the real app.
+    /// Application Support/<bundle identifier> for the real app.
     public let root: URL
     /// Data that can be rebuilt at any time.
     public let caches: URL
@@ -22,10 +22,12 @@ public struct AppPaths: Hashable, Sendable {
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         let caches = try fileManager.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         return AppPaths(
-            root: support.appending(path: "AIDesk", directoryHint: .isDirectory),
+            root: support.appending(path: bundleIdentifier, directoryHint: .isDirectory),
             caches: caches.appending(path: bundleIdentifier, directoryHint: .isDirectory))
     }
 
+    /// The project list of phase 03 (`JSONProjectStore`); phase 05 imports it into `metadataDatabase`.
+    public var projectList: URL { root.appending(path: "projects.json", directoryHint: .notDirectory) }
     public var metadataDatabase: URL { root.appending(path: "metadata.sqlite", directoryHint: .notDirectory) }
     public var transcripts: URL { root.appending(path: "transcripts", directoryHint: .isDirectory) }
     public var checkpoints: URL { root.appending(path: "checkpoints", directoryHint: .isDirectory) }

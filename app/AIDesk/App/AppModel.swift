@@ -3,28 +3,40 @@ import Foundation
 import OSLog
 import Observation
 import SwiftTerm
+import SwiftUI
 
 /// The state that lives as long as the app process, independent of windows.
 ///
 /// Views read it but never create it: closing and reopening the window makes
 /// new views, not new sessions or runs (ADR-002). The runtime it owns holds
 /// every PTY until the app quits.
+///
+/// Sessions belong to projects. Which session each project shows, the split
+/// and the tabs are navigation state here (`AppModel+Navigation.swift`):
+/// switching projects or tabs only changes which terminal is attached to the
+/// window, never a process (03.7).
 @MainActor
 @Observable
 final class AppModel {
-    static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "dev.aidesk.AIDesk"
+    nonisolated static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "dev.aidesk.AIDesk"
 
     let diagnostics: LaunchDiagnostics
     /// What the launch profile found: the login shell's PATH, LANG and the
     /// CLIs. Filled after the first probe.
     private(set) var profileDiagnostics: [LaunchDiagnostics.Item] = []
-    /// The terminal shown when no session is selected.
-    let welcomeSurface: TerminalSurface
     let runtime: PTYSessionRuntime
+    let projects: ProjectList
+    /// Window state that commands change too: panels, the popup, dialogs.
+    let shell = ShellState()
+    /// System / Light / Dark (14.4); a theme change recolours every terminal.
+    let appearance: AppearanceSetting
+    /// Opens the main window again; set by `AppCommands` from SwiftUI's
+    /// `openWindow` (`MainWindow`).
+    @ObservationIgnored var openMainWindow: (() -> Void)?
+    /// Every session of this launch, in creation order. Not saved (phase 05).
     private(set) var sessions: [SessionItem] = []
-    var selectedSessionID: SessionID?
-    /// Where new sessions start; the user's home until they choose another.
-    var workingDirectory: String
+    /// Runs started in this launch: a switch must never add one (03.7).
+    private(set) var runsStarted = 0
     var optionAsMeta: Bool {
         didSet {
             runtime.optionAsMeta = optionAsMeta
@@ -32,13 +44,39 @@ final class AppModel {
         }
     }
 
+    // Navigation (`AppModel+Navigation.swift`).
+    /// Changed last by every navigation action, and read by every navigation
+    /// query. SwiftUI was seen to update a view in the middle of an action
+    /// (between two of these properties' changes) and then to miss the rest
+    /// of it, leaving a pane on another tab's terminal or the split closed
+    /// (`WindowLayoutTests.panesFollowEverySwitch`). A view that read the
+    /// state too early still watches this value, so the final change brings
+    /// it up to date.
+    private(set) var navigationRevision = 0
+    var selectedProjectID: ProjectID? {
+        didSet {
+            // "All N" lists the project it was opened in: it closes when
+            // another project is selected, or it would open again by itself
+            // on the way back.
+            if case .project(let id) = shell.sessionList, id != selectedProjectID { shell.sessionList = nil }
+        }
+    }
+    /// The session each project shows in its main pane, kept while another
+    /// project is selected (03.7).
+    var activeSessionByProject: [ProjectID: SessionID] = [:]
+    /// Projects with the split open, and the session of each one's second pane.
+    var splitProjects: Set<ProjectID> = []
+    var secondarySessionByProject: [ProjectID: SessionID] = [:]
+
     @ObservationIgnored private let resolver: LoginShellLaunchProfileResolver
     @ObservationIgnored private let pathProbe: LoginShellPathProbe
-    @ObservationIgnored private let ids: any IDSource
-    @ObservationIgnored private let time: any TimeSource
+    @ObservationIgnored let ids: any IDSource
+    @ObservationIgnored let time: any TimeSource
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     /// Runs whose leftovers are being followed (`followLeftovers`).
     @ObservationIgnored private var followedLeftovers: Set<RunIdentity> = []
+    /// One shared-folder workspace per project; worktrees come in phase 07.
+    @ObservationIgnored private var workspaceIDs: [ProjectID: WorkspaceID] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "sessions")
 
     private static let optionAsMetaKey = "optionAsMeta"
@@ -47,19 +85,18 @@ final class AppModel {
     /// runs with leftovers, and the launches still being resolved.
     var liveRunCount: Int { runtime.liveRuns.count + sessions.filter(\.isResolving).count }
 
-    var selectedSession: SessionItem? {
-        sessions.first { $0.id == selectedSessionID }
-    }
-
     init(
         diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts),
-        host: LoginShellLaunchProfileResolver.Host = .current(), ids: any IDSource = RandomIDSource(),
-        time: any TimeSource = SystemTimeSource()
+        host: LoginShellLaunchProfileResolver.Host = .current(),
+        projectStore: any ProjectStore = InMemoryProjectStore(), ids: any IDSource = RandomIDSource(),
+        time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil)
     ) {
         self.diagnostics = diagnostics
+        self.appearance = appearance
         self.ids = ids
         self.time = time
         runtime = PTYSessionRuntime(time: time)
+        projects = ProjectList(store: projectStore, ids: ids, time: time)
         let shell = host.loginShell?.commandWrapper ?? "/bin/zsh"
         // The probe shell sees what a session sees, so startup files that
         // look at TERM or LANG set the same PATH.
@@ -68,15 +105,10 @@ final class AppModel {
             lang: host.lang, run: nil)
         pathProbe = LoginShellPathProbe(shell: shell, environment: probeEnvironment)
         resolver = LoginShellLaunchProfileResolver(host: host, pathSource: pathProbe, ids: ids)
-        workingDirectory = host.homeDirectory
         let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
         self.optionAsMeta = optionAsMeta
         runtime.optionAsMeta = optionAsMeta
-        welcomeSurface = TerminalSurface()
-        welcomeSurface.showMessage([
-            "AIDesk \(Self.appVersion) — terminal runtime build.",
-            "Start a shell, Claude Code or Codex from the sidebar.",
-        ])
+        appearance.onThemeChange = { [runtime] dark in runtime.palette = TerminalPalette(isDark: dark) }
         let events = runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {
@@ -85,19 +117,45 @@ final class AppModel {
         }
     }
 
+    /// Keeps SwiftUI's window opener for code outside the views (`MainWindow`).
+    func keepOpenMainWindow(_ openWindow: OpenWindowAction) {
+        openMainWindow = { openWindow(id: "main") }
+    }
+
+    /// Ends every navigation action (`navigationRevision`); call it in a
+    /// `defer` at the start, so it is the action's last change.
+    func navigationChanged() {
+        navigationRevision &+= 1
+    }
+
+    /// Loads the saved project list and selects the project opened last.
+    func loadProjects() async {
+        await projects.load()
+        defer { navigationChanged() }
+        if selectedProjectID == nil {
+            let opened = projects.projects.filter { $0.lastOpenedAt != nil }
+                .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
+            selectedProjectID = opened?.id ?? ProjectSection.sidebarOrder(of: projects.projects).first
+        }
+    }
+
     // MARK: Sessions
 
-    /// Starts a new session with one run in `workingDirectory`.
+    /// Starts a new session with one run in the project's directory and
+    /// shows it in the given pane. Nil when there is no such project.
     @discardableResult
-    func newSession(_ provider: SessionProvider, arguments: [String] = []) -> SessionItem {
-        let session = Session(
-            id: ids.makeID(), projectID: ids.makeID(), workspaceID: ids.makeID(), provider: provider,
-            title: Self.defaultTitle(provider), createdAt: time.now().wall)
+    func newSession(
+        _ provider: SessionProvider, in projectID: ProjectID? = nil, pane: TerminalPaneRole = .primary,
+        arguments: [String] = []
+    ) -> SessionItem? {
+        defer { navigationChanged() }
+        guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
+        let session = makeSession(provider, title: Self.defaultTitle(provider), in: project.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
-        let item = SessionItem(session: session, run: run, workingDirectory: workingDirectory)
+        let item = SessionItem(session: session, run: run, workingDirectory: project.rootPath)
         sessions.append(item)
-        selectedSessionID = item.id
-        let request = LaunchRequest(provider: provider, workingDirectory: workingDirectory, arguments: arguments)
+        if pane == .secondary { showInSecondPane(item) } else { activate(item) }
+        let request = LaunchRequest(provider: provider, workingDirectory: project.rootPath, arguments: arguments)
         Task { await launch(item, request) }
         return item
     }
@@ -109,7 +167,7 @@ final class AppModel {
             // the start, so a Stop cannot slip in between.
             guard item.isResolving else { return }
             item.providerSessionRef = launch.providerSessionRef
-            try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
+            try start(launch, for: item)
             item.isResolving = false
             copyLifecycle(to: item)
             if let terminal = runtime.terminal(for: item.run) {
@@ -129,21 +187,28 @@ final class AppModel {
         }
     }
 
+    private func start(_ launch: ResolvedLaunch, for item: SessionItem) throws(LaunchProblem) {
+        try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
+        // Counted once it started: a launch that failed is not a run.
+        runsStarted += 1
+    }
+
     /// A session whose launch needs no launch profile, such as the fixtures
-    /// of perf-smoke. `launch` gets the run's identity for the environment.
+    /// of perf-smoke and the tests. `launch` gets the run's identity for the
+    /// environment. The session gets a tab but does not become active.
     @discardableResult
-    func addResolvedSession(title: String, launch: (RunIdentity) -> ResolvedLaunch) throws(LaunchProblem)
-        -> SessionItem
+    func addResolvedSession(title: String, in projectID: ProjectID, launch: (RunIdentity) -> ResolvedLaunch)
+        throws(LaunchProblem) -> SessionItem
     {
-        let session = Session(
-            id: ids.makeID(), projectID: ids.makeID(), workspaceID: ids.makeID(), provider: .shell, title: title,
-            createdAt: time.now().wall)
+        defer { navigationChanged() }
+        let session = makeSession(.shell, title: title, in: projectID)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
         let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
         sessions.append(item)
+        if activeSessionByProject[projectID] == nil { activeSessionByProject[projectID] = item.id }
         do throws(LaunchProblem) {
-            try runtime.start(resolved, as: run, size: TerminalSize(columns: 100, rows: 30))
+            try start(resolved, for: item)
         } catch {
             item.isResolving = false
             item.problem = error.description
@@ -152,6 +217,32 @@ final class AppModel {
         item.isResolving = false
         copyLifecycle(to: item)
         return item
+    }
+
+    /// A session record without a run (test data of 1000 records; saved
+    /// sessions in phase 05). It has no terminal and never starts by itself.
+    @discardableResult
+    func addRecord(
+        title: String, provider: SessionProvider, in projectID: ProjectID, visibility: SessionPresentation.Visibility
+    )
+        -> SessionItem?
+    {
+        guard let project = projects.project(projectID) else { return nil }
+        let session = makeSession(provider, title: title, in: project.id)
+        let item = SessionItem(
+            record: session, run: RunIdentity(session: session.id, run: ids.makeID()),
+            workingDirectory: project.rootPath)
+        item.setVisibility(visibility, at: time.now().wall)
+        sessions.append(item)
+        return item
+    }
+
+    private func makeSession(_ provider: SessionProvider, title: String, in projectID: ProjectID) -> Session {
+        let workspace = workspaceIDs[projectID] ?? ids.makeID()
+        workspaceIDs[projectID] = workspace
+        return Session(
+            id: ids.makeID(), projectID: projectID, workspaceID: workspace, provider: provider, title: title,
+            createdAt: time.now().wall)
     }
 
     /// The graceful stop: the program's own exit, then the forced stop if it
@@ -176,6 +267,23 @@ final class AppModel {
         }
     }
 
+    /// Archive for a live session, after the user agreed to stop it: the
+    /// graceful stop, then the archive once nothing of it runs. If something
+    /// survives, the session stays live and unarchived, with Stop offered.
+    func stopAndArchive(_ item: SessionItem) {
+        if item.isResolving {
+            cancelLaunch(item)
+            archive(item)
+            return
+        }
+        Task {
+            _ = await runtime.stop(item.run, mode: .graceful(timeout: .seconds(4), then: .standard))
+            copyLifecycle(to: item)
+            followLeftovers(of: item)
+            archive(item)
+        }
+    }
+
     /// Stops every live session, for Quit after the user confirmed it:
     /// launches being resolved never start, runs and their leftovers stop.
     func stopAll(mode: StopMode) async {
@@ -191,14 +299,48 @@ final class AppModel {
         logger.notice("launch of run \(item.run.run, privacy: .public) cancelled before the start")
     }
 
-    /// Removes a finished session from the list and releases its terminal.
-    /// A live session is never closed this way: stopping it is a separate action.
-    func close(_ item: SessionItem) {
-        guard !item.isLive else { return }
-        // The runtime decides: the item's copy of the state may lag behind it.
-        if runtime.lifecycle(of: item.run) != nil, !runtime.discard(item.run) { return }
+    /// Deletes a finished session: removes it from every list and releases
+    /// its terminal with the output kept in memory. A live session is never
+    /// deleted: stopping it is a separate action (`UX.md`, "Closing,
+    /// archiving, stopping"). Returns false when nothing was deleted.
+    @discardableResult
+    func delete(_ item: SessionItem) -> Bool {
+        defer { navigationChanged() }
+        guard canDelete(item) else { return false }
+        if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
+        leaveNavigation(item)
         sessions.removeAll { $0 === item }
-        if selectedSessionID == item.id { selectedSessionID = sessions.last?.id }
+        return true
+    }
+
+    /// Whether `delete` would remove the session. The runtime decides too:
+    /// the item's copy of the state may lag behind it.
+    private func canDelete(_ item: SessionItem) -> Bool {
+        guard !item.isLive else { return false }
+        return runtime.lifecycle(of: item.run) == nil || runtime.canDiscard(item.run)
+    }
+
+    /// Removes a project from the list with its finished sessions. Refused
+    /// while any of its sessions is live, so no session outlives its
+    /// project. The directory is not touched.
+    @discardableResult
+    func removeProject(_ id: ProjectID) -> Bool {
+        defer { navigationChanged() }
+        let own = sessions(of: id)
+        guard own.allSatisfy(canDelete) else { return false }
+        for item in own { delete(item) }
+        if selectedProjectID == id {
+            let order = ProjectSection.sidebarOrder(of: projects.projects)
+            selectedProjectID = order.firstIndex(of: id).flatMap { index in
+                order.indices.contains(index + 1) ? order[index + 1] : index > 0 ? order[index - 1] : nil
+            }
+        }
+        activeSessionByProject[id] = nil
+        secondarySessionByProject[id] = nil
+        splitProjects.remove(id)
+        workspaceIDs[id] = nil
+        projects.remove(id)
+        return true
     }
 
     func surface(for item: SessionItem) -> TerminalSurface? {
@@ -222,6 +364,11 @@ final class AppModel {
 
     private func handle(_ event: RunEvent) {
         guard let item = sessions.first(where: { $0.run == event.run }) else { return }
+        switch event.change {
+        case .started: item.startedAt = event.at.wall
+        case .exited, .terminated, .lost, .failedToStart: item.endedAt = event.at.wall
+        case .launchRequested: break
+        }
         copyLifecycle(to: item)
         if !item.lifecycle.state.isLive { followLeftovers(of: item) }
     }
@@ -249,11 +396,7 @@ final class AppModel {
     }
 
     private static func defaultTitle(_ provider: SessionProvider) -> String {
-        switch provider {
-        case .shell: "Shell"
-        case .claude: "Claude Code"
-        case .codex: "Codex"
-        }
+        provider.displayName
     }
 
     // MARK: Diagnostics

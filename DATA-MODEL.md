@@ -45,6 +45,10 @@ Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / use
 - If the UI says "last output", use lastOutputAt; "last input" — lastInteractionAt. Do not merge them into vague evidence of agent activity.
 - A terminal checkpoint must have a version guard. Replaying an incompatible checkpoint must not crash; a fallback to the recording or a message about the limitation is needed.
 
+## Before SQLite
+
+Phase 03 keeps only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009); phase 05 imports it into the `Project` table (step 05.12). Sessions, workspaces, runs, events and view preferences live in memory until phase 05.
+
 ## SQLite and migrations
 
 Versioned transactional migrations; constraints / indexes by project, last activity, sessionId+sequence. One coordinated write queue; WAL mode is allowed after checking the wrapper and the checkpoint policy. Treat a backup as a consistent snapshot with the WAL, not a single copy of the sqlite file during a write.

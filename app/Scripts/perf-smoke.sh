@@ -6,9 +6,11 @@
 # --perf-smoke, waits until it quits and prints one row for
 # validation/perf-smoke.md. The app runs 30 fixture PTYs in its window
 # (5 print a line every 100 ms, 25 wait, 1 visible), warms up 60 s, measures
-# 60 s with no input, then 20 switches of the visible session, stops every
-# run and quits. About 2.5 minutes after the build. The app puts its window on
-# the primary screen at a fixed size; do not cover it or use the Mac meanwhile.
+# 60 s with no input, then 20 switches of the visible session, then 10 theme
+# switches with the app's CPU 20 s before and after them (phase 14), stops
+# every run and quits. About 3.5 minutes after the build. The app puts its
+# window on the primary screen at a fixed size; do not cover it or use the
+# Mac meanwhile.
 #
 # Usage: Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]
 #   --record  appends the row to validation/perf-smoke.md
@@ -35,7 +37,7 @@ out_dir="$build_dir/perf-smoke"
 mkdir -p "$out_dir"
 result="$out_dir/$(date +%Y%m%d-%H%M%S).json"
 
-echo "perf-smoke: running $app (about 2.5 min)"
+echo "perf-smoke: running $app (about 3.5 min)"
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
   /usr/bin/open -n -W "$app" --args --perf-smoke "$result" --fixtures "$app_dir/Fixtures"
@@ -58,6 +60,10 @@ notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingS
          f"descendants CPU {r['descendantsCPUPercentOfCore']}%",
          f"{r['descendantCount']} descendants",
          f"switch p50 {r['switchP50']:.1f} / max {r['switchMax']:.1f} ms",
+         *([f"{r['profile']['themeSwitches']} theme switches: max {r['themeSwitchMax']:.1f} ms, app CPU "
+            f"{r['appCPUBeforeThemeSwitches']}% before / {r['appCPUAfterThemeSwitches']}% after, "
+            f"{r['liveRunsAfterThemeSwitches']} live, visible "
+            f"{'/'.join(str(v) for v in r.get('themeWindowVisible', []))}"] if 'themeSwitchMax' in r else []),
          f"after stop: {r['liveRunsAfterStop']} live, {r['zombiesAfterStop']} zombies"]
 if note:
     notes.insert(0, note)

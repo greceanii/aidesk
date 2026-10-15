@@ -1,0 +1,154 @@
+import AIDeskCore
+import SwiftUI
+
+extension View {
+    /// Rename, stop, archive and delete confirmations for sessions (03.8).
+    func sessionDialogs(model: AppModel) -> some View {
+        modifier(SessionDialogs(model: model))
+    }
+
+    /// Rename, new group and remove for projects (03.1).
+    func projectDialogs(model: AppModel) -> some View {
+        modifier(ProjectDialogs(model: model))
+    }
+}
+
+/// The session dialogs of the agreed policy (`UX.md`, "Closing, archiving,
+/// stopping"): a stop always asks while something runs; archiving a live
+/// session offers to stop it first; deleting asks and never touches files.
+struct SessionDialogs: ViewModifier {
+    @Bindable var model: AppModel
+    @State private var draft = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename Session", isPresented: isPresent(\.renaming), presenting: model.shell.renaming) { item in
+                TextField("Name", text: $draft)
+                    .accessibilityIdentifier("rename-field")
+                Button("Rename") { model.rename(item, to: draft) }
+                    .keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("A name you set is kept: the program's own title no longer replaces it.")
+            }
+            .onChange(of: model.shell.renaming?.id) { draft = model.shell.renaming?.title ?? "" }
+            .alert(
+                stopTitle, isPresented: isPresent(\.stopping), presenting: model.shell.stopping
+            ) { request in
+                Button(request.forced ? "Force Stop" : "Stop", role: .destructive) {
+                    request.forced ? model.forceStop(request.item) : model.stop(request.item)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { request in
+                Text(
+                    request.forced
+                        ? "The process and everything it started end now."
+                        : "The program is asked to exit (Ctrl+C for an agent, hang-up for a shell); "
+                            + "if it is still running after 4 seconds, it and everything it started are ended.")
+            }
+            .alert(
+                archiveTitle, isPresented: isPresent(\.archivingLive), presenting: model.shell.archivingLive
+            ) { item in
+                Button("Stop and Archive", role: .destructive) { model.stopAndArchive(item) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Only a finished session can be archived. Stop it first? It is archived once it has stopped.")
+            }
+            .alert(deleteTitle, isPresented: isPresent(\.deleting), presenting: model.shell.deleting) { item in
+                Button("Delete", role: .destructive) { model.delete(item) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text(
+                    "The session and its terminal output kept in memory are deleted. "
+                        + "Files in the project folder are not touched.")
+            }
+    }
+
+    private var stopTitle: String {
+        guard let request = model.shell.stopping else { return "" }
+        return "\(request.forced ? "Force stop" : "Stop") “\(request.item.title)”?"
+    }
+
+    private var archiveTitle: String {
+        "“\(model.shell.archivingLive?.title ?? "")” is still running"
+    }
+
+    private var deleteTitle: String {
+        "Delete “\(model.shell.deleting?.title ?? "")”?"
+    }
+
+    private func isPresent<Value>(_ path: ReferenceWritableKeyPath<ShellState, Value?>) -> Binding<Bool> {
+        Binding(
+            get: { model.shell[keyPath: path] != nil },
+            set: { if !$0 { model.shell[keyPath: path] = nil } })
+    }
+}
+
+struct ProjectDialogs: ViewModifier {
+    @Bindable var model: AppModel
+    @State private var draft = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename Project", isPresented: isPresent(\.renamingProject), presenting: model.shell.renamingProject)
+        {
+            id in
+            TextField("Name", text: $draft)
+            Button("Rename") { model.projects.rename(id, to: draft) }
+                .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) {}
+        }
+            .onChange(of: model.shell.renamingProject) {
+                draft = model.projects.project(model.shell.renamingProject)?.name ?? ""
+            }
+            .alert("New Group", isPresented: isPresent(\.groupingProject), presenting: model.shell.groupingProject) {
+                id in
+                TextField("Group name", text: $draft)
+                Button("Move") { model.projects.setGroup(id, draft) }
+                    .keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Projects of a group are listed together in the sidebar.")
+            }
+            .onChange(of: model.shell.groupingProject) { draft = "" }
+            .alert(removeTitle, isPresented: isPresent(\.removingProject), presenting: model.shell.removingProject) {
+                id in
+                if liveSessions > 0 {
+                    Button("OK", role: .cancel) {}
+                } else {
+                    Button("Remove", role: .destructive) { model.removeProject(id) }
+                    Button("Cancel", role: .cancel) {}
+                }
+            } message: { _ in
+                Text(removeMessage)
+            }
+    }
+
+    private var removingID: ProjectID? { model.shell.removingProject }
+
+    private var liveSessions: Int { removingID.map(model.liveSessionCount) ?? 0 }
+
+    private var removeTitle: String {
+        let name = model.projects.project(removingID)?.name ?? ""
+        return liveSessions > 0 ? "“\(name)” has running sessions" : "Remove “\(name)” from the list?"
+    }
+
+    private var removeMessage: String {
+        guard let id = removingID else { return "" }
+        if liveSessions > 0 {
+            return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
+        }
+        let finished = model.sessions(of: id).count
+        let sessions =
+            finished == 0
+            ? ""
+            : " Its \(finished == 1 ? "finished session is" : "\(finished) finished sessions are") deleted from the list."
+        return "The folder and its files are not touched.\(sessions)"
+    }
+
+    private func isPresent(_ path: ReferenceWritableKeyPath<ShellState, ProjectID?>) -> Binding<Bool> {
+        Binding(
+            get: { model.shell[keyPath: path] != nil },
+            set: { if !$0 { model.shell[keyPath: path] = nil } })
+    }
+}

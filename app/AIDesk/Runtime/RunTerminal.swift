@@ -34,12 +34,14 @@ final class RunTerminal: TerminalAdapter {
     /// Signals the consumers did not take before newer ones replaced them.
     private(set) var droppedSignals = 0
 
-    init(run: RunIdentity, size: TerminalSize, optionAsMeta: Bool) {
+    init(run: RunIdentity, size: TerminalSize, optionAsMeta: Bool, palette: TerminalPalette) {
         self.run = run
         var options = TerminalOptions.default
         options.scrollback = Self.scrollbackLines
-        view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: nil, options: options)
+        view = LocalProcessTerminalView(
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont, options: options)
         view.optionAsMetaKey = optionAsMeta
+        palette.install(in: view, notify: false)
         surface = TerminalSurface(view: view)
         geometry = Geometry.measure(view, size: size)
         delegateProxy.target = view

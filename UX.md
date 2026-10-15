@@ -1,6 +1,6 @@
 # Interface specification
 
-Main visual reference: `prototypes/agent-desk-tabs-standalone.html`. Screenshots: `prototypes/screenshots/`. Older variants in `prototypes/source/` are a history of decisions, not a competing specification.
+Main reference for layout and behaviour: `prototypes/agent-desk-tabs-standalone.html`. Screenshots: `prototypes/screenshots/`. Older variants in `prototypes/source/` are a history of decisions, not a competing specification. The visual style — colours, light and dark themes, islands, radii, type, the terminal palette — is defined by [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) (JetBrains Islands, ADR-010), not by the mockup; from phase 14 the project header sits in the top bar of the window.
 
 The "Message the agent…" field under the terminal in the mockup is part of the terminal imitation. The app has **no separate input field**: the user types straight into the CLI terminal (R06, `CLI-INTEGRATION.md`). Time markers inside the terminal area of the mockup are also only a demonstration.
 
@@ -8,7 +8,9 @@ The "Message the agent…" field under the terminal in the mockup is part of the
 
 On the left — projects and global navigation. At the top of the selected project — the name, cwd / branch and actions. Below — one horizontal row of sessions. In the centre — the terminal. On the right — the file tree. Panels can be resized and hidden; the settings are restored.
 
-All main actions are available from the keyboard. Semantic element labels are needed both for VoiceOver and for UI tests. Determine the minimum window size on real macOS; the preliminary target is 1000×680 pt. Do not turn a narrow window into a mobile interface; hide secondary panels in a controlled way.
+As implemented in phase 14 (`DESIGN-SYSTEM.md`, "Layout"): the top bar takes the place of the title bar — the window controls, the projects toggle, the selected project's name and folder (the branch comes with Git in phase 07), "+ Session", the split and the side panel toggles; dragging its empty part moves the window and a double click zooms it. Below it the projects, the workspace and the side panel are islands; the gaps between them resize them. The status bar shows the current session's agent, folder and state and how many sessions run. View → Appearance chooses System, Light or Dark; a switch recolours every terminal and restarts nothing.
+
+All main actions are available from the keyboard. Semantic element labels are needed both for VoiceOver and for UI tests. The minimum window size is 1000×680 pt (phase 03: the sidebar, the centre and the side panel fit at their minimum widths; the window does not get smaller). Do not turn a narrow window into a mobile interface; hide secondary panels in a controlled way.
 
 ## Session tabs
 
@@ -27,6 +29,8 @@ Search by name, agent, cwd / worktree name. A row contains the name, the environ
 
 Escape and a click outside the list close it. Clicks on the search / filters do not close it. Enter selects a row; arrows move the focus. After closing, the focus returns to the button. Search does not change the tabs and does not switch the session on its own.
 
+As implemented in phase 03: "All N" (Cmd+E) lists the project's sessions, Cmd+K lists matching projects and the sessions of every project. "Open" = tabs and closed tabs (their processes may run), "History" = archived sessions, "All" = both. The search field keeps the focus: ↑ / ↓ move the highlighted row, Return opens it. Closing without a choice leaves the focus where it was when the popup opened (the terminal after Cmd+E; the "All N" button only with Full Keyboard Access); choosing a session shows it as the active tab and focuses its terminal. A session chosen under "History" gets its tab back and is no longer archived. Until phase 04 the last-activity column is the last runtime event (created / started / ended), labelled as such. Since phase 14 the popup is an Islands panel without the popover's arrow; its behaviour is the same, and a click on its own button closes it.
+
 ## Terminal and split
 
 A real terminal with selection, copy, paste, ANSI / Unicode, scrolling and resizing. App shortcuts must not intercept normal terminal input: the policy is in the "Hotkeys" section.
@@ -39,6 +43,8 @@ Input that most often breaks in embedded terminals (checked by the phase 00 matr
 - Dragging a file from Finder or the tree inserts an escaped path without Enter; pasting an image from the clipboard works through the CLI's own means.
 
 Split shows two independent terminals; focus, cwd and titles are visible separately. One NSView must not be attached to two parents at the same time. If the same SessionID is selected in both panes, the interface either forbids the duplicate or chooses an explicitly implemented strategy of two views of one buffer.
+
+As implemented in phase 03: the duplicate is forbidden. Since phase 14 the two panes are two islands; the gap between them resizes them, the left one keeps the tab row, and the focused pane is marked by an accent line and a tinted header. The second pane has a session picker (the project's sessions except the one in the main pane); choosing in the tab row the session of the second pane swaps the panes. The split belongs to its project. While it is open the side panel steps aside (Cmd+B shows it). Cmd+D with no other session leaves the second pane empty with New Shell / Claude Code / Codex buttons; nothing starts by itself. The menu commands act on the session of the focused pane.
 
 ## Attention and notifications
 
@@ -53,7 +59,9 @@ Agent states are shown only from confirmed sources (hooks, terminal signals, run
 - A session is considered read when it is shown in focus.
 - Settings: notifications, sound, hooks separately for each provider.
 
-## Hotkeys (proposal, confirm in phase 03)
+## Hotkeys
+
+Agreed with the user on 2026-10-14 (phase 03) as proposed.
 
 Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+Tab with the terminal focused go to the terminal. Cmd+C / Cmd+V / Cmd+A in the terminal — copy / paste / select all.
 
@@ -75,14 +83,18 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Rename session | double click on the tab / context menu |
 | Stop session | menu / context menu only, with confirmation, no hotkey |
 
-## Closing, archiving, stopping (proposal, confirm in phase 03)
+Details of the phase 03 implementation: Cmd+T starts a session of the current tab's agent (a shell when the project has none); "+ Session" chooses the agent. Cmd+W with no tab closes the window (not Quit). Cmd+Shift+W closes the window. Cmd+B shows / hides the right side panel, where the tree arrives in phase 06. Cmd+Shift+U (04), Cmd+P and Cmd+S (06) are reserved and unbound until their phases. The system's own Edit items (dictation, emoji) keep their Globe-key shortcuts.
+
+## Closing, archiving, stopping
+
+Agreed with the user on 2026-10-14 (phase 03) as proposed: Cmd+W hides the tab and the process keeps running; a stop is only a menu action with a confirmation.
 
 | Action | What happens to the process | What happens to the session |
 |---|---|---|
 | Close tab (Cmd+W) | Keeps running | Leaves the tab row; available in "All N" ("Open" filter) and in the attention queue; selecting it brings the tab back |
 | Stop | A termination signal to the process group, then forced termination on timeout (escalation — phase 02); confirmation when the process is alive | Stays in the list with history, state "finished" |
 | Archive | Only for a session without a live process; for a live one — an offer to stop it first | Hidden from "Open", visible in "History" |
-| Delete history | Not affected | The transcript recording is deleted with confirmation and the size stated; project files and worktrees are not touched |
+| Delete history | Not affected | The transcript recording is deleted with confirmation and the size stated; project files and worktrees are not touched. Until recordings exist (phase 05) this is "Delete Session…" of a finished session: it asks, removes the session and its in-memory output; refused while anything of it runs |
 | Close window | Keeps running (ADR-002) | The app stays running without a window |
 
 ## Time and context

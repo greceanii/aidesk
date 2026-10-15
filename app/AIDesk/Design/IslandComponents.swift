@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// The small pieces of the Islands look (`DESIGN-SYSTEM.md`, "Layout"):
+/// islands, the gaps between them, buttons with a hover background, list
+/// rows and banners. They take every colour and size from `DesignTokens`.
+
+extension View {
+    /// An island: opaque, on `islandBackground`, with the island radius; no
+    /// border and no shadow. AppKit views inside (the terminal) are clipped
+    /// by their own layer (`TerminalContainerView`).
+    func island() -> some View {
+        background(DesignTokens.islandBackground)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.islandRadius, style: .continuous))
+    }
+
+    /// A 1 pt line inside an island: under the tab row, under a pane header.
+    func separatorBelow() -> some View {
+        overlay(alignment: .bottom) {
+            Rectangle().fill(DesignTokens.separator).frame(height: 1)
+        }
+    }
+}
+
+/// A button of a toolbar or the tab row: no bezel, `hoverBackground` under
+/// the pointer and `pressedBackground` while pressed, as the IDE's toolbar
+/// buttons (`MainToolbar.Button.arc`, the radius of `tabRadius`).
+struct HoverButtonStyle: ButtonStyle {
+    var radius = DesignTokens.tabRadius
+    /// Draws the button as switched on (a panel that is shown).
+    var isOn = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverButtonBody(configuration: configuration, radius: radius, isOn: isOn)
+    }
+}
+
+private struct HoverButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let radius: CGFloat
+    let isOn: Bool
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(foreground)
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(background)
+            }
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+    }
+
+    private var foreground: ThemeColor {
+        if !isEnabled { return DesignTokens.textDisabled }
+        return isOn ? DesignTokens.accent : DesignTokens.textPrimary
+    }
+
+    private var background: some ShapeStyle {
+        if !isEnabled { return AnyShapeStyle(.clear) }
+        if configuration.isPressed { return AnyShapeStyle(DesignTokens.pressedBackground) }
+        return isHovered ? AnyShapeStyle(DesignTokens.hoverBackground) : AnyShapeStyle(.clear)
+    }
+}
+
+/// The hover background for a control that is not a `Button`, such as the
+/// "+" menu: AppKit draws a menu, so only the hover is ours.
+struct HoverBackground: ViewModifier {
+    var radius = DesignTokens.tabRadius
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(isHovered ? AnyShapeStyle(DesignTokens.hoverBackground) : AnyShapeStyle(.clear))
+            }
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// The background of a list row: the rounded selection inset from the
+/// island's edge, the hover fill otherwise (`DESIGN-SYSTEM.md`, "Geometry").
+/// `isActive` is false when the window is not key: the selection then uses
+/// its inactive colour, as in the IDE.
+struct RowBackground: View {
+    let isSelected: Bool
+    let isHovered: Bool
+    var isActive = true
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: DesignTokens.rowSelectionRadius, style: .continuous)
+            .fill(fill)
+    }
+
+    private var fill: AnyShapeStyle {
+        if isSelected {
+            return AnyShapeStyle(isActive ? DesignTokens.selectionActive : DesignTokens.selectionInactive)
+        }
+        return isHovered ? AnyShapeStyle(DesignTokens.rowHover) : AnyShapeStyle(.clear)
+    }
+}
+
+/// The space between two islands, which is also the handle that resizes
+/// them (`DESIGN-SYSTEM.md`, "Resizing"): the resize pointer over the whole
+/// gap, no divider line. `onDrag` gets the horizontal distance since the
+/// drag began; `onEnd` comes once at the end.
+struct ResizeGap: View {
+    let identifier: String
+    let onBegin: () -> Void
+    let onDrag: (CGFloat) -> Void
+    @State private var isDragging = false
+
+    var body: some View {
+        Rectangle()
+            .fill(DesignTokens.windowBackground)
+            .frame(width: DesignTokens.islandGap)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .pointerStyle(.columnResize)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        if !isDragging {
+                            isDragging = true
+                            onBegin()
+                        }
+                        onDrag(value.translation.width)
+                    }
+                    .onEnded { _ in isDragging = false }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Resize")
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A banner with a feedback colour and a 1 pt border: the problem banner
+/// now, the attention banner in phase 04.
+struct FeedbackBanner<Content: View>: View {
+    enum Kind {
+        case info
+        case warning
+        case error
+        case success
+    }
+
+    let kind: Kind
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(8)
+            .background {
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .fill(background)
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .strokeBorder(border, lineWidth: 1)
+            }
+    }
+
+    private var background: ThemeColor {
+        switch kind {
+        case .info: DesignTokens.infoBackground
+        case .warning: DesignTokens.warningBackground
+        case .error: DesignTokens.errorBackground
+        case .success: DesignTokens.successBackground
+        }
+    }
+
+    private var border: ThemeColor {
+        switch kind {
+        case .info: DesignTokens.infoBorder
+        case .warning: DesignTokens.warningBorder
+        case .error: DesignTokens.errorBorder
+        case .success: DesignTokens.successBorder
+        }
+    }
+}

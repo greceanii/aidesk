@@ -1,0 +1,90 @@
+import Foundation
+import XCTest
+
+/// A data directory for one UI test: the app keeps its project list there
+/// (`--data-root`), never in the user's Application Support. The projects
+/// are empty temporary folders; seeded sessions run `app/Fixtures/silent.sh`
+/// and no login shell.
+final class UITestData {
+    let root: URL
+    private(set) var projectFolders: [URL] = []
+
+    init(projects names: [String]) throws {
+        // Letters only: the tests search by digits, which a path must not contain.
+        let name = String((0..<12).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        root = FileManager.default.temporaryDirectory.appending(path: "aidesk-ui-\(name)")
+        var records: [String] = []
+        for (index, name) in names.enumerated() {
+            let folder = root.appending(path: "projects/\(name)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            projectFolders.append(folder)
+            records.append(
+                """
+                {"id":"\(UUID().uuidString)","name":"\(name)","rootPath":"\(folder.path)",\
+                "isFavorite":false,"sortOrder":\(index),"createdAt":"2026-10-14T08:00:00.000Z"}
+                """)
+        }
+        let list = "{\"formatVersion\":1,\"projects\":[\(records.joined(separator: ","))]}"
+        try FileManager.default.createDirectory(at: root.appending(path: "data"), withIntermediateDirectories: true)
+        try Data(list.utf8).write(to: root.appending(path: "data/projects.json"))
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    static var fixtures: String {
+        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures")
+            .path
+    }
+
+    /// The app with this data, optionally seeded with fixture sessions and
+    /// metadata records in the first project, in the given theme (`light`,
+    /// `dark`; nil keeps the choice stored in the data directory).
+    @MainActor
+    func app(sessions: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil)
+        -> XCUIApplication
+    {
+        let app = XCUIApplication()
+        app.launchArguments = ["--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures]
+        if let appearance { app.launchArguments += ["--appearance", appearance] }
+        if sessions > 0 { app.launchArguments += ["--seed-fixture-sessions", "\(sessions)"] }
+        if records > 0 { app.launchArguments += ["--seed-records", "\(records)"] }
+        if let windowSize { app.launchArguments += ["--window-size", windowSize] }
+        return app
+    }
+}
+
+/// The phase 02–03 UI tests run in both themes (14.13): a test class runs
+/// them in the light theme, its `…Dark` subclass in the dark one.
+protocol ThemedUITest {
+    static var appearance: String { get }
+}
+
+@MainActor
+extension XCUIApplication {
+    /// Chooses an item of a menu's submenu, such as View → Appearance → Dark.
+    func choose(_ item: String, inSubmenu submenu: String, ofMenu menu: String) {
+        let bar = menuBars.menuBarItems[menu]
+        bar.click()
+        bar.menuItems[submenu].hover()
+        bar.menuItems[submenu].menuItems[item].click()
+    }
+
+    /// Chooses a menu command. Commands with a letter shortcut are chosen
+    /// from the menu: XCUITest cannot type Command+letter while a non-Latin
+    /// keyboard layout (the user's Russian one) is active, though AppKit
+    /// matches such keys for a person typing. The shortcuts themselves are
+    /// checked against the menu by `HotkeyTests`.
+    func choose(_ item: String, inMenu menu: String) {
+        let bar = menuBars.menuBarItems[menu]
+        bar.click()
+        bar.menuItems[item].click()
+    }
+}
+
+@MainActor
+extension XCUIElement {
+    /// The text a SwiftUI `Text` shows: macOS exposes it as the value.
+    var text: String { value as? String ?? "" }
+}

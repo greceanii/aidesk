@@ -1,0 +1,224 @@
+import AIDeskCore
+import AppKit
+import SwiftUI
+
+/// The menus and the hotkeys of the agreed `UX.md` table (03.6).
+///
+/// Every app shortcut has Command: Ctrl, Option, Esc, Tab and Shift+Tab
+/// with a terminal focused belong to the terminal. AppKit offers a key with
+/// Command to the menu before the terminal (SwiftTerm hands such keys to the
+/// menu unless the program asked for them), so these shortcuts work from a
+/// focused terminal and never take terminal input.
+///
+/// Not bound yet, reserved for their phases: Cmd+Shift+U (next waiting
+/// agent, 04), Cmd+P (find file, 06), Cmd+S (save, 06).
+struct AppCommands: Commands {
+    @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        // The only way to open a SwiftUI window from AppKit code (`MainWindow`).
+        let _ = model.keepOpenMainWindow(openWindow)
+        CommandGroup(replacing: .newItem) {
+            Button("New Session") { model.newSession(model.currentSession?.provider ?? .shell) }
+                .keyboardShortcut("t", modifiers: .command)
+                .disabled(model.selectedProject == nil || !windowIsOpen)
+            ForEach(SessionProvider.allCases, id: \.self) { provider in
+                Button("New \(provider.displayName) Session") { model.newSession(provider) }
+                    .disabled(model.selectedProject == nil || !windowIsOpen)
+            }
+            Divider()
+            AddProjectButton(model: model)
+        }
+        CommandGroup(replacing: .saveItem) {
+            // Cmd+W hides the tab; the process keeps running (`UX.md`).
+            Button("Close Tab") { closeTabOrWindow() }
+                .keyboardShortcut("w", modifiers: .command)
+            Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+        }
+        CommandMenu("Session") {
+            // Every item acts on what the window shows; dialogs need it too.
+            Group {
+                Button("Show All Sessions") { toggleList(model.currentProjectID.map { .project($0) }) }
+                    .keyboardShortcut("e", modifiers: .command)
+                    .disabled(model.currentProjectID == nil)
+                Button("Search Projects and Sessions") { toggleList(.everything) }
+                    .keyboardShortcut("k", modifiers: .command)
+                Divider()
+                Button("Show Next Tab") { model.activateNeighbourTab(forward: true) }
+                    .keyboardShortcut("]", modifiers: [.command, .shift])
+                Button("Show Previous Tab") { model.activateNeighbourTab(forward: false) }
+                    .keyboardShortcut("[", modifiers: [.command, .shift])
+                Menu("Show Tab") {
+                    ForEach(1..<10) { number in
+                        Button(String("Tab \(number)")) { model.activateTab(number: number) }
+                            .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+                    }
+                }
+                Divider()
+                Button("Split") { model.openSplit() }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(model.selectedProject == nil || model.isSplitOpen)
+                Button("Close Split") { model.closeSplit() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                    .disabled(!model.isSplitOpen)
+                Button("Focus Terminal") { model.shell.terminalFocusRequest += 1 }
+                    .keyboardShortcut("j", modifiers: .command)
+                Divider()
+                SessionActions(model: model, item: model.currentSession)
+            }
+            .disabled(!windowIsOpen)
+        }
+        CommandMenu("Project") {
+            Group {
+                Button("Previous Project") { model.selectNeighbourProject(forward: false) }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                Button("Next Project") { model.selectNeighbourProject(forward: true) }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            }
+            .disabled(!windowIsOpen)
+            Divider()
+            AddProjectButton(model: model)
+            if let project = model.selectedProject {
+                ProjectActions(model: model, project: project)
+                    .disabled(!windowIsOpen)
+            }
+        }
+        CommandGroup(before: .toolbar) {
+            Button(model.shell.isSidebarVisible ? "Hide Projects" : "Show Projects") {
+                model.shell.isSidebarVisible.toggle()
+            }
+            Button(sidePanelShown ? "Hide Side Panel" : "Show Side Panel") {
+                model.shell.toggleSidePanel(split: model.isSplitOpen)
+            }
+            .keyboardShortcut("b", modifiers: .command)
+            Divider()
+            // A submenu with a check mark at the current choice (14.4).
+            Picker("Appearance", selection: appearanceMode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            Divider()
+        }
+        CommandMenu("Terminal") {
+            // Option as Meta sends Option+B as ESC b (word back in both CLIs);
+            // off, Option types the layout's characters (phase 02.6).
+            Toggle("Use Option as Meta Key", isOn: $model.optionAsMeta)
+            Divider()
+            Button("Refresh Login Shell PATH") { model.refreshLoginShellPath() }
+        }
+    }
+
+    private var sidePanelShown: Bool { model.shell.isSidePanelShown(split: model.isSplitOpen) }
+
+    private var windowIsOpen: Bool { model.shell.isWindowOpen }
+
+    private var appearanceMode: Binding<AppearanceMode> {
+        Binding(get: { model.appearance.mode }, set: { model.appearance.select($0) })
+    }
+
+    private func toggleList(_ scope: SessionListScope?) {
+        model.shell.sessionList = model.shell.sessionList == scope ? nil : scope
+        if scope == .everything { model.shell.isSidebarVisible = true }
+    }
+
+    /// With no tab to close, Cmd+W closes the window, as in other terminals;
+    /// the app and its runs keep going (ADR-002). With the main window
+    /// closed it closes the window in front, never a tab nobody sees.
+    private func closeTabOrWindow() {
+        if windowIsOpen, let item = model.currentSession {
+            model.closeTab(item)
+        } else {
+            NSApp.keyWindow?.performClose(nil)
+        }
+    }
+}
+
+/// What can be done to one session: the Session menu, a tab's context menu
+/// and the pane menu show the same items (`UX.md`, "Closing, archiving,
+/// stopping"). Stop has no hotkey and always asks first.
+struct SessionActions: View {
+    let model: AppModel
+    let item: SessionItem?
+
+    var body: some View {
+        Button("Rename Session…") { model.shell.renaming = item }
+            .disabled(item == nil)
+        Button("Close Tab") { if let item { model.closeTab(item) } }
+            .disabled(item?.hasTab != true)
+        Divider()
+        Button("Archive Session") {
+            guard let item else { return }
+            if !model.archive(item) { model.shell.archivingLive = item }
+        }
+        .disabled(item == nil || item?.visibility == .archived)
+        Button("Stop Session…") { if let item { model.shell.stopping = .init(item: item, forced: false) } }
+            .disabled(item?.isLive != true)
+        Button("Force Stop Session…") { if let item { model.shell.stopping = .init(item: item, forced: true) } }
+            .disabled(item?.isLive != true)
+        Button("Delete Session…") { model.shell.deleting = item }
+            .disabled(item == nil || item?.isLive == true)
+    }
+}
+
+/// What can be done to one project: the Project menu and the sidebar's
+/// context menu. Removing a project never touches its directory.
+struct ProjectActions: View {
+    let model: AppModel
+    let project: Project
+
+    var body: some View {
+        Button("Rename Project…") { model.shell.renamingProject = project.id }
+        Button(project.isFavorite ? "Unpin" : "Pin") { model.projects.setPinned(project.id, !project.isFavorite) }
+        Menu("Move to Group") {
+            ForEach(model.projects.groups, id: \.self) { group in
+                Button(group) { model.projects.setGroup(project.id, group) }
+                    .disabled(project.groupName == group)
+            }
+            if !model.projects.groups.isEmpty { Divider() }
+            Button("New Group…") { model.shell.groupingProject = project.id }
+            Button("No Group") { model.projects.setGroup(project.id, nil) }
+                .disabled(project.groupName == nil)
+        }
+        Button("Show in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([
+                URL(filePath: project.rootPath, directoryHint: .isDirectory)
+            ])
+        }
+        Divider()
+        Button("Remove from List…") { model.shell.removingProject = project.id }
+    }
+}
+
+/// "Add Project…" of the menus. It waits for the saved list: a project
+/// added while the list is read would miss its duplicate check.
+struct AddProjectButton: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Add Project…") { ProjectPicker.addProject(to: model) }
+            .disabled(!model.projects.isLoaded)
+    }
+}
+
+/// The directory chooser for "Add Project…".
+@MainActor
+enum ProjectPicker {
+    static func addProject(to model: AppModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add Project"
+        panel.message = "Choose the folder of a project. AIDesk starts its sessions there."
+        if let current = model.selectedProject {
+            panel.directoryURL = URL(filePath: current.rootPath, directoryHint: .isDirectory)
+                .deletingLastPathComponent()
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            model.addProject(directory: url.path(percentEncoded: false))
+        }
+    }
+}

@@ -2,171 +2,177 @@ import AIDeskCore
 import AppKit
 import SwiftUI
 
-/// The main window of the terminal runtime build: a plain list of sessions,
-/// the selected session's terminal and the launch diagnostics. Projects, tabs
-/// and the file tree come in phase 03.
+/// The main window (`UX.md`, "Window"; `DESIGN-SYSTEM.md`, "Layout"): the
+/// top bar with the project header, then the islands — projects on the left,
+/// the selected project's tabs and terminals in the centre, the side panel
+/// on the right (session details and diagnostics now, the file tree in phase
+/// 06) — then the status bar, all on `windowBackground`.
+///
+/// The gaps between the islands resize them (14.6). The minimum size is
+/// 1000 × 680 points (`UX.md`); at that size every island fits at its
+/// minimum width, and the side panel steps aside while two terminals share
+/// the centre (03.10).
 struct MainWindowView: View {
     @Bindable var model: AppModel
+    @State private var isFullScreen = false
+    /// The width an island had when its gap began to be dragged.
+    @State private var dragStart: CGFloat = 0
 
-    var body: some View {
-        HSplitView {
-            SessionListView(model: model)
-                .frame(minWidth: 220, idealWidth: 260, maxWidth: 360)
-            TerminalPaneView(model: model)
-                .frame(minWidth: 420, minHeight: 300)
-            LaunchDiagnosticsView(diagnostics: model.diagnostics, profile: model.profileDiagnostics)
-                .frame(minWidth: 220, idealWidth: 280, maxWidth: 420)
-        }
-    }
-}
-
-/// New sessions and the list of sessions of this launch.
-struct SessionListView: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Working directory")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Text(model.workingDirectory)
-                        .font(.system(.callout, design: .monospaced))
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .help(model.workingDirectory)
-                        .accessibilityIdentifier("working-directory")
-                    Spacer()
-                    Button("Choose…", action: chooseDirectory)
-                }
-            }
-            HStack {
-                Button("Shell") { model.newSession(.shell) }
-                    .accessibilityIdentifier("new-shell")
-                Button("Claude") { model.newSession(.claude) }
-                    .accessibilityIdentifier("new-claude")
-                Button("Codex") { model.newSession(.codex) }
-                    .accessibilityIdentifier("new-codex")
-            }
-            List(model.sessions, selection: $model.selectedSessionID) { item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.session.title)
-                        .lineLimit(1)
-                    Text(item.stateDescription)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                .tag(item.id)
-                .accessibilityIdentifier("session.\(item.session.provider.rawValue)")
-            }
-            .accessibilityIdentifier("sessions")
-        }
-        .padding(8)
-    }
-
-    private func chooseDirectory() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(filePath: model.workingDirectory, directoryHint: .isDirectory)
-        if panel.runModal() == .OK, let url = panel.url {
-            model.workingDirectory = url.path
-        }
-    }
-}
-
-/// The selected session's terminal and the facts about its process.
-struct TerminalPaneView: View {
-    let model: AppModel
+    static let minimumSize = CGSize(width: 1000, height: 680)
 
     var body: some View {
         VStack(spacing: 0) {
-            if let item = model.selectedSession {
-                if let surface = model.surface(for: item) {
-                    TerminalHostView(surface: surface)
-                } else {
-                    Text(item.stateDescription)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityIdentifier("launch-problem")
+            TopBar(model: model, isFullScreen: isFullScreen)
+            GeometryReader { proxy in
+                islands(width: proxy.size.width)
+            }
+            StatusBar(model: model)
+        }
+        .background(DesignTokens.windowBackground)
+        // The top bar takes the place of the transparent title bar.
+        .ignoresSafeArea(.container, edges: .top)
+        .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+        .background(WindowChrome(shell: model.shell, isFullScreen: $isFullScreen))
+        .background(WindowFocusObserver(shell: model.shell))
+        .sessionDialogs(model: model)
+        .projectDialogs(model: model)
+    }
+
+    private func islands(width: CGFloat) -> some View {
+        let shell = model.shell
+        let sidePanelShown = shell.isSidePanelShown(split: model.isSplitOpen)
+        let layout = IslandLayout(
+            width: width, sidebar: shell.isSidebarVisible ? shell.sidebarWidth : nil,
+            sidePanel: sidePanelShown ? shell.sidePanelWidth : nil)
+        return HStack(spacing: 0) {
+            if let sidebar = layout.sidebar {
+                ProjectSidebar(model: model)
+                    .frame(width: sidebar)
+                    .island()
+                ResizeGap(identifier: "resize-sidebar") {
+                    dragStart = sidebar
+                } onDrag: { delta in
+                    shell.sidebarWidth = layout.sidebarWidth(from: dragStart, by: delta)
                 }
-                Divider()
-                RunStatusBar(model: model, item: item)
-            } else {
-                TerminalHostView(surface: model.welcomeSurface)
+            }
+            WorkspaceView(model: model, width: layout.workspace)
+                .frame(width: layout.workspace)
+            if let panel = layout.sidePanel {
+                ResizeGap(identifier: "resize-side-panel") {
+                    dragStart = panel
+                } onDrag: { delta in
+                    shell.sidePanelWidth = layout.sidePanelWidth(from: dragStart, by: delta)
+                }
+                SidePanel(model: model)
+                    .frame(width: panel)
+                    .island()
             }
         }
+        .padding(.horizontal, DesignTokens.islandGap)
+        .frame(width: width, alignment: .leading)
+        .frame(maxHeight: .infinity)
     }
 }
 
-struct RunStatusBar: View {
+/// The centre: the selected project's tab row and terminals, as one island,
+/// or as two side by side while the split is open (14.9).
+struct WorkspaceView: View {
     let model: AppModel
-    let item: SessionItem
+    let width: CGFloat
+    @State private var dragStart: CGFloat = 0.5
 
     var body: some View {
-        HStack {
-            Text(item.stateDescription)
-                .font(.callout)
-                .lineLimit(1)
-                .accessibilityIdentifier("run-state")
-            Text(item.workingDirectory)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.head)
-            Spacer()
-            if item.isLive {
-                Button("Stop") { model.stop(item) }
-                    .help("Ask the program to exit (Ctrl+C for agents, hang-up for a shell), then force it after 4 s")
-                    .accessibilityIdentifier("stop")
-                Button("Force Stop") { model.forceStop(item) }
-                    .help("End the process and everything it started")
+        if let project = model.selectedProject {
+            if model.isSplitOpen {
+                let panes = IslandLayout.splitPanes(width: width, fraction: model.shell.splitFraction)
+                HStack(spacing: 0) {
+                    // The left island keeps the tab row; the right one has
+                    // its pane header on top.
+                    VStack(spacing: 0) {
+                        TabStrip(model: model, project: project)
+                        TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                    }
+                    .frame(width: panes.left)
+                    .island()
+                    ResizeGap(identifier: "resize-split") {
+                        dragStart = model.shell.splitFraction
+                    } onDrag: { delta in
+                        model.shell.splitFraction = IslandLayout.splitFraction(
+                            width: width, from: dragStart, by: delta)
+                    }
+                    TerminalPane(model: model, project: project, role: .secondary, item: model.secondarySession)
+                        .frame(width: panes.right)
+                        .island()
+                }
             } else {
-                Button("Close") { model.close(item) }
-                    .accessibilityIdentifier("close")
+                VStack(spacing: 0) {
+                    TabStrip(model: model, project: project)
+                    TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                }
+                .island()
             }
+        } else {
+            NoProjectView(model: model)
+                .island()
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
     }
 }
 
-/// Facts about how the app was started and what the launch profile found,
-/// without secrets.
-struct LaunchDiagnosticsView: View {
-    let diagnostics: LaunchDiagnostics
-    var profile: [LaunchDiagnostics.Item] = []
+/// The first launch, or every project removed.
+struct NoProjectView: View {
+    let model: AppModel
 
     var body: some View {
-        List {
-            Section("Launch diagnostics") {
-                ForEach(diagnostics.items) { item in
-                    row(item)
-                }
-            }
-            if !profile.isEmpty {
-                Section("Launch profile") {
-                    ForEach(profile) { item in
-                        row(item)
-                    }
-                }
-            }
+        VStack(spacing: 12) {
+            Image(systemName: "folder.badge.plus")
+                .font(DesignTokens.emptyStateIconFont)
+                .foregroundStyle(DesignTokens.textMuted)
+            Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
+                .font(DesignTokens.emptyStateTitleFont)
+                .foregroundStyle(DesignTokens.textPrimary)
+            Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
+                .foregroundStyle(DesignTokens.textMuted)
+            Button("Add Project…") { ProjectPicker.addProject(to: model) }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("add-project-empty")
+                .disabled(!model.projects.isLoaded)
         }
-        .accessibilityIdentifier("diagnostics")
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Follows which terminal has the keyboard focus, so the menu commands act
+/// on the session of that pane (03.9). `NSWindow.firstResponder` is KVO
+/// compliant; only a terminal taking the focus changes the pane, so the
+/// popup or a dialog taking it leaves the choice as it was.
+struct WindowFocusObserver: NSViewRepresentable {
+    let shell: ShellState
+
+    func makeNSView(context: Context) -> FocusObservingView {
+        let view = FocusObservingView()
+        view.onTerminalFocus = { [weak shell] role in
+            if shell?.focusedPane != role { shell?.focusedPane = role }
+        }
+        return view
     }
 
-    private func row(_ item: LaunchDiagnostics.Item) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(item.name)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(item.value)
-                .font(.system(.body, design: .monospaced))
-                .textSelection(.enabled)
-                .accessibilityIdentifier("diagnostics.\(item.name)")
+    func updateNSView(_ view: FocusObservingView, context: Context) {}
+}
+
+final class FocusObservingView: NSView {
+    var onTerminalFocus: ((TerminalPaneRole) -> Void)?
+    private var observation: NSKeyValueObservation?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        observation = window?.observe(\.firstResponder, options: [.new]) { [weak self] window, _ in
+            MainActor.assumeIsolated {
+                guard let view = window.firstResponder as? NSView,
+                    let container = view.superview as? TerminalContainerView
+                else { return }
+                self?.onTerminalFocus?(container.role)
+            }
         }
     }
 }
