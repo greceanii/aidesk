@@ -28,7 +28,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | DONE | [handoff](handoffs/02-terminal-runtime.md), [report](validation/02-terminal-runtime.md) | 1 / 1 |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | DONE | [handoff](handoffs/03-projects-tabs.md), [report](validation/03-projects-tabs.md) | 1 / 2 |
-| 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | TODO | — | — |
+| 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | IN_PROGRESS | [handoff](handoffs/14-design-system.md) | 1 / 1 (in progress) |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |

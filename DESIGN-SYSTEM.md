@@ -18,7 +18,8 @@ This document is the source of truth for colours, geometry and type. The code ke
   - `platform/platform-resources/src/themes/islands/ManyIslandsLight.theme.json` — "Islands Light", UI keys and named colours;
   - `platform/platform-resources/src/themes/islands/ManyIslandsDark.theme.json` — "Islands Dark";
   - `platform/platform-resources/src/themes/islands/IslandSchemeDark.xml` — the dark editor scheme (parent Darcula), and `platform/platform-resources/src/themes/expUI/expUI_lightScheme.xml` — the light editor scheme (parent Default);
-  - `platform/platform-resources/src/DefaultColorSchemesManager.xml` — the console ANSI colours of Default and Darcula;
+  - `platform/platform-resources/src/DefaultColorSchemesManager.xml` — the Default and Darcula schemes: the terminal ANSI colours (`BLOCK_TERMINAL_*`), the console colours and the defaults the two Islands schemes inherit;
+  - `plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalOptionsProvider.kt` (the default terminal engine is `REWORKED`), `plugins/terminal/frontend/src/com/intellij/terminal/frontend/view/impl/TerminalSessionColorSchemeUpdating.kt` and `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/BlockTerminalColorPalette.kt` (the 16 ANSI colours of that terminal), `platform/execution-impl/src/com/intellij/terminal/BlockTerminalColors.kt` (their order), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/TerminalUi.kt` (the default foreground and background), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/output/TerminalCaretPainter.kt` (the cursor);
   - `platform/platform-impl/src/com/intellij/openapi/application/impl/islands/IslandsTabPainter.kt` and `platform/util/ui/src/com/intellij/util/ui/JBUI.java` — the tab geometry.
 - [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the meaning of the `Island.*` keys; arcs are diameters (`Island.arc` 20 → radius 10), the gap is `Island.borderWidth` − 1.
 - [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/) and [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the intent — clear separation of the work areas, a more visible active tab, distinct borders that make resizing easier.
@@ -116,37 +117,38 @@ Banners (the problem banner now, the attention banner in phase 04) use a backgro
 
 ## Terminal palette
 
-The terminal uses the IDE's console colours: Islands Dark inherits them from Darcula, Islands Light (scheme "Light") from Default.
+The terminal uses the colours of the IDE's terminal — the Reworked terminal, the default engine at the pinned commit (PhpStorm 2026.2 included). It takes the editor scheme of the theme: Islands Dark (parent Darcula), Islands Light (scheme "Light", parent Default). The Classic terminal and the Run console use other ANSI colours (`CONSOLE_*`); they are not the reference (user decision 2026-10-15, phase 14).
 
 | Token | Source | Light | Dark |
 |---|---|---|---|
-| `terminalBackground` | `CONSOLE_BACKGROUND_KEY` / `TEXT` background | `#FFFFFF` | `#191A1C` |
-| `terminalForeground` | `TEXT` foreground (`editor-text`) | `#080808` | `#BCBEC4` |
+| `terminalBackground` | `CONSOLE_BACKGROUND_KEY` (`TerminalUi.defaultBackground`) | `#FFFFFF` | `#191A1C` |
+| `terminalForeground` | `CONSOLE_NORMAL_OUTPUT` foreground (`TerminalUi.defaultForeground`) | `#000000` | `#BCBEC4` |
 | `terminalCursor` | `CARET_COLOR` | `#000000` | `#CED0D6` |
 | `terminalSelection` | `SELECTION_BACKGROUND` | `#A6D2FF` | `#214283` |
 
 | ANSI | Source | Light | Dark |
 |---|---|---|---|
-| 0 black | `CONSOLE_BLACK_OUTPUT` | `#000000` | `#000000` |
-| 1 red | `CONSOLE_RED_OUTPUT` | `#CE0505` | `#F0524F` |
-| 2 green | `CONSOLE_GREEN_OUTPUT` | `#067D17` | `#5C962C` |
-| 3 yellow | `CONSOLE_YELLOW_OUTPUT` | `#B28C00` | `#A68A0D` |
-| 4 blue | `CONSOLE_BLUE_OUTPUT` | `#063FDB` | `#3993D4` |
-| 5 magenta | `CONSOLE_MAGENTA_OUTPUT` | `#B309B3` | `#A771BF` |
-| 6 cyan | `CONSOLE_CYAN_OUTPUT` | `#028E8E` | `#00A3A3` |
-| 7 white | `CONSOLE_GRAY_OUTPUT` | `#929292` | `#808080` |
-| 8 bright black | `CONSOLE_DARKGRAY_OUTPUT` | `#656565` | `#595959` |
-| 9 bright red | `CONSOLE_RED_BRIGHT_OUTPUT` | `#FF1616` | `#FF4050` |
-| 10 bright green | `CONSOLE_GREEN_BRIGHT_OUTPUT` | `#16B42C` | `#4FC414` |
-| 11 bright yellow | `CONSOLE_YELLOW_BRIGHT_OUTPUT` | `#ECC32C` | `#E5BF00` |
-| 12 bright blue | `CONSOLE_BLUE_BRIGHT_OUTPUT` | `#2D61F0` | `#1FB0FF` |
-| 13 bright magenta | `CONSOLE_MAGENTA_BRIGHT_OUTPUT` | `#E617E6` | `#ED7EED` |
-| 14 bright cyan | `CONSOLE_CYAN_BRIGHT_OUTPUT` | `#15C1C1` | `#00E5E5` |
-| 15 bright white | `CONSOLE_WHITE_OUTPUT` | `#C9C9C9` | `#FFFFFF` |
+| 0 black | `BLOCK_TERMINAL_BLACK` | `#000000` | `#000000` |
+| 1 red | `BLOCK_TERMINAL_RED` | `#C93645` | `#F27481` |
+| 2 green | `BLOCK_TERMINAL_GREEN` | `#357D1F` | `#6BCC62` |
+| 3 yellow | `BLOCK_TERMINAL_YELLOW` | `#B2A400` | `#E0CE70` |
+| 4 blue | `BLOCK_TERMINAL_BLUE` | `#225CD6` | `#5594FA` |
+| 5 magenta | `BLOCK_TERMINAL_MAGENTA` | `#6E32E5` | `#C092FA` |
+| 6 cyan | `BLOCK_TERMINAL_CYAN` | `#007A80` | `#47CCBD` |
+| 7 white | `BLOCK_TERMINAL_WHITE` | `#BEC0C5` | `#CED0D6` |
+| 8 bright black | `BLOCK_TERMINAL_BLACK_BRIGHT` | `#6C707E` | `#4E5157` |
+| 9 bright red | `BLOCK_TERMINAL_RED_BRIGHT` | `#FF5462` | `#FF6B7A` |
+| 10 bright green | `BLOCK_TERMINAL_GREEN_BRIGHT` | `#3DCC3D` | `#67FF59` |
+| 11 bright yellow | `BLOCK_TERMINAL_YELLOW_BRIGHT` | `#D4BB00` | `#FFEC1A` |
+| 12 bright blue | `BLOCK_TERMINAL_BLUE_BRIGHT` | `#009DFF` | `#3399FF` |
+| 13 bright magenta | `BLOCK_TERMINAL_MAGENTA_BRIGHT` | `#D659FF` | `#D970FF` |
+| 14 bright cyan | `BLOCK_TERMINAL_CYAN_BRIGHT` | `#31C4B3` | `#40FFE9` |
+| 15 bright white | `BLOCK_TERMINAL_WHITE_BRIGHT` | `#D2D4D9` | `#FFFFFF` |
 
-- The mapping of ANSI 7 / 8 / 15 to `GRAY` / `DARKGRAY` / `WHITE` follows the IDE terminal; phase 14 confirms it in the JetBrains source at the pinned commit before the test locks it.
+- ANSI 0–15 follow the order of `BlockTerminalColors.KEYS` (7 = `WHITE`, 8 = `BLACK_BRIGHT`, 15 = `WHITE_BRIGHT`), the palette `TerminalSessionColorSchemeUpdating` sends to the Reworked terminal; the Islands schemes override none of these keys. Checked at the pinned commit in phase 14.
+- The default foreground and background come from `CONSOLE_NORMAL_OUTPUT` / `CONSOLE_BACKGROUND_KEY` because neither scheme sets `BLOCK_TERMINAL_DEFAULT_FOREGROUND` / `_BACKGROUND`. The light scheme does not override `CONSOLE_NORMAL_OUTPUT`, so the light foreground is Default's `#000000`, not the editor text `#080808`.
 - 256-colour and truecolor output is not remapped. Claude Code and Codex draw most of their UI in truecolor and choose their own palette; the app tells them the theme (below) but does not change their configuration.
-- Known limitation inherited from the IDE palette: some ANSI colours are low-contrast on their background — ANSI 11 and 15 on light (≈1.7:1), ANSI 0 on dark (≈1.2:1). Accepted as in the IDE; the contrast tests do not cover the ANSI table.
+- Known limitation inherited from the IDE palette: some ANSI colours are low-contrast on their background — on light ANSI 7 (≈1.8:1), 11 (≈1.9:1) and 15 (≈1.5:1), on dark ANSI 0 (≈1.2:1) and 8 (≈2.2:1). Accepted as in the IDE; the contrast tests do not cover the ANSI table.
 - On a theme switch the app installs the new palette in every live terminal, hidden ones included, then calls SwiftTerm `updateColorScheme`. Programs that subscribed with `CSI ? 2031 h` get the change notice; OSC 10 / 11 / 12 queries and `CSI ? 996 n` answer with the current colours (SwiftTerm 1.99.0, ADR-003).
 
 ## Typography

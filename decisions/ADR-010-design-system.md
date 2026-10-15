@@ -8,7 +8,7 @@ Phase: 14
 
 After phase 03 the window uses the macOS system colours, native split-view dividers and SwiftTerm's default terminal colours. The user asked for a light and a dark theme and for a design system "as close as possible" to the JetBrains Islands theme — the look of the PhpStorm they work in today (`references/phpstorm-workflow.jpg`, Islands Light). The UI phases after 03 (04 attention, 06 editor, 07 diff, 08 timeline) build on whatever style exists, so the style is settled before them.
 
-Islands is defined by JetBrains in open sources (Apache 2.0): two theme JSON files with the palette and the `Island.*` keys, the editor schemes with the console colours, and the tab painter. The values are listed in `DESIGN-SYSTEM.md`.
+Islands is defined by JetBrains in open sources (Apache 2.0): two theme JSON files with the palette and the `Island.*` keys, the editor schemes with the terminal colours, and the tab painter. The values are listed in `DESIGN-SYSTEM.md`.
 
 ## Options
 
@@ -32,7 +32,7 @@ Terminal font: JetBrains Mono (the IDE's font, OFL, would be bundled) or SF Mono
 - Light and dark themes with a System / Light / Dark choice in the View menu; System is the default. A switch is immediate and never restarts a session.
 - `DESIGN-SYSTEM.md` is the source of truth for colours, geometry, type and layout; the code keeps every value in `DesignTokens`; a unit test compares the two.
 - Islands layout: opaque islands on the window background, 10 pt radius, 5 pt gaps that act as resize handles; the project header moves into the top bar; the split shows two terminal islands.
-- The terminal takes the IDE console palette (Default / Darcula) and SF Mono 13; on a switch the palette is installed in every live terminal and SwiftTerm notifies programs that subscribed to colour-scheme updates (mode 2031, OSC 10/11).
+- The terminal takes the palette of the IDE's default (Reworked) terminal from the Default / Darcula schemes (phase 14 check, user decision 2026-10-15: not the Classic terminal's console colours) and SF Mono 13; on a switch the palette is installed in every live terminal and SwiftTerm notifies programs that subscribed to colour-scheme updates (mode 2031, OSC 10/11).
 - No JetBrains name, logo or icons; the colour values are attributed in `SOURCES.md`.
 - The HTML mockup keeps defining layout and behaviour; it is not restyled.
 
@@ -43,7 +43,7 @@ Unknown until phase 14: how Claude Code and Codex look on the light background a
 - JetBrains `intellij-community` at `cc8a0a837382f0d9ea7fca7602533a2f0e6cf7a9` (paths in `DESIGN-SYSTEM.md`, "Sources").
 - IntelliJ Platform SDK, "Supporting Islands theme" (key meanings, arc and gap conversion, recommended 1.20:1 contrast between islands and the window background — Islands Dark itself has 1.18:1).
 - SwiftTerm 1.99.0 (2dad6a1) sources in the app build: `updateColorScheme`, `notifyColorScheme`, OSC 10/11/12 replies, `CSI ? 996 n`.
-- Contrast of the chosen pairs (WCAG formula): `textPrimary` on islands 21:1 light / 11.6:1 dark, `textMuted` 6.1:1 / 6.8:1, terminal text 20:1 / 9.4:1.
+- Contrast of the chosen pairs (WCAG formula): `textPrimary` on islands 21:1 light / 11.6:1 dark, `textMuted` 6.1:1 / 6.8:1, terminal text 21:1 / 9.4:1 (phase 14 check).
 
 ## Affected contracts
 

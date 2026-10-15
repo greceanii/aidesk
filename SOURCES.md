@@ -11,7 +11,7 @@ The selection was prepared on 2026-10-09. Library and CLI documentation changes:
 
 ## Visual style (ADR-010)
 
-- [JetBrains intellij-community](https://github.com/JetBrains/intellij-community) (Apache License 2.0), commit `cc8a0a837382f0d9ea7fca7602533a2f0e6cf7a9`: the Islands Light / Dark themes, the editor schemes with the console colours and the Islands tab painter — the source of every value in `DESIGN-SYSTEM.md` (file paths there). Attribution: colour and geometry values after JetBrains Islands, Copyright JetBrains s.r.o.
+- [JetBrains intellij-community](https://github.com/JetBrains/intellij-community) (Apache License 2.0), commit `cc8a0a837382f0d9ea7fca7602533a2f0e6cf7a9`: the Islands Light / Dark themes, the editor schemes with the terminal colours, the terminal palette code and the Islands tab painter — the source of every value in `DESIGN-SYSTEM.md` (file paths there). Attribution: colour and geometry values after JetBrains Islands, Copyright JetBrains s.r.o.
 - [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the `Island.*` keys, arc and gap conversion, the recommended contrast between islands and the window background.
 - [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/), [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the design intent.
 - [NSAppearance — Apple](https://developer.apple.com/documentation/appkit/nsappearance): light / dark appearance and dynamic colours.
