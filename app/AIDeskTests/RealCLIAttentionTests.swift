@@ -116,6 +116,12 @@ enum RealCLIAttention {
         try await Task.sleep(for: .seconds(1))
 
         model.runtime.write([13], to: item.run)
+        // The approved call ends the wait before the turn ends: its own
+        // PostToolUse (or Claude's OSC 7501), not the Stop hook.
+        let resumed = await eventually(.seconds(180)) { item.agentStatus.state != .waitingForInput }
+        let resumedBy = item.lastAgentEvent.map { $0.metadata["event"] ?? $0.metadata["signal"] ?? "?" } ?? "none"
+        note(provider, "after the approval: \(item.agentStatus.state) by \(resumedBy)")
+        #expect(resumed && item.agentStatus.state == .working, "the approved tool did not end the wait")
         let finished = await eventually(.seconds(180)) { item.agentStatus.state == .taskCompleted }
         try await Task.sleep(for: .seconds(2))
         save(terminal, provider, "2-finished")
@@ -125,6 +131,13 @@ enum RealCLIAttention {
             "\($0.metadata["event"] ?? $0.metadata["signal"] ?? "?")/\($0.source.rawValue)"
         }
         note(provider, "events: \(events.joined(separator: ", "))")
+        // A finished tool ends only the wait for its own call: the names must match.
+        func tools(_ event: String) -> [String] {
+            item.agentEvents.filter { $0.metadata["event"] == event }
+                .map { ($0.metadata["agent_id"].map { "\($0)/" } ?? "") + ($0.metadata["tool_name"] ?? "-") }
+        }
+        note(provider, "tools: PermissionRequest \(tools("PermissionRequest")), PostToolUse \(tools("PostToolUse"))")
+        #expect(tools("PermissionRequest").allSatisfy { tools("PostToolUse").contains($0) })
         note(provider, "status: \(item.agentStatus.state) from \(String(describing: item.agentStatus.source))")
         note(provider, "notices: \(notifier.posted.map(\.title)), badge \(notifier.badge)")
         note(provider, "hub: \(model.hub.accepted) accepted, \(model.hub.refused) refused")
