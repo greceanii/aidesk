@@ -177,6 +177,9 @@ struct AttentionRow: View {
     var body: some View {
         let project = model.projects.project(item.projectID)?.name ?? ""
         let reason = entry.reason.phrase(detail: item.agentStatus.detail)
+        let short =
+            entry.reason == .inputRequired || entry.reason == .taskCompleted
+            ? item.agentShortDescription ?? reason : entry.reason.shortPhrase
         Button {
             model.open(item)
         } label: {
@@ -184,22 +187,26 @@ struct AttentionRow: View {
                 StatusDot(indicator: item.indicator, isUnread: true)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title)
-                        .foregroundStyle(DesignTokens.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(verbatim: "\(project) · \(item.provider.displayName) \(reason)")
+                    HStack(spacing: 4) {
+                        Text(item.title)
+                            .foregroundStyle(DesignTokens.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        Text(Self.format.short(entry.since, now: model.time.now().wall))
+                            .font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textMuted)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .help(Self.format.full(entry.since))
+                    }
+                    Text(verbatim: "\(project) · \(short)")
                         .font(DesignTokens.secondaryFont)
                         .foregroundStyle(DesignTokens.textMuted)
                         .lineLimit(1)
-                        .truncationMode(.middle)
+                        .truncationMode(.tail)
+                        .help("\(item.provider.displayName) in \(project) \(reason)")
                 }
-                Spacer(minLength: 4)
-                Text(Self.format.short(entry.since, now: model.time.now().wall))
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .lineLimit(1)
-                    .help(Self.format.full(entry.since))
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

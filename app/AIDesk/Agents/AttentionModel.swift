@@ -46,6 +46,17 @@ final class AttentionModel {
 }
 
 extension AttentionItem.Reason {
+    /// Two words for a narrow row.
+    var shortPhrase: String {
+        switch self {
+        case .inputRequired: "needs input"
+        case .agentError: "turn failed"
+        case .taskCompleted: "finished"
+        case .attentionSignal: "asks for attention"
+        case .userMark: "marked"
+        }
+    }
+
     /// "is waiting for permission" for a notice or the banner.
     func phrase(detail: AgentStatusDetail?) -> String {
         switch self {

@@ -96,7 +96,7 @@ struct SidePanel: View {
 
     private func eventText(_ event: SessionEvent) -> String {
         let name = event.metadata["event"] ?? event.metadata["signal"] ?? event.kind.rawValue
-        return "\(name) · \(event.source.rawValue) · \(Self.format.full(event.occurredAt))"
+        return "\(name) · \(SessionItem.sourceDescription(event.source)) · \(Self.format.full(event.occurredAt))"
     }
 
     /// "listening · 12 accepted · 0 refused", or why sessions have no hooks.

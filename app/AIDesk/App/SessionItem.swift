@@ -175,9 +175,27 @@ final class SessionItem: Identifiable {
         [agentDescription, stateDescription].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// The agent's state in at most two short words, for narrow columns:
+    /// "needs permission", "finished".
+    var agentShortDescription: String? {
+        switch agentStatus.state {
+        case .waitingForInput:
+            switch agentStatus.detail {
+            case .permission: return "needs permission"
+            case .question: return "needs an answer"
+            default: return "needs input"
+            }
+        case .taskCompleted: return "finished"
+        default: return agentDescription
+        }
+    }
+
     /// The status's evidence in words: "hook" or "terminal signal".
     var agentSourceDescription: String? {
-        guard let source = agentStatus.source else { return nil }
+        agentStatus.source.map(Self.sourceDescription)
+    }
+
+    static func sourceDescription(_ source: EventSource) -> String {
         switch source {
         case .providerHook: return "hook"
         case .terminalSignal: return "terminal signal"

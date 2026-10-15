@@ -321,7 +321,7 @@ struct SessionRowContent: View {
     }
 
     private var stateText: String {
-        if let agent = item.agentDescription, item.agentStatus.state != .unknown { return agent }
+        if let agent = item.agentShortDescription, item.agentStatus.state != .unknown { return agent }
         switch item.processStatus {
         case .running where item.leftoverProcesses > 0: return "leftovers running"
         case .ended: return item.lifecycle.state == .exited ? "exited (\(item.lifecycle.exitCode ?? -1))" : "ended"
