@@ -77,7 +77,15 @@ struct PaneHeader: View {
                     .truncationMode(.head)
                     .help(item.workingDirectory)
                 Spacer(minLength: 4)
-                StatusDot(status: item.processStatus)
+                StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
+                if let agent = item.agentDescription {
+                    Text(agent)
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+                        .help(agentHelp(item))
+                        .accessibilityIdentifier(role == .primary ? "agent-state" : "agent-state.secondary")
+                }
                 Text(item.stateDescription)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textMuted)
@@ -117,6 +125,15 @@ struct PaneHeader: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .frame(minHeight: 30)
+    }
+
+    /// Where the agent status came from and since when.
+    private func agentHelp(_ item: SessionItem) -> String {
+        let status = item.agentStatus
+        guard let source = item.agentSourceDescription, let since = status.since else {
+            return "No agent event yet"
+        }
+        return "From the \(source) at \(since.formatted(date: .omitted, time: .standard))"
     }
 }
 

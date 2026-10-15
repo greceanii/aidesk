@@ -97,7 +97,7 @@ An unselected tab has no fill and no border; its title is `textPrimary` at 75% o
 
 ### Feedback and statuses
 
-Banners (the problem banner now, the attention banner in phase 04) use a background and a 1 pt border. The status dots use the solid colours. Which session state gets which colour is decided in phase 04; it may only use these tokens.
+Banners (the problem banner and the attention banner) and the attention badge use a background and a 1 pt border. The status dots use the solid colours; which session state gets which one is in "Session states" below (phase 04).
 
 | Token | Source | Light | Dark | Use |
 |---|---|---|---|---|
@@ -114,6 +114,34 @@ Banners (the problem banner now, the attention banner in phase 04) use a backgro
 | `statusError` | `accent-error-bg` | `#E4656E` | `#C54E58` | Status dot |
 | `statusSuccess` | `accent-success-bg` | `#4E9D6C` | `#338555` | Status dot |
 | `statusNeutral` | `accent-neutral-bg` | `#8B8E94` | `#73767C` | Status dot (exited, unknown) |
+
+## Session states
+
+Phase 04 decided the dot of a session: in its tab, its popup row, its pane header and the Attention section of the sidebar. A **filled** dot is what the agent itself reported (a hook or Claude Code's OSC 7501); a **ring** is what the process alone says. The dot is 7 pt; a session that needs the user (an unread attention item) gets an outer 1.5 pt ring of the same colour, 13 pt across. Every place that draws a dot also says the state in words, in its text or its accessible value (principle 5). `SessionStateStyleTests` compares this table with the code.
+
+| State | When | Dot | Token |
+|---|---|---|---|
+| `working` | The agent works: a prompt was submitted, a tool finished, Claude reported `working` | filled | `statusBrand` |
+| `waiting` | The agent asks for a permission or an answer | filled | `statusWarning` |
+| `finished` | The agent ended its turn | filled | `statusSuccess` |
+| `turnFailed` | The turn ended with an error | filled | `statusError` |
+| `idle` | The agent reported that it sits at its prompt: it started, or the user interrupted a turn | filled | `statusNeutral` |
+| `running` | The process starts or runs and the agent reported nothing: a shell, hooks off, before the first event | ring | `statusNeutral` |
+| `launchFailed` | The process could not start | ring | `statusError` |
+| `ended` | The process ended, never started or was lost | ring | `textDisabled` |
+
+- The filled colours keep at least 3:1 against `islandBackground` in both themes (a non-text element, WCAG 1.4.11). `textDisabled` is below that on purpose: an ended session is inactive, and its text says "exited".
+- An unknown status has no alarm colour (`UX.md`): the ring of `running`.
+
+The attention reasons use the feedback colours, for the banner in the top bar and the count badge of a project. The most urgent reason of a project picks the badge's colours. Their text is `textPrimary`; the icon of the banner uses the text colour of the same kind (`textWarning`, `textError`, `textSuccess`, `textLink`).
+
+| Reason | Feedback kind |
+|---|---|
+| `inputRequired` | `warning` |
+| `agentError` | `error` |
+| `taskCompleted` | `success` |
+| `attentionSignal` | `info` |
+| `userMark` | `info` |
 
 ## Terminal palette
 

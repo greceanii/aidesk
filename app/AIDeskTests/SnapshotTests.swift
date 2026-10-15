@@ -186,6 +186,76 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 04: the agent states in tabs and rows, an unread ring, a
+    /// project badge, the Attention section and the banner of a session
+    /// waiting in another project.
+    @Test(arguments: [false, true])
+    func attentionStates(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let root = URL(filePath: "/tmp/aidesk-snap-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["radar", "stars"] {
+            try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)
+        }
+        let model = AppModel(agentEventsRoot: root)
+        defer {
+            NSApp.appearance = nil
+            model.hub.stop()
+        }
+        await model.loadProjects()
+        let radar = model.addProject(directory: root.appending(path: "radar").path).id
+        model.projects.rename(radar, to: "AI Radar")
+        let stars = model.addProject(directory: root.appending(path: "stars").path).id
+        model.projects.rename(stars, to: "STARS.MD")
+        func agent(_ title: String, _ provider: SessionProvider, in project: ProjectID) throws -> SessionItem {
+            let actions = root.appending(path: "agents").appending(path: title).path
+            let environment = model.hub.endpoint?.environment ?? [:]
+            return try model.addResolvedSession(title: title, in: project, provider: provider) { run in
+                ResolvedLaunch(
+                    executable: "/bin/zsh",
+                    arguments: ["-f", FixturePaths.fixture("agent-events.sh"), actions, provider.rawValue],
+                    workingDirectory: root.path,
+                    environment: ChildEnvironment.make(
+                        appEnvironment: ["HOME": NSHomeDirectory()], path: "/usr/bin:/bin", lang: "en_US.UTF-8",
+                        run: run, agent: environment),
+                    hooks: .attached)
+            }
+        }
+        let plays: [(String, SessionProvider, ProjectID, [String])] = [
+            ("Billing webhook", .claude, radar, ["hook UserPromptSubmit"]),
+            ("Migration review", .claude, radar, ["hook UserPromptSubmit", "hook PermissionRequest"]),
+            ("Release notes", .codex, radar, ["hook UserPromptSubmit", "hook Stop"]),
+            ("Flaky test", .claude, radar, ["hook UserPromptSubmit", "hook StopFailure"]),
+            ("Ready", .claude, radar, ["hook SessionStart"]),
+            ("Dev server", .shell, radar, []),
+            ("Checkout", .codex, stars, ["hook UserPromptSubmit", "hook PermissionRequest"]),
+        ]
+        var items: [SessionItem] = []
+        for (title, provider, project, lines) in plays {
+            let item = try agent(title, provider, in: project)
+            items.append(item)
+            let directory = root.appending(path: "agents").appending(path: title)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for (index, line) in lines.enumerated() {
+                try line.write(
+                    to: directory.appending(path: String(format: "%02d.event", index)), atomically: true,
+                    encoding: .utf8)
+            }
+        }
+        #expect(
+            await eventually { items[6].agentStatus.state == .waitingForInput && items[3].agentStatus.state == .error })
+        model.shell.isWindowOpen = true
+        model.activate(items[0])
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "attention-\(theme)")
+        try await render(
+            IslandPopupChrome { SessionListPopup(model: model, scope: .project(radar)) }.padding(20),
+            model: model, size: NSSize(width: 660, height: 360), dark: dark, name: "attention-popup-\(theme)",
+            chrome: false)
+        await stop(model)
+    }
+
     @Test(arguments: [false, true])
     func emptyStatesAndTheProblemBanner(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"

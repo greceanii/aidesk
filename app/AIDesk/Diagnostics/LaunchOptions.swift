@@ -20,13 +20,25 @@ import OSLog
 ///   snapshots, perf-smoke); a choice in the View menu is then not stored.
 ///   With `--data-root` the choice is kept in `<dir>/preferences.plist`
 ///   instead of the user defaults.
+/// - `--seed-agent-sessions <n>` (phase 04): n Claude Code sessions in the
+///   second project (the first when there is one) that run
+///   `Fixtures/agent-events.sh <dir>/agents/Agent <k>`: a test drops action
+///   files there to send hook events and terminal signals.
+/// - `--notifications record|system`: `record` keeps notices and the Dock
+///   counter in memory (shown in the side panel) instead of asking macOS;
+///   the default with `--data-root`, for perf-smoke and the unit-test host.
 /// - `--perf-smoke …` (`PerfSmoke.Options`) and the unit-test host keep the
 ///   list in memory only.
+///
+/// The event socket of agent hooks goes under `--data-root`, or the app's
+/// data directory; the unit-test host has none (its tests make their own).
 struct LaunchOptions {
     var dataRoot: URL?
     var fixtures: URL?
     var seedFixtureSessions = 0
+    var seedAgentSessions = 0
     var seedRecords = 0
+    var notifications: String?
     var windowSize: CGSize?
     var appearance: AppearanceMode?
     var isPerfSmoke = false
@@ -41,11 +53,13 @@ struct LaunchOptions {
         fixtures = value("--fixtures").map { URL(filePath: $0, directoryHint: .isDirectory) }
         if dataRoot != nil {
             seedFixtureSessions = value("--seed-fixture-sessions").flatMap(Int.init) ?? 0
+            seedAgentSessions = value("--seed-agent-sessions").flatMap(Int.init) ?? 0
             seedRecords = value("--seed-records").flatMap(Int.init) ?? 0
             let size = value("--window-size")?.split(separator: "x").compactMap { Double($0) }
             if let size, size.count == 2 { windowSize = CGSize(width: size[0], height: size[1]) }
         }
         appearance = value("--appearance").flatMap(AppearanceMode.init)
+        notifications = value("--notifications")
         isPerfSmoke = arguments.contains("--perf-smoke")
         // Unit tests are hosted in the app; they must not read the user's data.
         isTestHost = environment["XCTestConfigurationFilePath"] != nil
@@ -80,6 +94,21 @@ struct LaunchOptions {
         return DefaultsPreferenceStore()
     }
 
+    /// macOS notifications only for the user's own launches.
+    var usesSystemNotifications: Bool {
+        if let notifications { return notifications == "system" }
+        return dataRoot == nil && !isPerfSmoke && !isTestHost
+    }
+
+    /// Where the event socket goes: the test data, a private directory for
+    /// perf-smoke, the app's data directory; none in the unit-test host.
+    func agentEventsRoot() -> URL? {
+        if let dataRoot { return dataRoot }
+        if isTestHost { return nil }
+        if isPerfSmoke { return FileManager.default.temporaryDirectory.appending(path: "aidesk-perf-smoke") }
+        return try? AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier).root
+    }
+
     /// Sets the main window's size once SwiftUI has made the window (UI tests).
     @MainActor
     func applyWindowSize(_ model: AppModel) async {
@@ -104,6 +133,25 @@ struct LaunchOptions {
                         environment: ChildEnvironment.make(
                             appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
                             run: run))
+                }
+            }
+        }
+        if seedAgentSessions > 0, let fixtures, let dataRoot {
+            let order = ProjectSection.sidebarOrder(of: model.projects.projects)
+            let target = order.count > 1 ? order[1] : project
+            let script = fixtures.appending(path: "agent-events.sh").path
+            let environment = ProcessInfo.processInfo.environment
+            for number in 1...seedAgentSessions {
+                let title = "Agent \(number)"
+                let actions = dataRoot.appending(path: "agents").appending(path: title).path
+                _ = try? model.addResolvedSession(title: title, in: target, provider: .claude) { run in
+                    ResolvedLaunch(
+                        executable: "/bin/zsh", arguments: ["-f", script, actions],
+                        workingDirectory: model.projects.project(target)?.rootPath ?? NSTemporaryDirectory(),
+                        environment: ChildEnvironment.make(
+                            appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
+                            run: run, agent: model.hub.endpoint?.environment ?? [:]),
+                        hooks: model.hub.endpoint == nil ? .unavailable(reason: model.hub.problem ?? "") : .attached)
                 }
             }
         }

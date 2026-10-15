@@ -45,7 +45,7 @@ public struct ProcessWaitError: Error, CustomStringConvertible {
 /// runner never touches other processes.
 ///
 /// The child gets exactly `environment` and three descriptors: stdin from
-/// `/dev/null`, stdout and stderr to temporary files
+/// `/dev/null` (or a FIFO for `input`), stdout and stderr to temporary files
 /// (`POSIX_SPAWN_CLOEXEC_DEFAULT` closes everything else, ADR-002). Files
 /// instead of pipes mean the app opens no descriptor a concurrent PTY launch
 /// could inherit, and a process that escaped the group cannot block the caller.
@@ -54,7 +54,7 @@ public struct ProcessWaitError: Error, CustomStringConvertible {
 public enum ProcessRunner {
     public static func run(
         _ executable: String, _ arguments: [String] = [], workingDirectory: String? = nil,
-        environment: [String: String], timeout: Duration = .seconds(10)
+        environment: [String: String], timeout: Duration = .seconds(10), input: ProcessInput? = nil
     ) async throws -> ProcessRunResult {
         let outputDirectory = FileManager.default.temporaryDirectory
             .appending(path: "aidesk-run-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -63,16 +63,34 @@ public enum ProcessRunner {
         defer { try? FileManager.default.removeItem(at: outputDirectory) }
         let outputPath = outputDirectory.appending(path: "stdout").path
         let errorPath = outputDirectory.appending(path: "stderr").path
+        let stdin = try input.map { _ in try InputFIFO(in: outputDirectory) }
+        defer { stdin?.close() }
 
         let pid = try spawn(
             executable, arguments, workingDirectory: workingDirectory, environment: environment,
-            outputPath: outputPath, errorPath: errorPath)
+            inputPath: stdin?.path ?? "/dev/null", outputPath: outputPath, errorPath: errorPath)
         let state = ReapState()
         let timer = Task {
             try? await Task.sleep(for: timeout)
             if !Task.isCancelled { state.killIfRunning(group: pid) }
         }
         defer { timer.cancel() }
+        var watcher: Task<Void, Never>?
+        if let stdin, let input {
+            stdin.write(input.text)
+            // Some servers end at the end of their input before they answer,
+            // so the input stays open until the answer is there.
+            watcher = Task {
+                while !Task.isCancelled {
+                    if input.isComplete(readText(outputPath)) {
+                        stdin.close()
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+        defer { watcher?.cancel() }
         let status = try await waitForExit(pid, state)
 
         return ProcessRunResult(
@@ -85,7 +103,7 @@ public enum ProcessRunner {
 
     private static func spawn(
         _ executable: String, _ arguments: [String], workingDirectory: String?, environment: [String: String],
-        outputPath: String, errorPath: String
+        inputPath: String, outputPath: String, errorPath: String
     ) throws -> pid_t {
         // Every setup call is checked: a dropped chdir or open would start the
         // program in the wrong directory or without its output file.
@@ -94,7 +112,7 @@ public enum ProcessRunner {
         defer { posix_spawn_file_actions_destroy(&actions) }
         try check(
             "posix_spawn_file_actions_addopen",
-            posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
+            posix_spawn_file_actions_addopen(&actions, 0, inputPath, O_RDONLY, 0))
         try check(
             "posix_spawn_file_actions_addopen",
             posix_spawn_file_actions_addopen(&actions, 1, outputPath, O_WRONLY | O_CREAT | O_TRUNC, 0o600))
@@ -162,6 +180,61 @@ public enum ProcessRunner {
     private static func readText(_ path: String) -> String {
         let data = FileManager.default.contents(atPath: path) ?? Data()
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// Text for the program's standard input. The input stays open until the
+/// output so far satisfies `isComplete` (or the timeout), then it closes, so
+/// the program sees the end of its input.
+public struct ProcessInput: Sendable {
+    public let text: String
+    public let isComplete: @Sendable (String) -> Bool
+
+    public init(text: String, isComplete: @escaping @Sendable (String) -> Bool) {
+        self.text = text
+        self.isComplete = isComplete
+    }
+}
+
+/// The program's stdin for `ProcessInput`: a FIFO in the runner's private
+/// directory. The runner opens it read-write with close-on-exec in one call,
+/// so its open never blocks and no other launch can inherit it (a pipe's
+/// descriptors would be inheritable until marked); the program opens the read
+/// end itself.
+private final class InputFIFO: Sendable {
+    let path: String
+    private let descriptor: Mutex<Int32>
+
+    init(in directory: URL) throws {
+        path = directory.appending(path: "stdin").path
+        guard mkfifo(path, 0o600) == 0 else { throw ProcessLaunchError(call: "mkfifo", code: errno) }
+        let fd = open(path, O_RDWR | O_CLOEXEC)
+        guard fd >= 0 else { throw ProcessLaunchError(call: "open", code: errno) }
+        descriptor = Mutex(fd)
+    }
+
+    /// The text is small (a few requests); a FIFO buffers far more.
+    func write(_ text: String) {
+        descriptor.withLock { fd in
+            guard fd >= 0 else { return }
+            var bytes = Array(text.utf8)[...]
+            while !bytes.isEmpty {
+                let written = bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+                if written < 0 {
+                    if errno == EINTR { continue }
+                    return
+                }
+                bytes = bytes.dropFirst(written)
+            }
+        }
+    }
+
+    func close() {
+        descriptor.withLock { fd in
+            guard fd >= 0 else { return }
+            Darwin.close(fd)
+            fd = -1
+        }
     }
 }
 

@@ -522,9 +522,9 @@ final class SignalLog {
     private(set) var signals: [TerminalSignal] = []
     private var task: Task<Void, Never>?
 
-    init(_ stream: AsyncStream<TerminalSignal>) {
+    init(_ stream: AsyncStream<TimedTerminalSignal>) {
         task = Task { [weak self] in
-            for await signal in stream { self?.signals.append(signal) }
+            for await timed in stream { self?.signals.append(timed.signal) }
         }
     }
 

@@ -1,27 +1,36 @@
 import AIDeskCore
 import AppKit
 import OSLog
+import UserNotifications
 
-/// App lifecycle: launch, Quit and the routing of key presses to terminals.
+/// App lifecycle: launch, Quit, the routing of key presses to terminals, and
+/// the clicks on notifications (phase 04).
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let options = LaunchOptions.current
     let model: AppModel
     private var keyMonitor: Any?
+    private var focusObservers: [any NSObjectProtocol] = []
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "lifecycle")
 
     override init() {
+        let preferences = options.preferenceStore()
         model = AppModel(
             projectStore: options.projectStore(),
-            appearance: AppearanceSetting(store: options.preferenceStore(), forced: options.appearance))
+            appearance: AppearanceSetting(store: preferences, forced: options.appearance),
+            attentionSettings: AttentionSettings(store: preferences),
+            notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
+            agentEventsRoot: options.agentEventsRoot())
         super.init()
     }
 
     /// The theme is set before SwiftUI makes the window, so it never shows
-    /// the other theme first.
+    /// the other theme first. The notification delegate is set before the
+    /// launch ends, so a click that launched the app is not lost.
     func applicationWillFinishLaunching(_ notification: Notification) {
         model.appearance.start()
         model.runtime.palette = TerminalPalette.current()
+        if options.usesSystemNotifications { UNUserNotificationCenter.current().delegate = self }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,6 +57,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // run in a local monitor before the engine sees the key (phase 02.6).
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             TerminalKeyRouting.route(event) ? nil : event
+        }
+        observeFocus()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.hub.stop()
+    }
+
+    /// A session shown in the key window of the active app is read
+    /// (`UX.md`, "Attention and notifications").
+    private func observeFocus() {
+        let center = NotificationCenter.default
+        let appChanges: [(Notification.Name, Bool)] = [
+            (NSApplication.didBecomeActiveNotification, true), (NSApplication.didResignActiveNotification, false),
+        ]
+        for (name, active) in appChanges {
+            focusObservers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.model.focusChanged(appIsActive: active) }
+                })
+        }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            focusObservers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.model.focusChanged(windowIsKey: MainWindow.current?.isKeyWindow ?? false)
+                    }
+                })
+        }
+        model.focusChanged(windowIsKey: MainWindow.current?.isKeyWindow ?? false, appIsActive: NSApp.isActive)
+    }
+
+    // MARK: Notifications
+
+    /// While the app is in front, a notice still shows: it is about a
+    /// session the window does not show (seen sessions are never notified).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    /// A click opens the session's project and the session.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        guard let session = SystemAttentionNotifier.session(from: response.notification.request.content.userInfo)
+        else { return }
+        await MainActor.run {
+            guard let item = model.session(session) else { return }
+            NSApp.activate()
+            model.open(item)
         }
     }
 

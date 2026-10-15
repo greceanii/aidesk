@@ -260,7 +260,10 @@ private struct SessionRows: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("session-row")
             .accessibilityLabel(item.title)
-            .accessibilityValue("\(item.provider.displayName), \(item.stateDescription)")
+            .accessibilityValue(
+                "\(item.provider.displayName), \(item.statusLine)"
+                    + (model.attentionItem(of: item) != nil ? ", needs attention" : "")
+            )
             .accessibilityAddTraits(isHighlighted ? .isSelected : [])
         }
     }
@@ -277,7 +280,7 @@ struct SessionRowContent: View {
     var body: some View {
         let activity = item.lastActivity
         HStack(spacing: 8) {
-            StatusDot(status: item.processStatus)
+            StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .fontWeight(.semibold)
@@ -297,7 +300,7 @@ struct SessionRowContent: View {
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
                 .frame(width: 110, alignment: .leading)
-                .help(item.stateDescription)
+                .help(item.statusLine)
             Text(verbatim: "\(activity.label) · \(Self.format.short(activity.date, now: model.time.now().wall))")
                 .font(DesignTokens.secondaryFont)
                 .foregroundStyle(DesignTokens.textMuted)
@@ -318,10 +321,11 @@ struct SessionRowContent: View {
     }
 
     private var stateText: String {
+        if let agent = item.agentShortDescription, item.agentStatus.state != .unknown { return agent }
         switch item.processStatus {
-        case .running where item.leftoverProcesses > 0: "leftovers running"
-        case .ended: item.lifecycle.state == .exited ? "exited (\(item.lifecycle.exitCode ?? -1))" : "ended"
-        default: item.processStatus.rawValue
+        case .running where item.leftoverProcesses > 0: return "leftovers running"
+        case .ended: return item.lifecycle.state == .exited ? "exited (\(item.lifecycle.exitCode ?? -1))" : "ended"
+        default: return item.processStatus.rawValue
         }
     }
 }
@@ -332,7 +336,7 @@ struct ColumnHeader: View {
             Text("Session and environment").padding(.leading, 15)
             Spacer()
             Text("State").frame(width: 110, alignment: .leading)
-            Text("Last runtime event").frame(width: 150, alignment: .leading)
+            Text("Last event").frame(width: 150, alignment: .leading)
         }
         .font(DesignTokens.secondaryFont)
         .foregroundStyle(DesignTokens.textMuted)

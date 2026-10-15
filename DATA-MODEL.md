@@ -22,14 +22,14 @@ Do not store every PTY chunk as a separate SQLite row; segment the archive. Do n
 ## Three independent states
 
 1. Process: `notStarted / starting / running / exited / failed / interrupted / unknown`.
-2. Agent: `unknown / working / waitingForInput / taskCompleted / error`.
+2. Agent: `unknown / idle / working / waitingForInput / taskCompleted / error`. `idle` (added in phase 04) is the agent's own report that it sits at its prompt with nothing to report — it started, or the user interrupted a turn; it is never derived from silence. A known state carries its source, confidence, time and an optional detail (`permission`, `question`, `interrupted`, `ended`).
 3. UI / history: `visible / hidden / archived` and `unread / read` as separate flags.
 
 `running` does not mean `working`. `taskCompleted` does not mean `exited`. An archived session may have history and finished runs; archiving a live session is handled by an explicit policy.
 
 ## Events
 
-`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `terminalTitleObserved`, `attentionSignal`, `attentionRead`, `cwdReported`, `workspaceUnavailable`.
+`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `terminalTitleObserved`, `attentionSignal`, `agentStateReported`, `attentionRead`, `cwdReported`, `workspaceUnavailable`. `agentStateReported` (phase 04) is a state report that is not a task boundary: ready, working again after a permission, interrupted, ended. A failed turn is `taskCompleted` with the state `error`.
 
 Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / user / heuristic`. `terminalSignal` — OSC / BEL sequences received from the engine (`CLI-INTEGRATION.md`, "Terminal signals"). Reliability: `confirmed / inferred / unknown`. Inferred events must not pretend to be exact task boundaries. `outputObserved` is aggregated and not recorded for every character.
 
@@ -44,6 +44,8 @@ Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / use
 - Do not compute elapsed duration blindly from the wall clock when the clock is changed. Mark an old duration as an estimate if the monotonic measurement was not saved.
 - If the UI says "last output", use lastOutputAt; "last input" — lastInteractionAt. Do not merge them into vague evidence of agent activity.
 - A terminal checkpoint must have a version guard. Replaying an incompatible checkpoint must not crash; a fallback to the recording or a message about the limitation is needed.
+
+Phase 04 keeps each run's agent events in memory (the newest 200 per session), with the source's time (`occurredAt`: the hook command's clock or the arrival of a terminal signal) and the app's receive time; phase 05 stores them through `SessionStore.append`.
 
 ## Before SQLite
 

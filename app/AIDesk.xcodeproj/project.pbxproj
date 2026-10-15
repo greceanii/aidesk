@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A1DE5C000000000000000030 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C00000000000000002E /* SwiftTerm */; };
 		A1DE5C000000000000000031 /* AIDeskCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C00000000000000002F /* AIDeskCore */; };
+		A1DE5C00000000000000003B /* aidesk-hook in Embed Hook Command */ = {isa = PBXBuildFile; fileRef = A1DE5C000000000000000032 /* aidesk-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A1DE5C00000000000000003F /* HookWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1DE5C00000000000000003E /* HookWire.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,12 +28,35 @@
 			remoteGlobalIDString = A1DE5C000000000000000010;
 			remoteInfo = AIDesk;
 		};
+		A1DE5C00000000000000003D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1DE5C000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1DE5C000000000000000034;
+			remoteInfo = AIDeskHook;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1DE5C00000000000000003A /* Embed Hook Command */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				A1DE5C00000000000000003B /* aidesk-hook in Embed Hook Command */,
+			);
+			name = "Embed Hook Command";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A1DE5C000000000000000007 /* AIDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AIDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1DE5C000000000000000008 /* AIDeskTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AIDeskTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1DE5C000000000000000009 /* AIDeskUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AIDeskUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1DE5C000000000000000032 /* aidesk-hook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "aidesk-hook"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1DE5C00000000000000003E /* HookWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HookWire.swift; path = Packages/AIDeskCore/Sources/AIDeskCore/Agents/HookWire.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +73,11 @@
 		A1DE5C000000000000000006 /* AIDeskUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AIDeskUITests;
+			sourceTree = "<group>";
+		};
+		A1DE5C000000000000000033 /* AIDeskHook */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AIDeskHook;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -76,6 +106,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1DE5C000000000000000036 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -85,6 +122,8 @@
 				A1DE5C000000000000000004 /* AIDesk */,
 				A1DE5C000000000000000005 /* AIDeskTests */,
 				A1DE5C000000000000000006 /* AIDeskUITests */,
+				A1DE5C000000000000000033 /* AIDeskHook */,
+				A1DE5C00000000000000003E /* HookWire.swift */,
 				A1DE5C000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -95,6 +134,7 @@
 				A1DE5C000000000000000007 /* AIDesk.app */,
 				A1DE5C000000000000000008 /* AIDeskTests.xctest */,
 				A1DE5C000000000000000009 /* AIDeskUITests.xctest */,
+				A1DE5C000000000000000032 /* aidesk-hook */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -109,10 +149,12 @@
 				A1DE5C000000000000000013 /* Sources */,
 				A1DE5C000000000000000014 /* Frameworks */,
 				A1DE5C000000000000000015 /* Resources */,
+				A1DE5C00000000000000003A /* Embed Hook Command */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1DE5C00000000000000003C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A1DE5C000000000000000004 /* AIDesk */,
@@ -172,6 +214,27 @@
 			productReference = A1DE5C000000000000000009 /* AIDeskUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A1DE5C000000000000000034 /* AIDeskHook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1DE5C000000000000000039 /* Build configuration list for PBXNativeTarget "AIDeskHook" */;
+			buildPhases = (
+				A1DE5C000000000000000035 /* Sources */,
+				A1DE5C000000000000000036 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1DE5C000000000000000033 /* AIDeskHook */,
+			);
+			name = AIDeskHook;
+			packageProductDependencies = (
+			);
+			productName = "aidesk-hook";
+			productReference = A1DE5C000000000000000032 /* aidesk-hook */;
+			productType = "com.apple.product-type.tool";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -192,6 +255,9 @@
 					A1DE5C000000000000000012 = {
 						CreatedOnToolsVersion = 26.3;
 						TestTargetID = A1DE5C000000000000000010;
+					};
+					A1DE5C000000000000000034 = {
+						CreatedOnToolsVersion = 26.3;
 					};
 				};
 			};
@@ -216,6 +282,7 @@
 				A1DE5C000000000000000010 /* AIDesk */,
 				A1DE5C000000000000000011 /* AIDeskTests */,
 				A1DE5C000000000000000012 /* AIDeskUITests */,
+				A1DE5C000000000000000034 /* AIDeskHook */,
 			);
 		};
 /* End PBXProject section */
@@ -266,6 +333,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1DE5C000000000000000035 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1DE5C00000000000000003F /* HookWire.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -278,6 +353,11 @@
 			isa = PBXTargetDependency;
 			target = A1DE5C000000000000000010 /* AIDesk */;
 			targetProxy = A1DE5C00000000000000001D /* PBXContainerItemProxy */;
+		};
+		A1DE5C00000000000000003C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1DE5C000000000000000034 /* AIDeskHook */;
+			targetProxy = A1DE5C00000000000000003D /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -433,6 +513,24 @@
 			};
 			name = Release;
 		};
+		A1DE5C000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_HARDENED_RUNTIME = NO;
+				PRODUCT_NAME = "aidesk-hook";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A1DE5C000000000000000038 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_HARDENED_RUNTIME = NO;
+				PRODUCT_NAME = "aidesk-hook";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -468,6 +566,15 @@
 			buildConfigurations = (
 				A1DE5C00000000000000002A /* Debug */,
 				A1DE5C00000000000000002B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1DE5C000000000000000039 /* Build configuration list for PBXNativeTarget "AIDeskHook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1DE5C000000000000000037 /* Debug */,
+				A1DE5C000000000000000038 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

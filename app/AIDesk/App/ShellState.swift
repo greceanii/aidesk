@@ -29,6 +29,10 @@ final class ShellState {
             if !isWindowOpen { sessionList = nil }
         }
     }
+    /// The main window is the key window, and the app is the active one: a
+    /// session it shows is seen (phase 04, "read").
+    var isWindowKey = false
+    var isAppActive = false
     var isSidebarVisible = true {
         didSet {
             // Cmd+K's popup is anchored in the sidebar and goes with it.

@@ -59,11 +59,17 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
     public let host: Host
     private let pathSource: any LoginShellPathSource
     private let ids: any IDSource
+    /// Hooks and flags of the agent CLIs (phase 04); nil adds none.
+    private let agents: AgentAdapters?
 
-    public init(host: Host, pathSource: any LoginShellPathSource, ids: any IDSource = RandomIDSource()) {
+    public init(
+        host: Host, pathSource: any LoginShellPathSource, ids: any IDSource = RandomIDSource(),
+        agents: AgentAdapters? = nil
+    ) {
         self.host = host
         self.pathSource = pathSource
         self.ids = ids
+        self.agents = agents
     }
 
     public func resolve(_ request: LaunchRequest, for run: RunIdentity) async throws(LaunchProblem) -> ResolvedLaunch {
@@ -88,29 +94,41 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
             let name = request.provider == .claude ? "claude" : "codex"
             let cli = try ExecutableLocator.locate(
                 name, for: request.provider, path: path, extraDirectories: host.extraDirectories)
-            var arguments = request.arguments
+            // The agent's hooks and flags come first, the user's arguments
+            // (a resume, a subcommand) after them.
+            let base = environment(request, path: path, run: run)
+            let additions = await agents?.adapter(for: request.provider).launchAdditions(
+                for: run,
+                context: LaunchContext(
+                    executable: cli, workingDirectory: request.workingDirectory, environment: base,
+                    hooks: request.hooks, hooksUnavailable: request.hooksUnavailable))
+            var arguments = (additions?.arguments ?? []) + request.arguments
             var reference: ProviderSessionRef?
             if request.provider == .claude {
-                if !Self.namesClaudeSession(arguments) {
+                if !Self.namesClaudeSession(request.arguments) {
                     let id = ids.makeUUID().uuidString.lowercased()
                     reference = ProviderSessionRef(provider: .claude, value: id)
                     arguments = ["--session-id", id] + arguments
                 }
-            } else if !arguments.contains("--no-daemon") {
+            } else if !request.arguments.contains("--no-daemon") {
                 arguments = ["--no-daemon"] + arguments
             }
             return ResolvedLaunch(
                 executable: shell.commandWrapper,
                 arguments: shell.wrapperArguments(running: cli, arguments, in: request.workingDirectory, path: path),
-                workingDirectory: request.workingDirectory, environment: environment(request, path: path, run: run),
-                providerSessionRef: reference, gracefulStop: .interruptKeys(times: 3))
+                workingDirectory: request.workingDirectory,
+                environment: environment(request, path: path, run: run, agent: additions?.environment ?? [:]),
+                providerSessionRef: reference, gracefulStop: .interruptKeys(times: 3),
+                hooks: additions?.hooks ?? .none)
         }
     }
 
-    private func environment(_ request: LaunchRequest, path: String, run: RunIdentity) -> [String: String] {
+    private func environment(
+        _ request: LaunchRequest, path: String, run: RunIdentity, agent: [String: String] = [:]
+    ) -> [String: String] {
         ChildEnvironment.make(
             appEnvironment: host.appEnvironment, path: path, lang: host.lang, run: run,
-            overrides: request.environmentOverrides)
+            overrides: request.environmentOverrides, agent: agent)
     }
 
     /// Arguments that already choose the Claude session: a resume, a

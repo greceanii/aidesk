@@ -22,6 +22,9 @@ public struct SessionEvent: Identifiable, Hashable, Sendable, Codable {
         case titleChanged
         case terminalTitleObserved
         case attentionSignal
+        /// The agent reported a state that is not a task boundary: ready at
+        /// its prompt, working again after a permission, interrupted, ended.
+        case agentStateReported
         case attentionRead
         case cwdReported
         case workspaceUnavailable

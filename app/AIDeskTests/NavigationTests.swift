@@ -148,7 +148,8 @@ struct NavigationTests {
         let (model, projects) = model()
         let item = tabs(model, 1, in: projects[0])[0]
         item.observeTerminalTitle("✳ Fix the tests")
-        #expect(item.title == "✳ Fix the tests")
+        // Claude Code's progress mark is not part of the name (phase 04, Q14).
+        #expect(item.title == "Fix the tests")
         model.rename(item, to: "  Billing  ")
         item.observeTerminalTitle("✳ Something else")
         #expect(item.title == "Billing")

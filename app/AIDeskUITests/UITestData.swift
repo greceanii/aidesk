@@ -33,6 +33,18 @@ final class UITestData {
         try? FileManager.default.removeItem(at: root)
     }
 
+    /// Makes the seeded agent session `Agent <number>` do `action`
+    /// (`Fixtures/agent-events.sh`), such as `hook PermissionRequest`.
+    func play(_ action: String, agent number: Int) throws {
+        let directory = root.appending(path: "data/agents/Agent \(number)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        playCount += 1
+        try action.write(
+            to: directory.appending(path: String(format: "%04d.event", playCount)), atomically: true, encoding: .utf8)
+    }
+
+    private var playCount = 0
+
     static var fixtures: String {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures")
             .path
@@ -42,13 +54,14 @@ final class UITestData {
     /// metadata records in the first project, in the given theme (`light`,
     /// `dark`; nil keeps the choice stored in the data directory).
     @MainActor
-    func app(sessions: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil)
-        -> XCUIApplication
-    {
+    func app(
+        sessions: Int = 0, agents: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures]
         if let appearance { app.launchArguments += ["--appearance", appearance] }
         if sessions > 0 { app.launchArguments += ["--seed-fixture-sessions", "\(sessions)"] }
+        if agents > 0 { app.launchArguments += ["--seed-agent-sessions", "\(agents)"] }
         if records > 0 { app.launchArguments += ["--seed-records", "\(records)"] }
         if let windowSize { app.launchArguments += ["--window-size", windowSize] }
         return app

@@ -3,7 +3,8 @@ import Foundation
 import Observation
 
 /// A session as the window shows it: the domain session, its one run in this
-/// build, and what is known about the run's process.
+/// build, what is known about the run's process and what its agent reported
+/// (phase 04).
 ///
 /// A session belongs to one project and works in the project's directory.
 /// Its tab can be closed (hidden) or archived without touching the process
@@ -32,6 +33,31 @@ final class SessionItem: Identifiable {
     /// system time zone).
     var startedAt: Date?
     var endedAt: Date?
+    /// Whether the run has the app's hooks (phase 04).
+    var hooks: HookAttachment = .none
+    /// The agent event that set the current status. Only a change replaces
+    /// it: a busy agent repeats its state several times a second, and every
+    /// view that shows this would be redrawn for each repeat.
+    private(set) var lastAgentEvent: SessionEvent?
+
+    /// The agent status of the run, from its hooks and terminal signals.
+    @ObservationIgnored private var agentMachine: AgentStatusMachine
+    /// The run's agent events in memory, newest last; phase 05 stores them.
+    @ObservationIgnored private(set) var agentEvents: [SessionEvent] = []
+    @ObservationIgnored private var nextSequence: Int64 = 1
+    static let keptAgentEvents = 200
+
+    // Title suggestions (04.10, RISKS Q14).
+    @ObservationIgnored private var appliedTitle: String?
+    @ObservationIgnored private var titleAppliedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var pendingTitle: String?
+    @ObservationIgnored private var titleTask: Task<Void, Never>?
+    /// At most two title changes a second reach the tab, whatever the program sends.
+    static let titleInterval = Duration.milliseconds(500)
+    /// Title changes that reached the session (perf-smoke counts them).
+    @ObservationIgnored private(set) var appliedTitleCount = 0
+    /// The clock of the title interval; tests move it on without waiting.
+    @ObservationIgnored var titleClock: @MainActor () -> ContinuousClock.Instant = { .now }
 
     nonisolated var id: SessionID { run.session }
     var projectID: ProjectID { session.projectID }
@@ -45,6 +71,7 @@ final class SessionItem: Identifiable {
         self.run = run
         self.workingDirectory = workingDirectory
         isResolving = true
+        agentMachine = AgentStatusMachine(run: run)
     }
 
     /// A session record without a run: it never starts by itself. Used for
@@ -54,10 +81,163 @@ final class SessionItem: Identifiable {
         self.run = run
         self.workingDirectory = workingDirectory
         isResolving = false
+        agentMachine = AgentStatusMachine(run: run)
     }
 
+    /// A title the program set (OSC 0 / 2). The progress mark CLIs animate
+    /// in front of it is dropped (`TerminalTitle`), so a spinner alone changes
+    /// nothing; real changes reach the session at most every `titleInterval`,
+    /// the latest one last.
     func observeTerminalTitle(_ title: String) {
-        session.observeTerminalTitle(title)
+        let suggestion = TerminalTitle.suggestion(from: title)
+        guard suggestion != (pendingTitle ?? appliedTitle) else { return }
+        if let applied = titleAppliedAt, titleClock() - applied < Self.titleInterval {
+            pendingTitle = suggestion
+            guard titleTask == nil else { return }
+            titleTask = Task { [weak self] in
+                try? await Task.sleep(until: applied.advanced(by: Self.titleInterval), clock: .continuous)
+                // A newer title was applied directly in the meantime.
+                guard !Task.isCancelled else { return }
+                self?.applyPendingTitle()
+            }
+            return
+        }
+        applyTitle(suggestion)
+    }
+
+    private func applyPendingTitle() {
+        titleTask = nil
+        guard let pending = pendingTitle else { return }
+        pendingTitle = nil
+        if pending != appliedTitle { applyTitle(pending) }
+    }
+
+    /// Applies the newest title; an older one still waiting is dropped, so
+    /// it can never follow this one.
+    private func applyTitle(_ suggestion: String) {
+        pendingTitle = nil
+        titleTask?.cancel()
+        titleTask = nil
+        appliedTitleCount += 1
+        appliedTitle = suggestion
+        titleAppliedAt = titleClock()
+        session.observeTerminalTitle(suggestion)
+    }
+
+    // MARK: Agent status
+
+    var agentStatus: AgentStatus { session.agentStatus }
+
+    /// Applies an adapter's observation of this session's run and keeps the
+    /// event. Only the status machine decides what it changes. That the
+    /// observation belongs to this run is checked before: a hook message by
+    /// its run (`AppModel.receiveHook`), a terminal signal by its terminal.
+    func applyAgent(
+        _ observation: AgentObservation, messageID: UUID?, receivedAt: Date, eventID: SessionEventID
+    ) -> AgentStatusMachine.Outcome {
+        let outcome = agentMachine.apply(observation, of: run, messageID: messageID, receivedAt: receivedAt)
+        switch outcome {
+        case .otherRun, .duplicate: return outcome
+        case .changed: session.agentStatus = agentMachine.status
+        case .unchanged, .stale: break
+        }
+        let event = SessionEvent(
+            id: eventID, sessionID: session.id, runID: run.run, sequence: nextSequence, kind: observation.kind,
+            occurredAt: observation.occurredAt ?? receivedAt, receivedAt: receivedAt, source: observation.source,
+            confidence: observation.confidence, metadata: observation.metadata)
+        nextSequence += 1
+        agentEvents.append(event)
+        if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
+        if case .changed = outcome { lastAgentEvent = event }
+        return outcome
+    }
+
+    /// The run ended: the agent is gone, its status is unknown.
+    func agentRunEnded(at time: Date) -> AgentStatusMachine.Outcome {
+        let outcome = agentMachine.runEnded(at: time)
+        if case .changed = outcome { session.agentStatus = agentMachine.status }
+        return outcome
+    }
+
+    /// The agent's state in words, as tabs, rows and the pane header show it;
+    /// nil when there is nothing to say (a shell, a run that ended).
+    var agentDescription: String? {
+        let status = agentStatus
+        switch status.state {
+        case .unknown:
+            guard provider != .shell, lifecycle.state.isLive, !isResolving else { return nil }
+            switch hooks {
+            case .off: return "status unknown (hooks off)"
+            case .unavailable: return "status unknown (no hooks)"
+            case .none, .attached: return "status unknown"
+            }
+        case .idle: return status.detail == .interrupted ? "interrupted" : "ready"
+        case .working: return "working"
+        case .waitingForInput:
+            switch status.detail {
+            case .permission: return "waiting for permission"
+            case .question: return "waiting for an answer"
+            default: return "waiting for input"
+            }
+        case .taskCompleted: return "task finished"
+        case .error: return "turn failed"
+        }
+    }
+
+    /// The agent's state and the process's, as one line: "waiting for
+    /// permission · running · pid 123".
+    var statusLine: String {
+        [agentDescription, stateDescription].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The agent's state in at most two short words, for narrow columns:
+    /// "needs permission", "finished".
+    var agentShortDescription: String? {
+        switch agentStatus.state {
+        case .waitingForInput:
+            switch agentStatus.detail {
+            case .permission: return "needs permission"
+            case .question: return "needs an answer"
+            default: return "needs input"
+            }
+        case .taskCompleted: return "finished"
+        default: return agentDescription
+        }
+    }
+
+    /// The status's evidence in words: "hook" or "terminal signal".
+    var agentSourceDescription: String? {
+        agentStatus.source.map(Self.sourceDescription)
+    }
+
+    static func sourceDescription(_ source: EventSource) -> String {
+        switch source {
+        case .providerHook: return "hook"
+        case .terminalSignal: return "terminal signal"
+        case .runtime: return "process"
+        case .providerStructuredEvent: return "provider event"
+        case .user: return "you"
+        case .heuristic: return "guess"
+        }
+    }
+
+    /// What the dot of a tab, a row and the pane header shows
+    /// (`DESIGN-SYSTEM.md`, "Session states").
+    var indicator: SessionIndicator {
+        switch processStatus {
+        case .failed: return .launchFailed
+        case .ended, .notStarted, .unknown: return .ended
+        case .starting: return .running
+        case .running: break
+        }
+        switch agentStatus.state {
+        case .unknown: return .running
+        case .idle: return .idle
+        case .working: return .working
+        case .waitingForInput: return .waiting
+        case .taskCompleted: return .finished
+        case .error: return .turnFailed
+        }
     }
 
     /// A manual name; terminal titles no longer replace it. A blank name is ignored.
@@ -129,11 +309,22 @@ final class SessionItem: Identifiable {
         }
     }
 
-    /// The latest thing the runtime reported, with what it was: the label
-    /// names the event, so it is not taken for the agent's last work
-    /// (`UX.md`, "Time and context").
+    /// The latest thing the runtime or the agent reported, with what it
+    /// was: the label names the event, so the start of a wait is not taken
+    /// for the agent's last work (`UX.md`, "Time and context").
     var lastActivity: (label: String, date: Date) {
         if let endedAt { return ("Ended", endedAt) }
+        let status = agentStatus
+        if let since = status.since, status.source != .runtime, since >= (startedAt ?? .distantPast) {
+            switch status.state {
+            case .working: return ("Working since", since)
+            case .waitingForInput: return ("Waiting since", since)
+            case .taskCompleted: return ("Finished", since)
+            case .error: return ("Failed", since)
+            case .idle: return ("Ready since", since)
+            case .unknown: break
+            }
+        }
         if let startedAt { return ("Started", startedAt) }
         return ("Created", session.createdAt)
     }
@@ -144,6 +335,30 @@ final class SessionItem: Identifiable {
             SIGSEGV: "SIGSEGV", SIGABRT: "SIGABRT", SIGBUS: "SIGBUS", SIGPIPE: "SIGPIPE",
         ]
         return names[signal] ?? "signal \(signal)"
+    }
+}
+
+/// The state a session's dot shows: the agent's own report while it has
+/// one (filled), otherwise only the process (a ring). Phase 04 decided the
+/// tokens (`DESIGN-SYSTEM.md`, "Session states").
+enum SessionIndicator: String, CaseIterable {
+    case working
+    case waiting
+    case finished
+    case turnFailed
+    case idle
+    /// Starting, or running with no agent status (a shell, hooks off).
+    case running
+    case launchFailed
+    /// Ended, never started, or lost.
+    case ended
+
+    /// Filled for an agent's report, a ring for process facts only.
+    var isFilled: Bool {
+        switch self {
+        case .working, .waiting, .finished, .turnFailed, .idle: true
+        case .running, .launchFailed, .ended: false
+        }
     }
 }
 
