@@ -17,10 +17,14 @@ public struct LaunchRequest: Hashable, Sendable {
     public var hooks: HookEndpoint?
     /// Why `hooks` is nil although the user wants hooks.
     public var hooksUnavailable: String?
+    /// Continue this agent conversation (provider resume, ADR-002): a new
+    /// run of the CLI with its own resume, never a reattach to a process.
+    public var resume: ProviderSessionRef?
 
     public init(
         provider: SessionProvider, workingDirectory: String, arguments: [String] = [],
-        environmentOverrides: [String: String] = [:], hooks: HookEndpoint? = nil, hooksUnavailable: String? = nil
+        environmentOverrides: [String: String] = [:], hooks: HookEndpoint? = nil, hooksUnavailable: String? = nil,
+        resume: ProviderSessionRef? = nil
     ) {
         self.provider = provider
         self.workingDirectory = workingDirectory
@@ -28,6 +32,7 @@ public struct LaunchRequest: Hashable, Sendable {
         self.environmentOverrides = environmentOverrides
         self.hooks = hooks
         self.hooksUnavailable = hooksUnavailable
+        self.resume = resume
     }
 }
 
@@ -88,6 +93,8 @@ public enum LaunchProblem: Error, Hashable, Sendable {
     /// The login shell could not report PATH (timeout, broken startup files).
     case shellEnvironmentUnavailable(reason: String)
     case spawnFailed(errno: Int32)
+    /// A resume of another provider's session, or of a shell.
+    case resumeNotSupported(SessionProvider)
 }
 
 /// Turns a launch request into a resolved launch (phase 02.3).
@@ -124,6 +131,8 @@ extension LaunchProblem: CustomStringConvertible {
             return "The login shell environment is unavailable: \(reason)."
         case .spawnFailed(let code):
             return "The process could not be started: \(String(cString: strerror(code)))."
+        case .resumeNotSupported(let provider):
+            return "A \(provider.rawValue) session cannot be resumed this way."
         }
     }
 }

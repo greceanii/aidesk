@@ -37,16 +37,27 @@ final class ShellState {
         didSet {
             // Cmd+K's popup is anchored in the sidebar and goes with it.
             if !isSidebarVisible, sessionList == .everything { sessionList = nil }
+            onLayoutChange?()
         }
     }
     /// The right panel (session details and diagnostics; the file tree in phase 06).
-    var isSidePanelVisible = true
-    /// The widths the user dragged the islands to (`IslandLayout`), kept
-    /// while the app runs, like the panels' visibility.
-    var sidebarWidth: CGFloat = 240
-    var sidePanelWidth: CGFloat = 260
+    var isSidePanelVisible = true {
+        didSet { onLayoutChange?() }
+    }
+    /// The widths the user dragged the islands to (`IslandLayout`), saved
+    /// with the panels' visibility (phase 05).
+    var sidebarWidth: CGFloat = 240 {
+        didSet { onLayoutChange?() }
+    }
+    var sidePanelWidth: CGFloat = 260 {
+        didSet { onLayoutChange?() }
+    }
     /// The left pane's share of a split.
-    var splitFraction: CGFloat = 0.5
+    var splitFraction: CGFloat = 0.5 {
+        didSet { onLayoutChange?() }
+    }
+    /// A size or a visibility above changed: the layout is saved (phase 05).
+    @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
     var sessionList: SessionListScope?
     /// Where the top bar's buttons are, in the window's top-left coordinates:
@@ -77,7 +88,27 @@ final class ShellState {
 
     /// The side panel while a split is open: hidden unless shown with Cmd+B,
     /// as the mockup hides the tree while two terminals share the width.
-    var isSidePanelVisibleInSplit = false
+    var isSidePanelVisibleInSplit = false {
+        didSet { onLayoutChange?() }
+    }
+
+    /// The panels as they are saved.
+    var layout: WindowLayout {
+        get {
+            WindowLayout(
+                isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, isSidePanelVisible: isSidePanelVisible,
+                isSidePanelVisibleInSplit: isSidePanelVisibleInSplit, sidePanelWidth: sidePanelWidth,
+                splitFraction: splitFraction)
+        }
+        set {
+            isSidebarVisible = newValue.isSidebarVisible
+            sidebarWidth = newValue.sidebarWidth
+            isSidePanelVisible = newValue.isSidePanelVisible
+            isSidePanelVisibleInSplit = newValue.isSidePanelVisibleInSplit
+            sidePanelWidth = newValue.sidePanelWidth
+            splitFraction = newValue.splitFraction
+        }
+    }
 
     func isSidePanelShown(split: Bool) -> Bool {
         split ? isSidePanelVisibleInSplit : isSidePanelVisible

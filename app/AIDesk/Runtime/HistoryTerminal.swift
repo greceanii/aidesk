@@ -26,6 +26,9 @@ final class HistoryTerminal {
     /// What was loaded: the problems and whether earlier output exists.
     private(set) var loaded: TranscriptReader.Loaded?
     private(set) var isReplaying = false
+    /// The output loaded when the history opens: the newest whole segments
+    /// holding at least this much; earlier output on request.
+    static let firstPart: Int64 = 4 << 20
     private var geometry: (cell: NSSize, reserved: CGFloat)?
 
     init(run: RunIdentity, palette: TerminalPalette) {

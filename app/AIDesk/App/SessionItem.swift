@@ -2,23 +2,54 @@ import AIDeskCore
 import Foundation
 import Observation
 
-/// A session as the window shows it: the domain session, its one run in this
-/// build, what is known about the run's process and what its agent reported
+/// A session as the window shows it: the domain session, its current run,
+/// what is known about the run's process and what its agent reported
 /// (phase 04).
 ///
 /// A session belongs to one project and works in the project's directory.
 /// Its tab can be closed (hidden) or archived without touching the process
-/// (`UX.md`, "Closing, archiving, stopping"). Relaunching a session as a new
-/// run and saving sessions between launches come in later phases (05, 08).
+/// (`UX.md`, "Closing, archiving, stopping"). Since phase 05 it is saved and
+/// restored (`SessionPersistence`), and a provider resume or a new run starts
+/// another run of the same session (`beginRun`); `run` is always the newest.
 @MainActor
 @Observable
 final class SessionItem: Identifiable {
-    private(set) var session: Session
-    let run: RunIdentity
+    private(set) var session: Session {
+        didSet {
+            // The agent status is not saved: only a change of what is saved
+            // (title, visibility, references, times) asks for a write.
+            var old = oldValue
+            old.agentStatus = .unknown
+            var new = session
+            new.agentStatus = .unknown
+            if old != new { onSessionChange?(self) }
+        }
+    }
+    /// The newest run: the live one, or the last that ended.
+    private(set) var run: RunIdentity
     let workingDirectory: String
+    /// When the current run was asked to start (UTC): its start time until
+    /// the process started.
+    private(set) var runRequestedAt: Date
+    /// The grid the current run started with.
+    private(set) var runSize = TerminalSize(columns: 100, rows: 30)
+    /// The agent conversation this run continued (provider resume), if any.
+    private(set) var resumed: ProviderSessionRef?
     /// The runtime's lifecycle of `run`, copied right after the start and on
     /// each of its events.
     var lifecycle = RunLifecycle()
+    /// The current run was restored from an earlier launch: there is no
+    /// terminal for it, only its recording (phase 05).
+    private(set) var isFromEarlierLaunch = false
+    /// The current run was live when the app ended: it is unknown now (a PID
+    /// from an earlier launch proves nothing), shown as interrupted.
+    private(set) var wasLostAtRestart = false
+    /// The current run's terminal recording.
+    var recording = RunRecording()
+    /// Writes the current run's output (phase 05); nil once it finished.
+    @ObservationIgnored var recorder: TranscriptRecorder?
+    /// A saved field of the session changed: the persistence saves it.
+    @ObservationIgnored var onSessionChange: ((SessionItem) -> Void)?
     /// Set while the launch profile is being resolved (the first one probes
     /// the login shell, about 1.5 s).
     var isResolving: Bool
@@ -26,7 +57,12 @@ final class SessionItem: Identifiable {
     var launchWasCancelled = false
     /// Why the launch did not start, as shown to the user.
     var problem: String?
-    var providerSessionRef: ProviderSessionRef?
+    /// The agent conversation to resume: the launch's reference, then the
+    /// newest the agent reported. Kept in the session, so it survives a restart.
+    var providerSessionRef: ProviderSessionRef? {
+        get { session.providerSessionRef }
+        set { session.providerSessionRef = newValue }
+    }
     /// Processes of the run's tree still running after its leader ended.
     var leftoverProcesses = 0
     /// When the runtime reported the run's start and end (UTC; shown in the
@@ -42,9 +78,12 @@ final class SessionItem: Identifiable {
 
     /// The agent status of the run, from its hooks and terminal signals.
     @ObservationIgnored private var agentMachine: AgentStatusMachine
-    /// The run's agent events in memory, newest last; phase 05 stores them.
+    /// The run's newest agent events in memory, newest last; the event log
+    /// keeps them all (`SessionPersistence`).
     @ObservationIgnored private(set) var agentEvents: [SessionEvent] = []
-    @ObservationIgnored private var nextSequence: Int64 = 1
+    /// The sequence of the session's next event: continues after the saved
+    /// log across restarts.
+    @ObservationIgnored private var nextSequence: Int64
     static let keptAgentEvents = 200
 
     // Title suggestions (04.10, RISKS Q14).
@@ -59,29 +98,113 @@ final class SessionItem: Identifiable {
     /// The clock of the title interval; tests move it on without waiting.
     @ObservationIgnored var titleClock: @MainActor () -> ContinuousClock.Instant = { .now }
 
-    nonisolated var id: SessionID { run.session }
+    /// The session's ID; every run of it has the same.
+    nonisolated let id: SessionID
     var projectID: ProjectID { session.projectID }
     var title: String { session.title }
     var provider: SessionProvider { session.provider }
 
     /// A session whose run starts now: it shows "starting…" until the
     /// launch is resolved.
-    init(session: Session, run: RunIdentity, workingDirectory: String) {
+    init(session: Session, run: RunIdentity, workingDirectory: String, requestedAt: Date) {
+        id = session.id
         self.session = session
         self.run = run
         self.workingDirectory = workingDirectory
+        runRequestedAt = requestedAt
         isResolving = true
         agentMachine = AgentStatusMachine(run: run)
+        nextSequence = 1
     }
 
     /// A session record without a run: it never starts by itself. Used for
-    /// metadata-only test records; saved sessions of phase 05 look the same.
+    /// metadata-only test records.
     init(record session: Session, run: RunIdentity, workingDirectory: String) {
+        id = session.id
         self.session = session
         self.run = run
         self.workingDirectory = workingDirectory
+        runRequestedAt = session.createdAt
         isResolving = false
         agentMachine = AgentStatusMachine(run: run)
+        nextSequence = 1
+    }
+
+    /// A saved session (phase 05): its newest run as it was saved, nothing
+    /// started. A run that was live when the app ended is unknown now.
+    init(restoring session: Session, latestRun: Run?, workingDirectory: String, lastSequence: Int64?) {
+        id = session.id
+        self.session = session
+        let run = latestRun?.identity ?? RunIdentity(session: session.id, run: RunID(UUID()))
+        self.run = run
+        self.workingDirectory = latestRun?.workingDirectory ?? workingDirectory
+        runRequestedAt = latestRun?.startedAt ?? session.createdAt
+        isResolving = false
+        isFromEarlierLaunch = true
+        agentMachine = AgentStatusMachine(run: run)
+        nextSequence = (lastSequence ?? 0) + 1
+        guard let latestRun else { return }
+        lifecycle = latestRun.lifecycle
+        runSize = latestRun.size
+        resumed = latestRun.resumed
+        recording = latestRun.recording
+        startedAt = latestRun.lifecycle.leader != nil ? latestRun.startedAt : nil
+        endedAt = latestRun.endedAt
+        if lifecycle.state.isLive {
+            lifecycle.markLostAfterRestart()
+            wasLostAtRestart = true
+        }
+        if recording.state == .recording { recording.state = .interrupted }
+    }
+
+    /// Starts the session's next run: a provider resume or a new launch
+    /// (phase 05). The previous run stays in the log and on disk.
+    func beginRun(_ next: RunIdentity, at date: Date, resuming reference: ProviderSessionRef?) {
+        run = next
+        runRequestedAt = date
+        runSize = TerminalSize(columns: 100, rows: 30)
+        resumed = reference
+        lifecycle = RunLifecycle()
+        isResolving = true
+        launchWasCancelled = false
+        problem = nil
+        leftoverProcesses = 0
+        startedAt = nil
+        endedAt = nil
+        hooks = .none
+        recording = RunRecording()
+        recorder = nil
+        isFromEarlierLaunch = false
+        wasLostAtRestart = false
+        agentMachine = AgentStatusMachine(run: next)
+        agentEvents = []
+        lastAgentEvent = nil
+        session.agentStatus = .unknown
+    }
+
+    /// The current run as the store keeps it.
+    var runValue: Run {
+        var value = Run(
+            id: run.run, sessionID: run.session, startedAt: startedAt ?? runRequestedAt,
+            workingDirectory: workingDirectory, size: runSize)
+        value.lifecycle = lifecycle
+        value.leader = lifecycle.leader
+        value.endedAt = endedAt
+        value.providerSessionRef = providerSessionRef
+        value.resumed = resumed
+        value.recording = recording
+        return value
+    }
+
+    /// A new event of the session with the next sequence number.
+    func makeEvent(
+        _ kind: SessionEvent.Kind, id: SessionEventID, at date: Date, source: EventSource = .runtime,
+        confidence: Confidence = .confirmed, metadata: [String: String] = [:], runID: RunID? = nil
+    ) -> SessionEvent {
+        defer { nextSequence += 1 }
+        return SessionEvent(
+            id: id, sessionID: session.id, runID: runID ?? run.run, sequence: nextSequence, kind: kind,
+            occurredAt: date, receivedAt: date, source: source, confidence: confidence, metadata: metadata)
     }
 
     /// A title the program set (OSC 0 / 2). The progress mark CLIs animate
@@ -132,12 +255,13 @@ final class SessionItem: Identifiable {
     /// event. Only the status machine decides what it changes. That the
     /// observation belongs to this run is checked before: a hook message by
     /// its run (`AppModel.receiveHook`), a terminal signal by its terminal.
+    /// Returns the event too (nil for a duplicate or another run's).
     func applyAgent(
         _ observation: AgentObservation, messageID: UUID?, receivedAt: Date, eventID: SessionEventID
-    ) -> AgentStatusMachine.Outcome {
+    ) -> (outcome: AgentStatusMachine.Outcome, event: SessionEvent?) {
         let outcome = agentMachine.apply(observation, of: run, messageID: messageID, receivedAt: receivedAt)
         switch outcome {
-        case .otherRun, .duplicate: return outcome
+        case .otherRun, .duplicate: return (outcome, nil)
         case .changed: session.agentStatus = agentMachine.status
         case .unchanged, .stale: break
         }
@@ -149,7 +273,17 @@ final class SessionItem: Identifiable {
         agentEvents.append(event)
         if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
         if case .changed = outcome { lastAgentEvent = event }
-        return outcome
+        return (outcome, event)
+    }
+
+    /// The agent reported its own session reference (phase 05: Claude after
+    /// `/clear`, Codex after `/new`). Returns whether it changed and the
+    /// reference it replaced.
+    func adoptProviderSession(_ reference: ProviderSessionRef) -> (changed: Bool, previous: ProviderSessionRef?) {
+        let previous = providerSessionRef
+        guard previous != reference else { return (false, previous) }
+        providerSessionRef = reference
+        return (true, previous)
     }
 
     /// The run ended: the agent is gone, its status is unknown.
@@ -240,6 +374,11 @@ final class SessionItem: Identifiable {
         }
     }
 
+    /// The run printed its last output at `date` (from its recorder).
+    func noteOutput(at date: Date) {
+        session.lastOutputAt = date
+    }
+
     /// A manual name; terminal titles no longer replace it. A blank name is ignored.
     func rename(to title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -284,7 +423,7 @@ final class SessionItem: Identifiable {
         case .failed:
             return "failed to start: \(lifecycle.failureReason ?? "unknown reason")"
         case .unknown:
-            return "ended, how is unknown"
+            return wasLostAtRestart ? "interrupted: the app ended while it ran" : "ended, how is unknown"
         }
     }
 

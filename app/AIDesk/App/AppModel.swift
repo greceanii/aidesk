@@ -26,6 +26,11 @@ final class AppModel {
     private(set) var profileDiagnostics: [LaunchDiagnostics.Item] = []
     let runtime: PTYSessionRuntime
     let projects: ProjectList
+    /// Sessions, runs, events, recordings and the layout saved between
+    /// launches (phase 05), through the one write queue shared with `projects`.
+    let persistence: SessionPersistence
+    /// Read-only replays of saved runs, by session (phase 05).
+    var histories: [SessionID: HistoryTerminal] = [:]
     /// Window state that commands change too: panels, the popup, dialogs.
     let shell = ShellState()
     /// System / Light / Dark (14.4); a theme change recolours every terminal.
@@ -35,6 +40,8 @@ final class AppModel {
     /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
     let attention = AttentionModel()
     let attentionSettings: AttentionSettings
+    /// The recordings' total limit (phase 05).
+    let recordingSettings: RecordingSettings
     @ObservationIgnored let notifier: any AttentionNotifier
     /// Notices waiting a moment before they are posted (`scheduleNotice`).
     @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
@@ -45,8 +52,8 @@ final class AppModel {
     /// Opens the main window again; set by `AppCommands` from SwiftUI's
     /// `openWindow` (`MainWindow`).
     @ObservationIgnored var openMainWindow: (() -> Void)?
-    /// Every session of this launch, in creation order. Not saved (phase 05).
-    private(set) var sessions: [SessionItem] = []
+    /// Every session, restored ones first, in creation order (saved since phase 05).
+    var sessions: [SessionItem] = []
     /// Runs started in this launch: a switch must never add one (03.7).
     private(set) var runsStarted = 0
     var optionAsMeta: Bool {
@@ -88,7 +95,7 @@ final class AppModel {
     /// Runs whose leftovers are being followed (`followLeftovers`).
     @ObservationIgnored private var followedLeftovers: Set<RunIdentity> = []
     /// One shared-folder workspace per project; worktrees come in phase 07.
-    @ObservationIgnored private var workspaceIDs: [ProjectID: WorkspaceID] = [:]
+    @ObservationIgnored var workspaceIDs: [ProjectID: WorkspaceID] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "sessions")
 
     private static let optionAsMetaKey = "optionAsMeta"
@@ -98,6 +105,9 @@ final class AppModel {
     var liveRunCount: Int { runtime.liveRuns.count + sessions.filter(\.isResolving).count }
 
     /// - Parameters:
+    ///   - store: where projects, sessions and events are saved; the default
+    ///     keeps them in memory (tests).
+    ///   - recordings: where the terminal recordings go; nil records nothing.
     ///   - agentEventsRoot: where the event socket goes (the app's data
     ///     directory); nil starts sessions without hooks (most tests).
     ///   - notifier: notifications and the Dock counter; the default only
@@ -105,7 +115,8 @@ final class AppModel {
     init(
         diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts),
         host: LoginShellLaunchProfileResolver.Host = .current(),
-        projectStore: any ProjectStore = InMemoryProjectStore(), ids: any IDSource = RandomIDSource(),
+        store: any SessionStore = InMemorySessionStore(), recordings: AppPaths? = nil,
+        recordingSettings: RecordingSettings = RecordingSettings(store: nil), ids: any IDSource = RandomIDSource(),
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
@@ -114,13 +125,17 @@ final class AppModel {
         self.diagnostics = diagnostics
         self.appearance = appearance
         self.attentionSettings = attentionSettings
+        self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids
         self.time = time
         hub = AgentHub(adapters: agents)
         if let agentEventsRoot { hub.start(root: agentEventsRoot) }
         runtime = PTYSessionRuntime(time: time)
-        projects = ProjectList(store: projectStore, ids: ids, time: time)
+        let writer = StoreWriter(store: store)
+        projects = ProjectList(writer: writer, ids: ids, time: time)
+        persistence = SessionPersistence(
+            writer: writer, paths: recordings, policy: recordingSettings.policy, time: time)
         let shell = host.loginShell?.commandWrapper ?? "/bin/zsh"
         // The probe shell sees what a session sees, so startup files that
         // look at TERM or LANG set the same PATH.
@@ -132,7 +147,7 @@ final class AppModel {
         let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
         self.optionAsMeta = optionAsMeta
         runtime.optionAsMeta = optionAsMeta
-        appearance.onThemeChange = { [runtime] dark in runtime.palette = TerminalPalette(isDark: dark) }
+        appearance.onThemeChange = { [weak self] dark in self?.themeChanged(dark: dark) }
         let events = runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {
@@ -141,6 +156,13 @@ final class AppModel {
         }
         hub.onMessage = { [weak self] message in self?.receiveHook(message) }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
+        writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
+        recordingSettings.onChange = { [weak self] limit in
+            guard let self else { return }
+            persistence.policy.totalLimitBytes = limit
+            persistence.enforceTotalLimit { [weak self] run, date in self?.recordingRemoved(run, at: date) }
+        }
+        self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
     }
 
     /// Keeps SwiftUI's window opener for code outside the views (`MainWindow`).
@@ -154,11 +176,14 @@ final class AppModel {
         navigationRevision &+= 1
         // A session the window shows now is read (phase 04).
         markSeenSessionsRead()
+        persistNavigation()
     }
 
-    /// Loads the saved project list and selects the project opened last.
+    /// Restores what was saved (`AppModel+Persistence.swift`) and selects the
+    /// project opened last. Nothing starts: a restored session shows its
+    /// history until the user resumes it or starts a new run (05.8).
     func loadProjects() async {
-        await projects.load()
+        await restoreSavedState()
         defer { navigationChanged() }
         if selectedProjectID == nil {
             let opened = projects.projects.filter { $0.lastOpenedAt != nil }
@@ -180,25 +205,31 @@ final class AppModel {
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
         let session = makeSession(provider, title: Self.defaultTitle(provider), in: project.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
-        let item = SessionItem(session: session, run: run, workingDirectory: project.rootPath)
-        sessions.append(item)
+        let item = SessionItem(
+            session: session, run: run, workingDirectory: project.rootPath, requestedAt: time.now().wall)
+        add(item)
         if pane == .secondary { showInSecondPane(item) } else { activate(item) }
-        // Hooks only while the user wants them and the app can receive them (ADR-005).
-        let wantsHooks = attentionSettings.hooksEnabled(for: provider)
-        let request = LaunchRequest(
-            provider: provider, workingDirectory: project.rootPath, arguments: arguments,
-            hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil)
-        Task { await launch(item, request) }
+        Task { await launch(item, request(for: item, arguments: arguments)) }
         return item
     }
 
-    private func launch(_ item: SessionItem, _ request: LaunchRequest) async {
+    /// The launch of the session's current run: hooks only while the user
+    /// wants them and the app can receive them (ADR-005).
+    func request(for item: SessionItem, arguments: [String] = [], resume: ProviderSessionRef? = nil) -> LaunchRequest {
+        let wantsHooks = attentionSettings.hooksEnabled(for: item.provider)
+        return LaunchRequest(
+            provider: item.provider, workingDirectory: item.workingDirectory, arguments: arguments,
+            hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil, resume: resume)
+    }
+
+    func launch(_ item: SessionItem, _ request: LaunchRequest) async {
+        persistRun(item)
         do throws(LaunchProblem) {
             let launch = try await resolver.resolve(request, for: item.run)
             // Stopped while the launch was resolved. No await from here to
             // the start, so a Stop cannot slip in between.
             guard item.isResolving else { return }
-            item.providerSessionRef = launch.providerSessionRef
+            if let reference = launch.providerSessionRef { item.providerSessionRef = reference }
             item.hooks = launch.hooks
             try start(launch, for: item)
             item.isResolving = false
@@ -210,6 +241,7 @@ final class AppModel {
             item.isResolving = false
             item.problem = error.description
             logger.error("launch failed: \(error.description, privacy: .public)")
+            persistRun(item)
         }
     }
 
@@ -227,7 +259,20 @@ final class AppModel {
     }
 
     private func start(_ launch: ResolvedLaunch, for item: SessionItem) throws(LaunchProblem) {
-        try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
+        let recorder = persistence.makeRecorder(for: item.run) { [weak self] run, recording in
+            self?.recordingChanged(of: run, to: recording)
+        }
+        item.recorder = recorder
+        item.recording = recorder?.recording ?? RunRecording()
+        do {
+            try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30), recorder: recorder)
+        } catch {
+            // Nothing ran, so nothing was recorded.
+            recorder?.finish()
+            item.recorder = nil
+            item.recording = RunRecording()
+            throw error
+        }
         // Counted once it started: a launch that failed is not a run.
         runsStarted += 1
     }
@@ -244,14 +289,17 @@ final class AppModel {
         let session = makeSession(provider, title: title, in: projectID)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
-        let item = SessionItem(session: session, run: run, workingDirectory: resolved.workingDirectory)
-        sessions.append(item)
+        let item = SessionItem(
+            session: session, run: run, workingDirectory: resolved.workingDirectory, requestedAt: time.now().wall)
+        add(item)
+        persistRun(item)
         if activeSessionByProject[projectID] == nil { activeSessionByProject[projectID] = item.id }
         do throws(LaunchProblem) {
             try start(resolved, for: item)
         } catch {
             item.isResolving = false
             item.problem = error.description
+            persistRun(item)
             throw error
         }
         item.isResolving = false
@@ -275,16 +323,33 @@ final class AppModel {
             record: session, run: RunIdentity(session: session.id, run: ids.makeID()),
             workingDirectory: project.rootPath)
         item.setVisibility(visibility, at: time.now().wall)
-        sessions.append(item)
+        add(item)
         return item
     }
 
     private func makeSession(_ provider: SessionProvider, title: String, in projectID: ProjectID) -> Session {
         let workspace = workspaceIDs[projectID] ?? ids.makeID()
-        workspaceIDs[projectID] = workspace
+        if workspaceIDs[projectID] == nil, let project = projects.project(projectID) {
+            workspaceIDs[projectID] = workspace
+            persistence.save(
+                Workspace(id: workspace, projectID: projectID, kind: .shared, workingDirectory: project.rootPath))
+        }
         return Session(
             id: ids.makeID(), projectID: projectID, workspaceID: workspace, provider: provider, title: title,
             createdAt: time.now().wall)
+    }
+
+    /// A new session joins the list and the log.
+    private func add(_ item: SessionItem) {
+        sessions.append(item)
+        watch(item)
+        persistence.save(item.session)
+        log(
+            item.makeEvent(
+                .sessionCreated, id: ids.makeID(), at: item.session.createdAt,
+                metadata: [
+                    "provider": item.provider.rawValue
+                ]))
     }
 
     /// The graceful stop: the program's own exit, then the forced stop if it
@@ -352,7 +417,10 @@ final class AppModel {
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
         leaveNavigation(item)
         sessions.removeAll { $0 === item }
+        histories[item.id] = nil
         attentionChanged(attention.remove(item.id))
+        // Its rows and its recordings: deleting the history is what the user asked.
+        persistence.deleteSession(item.id)
         return true
     }
 
@@ -413,13 +481,16 @@ final class AppModel {
         case .launchRequested: break
         }
         copyLifecycle(to: item)
+        logRunEvent(event, of: item)
         if !item.lifecycle.state.isLive {
             followLeftovers(of: item)
             agentRunEnded(item, at: event.at.wall)
+            finishRecording(of: item)
         }
+        persistRun(item)
     }
 
-    private func copyLifecycle(to item: SessionItem) {
+    func copyLifecycle(to item: SessionItem) {
         if let lifecycle = runtime.lifecycle(of: item.run) { item.lifecycle = lifecycle }
     }
 

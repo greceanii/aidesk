@@ -12,6 +12,8 @@ import Foundation
 /// - Claude Code gets `--session-id <uuid>` generated in advance (ADR-002,
 ///   phase 02.4) unless the arguments already name a session; Codex gets
 ///   `--no-daemon`, so its agent stays a descendant of the PTY (ADR-002).
+/// - A resume (phase 05) is `claude --resume <id>` (the session keeps its ID)
+///   or `codex resume … <id>` (the subcommand first, its options after it).
 /// - PATH comes from the login shell probe; LANG from the system locale.
 public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
     /// What the resolver knows about the user and the app.
@@ -74,6 +76,9 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
 
     public func resolve(_ request: LaunchRequest, for run: RunIdentity) async throws(LaunchProblem) -> ResolvedLaunch {
         try Self.checkWorkingDirectory(request.workingDirectory)
+        if let resume = request.resume, resume.provider != request.provider || request.provider == .shell {
+            throw .resumeNotSupported(request.provider)
+        }
         guard let shell = host.loginShell else {
             throw .executableNotFound(.shell, searchedDirectories: [])
         }
@@ -105,13 +110,24 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
             var arguments = (additions?.arguments ?? []) + request.arguments
             var reference: ProviderSessionRef?
             if request.provider == .claude {
-                if !Self.namesClaudeSession(request.arguments) {
+                if let resume = request.resume {
+                    reference = resume
+                    arguments = ["--resume", resume.value] + arguments
+                } else if !Self.namesClaudeSession(request.arguments) {
                     let id = ids.makeUUID().uuidString.lowercased()
                     reference = ProviderSessionRef(provider: .claude, value: id)
                     arguments = ["--session-id", id] + arguments
                 }
-            } else if !request.arguments.contains("--no-daemon") {
-                arguments = ["--no-daemon"] + arguments
+            } else {
+                if !request.arguments.contains("--no-daemon") {
+                    arguments = ["--no-daemon"] + arguments
+                }
+                if let resume = request.resume {
+                    // `codex resume [OPTIONS] [SESSION_ID]`: the hooks and flags
+                    // are options of the subcommand.
+                    reference = resume
+                    arguments = ["resume"] + arguments + [resume.value]
+                }
             }
             return ResolvedLaunch(
                 executable: shell.commandWrapper,
