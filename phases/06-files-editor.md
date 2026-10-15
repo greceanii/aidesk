@@ -13,6 +13,7 @@ Hard: 03. Does not depend on persistence (05): recovery of unsaved drafts is pha
 ## Inputs
 
 - [UX.md](../UX.md)
+- [DESIGN-SYSTEM.md](../DESIGN-SYSTEM.md)
 - [PRODUCT.md](../PRODUCT.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)

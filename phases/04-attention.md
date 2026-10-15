@@ -20,6 +20,7 @@ Hard: 03. Saving events between restarts is phase 05; here events live in memory
 - [CLI-INTEGRATION.md](../CLI-INTEGRATION.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [UX.md](../UX.md)
+- [DESIGN-SYSTEM.md](../DESIGN-SYSTEM.md)
 - [TESTING.md](../TESTING.md)
 - [SOURCES.md](../SOURCES.md)
 - [RISKS.md](../RISKS.md)
@@ -33,7 +34,7 @@ Hard: 03. Saving events between restarts is phase 05; here events live in memory
 - **04.5** Codex adapter: the mechanism available in the installed version (hooks / notify via `-c`), taking the trust model into account; without `--dangerously-bypass-hook-trust` and without writing to `~/.codex`. If there is no mechanism, the Codex statuses are unknown and this is documented. The path verified in 00: `-c hooks.<Event>=…` + `-c 'hooks.state={…}'` with the hash from `codex app-server` / `hooks/list` (ADR-005, `experiments/phase-00/scripts/codex_hooks.py`).
 - **04.6** Terminal signals from the engine: OSC 9 / 99 / 777 and BEL — an attention request; OSC 0/2 — the title; Claude OSC 7501 (`working / blocked / done`). A reliability label per `CLI-INTEGRATION.md`; a signal from a background program is not presented as an agent event. For Codex — `-c tui.notification_method="osc9"`. Keep in mind that the user's global hooks also fire in AIDesk sessions (their own sounds / notifications) — do not duplicate notifications.
 - **04.7** Agent states `unknown / working / waitingForInput / taskCompleted / error` from confirmed events; duplicates, out-of-order events, stale events and events of another Run do not corrupt the current status.
-- **04.8** AttentionCenter: an attention queue from confirmed events and user marks; badges of the tab, the popup row and the project; "read" when the session is shown.
+- **04.8** AttentionCenter: an attention queue from confirmed events and user marks; badges of the tab, the popup row and the project; "read" when the session is shown. Badge, dot and banner colours come only from the status and feedback tokens of `DESIGN-SYSTEM.md`; this phase decides which state gets which token.
 - **04.9** macOS notifications (UserNotifications): a click opens the right project and session; do not notify about a visible session in focus; the Dock counter; the "to the next waiting one" hotkey.
 - **04.10** Auto-title: the terminal title (OSC 0/2) is suggested as the session name; a manual name takes priority and is not overwritten.
 - **04.11** Fixtures: an emulator of hooks and OSC / BEL signals, two concurrent Runs, duplicate / stale / out-of-order events, a transport failure.

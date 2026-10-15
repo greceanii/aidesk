@@ -11,5 +11,6 @@
 | [ADR-007](ADR-007-single-repository.md) | A single Git repository for the plan and the code | ACCEPTED 2026-10-13 | — |
 | [ADR-008](ADR-008-build-vs-adopt.md) | Own app / fork of an open-source product / ready-made product | ACCEPTED 2026-10-13: own app; cmux is a source of solutions, Conductor / Superset do not fit (R09) | — |
 | [ADR-009](ADR-009-project-list-before-sqlite.md) | The project list before SQLite | ACCEPTED 2026-10-14 (03, user decision): `projects.json` in `~/Library/Application Support/dev.aidesk.AIDesk/`, atomic writes, behind `ProjectStore` (part of `SessionStore`); phase 05 imports it (05.12) | 05 (import) |
+| [ADR-010](ADR-010-design-system.md) | Design system and themes | ACCEPTED 2026-10-15 (user decision): JetBrains Islands look in a light and a dark theme, native macOS controls, tokens in one Swift file checked against `DESIGN-SYSTEM.md`, SF Mono in the terminal | 14 (implementation) |
 
 Create a separate ADR from `TEMPLATE.md` once a decision is made. Do not treat a row of this register as a finished ADR with evidence.

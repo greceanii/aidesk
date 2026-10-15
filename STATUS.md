@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Next phase: 04-attention.**
+Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Next phase: 14-design-system (user decision 2026-10-15), then 04-attention.**
 
 ## Paths and environment
 
@@ -14,11 +14,12 @@ Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (pr
 - App: project `app/AIDesk.xcodeproj`, scheme `AIDesk`, destination `platform=macOS,arch=arm64`, bundle id `dev.aidesk.AIDesk`. Commands from `app/`: `Scripts/check.sh` (lint, Core + unit tests, Debug + Release), `Scripts/test.sh ui` (needs the user's Automation Mode approval), `Scripts/verify-dependencies.sh`; details — `app/docs/BUILD.md`. `xcodebuild` needs `-skipPackagePluginValidation` (SwiftTerm build-tool plugin).
 - SQLite: GRDB.swift 7.11.1 exact, added in phase 05 (ADR-004).
 - Process policy on Quit: the app owns the processes and the descendant tree, Quit warns, after a crash — provider resume (ADR-002, accepted).
+- Visual style: JetBrains Islands look in a light and a dark theme, native macOS controls, SF Mono in the terminal (ADR-010, accepted 2026-10-15); values and layout — `DESIGN-SYSTEM.md`, implemented in phase 14.
 - Own app / fork / ready-made product: own app (ADR-008, accepted). Agent event sources — ADR-005 (proposed, final in 04).
 
 ## Phases
 
-A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. A deviation from the order is recorded below in "Latest results".
+A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. A deviation from the order is recorded below in "Latest results".
 
 | ID | Phase | Hard dependencies | Status | Report / commit | Actual sessions / days |
 |---|---|---|---|---|---|
@@ -27,6 +28,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | DONE | [handoff](handoffs/02-terminal-runtime.md), [report](validation/02-terminal-runtime.md) | 1 / 1 |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | DONE | [handoff](handoffs/03-projects-tabs.md), [report](validation/03-projects-tabs.md) | 1 / 2 |
+| 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | TODO | — | — |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
@@ -40,6 +42,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-15, plan change (user request): new phase 14 — design system after the JetBrains Islands theme, light and dark (ADR-010, `DESIGN-SYSTEM.md`). Recommended right after 03 and before 04, so that the UI of 04, 06, 07 and 08 builds on the tokens. Values from JetBrains `intellij-community` at `cc8a0a8` (Apache 2.0); depth "Islands look, native controls", tokens in one Swift file checked against the document, SF Mono in the terminal.
 
 - 2026-10-15, phase 03 — **DONE** (branch `phase-03` from `main` = `origin/main` 9544b47; `main` fast-forwarded to 92cb9fa on the user's request; not pushed). Projects sidebar (add, rename, pin, groups, remove from the list), one row of tabs with arrows and "All N", the session popup (lazy list, metadata search, All / Open / History, exact times; Cmd+K across projects), the agreed hotkeys and close / archive / stop policy, the active session and split per project, a split of two independent sessions, minimum window 1000 × 680. **Deviation from the plan by user decision:** the project list is kept between launches in `~/Library/Application Support/dev.aidesk.AIDesk/projects.json` (atomic writes, behind `ProjectStore`, part of `SessionStore`; ADR-009); phase 05 imports it (step 05.12); sessions are not saved. Checks: lint clean, 99 core + 68 app tests (7 opt-in), 8 UI tests with the user's Automation Mode approval (under the Russian layout), Debug / Release without warnings; the visual comparison with the mockup and the Finder launch confirmed by the user. Found and fixed: SwiftUI rendering a half-applied navigation action (`navigationRevision`), a dropped `dismantleNSView`, the popup's identifier hiding its children's. perf-smoke row 6333859: RSS 81.6 MB, CPU 10.17%, switch p95 47.8 ms — the switch is one 120 Hz frame slower than the phase 02 code on the same day (34.6 ms), analysed and accepted (RISKS Q28). Hotkeys and the close policy of `UX.md` agreed with the user (2026-10-14). Report — `validation/03-projects-tabs.md`, handoff — `handoffs/03-projects-tabs.md`.
 

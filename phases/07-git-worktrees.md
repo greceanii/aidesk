@@ -18,6 +18,7 @@ Hard: 06 (the tree and the editor agree with the workspace).
 
 - [PRODUCT.md](../PRODUCT.md)
 - [UX.md](../UX.md)
+- [DESIGN-SYSTEM.md](../DESIGN-SYSTEM.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [TESTING.md](../TESTING.md)

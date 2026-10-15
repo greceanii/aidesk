@@ -15,6 +15,7 @@ Hard: 04 (agent events), 05 (storage and the event log).
 - [CLI-INTEGRATION.md](../CLI-INTEGRATION.md)
 - [DATA-MODEL.md](../DATA-MODEL.md)
 - [UX.md](../UX.md)
+- [DESIGN-SYSTEM.md](../DESIGN-SYSTEM.md)
 - [TESTING.md](../TESTING.md)
 - [SOURCES.md](../SOURCES.md)
 

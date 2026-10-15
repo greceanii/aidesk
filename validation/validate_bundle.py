@@ -13,7 +13,7 @@ import re
 import sys
 from urllib.parse import unquote
 
-PHASE_COUNT = 14
+PHASE_COUNT = 15
 SKIP_DIRS = {'.git', 'app', 'experiments'}
 REPO_PATH = '/Users/macbook/Sites/aidesk'
 # Old locations, assembled so this file does not match itself.
@@ -30,7 +30,7 @@ SECTIONS = [
 ]
 REQUIRED = [
     'AGENTS.md', 'CLAUDE.md', 'START-HERE.md', 'STATUS.md', 'PRODUCT.md',
-    'UX.md', 'ARCHITECTURE.md', 'DATA-MODEL.md', 'CLI-INTEGRATION.md',
+    'UX.md', 'DESIGN-SYSTEM.md', 'ARCHITECTURE.md', 'DATA-MODEL.md', 'CLI-INTEGRATION.md',
     'PERFORMANCE.md', 'TESTING.md', 'ROADMAP.md', 'RISKS.md',
     'ACCEPTANCE.md', 'SOURCES.md', 'decisions/INDEX.md',
     'decisions/TEMPLATE.md', 'handoffs/TEMPLATE.md',

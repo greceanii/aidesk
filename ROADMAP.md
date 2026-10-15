@@ -19,9 +19,10 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 10 | [recovery](phases/10-recovery.md) | 2–4 | Reliable lifecycle and failure handling |
 | 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + personal beta | Acceptance and a real working day |
 | 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
+| 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
 | 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
 
-Total scope of 00–11: 23–40 days, plus 1–2 days for phase 13. Soak runs without constant manual work but needs calendar time. Phase 12 and a long-lived helper (ADR-002) may extend the time. If ADR-008 chooses a fork of a ready-made product, phases 01–03 are revised before 01 starts.
+Total scope of 00–11: 23–40 days, plus 1–2 days for phase 13 and 2–3 days for phase 14. Soak runs without constant manual work but needs calendar time. Phase 12 and a long-lived helper (ADR-002) may extend the time. If ADR-008 chooses a fork of a ready-made product, phases 01–03 are revised before 01 starts.
 
 ## Dependency graph
 
@@ -30,6 +31,7 @@ Hard dependencies are what a phase technically cannot start without. They are al
 ```mermaid
 graph LR
   P00[00 feasibility] --> P01[01 foundation] --> P02[02 runtime] --> P03[03 tabs]
+  P03 --> P14[14 design system]
   P03 --> P04[04 attention]
   P03 --> P05[05 persistence]
   P03 --> P06[06 files]
@@ -49,16 +51,18 @@ graph LR
 ```
 
 - 04 (attention), 05 (persistence) and 06 (files) depend only on 03 and not on each other.
+- 14 (design system) depends only on 03; it is recommended before 04 so that later UI uses the tokens from the start (ADR-010).
 - 08 (timeline) needs events from 04 and the store from 05.
 - 09 (performance) measures finished functionality: 05–08.
 - 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
 
 ## Checkpoints
 
 - **After 00:** GO / conditional GO / NO-GO for the engine and the CLIs; ADR-008 decision "own / fork / ready-made product"; the ADR-002 proposal confirmed by the user.
 - **After 02:** the CLI really works and survives a view change; perf-smoke gives the first baseline row.
+- **After 14:** the window looks like the user's PhpStorm (Islands) in the light and the dark theme; later phases use the tokens.
 - **After 04:** the main pain is solved — it is visible which agent is waiting for a reply, across all projects; macOS notifications. Early dogfooding if the user wishes (projects and sessions are not yet saved between launches).
 - **After 05:** full dogfooding on a limited set of projects: history, list recovery, an honest Quit policy.
 - **After 08:** a functionally complete personal MVP; statuses need not be equally detailed for all CLIs, but they are reliable.
