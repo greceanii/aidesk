@@ -27,9 +27,9 @@ public enum StoreSeed {
         try await store.pool.write { db in
             for number in 1...max(1, projects) {
                 let created = now.addingTimeInterval(-Double(projects - number) * 3600)
-                let path = "\(root)/project-\(String(format: "%02d", number)) проект"
+                let path = "\(root)/project-\(String(format: "%02d", number)) ✳"
                 let project = Project(
-                    id: ids.makeID(), name: "Project \(String(format: "%02d", number)) — проект", rootPath: path,
+                    id: ids.makeID(), name: "Project \(String(format: "%02d", number)) — ✳", rootPath: path,
                     group: number.isMultiple(of: 5) ? "Clients" : nil, isFavorite: number <= 3, sortOrder: number,
                     createdAt: created, lastOpenedAt: number == 1 ? now : nil)
                 try ProjectRow(project).insert(db)
@@ -40,7 +40,7 @@ public enum StoreSeed {
                     let started = created.addingTimeInterval(Double(index) * 60)
                     var session = Session(
                         id: ids.makeID(), projectID: project.id, workspaceID: workspace.id,
-                        provider: providers[index % providers.count], title: "Task \(number)-\(index) задача",
+                        provider: providers[index % providers.count], title: "Task \(number)-\(index) ✳ work",
                         createdAt: started)
                     session.presentation.visibility =
                         index <= 4 ? .visible : index.isMultiple(of: 3) ? .archived : .hidden

@@ -140,8 +140,18 @@ import Testing
     /// A run holds no descriptor between writes: 30 live runs must not take
     /// 30 of the app's 256 (the hook socket needs them; phase 05 perf-smoke).
     @Test func aRecordingHoldsNoDescriptorBetweenWrites() throws {
-        func openDescriptors() -> Int {
-            ((try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd")) ?? []).count
+        // The paths of the process's open descriptors (other tests run in
+        // parallel, so a count would not do): none may be a recording file.
+        func openRecordingFiles() -> [String] {
+            let numbers = ((try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd")) ?? []).compactMap {
+                Int32($0)
+            }
+            return numbers.compactMap { descriptor -> String? in
+                var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+                guard fcntl(descriptor, F_GETPATH, &buffer) == 0 else { return nil }
+                let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+                return path.hasSuffix(TranscriptFormat.fileExtension) ? path : nil
+            }
         }
         let recorders = (0..<10).map { _ in
             TranscriptRecorder(
@@ -149,10 +159,9 @@ import Testing
                 directory: directory.appending(path: UUID().uuidString), policy: TranscriptPolicy(flushBytes: 1),
                 time: time)
         }
-        let before = openDescriptors()
         for recorder in recorders { recorder.record(Array("output".utf8)[...]) }
         #expect(recorders.allSatisfy { $0.recording.recordedBytes == 6 })
-        #expect(openDescriptors() <= before)
+        #expect(openRecordingFiles().filter { $0.contains(directory.lastPathComponent) }.isEmpty)
         for recorder in recorders { recorder.finish() }
     }
 

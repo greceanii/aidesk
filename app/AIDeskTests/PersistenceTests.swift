@@ -314,7 +314,7 @@ final class PersistenceTests {
         let names = Dictionary(model.projects.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         var durations: [Duration] = []
         var found = 0
-        for query in ["задача", "Task 7-1", "codex", "проект", "Project 42", "claude 3-", "nothing-like-this"] {
+        for query in ["✳ work", "Task 7-1", "codex", "project-4", "Project 42", "claude 3-", "nothing-like-this"] {
             let begin = clock.now
             found =
                 model.sessions.filter {

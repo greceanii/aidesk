@@ -13,59 +13,117 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 05.1 | TODO | | Versioned migrations, indexes |
-| 05.2 | TODO | | Store, serialization, short transactions, one writer, backup |
-| 05.3 | TODO | | Project / session / workspace / run / preferences, providerSessionRef, selected session, panel sizes |
-| 05.4 | TODO | | SessionEvent log: runtime and phase 04 events |
-| 05.5 | TODO | | Transcript segments, bounded scrollback, quotas |
-| 05.6 | TODO | | Checkpoint / replay by engine capabilities, version guard, fallback |
-| 05.7 | TODO | | Read-only history, separate from a live Run, provider resume, reattach |
-| 05.8 | TODO | | Restore metadata without starting CLIs; lost runs interrupted / unknown |
-| 05.9 | TODO | | UTC and the clock abstraction |
-| 05.10 | TODO | | Missing segment, write denied, orphan tail; errors shown |
-| 05.11 | TODO | | Metadata search, 1000 sessions, archives in parts |
-| 05.12 | TODO | | Import of `projects.json` (ADR-009) |
-| 05.13 | TODO | | Checks: lint, core / store / unit tests, Debug / Release, UI tests (user's Automation Mode approval) |
-| 05.14 | TODO | | perf-smoke row against 13008d7; launch with 1000 sessions; memory with a large recording |
-| 05.15 | TODO | | Manual checks with the user: Finder restart with the user's projects, saved history, resume of Claude and Codex |
-| 05.16 | TODO | | ADR-004 extended, DATA-MODEL, ARCHITECTURE, CLI-INTEGRATION, UX, BUILD, report, STATUS, ACCEPTANCE |
+| 05.1 | DONE | 6cf999a; `StoreMigrations`, `StoreMigrationTests` | v1-projects, v2-sessions-runs-events, v3-recordings-view; indexes by project, activity, workspace, session+start, (session, sequence) |
+| 05.2 | DONE | 6cf999a, 0f24cc2; `SQLiteSessionStore`, `StoreRecords`, `StoreWriter`, `SessionPersistence` | One `DatabasePool` (WAL) behind one ordered queue; batches of 300 ms; online backup; TRUNCATE checkpoint at Quit; newer database refused |
+| 05.3 | DONE | 0f24cc2; `PersistenceTests.aRestartRestores…` | Project / workspace / session / run / layout / project views; providerSessionRef; no environment, no input |
+| 05.4 | DONE | 0f24cc2, a3f1509; `PersistenceTests.agentEventsAreLogged…` | Runtime events, hook events, status changes, `providerSessionChanged`; sequences continue after a restart |
+| 05.5 | DONE | 6cf999a, af79354; `TranscriptRecorder`, `PTYTerminalView`; `TranscriptTests`, `RecordingTests` | Format v1, 4 MiB segments, LZFSE, 256 MB per run, 2 GB in total (setting); a recording run never removed |
+| 05.6 | DONE | af79354; `HistoryTerminal`; `RecordingTests.aReplayShows…` | Replay equals the live buffer and screen; no checkpoints (engine has none), version guard, fallback text |
+| 05.7 | DONE | d17a22b; `HistoryPane`, `RunBanner`, Resume / New Run; snapshots `history-*` | History, Run ended, Resumed are distinct; resume is a new run |
+| 05.8 | DONE | 0f24cc2; `PersistenceTests.aRunLiveWhenTheAppEnded…` | Nothing starts; a live run of an earlier launch is interrupted / unknown |
+| 05.9 | DONE | `SQLiteSessionStoreTests.datesAreStoredInUTC`; `TimeSource` injected everywhere | UTC text with ms; launch / exit events real |
+| 05.10 | DONE | `TranscriptTests` (denied write, missing segment, cut record), `PersistenceTests.aRecordingThatCannotBeWritten…` | Shown in the banner, the side panel and the sidebar; the run goes on |
+| 05.11 | DONE | `SQLiteSessionStoreTests.aThousandSessions…` (31 ms), `PersistenceTests.aThousandSavedSessions…` (restore 55 ms, search ≤ 24 ms, Debug) | History loads the newest 4 MiB first, the rest on request |
+| 05.12 | DONE | 6cf999a; `ProjectListImport`, `ProjectListImportTests`; app wiring in `AppDelegate.prepareStore` | Real data only when the user launches the app (05.15) |
+| 05.13 | IN_PROGRESS | lint; core 177; app 147 (133 run, 14 opt-in); Debug / Release; snapshots; `cli-resume` | UI tests (24, with `PersistenceUITests`) need the user's Automation Mode approval (05.15 step 1) |
+| 05.14 | DONE | row de1eb16 in `validation/perf-smoke.md`; `Scripts/perf-store.sh`; `validation/05-persistence-history.md` | p95 +26% against 13008d7 analysed: the phase 04 code the same evening gives the same; 1000 sessions +30 ms at launch; 80 MB recorded, footprint +≤5.4 MB |
+| 05.15 | TODO |  | Waits for the user: UI tests, the import of the real `projects.json` and a restart from Finder, resume of Claude and Codex |
+| 05.16 | DONE | ADR-004 (extended), INDEX, DATA-MODEL, ARCHITECTURE, CLI-INTEGRATION, UX, DESIGN-SYSTEM, RISKS (Q07, Q31–Q33), BUILD, app/AGENTS, report, STATUS, ACCEPTANCE |  |
 
 ## Environment
 
 - Dirty files / changes by other authors: none (clean working tree at ee8a948).
 - macOS / CPU / RAM: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB.
 - Xcode / Swift / SDK / scheme: Xcode 26.3 (17C529), Swift 6.2.4, SDK 26.2, swift-format 6.2.3; project `app/AIDesk.xcodeproj`, scheme `AIDesk`.
-- Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code and Codex CLI versions are recorded in the report when the real checks run.
+- Engine / library / CLI versions: SwiftTerm 1.99.0 (2dad6a1), GRDB.swift 7.11.1 (b83108d, new), the system SQLite; Claude Code 2.1.300, Codex CLI 0.162.1.
 
 ## Implemented
 
-(filled in as the steps land)
+- **Store (`AIDeskStore`, GRDB 7.11.1).** `SQLiteSessionStore` (one `DatabasePool`, WAL, foreign keys, private files, a newer database refused, online backup, a TRUNCATE checkpoint at Quit), migrations `v1-projects` / `v2-sessions-runs-events` / `v3-recordings-view`, `StoreRecords` (rows ↔ domain, damaged rows refused), `ProjectListImport` (05.12), `StoreSeed` (P-A data). `verify-dependencies.sh` checks GRDB; lint keeps GRDB out of the domain.
+- **Domain (AIDeskCore).** `SessionStore` contract of phase 05 (`savedState`, sessions, runs, events, layout, project views, recording index, removable recordings), `InMemorySessionStore`, `Session(restoring:)`, `RunLifecycle(restoring:)` and `markLostAfterRestart`, `Run.resumed` / `Run.recording`, `RunRecording`, `TranscriptSegment`, `WindowLayout`, `ProjectView`, `SavedState`, `SessionEvent.Kind.providerSessionChanged`, `LaunchRequest.resume` (the resolver builds `claude --resume <id>` and `codex resume … <id>`), `JSONProjectStore.readList`. `Transcript/`: `TranscriptFormat` (v1), `TranscriptRecorder` (IO thread, 64 KiB / 1 s, 4 MiB segments, per-run limit, failures counted, no descriptor between writes), `TranscriptReader` (newest part first, problems reported), `TranscriptArchive` (LZFSE with read-back, reconciliation after a crash, sizes, removal), `TranscriptPolicy`.
+- **Runtime.** `PTYTerminalView` replaces `LocalProcessTerminalView`: the run's own `LocalProcess` gives each output batch to the recorder, then to the view's parser, on SwiftTerm's IO thread (backpressure kept). `HistoryTerminal` replays a recording read-only. `EventSocketServer` reports a failed `accept` and pauses.
+- **App.** `StoreWriter` (one ordered write queue for projects and sessions), `SessionPersistence` (batches of 300 ms, recorders, reconciliation, the total limit, deletion with the recordings), `AppModel+Persistence` (restore without starting anything, the event log, history, `startNewRun(resuming:)`, the reference following the newest the agent reports, Quit), `SessionItem` (several runs per session, restored runs, event sequences continuing), `RecordingSettings`, `ShellState.layout`. `ProjectList` saves a project as it is when the write runs. `LaunchOptions.openStore()` (the user's database, `--data-root`, perf-smoke's own directory, memory for the test host; a database that cannot be opened is never replaced), `AppDelegate.prepareStore()` (the import, `--seed-store`), `finishSaving()` at Quit.
+- **UI.** `HistoryPane` and `RunBanner` (History · read-only, Run ended; Resume <agent>, New Run, Load Earlier Output; what the recording lacks on the warning colours), `FeedbackChip` (History, Resumed), Session menu items, delete dialogs with the recordings' size, store / recording problems in the sidebar, the side panel's recording and resumed facts, the popup's "interrupted", Settings → Terminal history. `DESIGN-SYSTEM.md` "History and resume" (no new token).
+- **Tests and tools.** Core +40 (177), app +24 (147; `RecordingTests`, `PersistenceTests`, `ProjectListTests` on SQLite, `RealCLIResumeTests` opt-in, snapshot `historyAndResume`), `PersistenceUITests` (light and dark), `Scripts/test.sh cli-resume`, `Scripts/perf-store.sh`, perf-smoke's large-output stage, `--perf-launch`, `--seed-store`.
+- **Contract changes (recorded here, as `app/AGENTS.md` asks).** `SessionStore` gained `savedState()`, `save([Session])`, `deleteSession`, layout / view / segment methods and the recording limit queries; `AppModel.init(store:recordings:recordingSettings:…)` replaces `projectStore:`; `ProjectList(writer:…)`; `SessionItem.applyAgent` returns the event too; `PTYSessionRuntime.start(_:as:size:recorder:)`.
 
 ## Not implemented
 
-(filled in at the end)
+- The manual checks with the user's data and the UI tests (05.15): they need the user.
+- No `TerminalCheckpoint`: SwiftTerm 1.99.0 cannot save or restore its state; the recording is the only source of a replay (ADR-004). A replay that starts in the middle of a program's screen may miss that screen's modes; a pane narrower than the recorded grid re-wraps it.
+- The attention queue is not restored after a restart (the agents of the earlier launch report nothing); `attentionSince` / `attentionReadAt` are not stored.
+- Search inside past output, export of a recording, a manual backup command, an age limit for recordings, excluding them from Time Machine: phase 11 decides the retention with the user; phase 08 adds the timeline and the errors of an unavailable resume (the resume itself works now).
+- The descriptor budget (RISKS Q33): about 40 live runs fit in the default soft limit of 256; the 60 PTYs of P-D need a decision in phase 09.
+- Disk full, sleep / wake with recordings: phase 10.
+
 
 ## Decisions
 
 - The user's answer (2026-10-15): after `/clear` in Claude Code, `claude --resume` gets the **newest** session ID Claude reported through its hooks (as Codex already follows `/new`); the earlier IDs stay in the event log; without hooks the reference stays the launch's `--session-id`, labelled as such.
 - The user's constraints for this phase (2026-10-15): the user's real data in `~/Library/Application Support/dev.aidesk.AIDesk/` is never touched by tests; the import of `projects.json` on real data happens only when the user launches the app (manual check, told in advance which file is renamed and where it goes); recordings stay local, user-only permissions, no raw stdin, no full environment; the archive format and default quotas are proposed in ADR-004, the final retention is decided with the user in phase 11; a restart never starts a CLI by itself; history (read-only), provider resume and a live run are distinguishable; new UI uses DesignTokens and the Islands components.
 
+- Routine decisions (ADR-004, "Phase 05"): a store target next to `AIDeskCore`; three named migrations so an upgrade is tested; batches of 300 ms through one ordered writer; recordings in files (format v1, 4 MiB segments, LZFSE once closed), captured through the app's own `LocalProcess` because SwiftTerm 1.99.0 shows no bytes; no checkpoints (the engine has none); proposed quotas 256 MB per run and 2 GB in total, no age limit (the user decides in phase 11); the recording holds what the terminal shows (the echo of typed text included), never the input written to the PTY; a restored run that was live is `unknown` / "interrupted"; the attention queue starts empty after a restart; New Run for a shell or an agent without a reference.
+
 ## Checks
 
-(filled in as the checks run)
+`validation/05-persistence-history.md`: T01–T13 PASS, T14a / T14b NOT_RUN (the user). perf-smoke row de1eb16: RSS 85.5 MB, descendants 32.3 MB, CPU 10.22%, switch p95 37.4 ms, 1 renderer; against 13008d7 the p95 +26% is the evening's state of the Mac (the phase 04 code then: 37.0 ms); large output: 78 MB recorded in 3.2 s, 2.8 MB on disk, footprint +≤5.4 MB. Launch with 1000 sessions: 272–281 ms to the drawn window (empty 244–257 ms), restore 27–36 ms. Real CLIs: `cli-resume` passed for both (Claude's `/clear` on the second run). Global CLI configs unchanged. Commands:
+
+```sh
+cd app
+Scripts/lint.sh
+Scripts/check.sh                       # lint, core + unit, Debug, Release
+Scripts/verify-dependencies.sh         # GRDB and SwiftTerm pins, clean resolve
+Scripts/test.sh snapshots              # pictures, opt-in
+Scripts/test.sh cli-resume             # real CLIs, paid, opt-in
+Scripts/test.sh ui                     # needs the user's Automation Mode approval
+Scripts/perf-smoke.sh --phase 05 --record
+Scripts/perf-store.sh
+```
 
 ## Running and manual checks
 
-(filled in before the manual checks)
+Build: `cd app && Scripts/build.sh Release`; the app: `app/build/DerivedData/Build/Products/Release/AIDesk.app`. Fixture folder for the CLI checks: `/private/tmp/aidesk-fixtures/phase-00/proj-a` (Claude's trust from phase 00).
+
+Manual checks 05.15 (the user):
+
+1. **UI tests with Automation Mode.** `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui`, approve the system prompt (password / Touch ID), do not use the Mac meanwhile (about 9 minutes). Expected: "Executed 24 tests, with 0 failures" (the 22 of phases 02–04 and 14, plus `PersistenceUITests` light and dark: three seeded sessions, Quit with "Stop and Quit", a relaunch on the same data shows the three tabs, the session shown before with a "History" label and banner, no run started; New Run starts a new run).
+2. **The import of your project list and a restart from Finder** (no paid request). Before: quit any running AIDesk. `open -R app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. At this first launch the app imports `~/Library/Application Support/dev.aidesk.AIDesk/projects.json` into `metadata.sqlite` in the same folder and renames the file to `projects.imported-<UTC time>.json` there (kept, never deleted; Finder: Go → Go to Folder… → `~/Library/Application Support/dev.aidesk.AIDesk/`). Expected: your projects with their names, groups and pins; no problem banner. Open a few sessions (Shell, Claude Code, Codex) in two projects, rename one, close one tab, open a split in one project, drag the side panel wider, type something in a shell (for example `echo history-check`), let an agent answer one short prompt if you like. Quit (⌘Q → "Stop and Quit"). Launch from Finder again. Expected: the same projects, tabs, titles, the selected project and session, the split and the panel width; every tab shows "History" with the output it had, read-only (typing goes nowhere); "runs started 0" and "live runs 0" in the side panel; no CLI started by itself; the popup (⌘E) lists the sessions with their ended states ("exited (0)", "ended").
+3. **Resume Claude Code and Codex from the saved session** (one short paid request each if you prompt them): in a restored Claude Code session press **Resume Claude Code** in the banner: Claude starts with `--resume`, shows the earlier conversation, the pane header says "Resumed"; the same for Codex (**Resume Codex**, `codex resume`). A shell offers **New Run** only. Optional: `/clear` in the resumed Claude, Quit, relaunch, Resume again → the conversation after `/clear` (the empty one) comes back, not the one before it (your decision).
+4. Optional: Settings (⌘,) → Terminal history shows "Keep at most 2 GB" and the space used.
+
+If anything differs, the handoff's "Next actions" lists where to look: the sidebar banner, the side panel's "recording" fact, the unified log (`/usr/bin/log show --last 10m --info --predicate 'subsystem == "dev.aidesk.AIDesk"'`, categories `store`, `persistence`, `lifecycle`).
+
+## Dogfooding: what to trust AIDesk with now, and what not yet
+
+Phase 05 is the checkpoint "full dogfooding on a limited set of projects" (`ROADMAP.md`). The criteria for a working day:
+
+**Can replace the PhpStorm terminals now**
+
+- The agent terminals of several projects: Claude Code, Codex and shells in real terminals (input, line breaks, paste, drop, Ctrl keys under the Russian layout), many tabs per project, the popup and ⌘K across projects, a split of two sessions.
+- Knowing which agent waits or finished, in any project: the status dots, badges, the Attention section, macOS notifications, the Dock counter, ⇧⌘U (phase 04, hooks on).
+- Quitting and coming back: the projects, tabs, titles, selected sessions, split and panel sizes are restored; every ended session keeps its output to read (the history), and an agent conversation continues with Resume (the CLI's own `--resume` / `resume`). After a crash of the app the same, with the run shown as interrupted.
+- The terminal output of the day on disk, compressed, within 256 MB per run and 2 GB in total, readable by you only; a loss (a full disk, the limit) is shown, never hidden.
+
+**Keep PhpStorm (or the CLI itself) for, until the named phase**
+
+- Reading and editing code, the project tree, file search — phase 06.
+- Git status, diffs, commits, worktrees — phase 07 (and the commit question before it).
+- A timeline of a session with task durations and notes; an error message for a resume the CLI refuses — phase 08.
+- Processes that must survive Quit: Quit stops every run after asking (ADR-002); dev servers in a shell session stop with the app. After a crash of the app its runs are gone (resume brings back the agent's conversation, not the process).
+- Searching inside the terminal output of past runs (only titles, agents and folders are searched); exporting a recording.
+- Unread attention after a restart: the queue starts empty (the agents of the earlier launch report nothing).
+- Scale and long days: 30+ live agents, a full day's soak and the disk growth of busy TUIs are measured in phase 09; the retention defaults are decided with you in phase 11.
+
+**Stop and report if** an input is lost or goes to another session, a session starts by itself after a launch, a restored tab shows another session's output, a history is missing without a banner saying why, the app takes noticeably more CPU than the PhpStorm terminals on the same agents, or `~/Library/Application Support/dev.aidesk.AIDesk/transcripts` grows faster than a few hundred MB a day.
 
 ## Next actions
 
-Continue from the first step that is not DONE.
+Step 05.15 waits for the user (see "Running and manual checks"): the UI tests with the Automation Mode approval, the import of the real `projects.json` with a restart from Finder, and the resume of Claude Code and Codex. Then 05.13 and the phase can be closed: the completion criteria below, `STATUS.md` DONE, `ACCEPTANCE.md` A08, A10, A11, the final commit. After phase 05 the next ready phases are 06 (files) and 08 (timeline; it needs 04 and 05). The branch `phase-05` is not pushed: the user pushes it and opens the PR.
 
 ## Completion criteria
 
-- [ ] After a restart the list / context / available history are restored.
-- [ ] History and resume are distinguishable in the interface.
-- [ ] The archive does not grow in RAM without a limit; loss of a recording is not hidden.
-- [ ] Migrations and failures are checked; the dogfooding criteria are described in the handoff.
-- [ ] The phase 03 project list is imported into SQLite without loss (05.12).
+- [ ] After a restart the list / context / available history are restored — automated: `PersistenceTests` (T08), `PersistenceUITests` written; waits for the UI tests and the user's Finder restart (05.15).
+- [ ] History and resume are distinguishable in the interface — History / Run ended banners, the History and Resumed labels, the resume as a new run (T08, T09, T10); waits for the user's look (05.15).
+- [x] The archive does not grow in RAM without a limit; loss of a recording is not hidden — T07 (60 000 lines on disk, 5000 in the terminal; the per-run limit and a denied write counted and shown), T08 (shown in the window), T12 (80 MB recorded, footprint +≤5.4 MB).
+- [x] Migrations and failures are checked; the dogfooding criteria are described in the handoff — T05, T06, T07, T08; "Dogfooding" above.
+- [ ] The phase 03 project list is imported into SQLite without loss (05.12) — automated: `ProjectListImportTests` (T06); the real file is imported at the user's launch (05.15).
