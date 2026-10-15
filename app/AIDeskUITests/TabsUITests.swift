@@ -73,7 +73,9 @@ final class TabsUITests: XCTestCase {
         app.buttons["filter.open"].click()
         waitForValue(count, "value == '774 of 1024 sessions'")
 
-        search.typeText("session 20")
+        // Digits only: XCUITest drops Latin letters while a non-Latin keyboard
+        // layout is active; "20" matches only "Session 20" in this data.
+        search.typeText("20")
         waitForValue(count, "value == '1 of 1024 sessions'")
         search.typeText("\r")
         XCTAssertTrue(search.waitForNonExistence(timeout: 5), "Return did not close the popup")
@@ -98,10 +100,10 @@ final class TabsUITests: XCTestCase {
         waitForValue(host, "value == 'attached'")
         let before = host.label
 
-        app.typeKey("e", modifierFlags: .command)
+        app.choose("Show All Sessions", inMenu: "Session")
         let search = app.searchFields["session-search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "Cmd+E did not open the popup")
-        search.typeText("session 7")
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Show All Sessions (Cmd+E) did not open the popup")
+        search.typeText("7")
         XCTAssertEqual(host.label, before, "searching switched the session")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(search.waitForNonExistence(timeout: 5), "Escape did not close the popup")
@@ -114,9 +116,10 @@ final class TabsUITests: XCTestCase {
         XCTAssertEqual(host.label, before)
 
         // Cmd+K: projects and sessions of every project.
-        app.typeKey("k", modifierFlags: .command)
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "Cmd+K did not open the search")
-        search.typeText("ui-tabs")
+        app.choose("Search Projects and Sessions", inMenu: "Session")
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Search (Cmd+K) did not open")
+        // The hyphen of "ui-tabs" (typeable under any layout).
+        search.typeText("-")
         XCTAssertTrue(app.buttons.matching(identifier: "project-result").firstMatch.waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
@@ -145,16 +148,16 @@ final class TabsUITests: XCTestCase {
         XCTAssertEqual(started.text, "24", "a switch started a run")
         XCTAssertEqual(live.text, "24")
 
-        app.typeKey("w", modifierFlags: .command)
+        app.choose("Close Tab", inMenu: "File")
         waitForValue(tabs(app), "count == 23")
         XCTAssertFalse(tabs(app)["Session 3"].exists)
-        XCTAssertEqual(live.text, "24", "Cmd+W stopped the process")
-        XCTAssertTrue(app.windows["AIDesk"].exists, "Cmd+W closed the window")
+        XCTAssertEqual(live.text, "24", "Close Tab (Cmd+W) stopped the process")
+        XCTAssertTrue(app.windows["AIDesk"].exists, "Close Tab (Cmd+W) closed the window")
 
-        app.typeKey("e", modifierFlags: .command)
+        app.choose("Show All Sessions", inMenu: "Session")
         let search = app.searchFields["session-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.typeText("session 3")
+        search.typeText("3")
         app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label == 'Session 3'"))
             .firstMatch.click()
         waitForValue(tabs(app), "count == 24")
@@ -168,19 +171,19 @@ final class TabsUITests: XCTestCase {
         let (app, data) = try launchWith24Sessions()
         defer { _ = data }
         let renderers = app.staticTexts["runtime.renderers"]
-        app.typeKey("d", modifierFlags: .command)
+        app.choose("Split", inMenu: "Session")
         let second = app.groups["terminal-host.secondary"]
-        XCTAssertTrue(second.waitForExistence(timeout: 5), "Cmd+D did not open the second pane")
+        XCTAssertTrue(second.waitForExistence(timeout: 5), "Split (Cmd+D) did not open the second pane")
         waitForValue(second, "value == 'attached'")
         XCTAssertNotEqual(second.label, app.groups["terminal-host"].label, "one session in both panes")
 
         // The side panel steps aside during a split; Cmd+B brings it back.
-        app.typeKey("b", modifierFlags: .command)
+        app.choose("Show Side Panel", inMenu: "View")
         waitForValue(renderers, "value == '2'")
 
         second.click()
-        app.typeKey("d", modifierFlags: [.command, .shift])
-        XCTAssertTrue(second.waitForNonExistence(timeout: 5), "Cmd+Shift+D did not close the split")
+        app.choose("Close Split", inMenu: "Session")
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5), "Close Split (Cmd+Shift+D) did not close the split")
         waitForValue(renderers, "value == '1'")
         XCTAssertEqual(app.staticTexts["runtime.live-runs"].text, "24")
         XCTAssertEqual(tabs(app).count, 24)

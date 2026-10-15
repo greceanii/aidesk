@@ -12,8 +12,8 @@ import OSLog
 /// - `--seed-fixture-sessions <n>`: n sessions running `silent.sh` in the
 ///   first project; they need no login shell and no CLI.
 /// - `--seed-records <n>`: n session records without a run in the first
-///   project, all with closed tabs and every fourth archived: metadata for
-///   the popup, never a terminal.
+///   project ("Record aaa", "Record aab", …), all with closed tabs and every
+///   fourth archived: metadata for the popup, never a terminal.
 /// - `--window-size <w>x<h>`: the main window's content size at launch
 ///   (UI tests of the minimum size; the window never gets smaller than it).
 /// - `--perf-smoke …` (`PerfSmoke.Options`) and the unit-test host keep the
@@ -96,8 +96,21 @@ struct LaunchOptions {
             let provider: SessionProvider =
                 number.isMultiple(of: 3) ? .codex : number.isMultiple(of: 2) ? .claude : .shell
             model.addRecord(
-                title: String(format: "Record %04d", number), provider: provider, in: project,
+                title: "Record \(Self.letters(number))", provider: provider, in: project,
                 visibility: number.isMultiple(of: 4) ? .archived : .hidden)
         }
+    }
+
+    /// 1 → "aaa", 2 → "aab", …: record names without digits, so a UI test
+    /// can find "Session 20" by typing "20". Digits are what XCUITest can
+    /// type under any keyboard layout; letters it drops under a non-Latin one.
+    static func letters(_ number: Int) -> String {
+        var value = number - 1
+        var text = ""
+        for _ in 0..<3 {
+            text = String(UnicodeScalar(UInt8(97 + value % 26))) + text
+            value /= 26
+        }
+        return text
     }
 }

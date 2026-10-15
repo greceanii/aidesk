@@ -50,7 +50,7 @@ final class LaunchSmokeTests: XCTestCase {
         waitForExpectations(timeout: 20)
         XCTAssertEqual(app.groups["terminal-host"].value as? String, "attached", "the session's terminal is not shown")
 
-        app.typeKey("q", modifierFlags: .command)
+        app.choose("Quit AIDesk", inMenu: "AIDesk")
         // The alert's buttons, not their copies on the Touch Bar.
         let alert = app.dialogs["alert"]
         let cancel = alert.buttons["Cancel"]
@@ -59,7 +59,7 @@ final class LaunchSmokeTests: XCTestCase {
         XCTAssertFalse(app.wait(for: .notRunning, timeout: 2), "Cancel quit the app")
         XCTAssertTrue((state.value as? String)?.hasPrefix("running") == true, "Cancel stopped the session")
 
-        app.typeKey("q", modifierFlags: .command)
+        app.choose("Quit AIDesk", inMenu: "AIDesk")
         let stopAndQuit = app.dialogs["alert"].buttons["Stop and Quit"]
         XCTAssertTrue(stopAndQuit.waitForExistence(timeout: 5))
         stopAndQuit.click()

@@ -10,7 +10,9 @@ final class UITestData {
     private(set) var projectFolders: [URL] = []
 
     init(projects names: [String]) throws {
-        root = FileManager.default.temporaryDirectory.appending(path: "aidesk-ui-\(UUID().uuidString)")
+        // Letters only: the tests search by digits, which a path must not contain.
+        let name = String((0..<12).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        root = FileManager.default.temporaryDirectory.appending(path: "aidesk-ui-\(name)")
         var records: [String] = []
         for (index, name) in names.enumerated() {
             let folder = root.appending(path: "projects/\(name)")
@@ -46,6 +48,20 @@ final class UITestData {
         if records > 0 { app.launchArguments += ["--seed-records", "\(records)"] }
         if let windowSize { app.launchArguments += ["--window-size", windowSize] }
         return app
+    }
+}
+
+@MainActor
+extension XCUIApplication {
+    /// Chooses a menu command. Commands with a letter shortcut are chosen
+    /// from the menu: XCUITest cannot type Command+letter while a non-Latin
+    /// keyboard layout (the user's Russian one) is active, though AppKit
+    /// matches such keys for a person typing. The shortcuts themselves are
+    /// checked against the menu by `HotkeyTests`.
+    func choose(_ item: String, inMenu menu: String) {
+        let bar = menuBars.menuBarItems[menu]
+        bar.click()
+        bar.menuItems[item].click()
     }
 }
 

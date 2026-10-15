@@ -63,6 +63,7 @@ struct SessionListPopup: View {
                 onCancel: close
             )
             .frame(height: 28)
+            .accessibilityIdentifier("session-search")
             .padding(.horizontal, 12)
             .padding(.top, 8)
             HStack(spacing: 4) {
@@ -114,6 +115,9 @@ struct SessionListPopup: View {
         .frame(width: 620, height: 470)
         .onChange(of: query, initial: true) { highlightFirst(in: rows) }
         .onChange(of: filter) { highlightFirst(in: rows) }
+        // A container: an identifier on a plain stack would be given to
+        // every child that has none, hiding theirs from UI tests.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("session-popup")
     }
 

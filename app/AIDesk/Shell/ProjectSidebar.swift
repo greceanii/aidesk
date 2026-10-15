@@ -175,6 +175,7 @@ struct ProblemBanner: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.orange.opacity(0.12)))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("problem-banner")
     }
 }
