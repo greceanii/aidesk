@@ -1,23 +1,52 @@
-/// Durable metadata and the event log (SQLite, phase 05; wrapper — ADR-004).
+import Foundation
+
+/// Durable metadata and the event log (SQLite since phase 05, ADR-004;
+/// `AIDeskStore.SQLiteSessionStore`).
 ///
 /// Never stores the full environment, tokens or raw terminal input. The
 /// database location comes from `AppPaths`, so tests use a temporary one.
+/// The terminal recordings live in files (`TranscriptRecorder`); the store
+/// keeps their index and each run's recording state.
 ///
-/// The project list is the `ProjectStore` part: phase 03 keeps it in a JSON
-/// file (`JSONProjectStore`); phase 05 implements this whole protocol on
-/// SQLite and imports that file (step 05.12).
+/// The project list is the `ProjectStore` part (the JSON file of phase 03 is
+/// imported once, step 05.12).
 public protocol SessionStore: ProjectStore {
+    /// Everything the window needs at launch, in one read.
+    func savedState() async throws -> SavedState
+
     func workspaces(of project: ProjectID) async throws -> [Workspace]
     func sessions(of project: ProjectID) async throws -> [Session]
+    /// Every run of a session, oldest first.
     func runs(of session: SessionID) async throws -> [Run]
 
     func save(_ workspace: Workspace) async throws
     func save(_ session: Session) async throws
+    /// Saves sessions in one transaction (debounced changes).
+    func save(_ sessions: [Session]) async throws
     func save(_ run: Run) async throws
+
+    /// Removes the session with its runs, events and recording index. The
+    /// recording files are the caller's to delete (`TranscriptArchive.remove`).
+    func deleteSession(_ id: SessionID) async throws
 
     /// Appends events in one transaction; sequence numbers must be new.
     func append(_ events: [SessionEvent]) async throws
 
     /// Events of a session with a sequence greater than `sequence`, oldest first.
     func events(of session: SessionID, after sequence: Int64?, limit: Int) async throws -> [SessionEvent]
+
+    func save(_ layout: WindowLayout) async throws
+    func save(_ view: ProjectView) async throws
+
+    /// Adds or replaces a segment of a run's recording index.
+    func save(_ segment: TranscriptSegment) async throws
+    func segments(of run: RunIdentity) async throws -> [TranscriptSegment]
+    /// Finished runs whose recordings are on disk, oldest end first, with
+    /// their stored bytes: what the total limit may remove.
+    func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)]
+    /// Bytes on disk of every recording together, by the index.
+    func recordingsStoredBytes() async throws -> Int64
+    /// The recording was deleted to keep the total limit: the run says so,
+    /// its segment index is gone.
+    func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws
 }

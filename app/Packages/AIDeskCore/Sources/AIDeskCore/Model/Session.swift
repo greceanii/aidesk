@@ -45,6 +45,30 @@ public struct Session: Identifiable, Hashable, Sendable, Codable {
         self.createdAt = createdAt
     }
 
+    /// A session as it was saved (phase 05). The agent status is not saved:
+    /// after a restart nobody reports it, so it is unknown.
+    public init(
+        restoring id: SessionID, projectID: ProjectID, workspaceID: WorkspaceID, provider: SessionProvider,
+        title: String, titleSource: TitleSource, terminalTitle: String?, presentation: SessionPresentation,
+        createdAt: Date, archivedAt: Date?, providerSessionRef: ProviderSessionRef?, lastOutputAt: Date?,
+        lastInteractionAt: Date?
+    ) {
+        self.id = id
+        self.projectID = projectID
+        self.workspaceID = workspaceID
+        self.provider = provider
+        self.title = title
+        self.titleSource = titleSource
+        self.terminalTitle = terminalTitle
+        self.presentation = presentation
+        self.agentStatus = .unknown
+        self.createdAt = createdAt
+        self.archivedAt = archivedAt
+        self.providerSessionRef = providerSessionRef
+        self.lastOutputAt = lastOutputAt
+        self.lastInteractionAt = lastInteractionAt
+    }
+
     /// The user renamed the session. From now on terminal titles are only stored.
     public mutating func rename(to title: String) {
         self.title = title

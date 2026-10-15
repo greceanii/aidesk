@@ -1,0 +1,284 @@
+import AIDeskCore
+import Darwin
+import Foundation
+import GRDB
+
+/// `SessionStore` on SQLite through GRDB (phase 05, ADR-004).
+///
+/// One `DatabasePool` per database: WAL, one serialized writer and readers
+/// that never wait for it. Every call is one short transaction. The database
+/// and its WAL are created for the user only (0600, the directory 0700): the
+/// metadata names projects and sessions. It never holds the environment,
+/// input or the terminal output; the recordings live in files
+/// (`TranscriptRecorder`) and only their index is here.
+///
+/// The database is opened only if this version knows every migration it
+/// has: a newer AIDesk's database is reported and never written
+/// (`Problem.newerDatabase`).
+public final class SQLiteSessionStore: SessionStore {
+    public let url: URL
+    let pool: DatabasePool
+
+    public enum Problem: Error, Hashable, Sendable, CustomStringConvertible {
+        /// Written by a newer AIDesk: not opened, not changed.
+        case newerDatabase(unknownMigrations: [String])
+        case cannotOpen(String)
+        case migrationFailed(String)
+
+        public var description: String {
+            switch self {
+            case .newerDatabase(let names):
+                "The saved data was written by a newer AIDesk (\(names.joined(separator: ", "))); nothing is saved in this launch."
+            case .cannotOpen(let reason): "The saved data cannot be opened: \(reason)."
+            case .migrationFailed(let reason): "The saved data could not be upgraded: \(reason). It was left as it was."
+            }
+        }
+    }
+
+    /// Opens or creates the database and applies the migrations it lacks.
+    /// - Parameter lastMigration: stop after this migration (tests of an
+    ///   upgrade from an older schema).
+    public convenience init(url: URL) throws(Problem) {
+        try self.init(url: url, migrator: StoreMigrations.migrator())
+    }
+
+    init(url: URL, migrator: DatabaseMigrator) throws(Problem) {
+        self.url = url
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            // SQLite gives the WAL and the shared-memory file the mode of the
+            // database file, so creating it first keeps all three private.
+            let descriptor = open(url.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+            guard descriptor >= 0 else { throw Problem.cannotOpen(String(cString: strerror(errno))) }
+            close(descriptor)
+            var configuration = Configuration()
+            configuration.foreignKeysEnabled = true
+            configuration.label = "AIDesk metadata"
+            pool = try DatabasePool(path: url.path, configuration: configuration)
+        } catch let problem as Problem {
+            throw problem
+        } catch {
+            throw .cannotOpen(String(describing: error))
+        }
+        do {
+            let applied = try pool.read { db in try migrator.appliedIdentifiers(db) }
+            let unknown = applied.subtracting(StoreMigrations.names)
+            guard unknown.isEmpty else { throw Problem.newerDatabase(unknownMigrations: unknown.sorted()) }
+            try migrator.migrate(pool)
+        } catch let problem as Problem {
+            throw problem
+        } catch {
+            throw .migrationFailed(String(describing: error))
+        }
+    }
+
+    /// The migrations applied to the database, in order.
+    public func appliedMigrations() throws -> [String] {
+        try pool.read { db in try StoreMigrations.migrator().appliedIdentifiers(db) }
+            .sorted { StoreMigrations.names.firstIndex(of: $0) ?? 0 < StoreMigrations.names.firstIndex(of: $1) ?? 0 }
+    }
+
+    /// A consistent copy of the database, its WAL included (the SQLite
+    /// online backup), never a file copy during a write.
+    public func backup(to destination: URL) throws {
+        let copy = try DatabaseQueue(path: destination.path)
+        try pool.backup(to: copy)
+    }
+
+    /// Moves the WAL into the database and empties it (at Quit). SQLite also
+    /// checkpoints by itself every 1000 pages.
+    public func checkpoint() throws {
+        try pool.writeWithoutTransaction { db in _ = try db.checkpoint(.truncate) }
+    }
+
+    // MARK: ProjectStore
+
+    public func projects() async throws -> [Project] {
+        try await pool.read { db in
+            try ProjectRow.order(Column("sortOrder"), Column("createdAt"), Column("id")).fetchAll(db).map {
+                try $0.project()
+            }
+        }
+    }
+
+    public func save(_ project: Project) async throws {
+        try await pool.write { db in try ProjectRow(project).save(db) }
+    }
+
+    /// Removes the project with its workspaces, sessions, runs and events;
+    /// the project's directory is never touched.
+    public func deleteProject(_ id: ProjectID) async throws {
+        _ = try await pool.write { db in try ProjectRow.deleteOne(db, key: id.description) }
+    }
+
+    // MARK: SessionStore
+
+    public func savedState() async throws -> SavedState {
+        try await pool.read { db in
+            let projects = try ProjectRow.order(Column("sortOrder"), Column("createdAt"), Column("id")).fetchAll(db)
+                .map { try $0.project() }
+            let workspaces = try WorkspaceRow.fetchAll(db).map { try $0.workspace() }
+            let sessions = try SessionRow.order(Column("createdAt"), Column("rowid")).fetchAll(db).map {
+                try $0.session()
+            }
+            let latest = try RunRow.fetchAll(
+                db,
+                sql: """
+                    SELECT * FROM (SELECT *, ROW_NUMBER() OVER (
+                        PARTITION BY sessionId ORDER BY startedAt DESC, rowid DESC) AS position FROM run)
+                    WHERE position = 1
+                    """
+            ).map { try $0.run() }
+            var sequences: [SessionID: Int64] = [:]
+            let rows = try Row.fetchAll(
+                db, sql: "SELECT sessionId, MAX(sequence) AS last FROM sessionEvent GROUP BY sessionId")
+            for row in rows {
+                if let id = SessionID(row["sessionId"] as String) { sequences[id] = row["last"] }
+            }
+            let layout = try SettingRow.fetchOne(db, key: Self.layoutKey).flatMap { row in
+                try? JSONDecoder().decode(WindowLayout.self, from: Data(row.value.utf8))
+            }
+            return SavedState(
+                projects: projects, workspaces: workspaces, sessions: sessions,
+                latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
+                lastEventSequences: sequences, layout: layout,
+                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() })
+        }
+    }
+
+    public func workspaces(of project: ProjectID) async throws -> [Workspace] {
+        try await pool.read { db in
+            try WorkspaceRow.filter(Column("projectId") == project.description).fetchAll(db).map { try $0.workspace() }
+        }
+    }
+
+    public func sessions(of project: ProjectID) async throws -> [Session] {
+        try await pool.read { db in
+            try SessionRow.filter(Column("projectId") == project.description).order(
+                Column("createdAt"), Column("rowid")
+            )
+            .fetchAll(db).map { try $0.session() }
+        }
+    }
+
+    public func runs(of session: SessionID) async throws -> [Run] {
+        try await pool.read { db in
+            try RunRow.filter(Column("sessionId") == session.description).order(Column("startedAt"), Column("rowid"))
+                .fetchAll(db).map { try $0.run() }
+        }
+    }
+
+    public func save(_ workspace: Workspace) async throws {
+        try await pool.write { db in try WorkspaceRow(workspace).save(db) }
+    }
+
+    public func save(_ session: Session) async throws {
+        try await save([session])
+    }
+
+    public func save(_ sessions: [Session]) async throws {
+        guard !sessions.isEmpty else { return }
+        try await pool.write { db in
+            for session in sessions {
+                // The newest event of the session counts as activity too.
+                let lastEvent = try Date.fetchOne(
+                    db, sql: "SELECT MAX(occurredAt) FROM sessionEvent WHERE sessionId = ?",
+                    arguments: [session.id.description])
+                try SessionRow(session, lastActivityAt: lastEvent).save(db)
+            }
+        }
+    }
+
+    public func save(_ run: Run) async throws {
+        try await pool.write { db in try RunRow(run).save(db) }
+    }
+
+    public func deleteSession(_ id: SessionID) async throws {
+        _ = try await pool.write { db in try SessionRow.deleteOne(db, key: id.description) }
+    }
+
+    public func append(_ events: [SessionEvent]) async throws {
+        guard !events.isEmpty else { return }
+        try await pool.write { db in
+            // One transaction: a duplicate sequence rolls back the whole batch.
+            for event in events { try EventRow(event).insert(db) }
+        }
+    }
+
+    public func events(of session: SessionID, after sequence: Int64?, limit: Int) async throws -> [SessionEvent] {
+        try await pool.read { db in
+            try EventRow.filter(Column("sessionId") == session.description && Column("sequence") > (sequence ?? -1))
+                .order(Column("sequence")).limit(limit).fetchAll(db).map { try $0.event() }
+        }
+    }
+
+    public func save(_ layout: WindowLayout) async throws {
+        let data = try JSONEncoder().encode(layout)
+        try await pool.write { db in
+            try SettingRow(key: Self.layoutKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
+    public func save(_ view: ProjectView) async throws {
+        try await pool.write { db in try ProjectViewRow(view).save(db) }
+    }
+
+    public func save(_ segment: TranscriptSegment) async throws {
+        try await pool.write { db in try SegmentRow(segment).save(db) }
+    }
+
+    public func segments(of run: RunIdentity) async throws -> [TranscriptSegment] {
+        try await pool.read { db in
+            try SegmentRow.filter(Column("runId") == run.run.description).order(Column("segmentIndex")).fetchAll(db)
+                .map { try $0.segment() }
+        }
+    }
+
+    public func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+        try await pool.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT run.id AS runId, run.sessionId AS sessionId, SUM(segment.storedBytes) AS stored
+                    FROM run JOIN transcriptSegment AS segment ON segment.runId = run.id
+                    WHERE run.recordingState NOT IN ('recording', 'removedByLimit')
+                    GROUP BY run.id ORDER BY COALESCE(run.endedAt, run.startedAt), run.rowid
+                    """)
+            return rows.compactMap { row in
+                guard let session = SessionID(row["sessionId"] as String), let run = RunID(row["runId"] as String)
+                else { return nil }
+                return (RunIdentity(session: session, run: run), row["stored"] as Int64)
+            }
+        }
+    }
+
+    public func recordingsStoredBytes() async throws -> Int64 {
+        try await pool.read { db in
+            try Int64.fetchOne(db, sql: "SELECT COALESCE(SUM(storedBytes), 0) FROM transcriptSegment") ?? 0
+        }
+    }
+
+    public func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
+        try await pool.write { db in
+            try db.execute(
+                sql: "DELETE FROM transcriptSegment WHERE runId = ?", arguments: [run.run.description])
+            try db.execute(
+                sql: """
+                    UPDATE run SET recordingState = 'removedByLimit', recordingProblem = ?, recordingChangedAt = ?
+                    WHERE id = ?
+                    """,
+                arguments: ["removed to keep the total recording limit", date, run.run.description])
+        }
+    }
+
+    // MARK: Settings
+
+    static let layoutKey = "windowLayout"
+    static let importKey = "projectListImport"
+
+    func setting(_ key: String) async throws -> String? {
+        try await pool.read { db in try SettingRow.fetchOne(db, key: key)?.value }
+    }
+}

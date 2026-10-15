@@ -84,6 +84,35 @@ public struct RunLifecycle: Hashable, Sendable, Codable {
         }
     }
 
+    /// A lifecycle as it was saved (phase 05). Fails, like decoding, when the
+    /// fields are not ones `apply` could have produced.
+    public init(
+        restoring state: ProcessState, leader: ProcessIdentity?, exitCode: Int32?, terminationSignal: Int32?,
+        stopWasRequested: Bool, failureReason: String?
+    ) throws(InvalidRecord) {
+        self.state = state
+        self.leader = leader
+        self.exitCode = exitCode
+        self.terminationSignal = terminationSignal
+        self.stopWasRequested = stopWasRequested
+        self.failureReason = failureReason
+        guard fieldsMatchState else { throw InvalidRecord(state: state) }
+    }
+
+    /// Saved fields that do not fit their state.
+    public struct InvalidRecord: Error, Hashable, Sendable {
+        public let state: ProcessState
+    }
+
+    /// The app lost the process this lifecycle followed: it ran when the
+    /// app ended (a crash, a forced quit). A PID from an earlier launch
+    /// proves nothing (`ARCHITECTURE.md`, "Processes and Quit"), so a run
+    /// that was live is unknown now; a final run stays as it is.
+    public mutating func markLostAfterRestart() {
+        guard state.isLive else { return }
+        state = .unknown
+    }
+
     /// Decoding checks that the fields are ones `apply` could have produced,
     /// so a damaged record cannot become, say, an exit without a code.
     public init(from decoder: any Decoder) throws {

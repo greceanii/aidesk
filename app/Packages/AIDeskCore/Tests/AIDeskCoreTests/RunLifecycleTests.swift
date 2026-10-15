@@ -120,6 +120,41 @@ struct RunLifecycleTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(RunLifecycle.self, from: Data(json.utf8)) }
     }
 
+    /// A saved run comes back as it was; fields that do not fit are refused,
+    /// as in decoding (phase 05).
+    @Test func restoringKeepsRealRunsAndRefusesOthers() throws {
+        let restored = try RunLifecycle(
+            restoring: .interrupted, leader: leader, exitCode: nil, terminationSignal: SIGTERM, stopWasRequested: true,
+            failureReason: nil)
+        #expect(restored.state == .interrupted)
+        #expect(restored.stopWasRequested)
+        #expect(throws: RunLifecycle.InvalidRecord.self) {
+            try RunLifecycle(
+                restoring: .exited, leader: leader, exitCode: nil, terminationSignal: nil, stopWasRequested: false,
+                failureReason: nil)
+        }
+    }
+
+    /// A run that was live when the app ended is unknown after a restart:
+    /// an old PID proves nothing. A finished run stays as it was.
+    @Test func aLiveRunIsLostAfterARestart() throws {
+        var live = try RunLifecycle(
+            restoring: .running, leader: leader, exitCode: nil, terminationSignal: nil, stopWasRequested: false,
+            failureReason: nil)
+        live.markLostAfterRestart()
+        #expect(live.state == .unknown)
+        #expect(!live.state.isLive)
+        var starting = RunLifecycle()
+        try starting.apply(.launchRequested)
+        starting.markLostAfterRestart()
+        #expect(starting.state == .unknown)
+        var ended = RunLifecycle()
+        try ended.apply(.launchRequested)
+        try ended.apply(.exited(code: 0))
+        ended.markLostAfterRestart()
+        #expect(ended.state == .exited)
+    }
+
     @Test func quitAsksOnlyWhenRunsAreLive() {
         #expect(QuitPolicy.decide(liveRuns: 0) == .quitNow)
         #expect(QuitPolicy.decide(liveRuns: 2) == .confirmStopping(runs: 2))
