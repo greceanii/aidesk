@@ -15,7 +15,7 @@ Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (pr
 - SQLite: GRDB.swift 7.11.1 exact, added in phase 05 (ADR-004).
 - Process policy on Quit: the app owns the processes and the descendant tree, Quit warns, after a crash — provider resume (ADR-002, accepted).
 - Visual style: JetBrains Islands look in a light and a dark theme, native macOS controls, SF Mono in the terminal (ADR-010, accepted 2026-10-15); values and layout — `DESIGN-SYSTEM.md`, implemented in phase 14.
-- Own app / fork / ready-made product: own app (ADR-008, accepted). Agent event sources — ADR-005 (proposed, final in 04).
+- Own app / fork / ready-made product: own app (ADR-008, accepted). Agent event sources — ADR-005 (accepted in 04): per-launch hooks through the bundled `aidesk-hook` and a unix socket, plus terminal signals.
 
 ## Phases
 
