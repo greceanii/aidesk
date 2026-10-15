@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Next phase: 14-design-system (user decision 2026-10-15), then 04-attention.**
+Updated: 2026-10-15. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Next phase: 04-attention.**
 
 ## Paths and environment
 
@@ -28,7 +28,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 01 | [App structure and build](phases/01-foundation.md) | 00 (GO) | DONE | [handoff](handoffs/01-foundation.md), [report](validation/01-foundation.md) | 1 / 1 |
 | 02 | [PTY, processes, perf-smoke](phases/02-terminal-runtime.md) | 01 | DONE | [handoff](handoffs/02-terminal-runtime.md), [report](validation/02-terminal-runtime.md) | 1 / 1 |
 | 03 | [Projects, tabs, popup, split](phases/03-projects-tabs.md) | 02 | DONE | [handoff](handoffs/03-projects-tabs.md), [report](validation/03-projects-tabs.md) | 1 / 2 |
-| 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | IN_PROGRESS | [handoff](handoffs/14-design-system.md) | 1 / 1 (in progress) |
+| 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | DONE | [handoff](handoffs/14-design-system.md), [report](validation/14-design-system.md) | 1 / 1 |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | TODO | — | — |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | TODO | — | — |
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
@@ -43,7 +43,7 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
-- 2026-10-15, phase 14 — **IN_PROGRESS** (branch `phase-14` from the local `design-system-plan`, not pushed). Done: the source check at `cc8a0a8` (the terminal palette changed to the Reworked terminal's by user decision), `DesignTokens` with the document test and the contrast checks, System / Light / Dark, the Islands window (top bar, islands, gaps, tabs, popups, split, status bar), the terminal palette with a live switch, the lint rule, the real CLI check (Claude Code follows the theme, Codex does not follow a live switch — RISKS Q29), docs. UI tests 20 of 20 in both themes (the user's Automation Mode approval; a top-bar double-click defect found and fixed), perf-smoke row e76511e within 20% (switch p95 −28%). Waiting for the user: the comparison with PhpStorm in Islands Light / Dark and the Finder launch. Checkpoint — `handoffs/14-design-system.md`.
+- 2026-10-15, phase 14 — **DONE** (branch `phase-14` from the local `design-system-plan`; not on `origin/main` yet together with phase 03 and the plan commit). JetBrains Islands look in a light and a dark theme: the source check at `cc8a0a8` (the terminal palette changed to the IDE's Reworked terminal by user decision), `DesignTokens` checked against `DESIGN-SYSTEM.md` with contrast checks, View → Appearance (System / Light / Dark, kept in the user defaults), the Islands window (top bar with the centred window controls, drag and double-click zoom; islands with resize gaps; pill tabs; popups as panels; split as two islands; status bar), the terminal palette and SF Mono with a live switch into every terminal (`CSI ? 997`, OSC 10/11/4), a lint rule against raw colours. Checks: lint, 99 core + 97 app tests (8 opt-in), 20 UI tests in both themes with the user's Automation Mode approval (found and fixed: no zoom on a double click in the title bar region), real CLIs (Claude Code follows the theme; Codex does not follow a live switch — RISKS Q29), config checksums unchanged, perf-smoke row e76511e (RSS +1%, CPU −5%, switch p95 −28% analysed), the user's comparison with PhpStorm Islands Light / Dark and the Finder launch. Report — `validation/14-design-system.md`, handoff — `handoffs/14-design-system.md`.
 
 - 2026-10-15, plan change (user request): new phase 14 — design system after the JetBrains Islands theme, light and dark (ADR-010, `DESIGN-SYSTEM.md`). Recommended right after 03 and before 04, so that the UI of 04, 06, 07 and 08 builds on the tokens. Values from JetBrains `intellij-community` at `cc8a0a8` (Apache 2.0); depth "Islands look, native controls", tokens in one Swift file checked against the document, SF Mono in the terminal.
 

@@ -1,11 +1,11 @@
 # Phase 14 handoff — design system: Islands look, light and dark themes
 
 Updated: 2026-10-15
-Status: IN_PROGRESS
+Status: DONE
 Phase file: [phases/14-design-system.md](../phases/14-design-system.md)
 Phase start commit: 1369fbe (branch `phase-14`, created from the local `design-system-plan`: `origin/main` = 9544b47 does not contain the plan commit)
 Last commit: see `git log`
-Actual effort: sessions — 1, days — 1 (in progress)
+Actual effort: sessions — 1, days — 1
 
 ## Phase steps
 
@@ -25,7 +25,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 14.10 | DONE | `Terminal/TerminalPalette.swift`; `TerminalThemeTests` (3) | SF Mono 13, palette on every new terminal, live switch into every terminal (hidden too), `updateColorScheme` → `CSI ? 997 ; 1/2 n`, OSC 10/11/4 answer the new colours; bottom corners clipped at the container layer |
 | 14.11 | DONE | `Scripts/lint.sh` | No system / raw colours, hex literals or literal radii outside `DesignTokens.swift` (checked to fail on a probe file) |
 | 14.12 | DONE | `RealCLIThemeTests` (`Scripts/test.sh cli-theme`), raw pictures; config checksums unchanged | Claude Code 2.1.300 readable in both themes and follows a live switch; Codex 0.162.1 readable when started in the theme, does not follow a live switch (RISKS Q29) |
-| 14.13 | IN_PROGRESS | snapshots T06, UI tests T07 (20 of 20, e76511e), perf-smoke T10 (row e76511e) PASS; comparison T11, Finder T12 NOT_RUN | **Checkpoint:** waiting for the user's comparison with PhpStorm and the Finder launch ("Running and manual checks", item 3) |
+| 14.13 | DONE | T06 snapshots, T07 UI tests 20 of 20 (e76511e), T10 perf-smoke row e76511e, T11 / T12 confirmed by the user (2026-10-15) | Both themes compared with PhpStorm Islands Light / Dark by the user; Finder launch and the theme kept across a relaunch |
 | 14.14 | DONE | `UX.md`, `ARCHITECTURE.md`, `app/docs/BUILD.md`, `app/AGENTS.md`, `DESIGN-SYSTEM.md`, `RISKS.md` Q29, `validation/14-design-system.md` | Final STATUS / ACCEPTANCE after the manual checks |
 
 ## Environment
@@ -75,7 +75,7 @@ Contract changes: `RunTerminal.init` takes the palette; `PTYSessionRuntime.palet
 
 ## Checks
 
-Report: [validation/14-design-system.md](../validation/14-design-system.md) — T01–T10 PASS; T11, T12 waiting for the user.
+Report: [validation/14-design-system.md](../validation/14-design-system.md) — T01–T12 PASS (T11, T12 confirmed by the user on 2026-10-15).
 
 ```sh
 cd /Users/macbook/Sites/aidesk/app
@@ -94,11 +94,11 @@ Side effects: none on the user's data or the global CLI configuration (checksums
 
 ## Running and manual checks
 
-**Checkpoint (2026-10-15):** everything but the user's comparison and Finder launch is done (items 1 and 2 passed). Resume at 14.13, item 3.
+All done on 2026-10-15 (the user confirmed item 3). Repeat these after changes to the shell or the theme.
 
 1. **UI tests (T07)** — done: `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui` with the user's Automation Mode approval; 20 of 20 on e76511e. Repeat after changes to the shell.
 2. **perf-smoke (T10)** — done: `Scripts/perf-smoke.sh --phase 14` with nothing covering the window (`visible True/True`), row e76511e.
-3. **Visual comparison with PhpStorm (T11) and the Finder launch (T12).**
+3. **Visual comparison with PhpStorm (T11) and the Finder launch (T12)** — confirmed by the user ("готово").
    1. `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click `AIDesk.app` in Finder.
    2. Use the fixture projects (`/private/tmp/aidesk-fixtures/phase-00/proj-a`, `proj-b`); in one, open a shell, a Claude Code and a Codex session; in the shell run `zsh -f /Users/macbook/Sites/aidesk/app/Fixtures/ansi-colors.sh` (the 16 ANSI colours).
    3. View → Appearance → Light; PhpStorm in Islands Light next to it (Settings → Appearance & Behavior → Appearance → Theme). Compare: the window background and the islands with their gaps and corners, the top bar (window controls centred, name and folder), the tab row (the selected tab a pill with a border; hover; the inactive look when another app is in front), the project list selection, "All N" (Cmd+E) and Cmd+K popups, the status bar, the terminal colours and font.
@@ -111,13 +111,13 @@ CLI themes (RISKS Q29), for the user: Claude Code follows the app's theme; if it
 
 ## Next actions
 
-The user's comparison with PhpStorm and the Finder launch (T11, T12, item 3 above), then STATUS / ACCEPTANCE (A35, A33; A04–A09 still hold) and the final phase commit. The next ready phase after 14 is 04 (attention); 05 and 06 are ready too.
+Phase 14 is DONE. The next ready phase is **04 attention** (recommended order; hard dependency 03 met); 05 and 06 are ready too. Every UI phase uses `DesignTokens` and the Islands components (`DESIGN-SYSTEM.md`, `app/AGENTS.md`); phase 04 maps the agent states to the status tokens. Carry over: RISKS Q29 (Codex and a live theme switch; re-check with new CLI versions), Q27 / Q28 (phase 09). The branch also carries the phase 03 commits and the plan commit, which are not on `origin/main` yet.
 
 ## Completion criteria
 
-- [ ] The light and the dark theme follow `DESIGN-SYSTEM.md`; System / Light / Dark switches at once without restarting sessions or terminals — tokens, switching and the real app's menu: PASS (T04, T07, `TerminalThemeTests`); the look against PhpStorm: T11.
+- [x] The light and the dark theme follow `DESIGN-SYSTEM.md`; System / Light / Dark switches at once without restarting sessions or terminals — tokens, switching and the real app's menu (T04, T07, `TerminalThemeTests`); the look against PhpStorm confirmed by the user (T11).
 - [x] The token test and the contrast checks pass; the shell views use no colours outside `DesignTokens` (T02, T04).
 - [x] The window has the Islands layout and keeps the phase 03 behaviour and minimum size — unit, pictures and the UI tests of phases 02–03 in both themes plus `IslandsUITests` (T04, T06, T07).
 - [x] The terminal uses the theme palette and SF Mono; a live switch keeps the run and the input; Claude Code and Codex readability in both themes is recorded (T04, T08).
-- [ ] The user confirmed the comparison with PhpStorm in Islands Light and Islands Dark (T11).
+- [x] The user confirmed the comparison with PhpStorm in Islands Light and Islands Dark (T11, 2026-10-15).
 - [x] perf-smoke is recorded and compared with phase 03 (T10, row e76511e).
