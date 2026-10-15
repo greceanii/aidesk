@@ -24,7 +24,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 04.9 | DONE in code; manual part pending | `AttentionNotifier` (UserNotifications), Dock tile, ⇧⌘U, notification click → `AppDelegate`; T06; `AttentionUITests` written | The real permission prompt, a click on a real notification, the Dock counter and the UI tests need the user (T11) |
 | 04.10 | DONE | `TerminalTitle`, `SessionItem.observeTerminalTitle` throttle; `TerminalTitleTests`, T06 titles | Spinner marks dropped; ≤ 2 changes a second; manual name kept |
 | 04.11 | DONE | `Fixtures/agent-events.sh`, `agent-load.sh`; `AttentionTests` (10) | Two runs, duplicates / stale / out-of-order, transport failure, alternate screen |
-| 04.12 | IN_PROGRESS | T01–T10, T12 PASS (perf-smoke row 13008d7); T11 waits for the user | |
+| 04.12 | IN_PROGRESS | T01–T10, T12 PASS (perf-smoke row 13008d7); T11a UI tests 22 / 22 by the user; T11b (Finder, real notifications) waits for the user | |
 | 04.13 | IN_PROGRESS | ADR-005, `CLI-INTEGRATION.md`, `DATA-MODEL.md`, `UX.md`, `ARCHITECTURE.md`, `DESIGN-SYSTEM.md`, `RISKS.md` (Q14, Q21, Q24, Q30), `app/docs/BUILD.md`, `app/AGENTS.md`, `validation/04-attention.md` | STATUS / ACCEPTANCE after the manual checks |
 
 ## Environment
@@ -86,7 +86,7 @@ Manual checks T11 (the user):
 
 ## Next actions
 
-The user's manual checks T11 ("Running and manual checks" above). Then: A31 in `ACCEPTANCE.md`, STATUS DONE, the final commit. If a check fails: fix, re-run `Scripts/check.sh` and the affected check.
+The user's manual check T11b ("Running and manual checks" above, step 2; step 1 — the UI tests — passed 22 / 22). Then: A31 in `ACCEPTANCE.md`, STATUS DONE, the final commit. If a check fails: fix, re-run `Scripts/check.sh` and the affected check.
 
 ## Completion criteria
 
