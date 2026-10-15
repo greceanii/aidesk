@@ -1,7 +1,7 @@
 # Phase 04 handoff — attention: agent statuses, notifications and auto-title
 
 Updated: 2026-10-15
-Status: IN_PROGRESS (implementation and automated checks done; waiting for the user's manual checks)
+Status: DONE
 Phase file: [phases/04-attention.md](../phases/04-attention.md)
 Phase start commit: 60ec045 (branch `phase-04`, created from `main` fast-forwarded to `origin/main` = 60ec045, the merge of PR #5 with phases 03 and 14)
 Last commit: see `git log`
@@ -21,11 +21,11 @@ Source of truth for resuming: the next session continues from the first step tha
 | 04.6 | DONE | `RunTerminal` signals → `AppModel.receiveTerminalSignal`; T06 `terminalSignalsWithoutHooks` | OSC 9/99/777 confirmed attention, BEL inferred, OSC 7501 status only in Claude sessions; `tui.notification_method="osc9"` for Codex |
 | 04.7 | DONE | `AgentState.idle`, `AgentStatusDetail`, `AgentStatusMachine`; `AgentStatusMachineTests`; T06 duplicates / late / stale | Another run refused, message IDs deduplicated, older events stale, run end → unknown |
 | 04.8 | DONE | c1d76a1; `AttentionQueue`, `AttentionModel`, `SessionStateStyle`, `DESIGN-SYSTEM.md` "Session states"; `SessionStateStyleTests`; T08 pictures | Dots, unread ring, project badge, Attention section, top-bar banner; read when shown in the key window of the active app |
-| 04.9 | DONE in code; manual part pending | `AttentionNotifier` (UserNotifications), Dock tile, ⇧⌘U, notification click → `AppDelegate`; T06; `AttentionUITests` written | The real permission prompt, a click on a real notification, the Dock counter and the UI tests need the user (T11) |
+| 04.9 | DONE | `AttentionNotifier` (UserNotifications), Dock tile, ⇧⌘U, notification click → `AppDelegate`; T06; `AttentionUITests` (T11a); the user's Finder check (T11b) | The permission is asked at the first notice; a click opens the project and the session |
 | 04.10 | DONE | `TerminalTitle`, `SessionItem.observeTerminalTitle` throttle; `TerminalTitleTests`, T06 titles | Spinner marks dropped; ≤ 2 changes a second; manual name kept |
 | 04.11 | DONE | `Fixtures/agent-events.sh`, `agent-load.sh`; `AttentionTests` (10) | Two runs, duplicates / stale / out-of-order, transport failure, alternate screen |
-| 04.12 | IN_PROGRESS | T01–T10, T12 PASS (perf-smoke row 13008d7); T11a UI tests 22 / 22 by the user; T11b (Finder, real notifications) waits for the user | |
-| 04.13 | IN_PROGRESS | ADR-005, `CLI-INTEGRATION.md`, `DATA-MODEL.md`, `UX.md`, `ARCHITECTURE.md`, `DESIGN-SYSTEM.md`, `RISKS.md` (Q14, Q21, Q24, Q30), `app/docs/BUILD.md`, `app/AGENTS.md`, `validation/04-attention.md` | STATUS / ACCEPTANCE after the manual checks |
+| 04.12 | DONE | T01–T12 PASS: perf-smoke row 13008d7; T11a UI tests 22 / 22 with the user's Automation Mode approval; T11b the Release app from Finder confirmed by the user (2026-10-15) | |
+| 04.13 | DONE | ADR-005 (+ INDEX), `CLI-INTEGRATION.md`, `DATA-MODEL.md`, `UX.md`, `ARCHITECTURE.md`, `DESIGN-SYSTEM.md`, `RISKS.md` (Q14, Q21, Q24, Q30), `app/docs/BUILD.md`, `app/AGENTS.md`, `validation/04-attention.md`, `STATUS.md`, `ACCEPTANCE.md` (A18, A20 partly; A19, A31, A32) | |
 
 ## Environment
 
@@ -61,7 +61,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Checks
 
-`validation/04-attention.md`: T01–T10 and T12 PASS (perf-smoke row 13008d7: RSS −3%, CPU −3%, switch p95 −13% against e76511e; 5 busy agents 1.49 → 4.73 → 1.47% of a core), T11 (manual) pending. Commands:
+`validation/04-attention.md`: T01–T12 PASS (perf-smoke row 13008d7: RSS −3%, CPU −3%, switch p95 −13% against e76511e; 5 busy agents 1.49 → 4.73 → 1.47% of a core; UI tests 22 / 22; the Finder check by the user). Commands:
 
 ```sh
 cd app
@@ -86,11 +86,11 @@ Manual checks T11 (the user):
 
 ## Next actions
 
-The user's manual check T11b ("Running and manual checks" above, step 2; step 1 — the UI tests — passed 22 / 22). Then: A31 in `ACCEPTANCE.md`, STATUS DONE, the final commit. If a check fails: fix, re-run `Scripts/check.sh` and the affected check.
+Phase 04 is DONE. The next ready phase is **05 persistence and history** (recommended order; hard dependency 03 met); 06 is ready too; 08 now has 04 and needs 05. Carry over: the user adds the `AIDESK_SESSION_ID` filter to their global hooks if they want them silent in AIDesk (`validation/04-attention.md`, "The user's global hooks"); phase 05 stores the in-memory agent events (`SessionItem.agentEvents`) through `SessionStore.append` and keeps the provider session references (Claude's preset ID, Codex's from its hooks); RISKS Q24 / Q30 on CLI updates and signing; the agent-load cost and Q28 for phase 09. The branch is not pushed: the user pushes it and opens the PR.
 
 ## Completion criteria
 
-- [ ] A waiting or finished agent is visible from any project; notifications and the jump work — automated (T06, T09); the real notification, the click and the UI tests pending (T11).
+- [x] A waiting or finished agent is visible from any project; notifications and the jump work — T06, T09, the UI tests T11a, the real notification and its click in the Release app T11b.
 - [x] Every status has a confirmed source or is shown as unknown — capability matrix (`CLI-INTEGRATION.md`), T06, T09.
 - [x] Events of another run do not change the current session — T06, `AgentStatusMachineTests`.
 - [x] The terminal title is suggested as a name; a manual name is not overwritten — T06, `TerminalTitleTests`, `NavigationTests`.
