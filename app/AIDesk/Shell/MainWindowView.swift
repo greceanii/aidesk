@@ -125,10 +125,10 @@ struct NoProjectView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "folder.badge.plus")
-                .font(.system(size: 40))
+                .font(DesignTokens.emptyStateIconFont)
                 .foregroundStyle(DesignTokens.textMuted)
             Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
-                .font(.title3)
+                .font(DesignTokens.emptyStateTitleFont)
                 .foregroundStyle(DesignTokens.textPrimary)
             Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
                 .foregroundStyle(DesignTokens.textMuted)

@@ -109,7 +109,7 @@ struct TabButton: View {
             HStack(spacing: 6) {
                 StatusDot(status: item.processStatus)
                 Text(item.provider.mark)
-                    .font(.system(size: DesignTokens.secondaryFontSize, design: .monospaced))
+                    .font(DesignTokens.markFont)
                     .foregroundStyle(DesignTokens.textMuted)
                 Text(item.title)
                     .lineLimit(1)

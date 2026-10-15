@@ -53,7 +53,14 @@ final class AppModel {
     /// state too early still watches this value, so the final change brings
     /// it up to date.
     private(set) var navigationRevision = 0
-    var selectedProjectID: ProjectID?
+    var selectedProjectID: ProjectID? {
+        didSet {
+            // "All N" lists the project it was opened in: it closes when
+            // another project is selected, or it would open again by itself
+            // on the way back.
+            if case .project(let id) = shell.sessionList, id != selectedProjectID { shell.sessionList = nil }
+        }
+    }
     /// The session each project shows in its main pane, kept while another
     /// project is selected (03.7).
     var activeSessionByProject: [ProjectID: SessionID] = [:]
@@ -181,8 +188,9 @@ final class AppModel {
     }
 
     private func start(_ launch: ResolvedLaunch, for item: SessionItem) throws(LaunchProblem) {
-        runsStarted += 1
         try runtime.start(launch, as: item.run, size: TerminalSize(columns: 100, rows: 30))
+        // Counted once it started: a launch that failed is not a run.
+        runsStarted += 1
     }
 
     /// A session whose launch needs no launch profile, such as the fixtures
@@ -298,21 +306,28 @@ final class AppModel {
     @discardableResult
     func delete(_ item: SessionItem) -> Bool {
         defer { navigationChanged() }
-        guard !item.isLive else { return false }
-        // The runtime decides: the item's copy of the state may lag behind it.
-        if runtime.lifecycle(of: item.run) != nil, !runtime.discard(item.run) { return false }
+        guard canDelete(item) else { return false }
+        if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
         leaveNavigation(item)
         sessions.removeAll { $0 === item }
         return true
     }
 
+    /// Whether `delete` would remove the session. The runtime decides too:
+    /// the item's copy of the state may lag behind it.
+    private func canDelete(_ item: SessionItem) -> Bool {
+        guard !item.isLive else { return false }
+        return runtime.lifecycle(of: item.run) == nil || runtime.canDiscard(item.run)
+    }
+
     /// Removes a project from the list with its finished sessions. Refused
-    /// while any of its sessions is live. The directory is not touched.
+    /// while any of its sessions is live, so no session outlives its
+    /// project. The directory is not touched.
     @discardableResult
     func removeProject(_ id: ProjectID) -> Bool {
         defer { navigationChanged() }
         let own = sessions(of: id)
-        guard !own.contains(where: \.isLive) else { return false }
+        guard own.allSatisfy(canDelete) else { return false }
         for item in own { delete(item) }
         if selectedProjectID == id {
             let order = ProjectSection.sidebarOrder(of: projects.projects)

@@ -22,13 +22,13 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Session") { model.newSession(model.currentSession?.provider ?? .shell) }
                 .keyboardShortcut("t", modifiers: .command)
-                .disabled(model.selectedProject == nil)
+                .disabled(model.selectedProject == nil || !windowIsOpen)
             ForEach(SessionProvider.allCases, id: \.self) { provider in
                 Button("New \(provider.displayName) Session") { model.newSession(provider) }
-                    .disabled(model.selectedProject == nil)
+                    .disabled(model.selectedProject == nil || !windowIsOpen)
             }
             Divider()
-            Button("Add Project…") { ProjectPicker.addProject(to: model) }
+            AddProjectButton(model: model)
         }
         CommandGroup(replacing: .saveItem) {
             // Cmd+W hides the tab; the process keeps running (`UX.md`).
@@ -38,43 +38,51 @@ struct AppCommands: Commands {
                 .keyboardShortcut("w", modifiers: [.command, .shift])
         }
         CommandMenu("Session") {
-            Button("Show All Sessions") { toggleList(model.currentProjectID.map { .project($0) }) }
-                .keyboardShortcut("e", modifiers: .command)
-                .disabled(model.currentProjectID == nil)
-            Button("Search Projects and Sessions") { toggleList(.everything) }
-                .keyboardShortcut("k", modifiers: .command)
-            Divider()
-            Button("Show Next Tab") { model.activateNeighbourTab(forward: true) }
-                .keyboardShortcut("]", modifiers: [.command, .shift])
-            Button("Show Previous Tab") { model.activateNeighbourTab(forward: false) }
-                .keyboardShortcut("[", modifiers: [.command, .shift])
-            Menu("Show Tab") {
-                ForEach(1..<10) { number in
-                    Button(String("Tab \(number)")) { model.activateTab(number: number) }
-                        .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+            // Every item acts on what the window shows; dialogs need it too.
+            Group {
+                Button("Show All Sessions") { toggleList(model.currentProjectID.map { .project($0) }) }
+                    .keyboardShortcut("e", modifiers: .command)
+                    .disabled(model.currentProjectID == nil)
+                Button("Search Projects and Sessions") { toggleList(.everything) }
+                    .keyboardShortcut("k", modifiers: .command)
+                Divider()
+                Button("Show Next Tab") { model.activateNeighbourTab(forward: true) }
+                    .keyboardShortcut("]", modifiers: [.command, .shift])
+                Button("Show Previous Tab") { model.activateNeighbourTab(forward: false) }
+                    .keyboardShortcut("[", modifiers: [.command, .shift])
+                Menu("Show Tab") {
+                    ForEach(1..<10) { number in
+                        Button(String("Tab \(number)")) { model.activateTab(number: number) }
+                            .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+                    }
                 }
+                Divider()
+                Button("Split") { model.openSplit() }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(model.selectedProject == nil || model.isSplitOpen)
+                Button("Close Split") { model.closeSplit() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                    .disabled(!model.isSplitOpen)
+                Button("Focus Terminal") { model.shell.terminalFocusRequest += 1 }
+                    .keyboardShortcut("j", modifiers: .command)
+                Divider()
+                SessionActions(model: model, item: model.currentSession)
             }
-            Divider()
-            Button("Split") { model.openSplit() }
-                .keyboardShortcut("d", modifiers: .command)
-                .disabled(model.selectedProject == nil || model.isSplitOpen)
-            Button("Close Split") { model.closeSplit() }
-                .keyboardShortcut("d", modifiers: [.command, .shift])
-                .disabled(!model.isSplitOpen)
-            Button("Focus Terminal") { model.shell.terminalFocusRequest += 1 }
-                .keyboardShortcut("j", modifiers: .command)
-            Divider()
-            SessionActions(model: model, item: model.currentSession)
+            .disabled(!windowIsOpen)
         }
         CommandMenu("Project") {
-            Button("Previous Project") { model.selectNeighbourProject(forward: false) }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            Button("Next Project") { model.selectNeighbourProject(forward: true) }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            Group {
+                Button("Previous Project") { model.selectNeighbourProject(forward: false) }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                Button("Next Project") { model.selectNeighbourProject(forward: true) }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            }
+            .disabled(!windowIsOpen)
             Divider()
-            Button("Add Project…") { ProjectPicker.addProject(to: model) }
+            AddProjectButton(model: model)
             if let project = model.selectedProject {
                 ProjectActions(model: model, project: project)
+                    .disabled(!windowIsOpen)
             }
         }
         CommandGroup(before: .toolbar) {
@@ -105,6 +113,8 @@ struct AppCommands: Commands {
 
     private var sidePanelShown: Bool { model.shell.isSidePanelShown(split: model.isSplitOpen) }
 
+    private var windowIsOpen: Bool { model.shell.isWindowOpen }
+
     private var appearanceMode: Binding<AppearanceMode> {
         Binding(get: { model.appearance.mode }, set: { model.appearance.select($0) })
     }
@@ -115,9 +125,10 @@ struct AppCommands: Commands {
     }
 
     /// With no tab to close, Cmd+W closes the window, as in other terminals;
-    /// the app and its runs keep going (ADR-002).
+    /// the app and its runs keep going (ADR-002). With the main window
+    /// closed it closes the window in front, never a tab nobody sees.
     private func closeTabOrWindow() {
-        if let item = model.currentSession {
+        if windowIsOpen, let item = model.currentSession {
             model.closeTab(item)
         } else {
             NSApp.keyWindow?.performClose(nil)
@@ -178,6 +189,17 @@ struct ProjectActions: View {
         }
         Divider()
         Button("Remove from List…") { model.shell.removingProject = project.id }
+    }
+}
+
+/// "Add Project…" of the menus. It waits for the saved list: a project
+/// added while the list is read would miss its duplicate check.
+struct AddProjectButton: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Add Project…") { ProjectPicker.addProject(to: model) }
+            .disabled(!model.projects.isLoaded)
     }
 }
 

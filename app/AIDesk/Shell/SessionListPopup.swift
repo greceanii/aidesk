@@ -34,10 +34,16 @@ struct SessionListPopup: View {
         }
     }
 
+    /// The search runs here, once per query, filter or model change. The
+    /// highlighted row is read only by `SessionRows`, so ↑ / ↓ redraw the
+    /// list without searching 1000 records again.
     var body: some View {
         let inScope = sessionsInScope
+        let projectNames = Dictionary(
+            model.projects.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let matching = inScope.filter {
-            filter.includes($0.visibility) && SessionSearch.matches(fields($0), query: query)
+            filter.includes($0.visibility)
+                && SessionSearch.matches(fields($0, projectName: projectNames[$0.projectID]), query: query)
         }
         let rows = projectRows + matching.map(Row.session)
         VStack(alignment: .leading, spacing: 0) {
@@ -82,26 +88,9 @@ struct SessionListPopup: View {
             .separatorBelow()
             ColumnHeader()
                 .separatorBelow()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            rowView(row)
-                                .id(row.id)
-                        }
-                    }
-                }
-                .accessibilityIdentifier("session-list")
-                .onChange(of: highlighted) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
-                .overlay {
-                    if rows.isEmpty {
-                        Text(query.isEmpty ? "No sessions here yet" : "Nothing matches “\(query)”")
-                            .foregroundStyle(DesignTokens.textMuted)
-                    }
-                }
-            }
+            SessionRows(
+                model: model, rows: rows, showsProject: scope == .everything, query: query,
+                highlighted: $highlighted, choose: choose)
             HStack {
                 Text(verbatim: "\(matching.count) of \(inScope.count) sessions")
                     .accessibilityIdentifier("session-count")
@@ -161,10 +150,76 @@ struct SessionListPopup: View {
             ? "Find a project, task, Claude, Codex or folder…" : "Find a task, Claude, Codex or folder…"
     }
 
-    private func fields(_ item: SessionItem) -> SessionSearchFields {
+    private func fields(_ item: SessionItem, projectName: String?) -> SessionSearchFields {
         SessionSearchFields(
             title: item.title, provider: item.provider, workingDirectory: item.workingDirectory,
-            projectName: model.projects.project(item.projectID)?.name ?? "")
+            projectName: projectName ?? "")
+    }
+
+    // MARK: Keyboard
+
+    private func highlightFirst(in rows: [Row]) {
+        // On opening "All N" the active session is highlighted, so Return
+        // keeps it; after a search the first match is.
+        if query.isEmpty, filter == .all, case .project(let id) = scope, let active = model.activeSession(of: id) {
+            highlighted = Row.session(active).id
+        } else {
+            highlighted = rows.first?.id
+        }
+    }
+
+    private func move(by delta: Int, in rows: [Row]) {
+        guard !rows.isEmpty else { return }
+        let index = rows.firstIndex { $0.id == highlighted } ?? (delta > 0 ? -1 : rows.count)
+        highlighted = rows[min(max(index + delta, 0), rows.count - 1)].id
+    }
+
+    private func choose(_ row: Row?) {
+        guard let row else { return }
+        switch row {
+        case .project(let project): model.selectProject(project.id)
+        case .session(let item): model.activate(item)
+        }
+        close()
+    }
+
+    private func close() {
+        model.shell.sessionList = nil
+    }
+}
+
+/// The popup's rows, with the highlighted one (↑ / ↓) kept in view.
+private struct SessionRows: View {
+    typealias Row = SessionListPopup.Row
+
+    let model: AppModel
+    let rows: [Row]
+    let showsProject: Bool
+    let query: String
+    @Binding var highlighted: Row.ID?
+    let choose: (Row?) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        rowView(row)
+                            .id(row.id)
+                    }
+                }
+            }
+            .accessibilityIdentifier("session-list")
+            .onChange(of: highlighted) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+            .overlay {
+                if rows.isEmpty {
+                    Text(query.isEmpty ? "No sessions here yet" : "Nothing matches “\(query)”")
+                        .foregroundStyle(DesignTokens.textMuted)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -199,7 +254,7 @@ struct SessionListPopup: View {
             Button {
                 choose(row)
             } label: {
-                SessionRowContent(model: model, item: item, showsProject: scope == .everything)
+                SessionRowContent(model: model, item: item, showsProject: showsProject)
                     .modifier(PopupRowStyle(highlighted: isHighlighted))
             }
             .buttonStyle(.plain)
@@ -208,37 +263,6 @@ struct SessionListPopup: View {
             .accessibilityValue("\(item.provider.displayName), \(item.stateDescription)")
             .accessibilityAddTraits(isHighlighted ? .isSelected : [])
         }
-    }
-
-    // MARK: Keyboard
-
-    private func highlightFirst(in rows: [Row]) {
-        // On opening "All N" the active session is highlighted, so Return
-        // keeps it; after a search the first match is.
-        if query.isEmpty, filter == .all, case .project(let id) = scope, let active = model.activeSession(of: id) {
-            highlighted = Row.session(active).id
-        } else {
-            highlighted = rows.first?.id
-        }
-    }
-
-    private func move(by delta: Int, in rows: [Row]) {
-        guard !rows.isEmpty else { return }
-        let index = rows.firstIndex { $0.id == highlighted } ?? (delta > 0 ? -1 : rows.count)
-        highlighted = rows[min(max(index + delta, 0), rows.count - 1)].id
-    }
-
-    private func choose(_ row: Row?) {
-        guard let row else { return }
-        switch row {
-        case .project(let project): model.selectProject(project.id)
-        case .session(let item): model.activate(item)
-        }
-        close()
-    }
-
-    private func close() {
-        model.shell.sessionList = nil
     }
 }
 

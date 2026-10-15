@@ -98,7 +98,7 @@ All done on 2026-10-15 (the user confirmed item 3). Repeat these after changes t
 
 1. **UI tests (T07)** — done: `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui` with the user's Automation Mode approval; 20 of 20 on e76511e. Repeat after changes to the shell.
 2. **perf-smoke (T10)** — done: `Scripts/perf-smoke.sh --phase 14` with nothing covering the window (`visible True/True`), row e76511e.
-3. **Visual comparison with PhpStorm (T11) and the Finder launch (T12)** — confirmed by the user ("готово").
+3. **Visual comparison with PhpStorm (T11) and the Finder launch (T12)** — confirmed by the user ("done").
    1. `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click `AIDesk.app` in Finder.
    2. Use the fixture projects (`/private/tmp/aidesk-fixtures/phase-00/proj-a`, `proj-b`); in one, open a shell, a Claude Code and a Codex session; in the shell run `zsh -f /Users/macbook/Sites/aidesk/app/Fixtures/ansi-colors.sh` (the 16 ANSI colours).
    3. View → Appearance → Light; PhpStorm in Islands Light next to it (Settings → Appearance & Behavior → Appearance → Theme). Compare: the window background and the islands with their gaps and corners, the top bar (window controls centred, name and folder), the tab row (the selected tab a pill with a border; hover; the inactive look when another app is in front), the project list selection, "All N" (Cmd+E) and Cmd+K popups, the status bar, the terminal colours and font.
@@ -108,6 +108,26 @@ All done on 2026-10-15 (the user confirmed item 3). Repeat these after changes t
    7. Quit (Stop and Quit), launch again from Finder: the theme chosen is back.
 
 CLI themes (RISKS Q29), for the user: Claude Code follows the app's theme; if it ever looks wrong, Claude Code's own `/theme` command chooses its theme (stored in Claude's settings; the app never sets it). Codex takes its colours from the terminal when it starts: after switching the app's theme, start a new Codex session in that project, or quit Codex (Ctrl+C twice) and run `codex resume` to continue the same conversation in the new theme; Codex's `/theme` only changes its syntax highlighting.
+
+## Review fixes (PR #5)
+
+Two reviews of 6f7ae1a (a Claude review and another agent's review with reproduction tests) found these problems; fixed on the same branch:
+
+- A launch that failed showed the neutral "ended" dot: `SessionItem.processStatus` now gives `failed` (the error colour) when the launch has a problem; a cancelled launch stays "ended". `runsStarted` counts a run only after it started.
+- Removing a project ignored a session the runtime refused to discard (the item's state lagged), so a session outlived its project: `removeProject` asks the runtime first (`PTYSessionRuntime.canDiscard`) and removes nothing unless every session can go.
+- The popup state went stale: "All N" now closes when another project is selected, Cmd+K when the sidebar hides, either when the window closes. A popup asked for in the same update that made its anchor (Cmd+K with the sidebar hidden, the split moving the tab row) did not appear; it is now shown once the anchor is in the window (`IslandPopupAnchorView`).
+- With the main window closed, Cmd+T, Cmd+W and the Session and Project menus acted on the invisible window (Stop / Rename / Delete dialogs appeared on reopen): those commands are off while the window is closed (`ShellState.isWindowOpen`, set by `WindowChromeView`); Cmd+W then closes the window in front.
+- "Add Project…" in the menus and the sidebar footer worked before the saved list was read, so a project added then was lost from memory and missed its duplicate check: all of them wait for the list, as the empty window's button did.
+- Closing the session of the focused second pane left the focus on the empty pane, and Cmd+J reached no terminal: the focus goes to the main pane. A closed split's remembered session no longer keeps the next tab from being the closed tab's neighbour, and it leaves the second pane when it becomes the main one.
+- A top bar button that went away (no project) kept its frame and blocked the title bar double click there: its frame is removed. The double click monitor is removed when the window closes or the view leaves it, and comes back when the window is shown again; before, a closed window could leave it registered.
+- Switching projects re-sorted the list and queued a full write of `projects.json` each time: the opening time is set in place, and switches faster than the writes are saved once, with the project opened last.
+- The popup searched every record again on each ↑ / ↓: the rows and the highlight are a child view (`SessionRows`), so moving the highlight does not search again; project names are looked up once per search.
+- Fonts outside `DesignTokens` (the empty window's title and icon, the group chevron, the tab's agent mark, the side panel's values) are tokens now, in `DESIGN-SYSTEM.md` ("Typography") and `DesignTokensTests`; `Scripts/lint.sh` fails on system fonts outside the tokens file.
+- Russian text in this handoff and the validation report (the user's reply) is in English (`AGENTS.md`, rule 2).
+
+Not changed: `navigationRevision` stays. A single navigation struct would not cover the changes outside it in one action (a session's visibility, the focused pane), which the counter also brings up to date. The window controls are still placed by resizing their title bar container: an `NSToolbar` was tried in this phase and took every click in the title bar region (`validation/14-design-system.md`, "Found and fixed during the checks"), and its height is AppKit's by toolbar style, not the 40 pt top bar the user compared with PhpStorm (T11).
+
+Checks: `validation/14-design-system.md`, "Review fixes (PR #5)".
 
 ## Next actions
 

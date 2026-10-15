@@ -61,6 +61,12 @@ struct DesignTokensTests {
         #expect(text.contains("Body \(Int(DesignTokens.bodyFontSize)) pt"))
         #expect(text.contains("secondary rows \(Int(DesignTokens.secondaryFontSize)) pt"))
         #expect(text.contains("SF Mono \(Int(DesignTokens.terminalFontSize)) pt"))
+        #expect(
+            text.contains(
+                "the empty window's title \(Int(DesignTokens.emptyStateTitleFontSize)) pt, "
+                    + "its icon \(Int(DesignTokens.emptyStateIconSize)) pt"))
+        #expect(text.contains("a group's chevron \(Int(DesignTokens.disclosureFontSize)) pt semibold"))
+        #expect(text.contains("the side panel's values \(Int(DesignTokens.factFontSize)) pt"))
         let font = DesignTokens.terminalFont
         #expect(font.pointSize == DesignTokens.terminalFontSize)
         #expect(font.isFixedPitch)

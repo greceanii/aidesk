@@ -155,6 +155,7 @@ The terminal uses the colours of the IDE's terminal — the Reworked terminal, t
 ## Typography
 
 - **UI:** the system font (SF Pro), as the IDE uses on macOS. Body 13 pt; secondary rows 11 pt; the project name in the top bar 13 pt semibold. No custom UI font.
+- **Other UI text:** the empty window's title 15 pt, its icon 40 pt; a group's chevron 9 pt semibold; in SF Mono, the agent mark of a tab at the secondary size and the side panel's values 12 pt.
 - **Terminal:** SF Mono 13 pt (`NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)`). A font setting is out of scope; the size is one token (`terminalFontSize`).
 
 ## Geometry

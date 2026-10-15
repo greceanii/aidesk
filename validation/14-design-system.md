@@ -18,7 +18,7 @@ Raw data: `validation/14-design-system/raw/` (outside Git): window pictures (`sn
 | T08 | `Scripts/test.sh cli-theme` (14.12): Claude Code and Codex started in the light and the dark theme in the fixture project, one short request each, then a live switch; contrast of every text cell measured from the drawn pixels | Readability per CLI and theme recorded; global configuration unchanged | See "Real CLIs". Claude readable in both themes and follows the switch; Codex readable when started in the theme, does not follow a live switch (RISKS Q29) | PASS (recorded) |
 | T09 | `shasum -a 256` of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile` before / after T08 | Unchanged | Identical (`raw/config-checksums-*.txt`) | PASS |
 | T10 | `Scripts/perf-smoke.sh --phase 14` on the primary screen with the window visible | A row compared with 6333859 (phase 03); more than 20% analysed | Row recorded (e76511e, visible True/True, load 10.8): RSS 82.5 MB (+1%), descendants 32.3 MB (−1%), app CPU 9.64% (−5%), switch p95 34.2 ms (−28%), 1 renderer; 10 theme switches 30–49 ms, app CPU 9.14% before / 9.62% after. See "Performance". (A first run on d8545af had the window covered and is not recorded.) | PASS |
-| T11 | The user compares the Release app with PhpStorm in Islands Light and Islands Dark (steps: handoff, "Running and manual checks") | The look follows Islands in both themes | Confirmed by the user on 2026-10-15 ("готово", done) | PASS |
+| T11 | The user compares the Release app with PhpStorm in Islands Light and Islands Dark (steps: handoff, "Running and manual checks") | The look follows Islands in both themes | Confirmed by the user on 2026-10-15 ("done") | PASS |
 | T12 | Release `.app` double-clicked in Finder by the user; the theme choice survives a relaunch | As in T07 in the real app | Confirmed by the user on 2026-10-15. App log: pid 20685 at 10:14, Release, launch PATH `/usr/bin:/bin:/usr/sbin:/sbin`, cwd `/` (a Finder launch); three runs started (shell, Claude Code, Codex in the fixture project); "Quit: stopping 3 live runs", all three ended; relaunched at 10:17 (pid 27198); the stored choice `appearance = light` (`defaults read dev.aidesk.AIDesk appearance`) | PASS |
 
 ## Phase checks (phase file "Checks")
@@ -71,3 +71,17 @@ Theme switches: 10 switches with all 30 terminals live took 30–49 ms each from
 - **SwiftUI's clip shape does not reach the terminal's AppKit view**: the container clips the terminal at its layer with the island's bottom corners.
 - **A popover cannot have the Islands look** (it has an arrow and its own material): "All N" and Cmd+K use a borderless panel (`IslandPopup`) that closes on a click outside (it loses the key status) or Escape and gives the focus back; a click on its own button closes it rather than opening it again (`ShellState.toggleSessionList`, `IslandsUITests.testThePopupButtonClosesItsOwnPopup`).
 - **The title bar region takes clicks away from a toolbar**: with an `NSToolbar` the toolbar view receives every click in that region (probe), so the window has no toolbar; the top bar is SwiftUI and the window controls are moved to its middle by the height of their container, set again after each resize and full-screen change.
+
+## Review fixes (PR #5)
+
+After two reviews of 6f7ae1a (problems and fixes: `handoffs/14-design-system.md`, "Review fixes (PR #5)"). Commands from `app/`, 2026-10-15, the same Mac and Xcode as above:
+
+| Check | Command | Result | Status |
+|---|---|---|---|
+| Translation | `python3 -I validation/check_translation.py scan` (repository root) | PASS; 12 kept lines, all in the exception list (it failed with 2 lines before: the Russian reply quoted here and in the handoff) | PASS |
+| Lint | `Scripts/lint.sh` | no findings; the new rule finds no system font outside `DesignTokens.swift` | PASS |
+| `Scripts/check.sh` | full run | lint; core 99 tests in 19 suites passed; app 107 tests in 20 suites, 99 passed and 8 opt-in skipped (snapshots, real CLIs); Debug and Release builds succeeded without warnings | PASS |
+| New tests | in the run above | `NavigationTests`: the next tab after a closed split, the focus after closing the focused second pane, the popup closing with its project / sidebar / window; `NavigationWithRunsTests.aProjectStaysWhileTheRuntimeHoldsItsRun`; `AppModelTests.aFailedStartIsShownAndCanBeClosed` (status `failed`, no run counted); `ProjectListTests.quickSwitchesSaveTheProjectOpenedLast` (15 switches, one write, order kept); `WindowLayoutTests`: Cmd+K with the sidebar hidden, "All N" following the split, the focus and Cmd+J after closing the second pane, top bar frames, the window's open state | PASS |
+| The other reviewer's reproduction tests | `app/build/review-pr-5/ReviewRegressionTests.swift`, copied into `AIDeskTests` for one run (`-only-testing:AIDeskTests/ReviewRegressionTests`), then removed | 4 of 4 passed: focus after closing the second pane, Cmd+K with the sidebar hidden, switching the popup's scope, the next tab after a closed split | PASS |
+
+Not re-run: UI tests (they need the user's Automation Mode approval; the popups, the menus and the top bar changed, so run `Scripts/test.sh ui` before the merge), real CLIs, perf-smoke and the pictures (no change to drawing or the terminal; the fonts keep their sizes).

@@ -228,14 +228,19 @@ final class PTYSessionRuntime: SessionRuntime {
         entries.values.filter { $0.terminal.view.window != nil }.count
     }
 
+    /// Whether `discard` would release the run: it is known, finished and
+    /// left nothing running.
+    func canDiscard(_ run: RunIdentity) -> Bool {
+        guard let entry = entries[run] else { return false }
+        return !entry.lifecycle.state.isLive && leftovers(of: run).isEmpty
+    }
+
     /// Releases the terminal of a finished run: its view, grid and scrollback.
     /// A live run, or one with leftovers, is never discarded: it would lose
     /// track of its processes, and stopping them is a separate action.
     @discardableResult
     func discard(_ run: RunIdentity) -> Bool {
-        guard let entry = entries[run], !entry.lifecycle.state.isLive, leftovers(of: run).isEmpty else {
-            return false
-        }
+        guard canDiscard(run), let entry = entries[run] else { return false }
         entry.terminal.finishSignals()
         entries[run] = nil
         order.removeAll { $0 == run }

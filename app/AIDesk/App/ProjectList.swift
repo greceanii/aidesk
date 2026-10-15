@@ -22,6 +22,8 @@ final class ProjectList {
     @ObservationIgnored private let ids: any IDSource
     @ObservationIgnored private let time: any TimeSource
     @ObservationIgnored private var lastWrite: Task<Void, Never>?
+    /// The project opened last, while its queued write has not run yet.
+    @ObservationIgnored private var openedToSave: ProjectID?
     /// Writes queued or running; Quit waits for them.
     @ObservationIgnored private(set) var pendingWrites = 0
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "projects")
@@ -84,8 +86,26 @@ final class ProjectList {
         change(id) { $0.group = trimmed.isEmpty ? nil : trimmed }
     }
 
+    /// Remembers when the project was opened, for selecting it at the next
+    /// launch (`AppModel.loadProjects`). The list order does not depend on
+    /// it, so nothing is sorted. Switching through projects faster than the
+    /// file is written saves only the one opened last: the next launch looks
+    /// for the latest time, and that one is saved with it.
     func markOpened(_ id: ProjectID) {
-        change(id) { $0.lastOpenedAt = time.now().wall }
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        projects[index].lastOpenedAt = time.now().wall
+        let isQueued = openedToSave != nil
+        openedToSave = id
+        guard !isQueued else { return }
+        enqueue { [weak self] store in
+            guard let project = await self?.takeOpenedToSave() else { return }
+            try await store.save(project)
+        }
+    }
+
+    private func takeOpenedToSave() -> Project? {
+        defer { openedToSave = nil }
+        return project(openedToSave)
     }
 
     /// Removes the record only; the directory and its files stay as they are.

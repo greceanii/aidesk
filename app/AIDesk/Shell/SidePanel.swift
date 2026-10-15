@@ -74,7 +74,7 @@ struct SidePanel: View {
                 .font(DesignTokens.secondaryFont)
                 .foregroundStyle(DesignTokens.textMuted)
             Text(value)
-                .font(.system(.callout, design: .monospaced))
+                .font(DesignTokens.factFont)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(4)
                 .textSelection(.enabled)

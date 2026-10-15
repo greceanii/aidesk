@@ -127,6 +127,19 @@ enum DesignTokens {
     static let secondaryFont = Font.system(size: secondaryFontSize)
     /// The project name in the top bar.
     static let projectNameFont = Font.system(size: bodyFontSize, weight: .semibold)
+    /// The empty window (no project yet): its title and its icon.
+    static let emptyStateTitleFontSize: CGFloat = 15
+    static let emptyStateIconSize: CGFloat = 40
+    static let emptyStateTitleFont = Font.system(size: emptyStateTitleFontSize)
+    static let emptyStateIconFont = Font.system(size: emptyStateIconSize)
+    /// The chevron that folds a group of the project list.
+    static let disclosureFontSize: CGFloat = 9
+    static let disclosureFont = Font.system(size: disclosureFontSize, weight: .semibold)
+    /// The agent mark of a tab ("$", "C"), in SF Mono.
+    static let markFont = Font.system(size: secondaryFontSize, design: .monospaced)
+    /// The side panel's values (paths, PATH, versions), in SF Mono.
+    static let factFontSize: CGFloat = 12
+    static let factFont = Font.system(size: factFontSize, design: .monospaced)
     /// SF Mono, the system monospaced font.
     static var terminalFont: NSFont { NSFont.monospacedSystemFont(ofSize: terminalFontSize, weight: .regular) }
 

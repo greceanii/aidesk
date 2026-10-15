@@ -47,6 +47,11 @@ struct WindowLayoutTests {
             containers.compactMap { container in container.subviews.first }
         }
 
+        /// The session popup's panel, while it is shown.
+        var popup: NSWindow? {
+            window.childWindows?.first { $0 is IslandPopupPanel && $0.isVisible }
+        }
+
         func close() {
             window.contentView = nil
             window.close()
@@ -162,6 +167,110 @@ struct WindowLayoutTests {
         #expect(model.runsStarted == 2)
         #expect(host.containers.count <= 2)
         await stopAll(model)
+    }
+
+    /// Closing the focused second pane's session gives the keyboard focus
+    /// to the main pane's terminal, and Cmd+J reaches it.
+    @Test func closingTheSecondPaneFocusesTheMainTerminal() async throws {
+        let model = AppModel()
+        let project = model.addProject(directory: NSTemporaryDirectory()).id
+        let items = try ["left", "right"].map { title in
+            try model.addResolvedSession(title: title, in: project) { FixtureLaunch.zsh("silent.sh", run: $0) }
+        }
+        let host = HostedWindow(model: model)
+        defer { host.close() }
+        model.activate(items[0])
+        model.openSplit()
+        #expect(await eventually { model.runtime.renderingTerminalCount == 2 })
+        host.window.makeFirstResponder(model.surface(for: items[1])?.view)
+        #expect(await eventually { model.shell.focusedPane == .secondary })
+
+        model.closeTab(items[1])
+        #expect(await eventually { model.runtime.renderingTerminalCount == 1 })
+        #expect(model.shell.focusedPane == .primary)
+        #expect(await eventually(.seconds(3)) { host.window.firstResponder === model.surface(for: items[0])?.view })
+        host.window.makeFirstResponder(nil)
+        model.shell.terminalFocusRequest += 1  // Cmd+J
+        #expect(await eventually(.seconds(3)) { host.window.firstResponder === model.surface(for: items[0])?.view })
+        await stopAll(model)
+    }
+
+    /// Cmd+K with the projects hidden shows the sidebar and the popup in it:
+    /// the popup waits until its new anchor is in the window.
+    @Test func searchOpensWithTheSidebarHidden() async {
+        let model = AppModel()
+        model.addProject(directory: NSTemporaryDirectory())
+        model.shell.isSidebarVisible = false
+        let host = HostedWindow(model: model)
+        defer {
+            model.shell.sessionList = nil
+            host.close()
+        }
+        #expect(await eventually { model.shell.isWindowOpen })
+        // The two changes of Search Projects and Sessions (`AppCommands`).
+        model.shell.sessionList = .everything
+        model.shell.isSidebarVisible = true
+        #expect(await eventually(.seconds(3)) { host.popup != nil })
+    }
+
+    /// "All N" stays open when the split moves the tab row: it comes back
+    /// next to the new "All N" button. Cmd+K then replaces it.
+    @Test func thePopupFollowsItsButton() async {
+        let model = AppModel()
+        let project = model.addProject(directory: NSTemporaryDirectory()).id
+        let host = HostedWindow(model: model)
+        defer {
+            model.shell.sessionList = nil
+            host.close()
+        }
+        #expect(await eventually { model.shell.isWindowOpen })
+        model.shell.toggleSessionList(.project(project))
+        #expect(await eventually(.seconds(3)) { host.popup != nil })
+        let first = host.popup
+
+        model.openSplit()
+        #expect(await eventually(.seconds(3)) { host.popup != nil && host.popup !== first })
+        #expect(model.shell.sessionList == .project(project))
+
+        model.shell.sessionList = .everything
+        #expect(await eventually(.seconds(3)) { host.popup != nil })
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(model.shell.sessionList == .everything)
+        #expect(host.popup != nil)
+    }
+
+    /// A top bar button that goes away takes its frame with it, so a double
+    /// click on the empty place is the title bar's again.
+    @Test func theTopBarForgetsButtonsThatWentAway() async {
+        let model = AppModel()
+        let project = model.addProject(directory: NSTemporaryDirectory()).id
+        let host = HostedWindow(model: model)
+        defer { host.close() }
+        #expect(
+            await eventually {
+                host.update()
+                return model.shell.topBarControlFrames["new-session"] != nil
+            })
+        model.removeProject(project)
+        #expect(
+            await eventually {
+                host.update()
+                return model.shell.topBarControlFrames["new-session"] == nil
+            })
+        #expect(model.shell.topBarControlFrames["toggle-split"] == nil)
+        #expect(model.shell.topBarControlFrames["toggle-sidebar"] != nil)
+    }
+
+    /// The menu commands that act on the window follow it: on while it is
+    /// open, off once it closed, and a popup does not wait for it to reopen.
+    @Test func theWindowReportsWhetherItIsOpen() async {
+        let model = AppModel()
+        let host = HostedWindow(model: model)
+        #expect(await eventually { model.shell.isWindowOpen })
+        model.shell.sessionList = .everything
+        host.close()
+        #expect(await eventually { !model.shell.isWindowOpen })
+        #expect(model.shell.sessionList == nil)
     }
 }
 

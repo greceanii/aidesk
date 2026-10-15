@@ -153,16 +153,28 @@ extension AppModel {
     func leaveNavigation(_ item: SessionItem) {
         let project = item.projectID
         if activeSessionByProject[project] == item.id {
-            let tabs = tabs(of: project).map(\.id).filter { $0 != secondarySessionByProject[project] || $0 == item.id }
+            // The second pane's session is skipped only while the split shows
+            // it; with the split closed it is an ordinary tab.
+            let shownInSplit = splitProjects.contains(project) ? secondarySessionByProject[project] : nil
+            let tabs = tabs(of: project).map(\.id).filter { $0 != shownInSplit || $0 == item.id }
             activeSessionByProject[project] = TabNavigation.successor(closing: item.id, in: tabs)
         }
-        if secondarySessionByProject[project] == item.id {
+        // One terminal has one place (03.9): the session that became the
+        // main one leaves the closed split's second pane.
+        let secondary = secondarySessionByProject[project]
+        if secondary == item.id || secondary == activeSessionByProject[project] {
             secondarySessionByProject[project] = nil
         }
         // The main pane is never empty while the second pane shows a session.
         if activeSessionByProject[project] == nil, let secondary = secondarySessionByProject[project] {
             activeSessionByProject[project] = secondary
             secondarySessionByProject[project] = nil
+        }
+        // The keyboard focus leaves a second pane that became empty for the
+        // main pane's terminal, so Cmd+J and typing reach a terminal.
+        if project == selectedProjectID, shell.focusedPane == .secondary, secondarySession == nil {
+            shell.focusedPane = .primary
+            shell.terminalFocusRequest += 1
         }
     }
 

@@ -22,7 +22,19 @@ enum SessionListScope: Hashable {
 @MainActor
 @Observable
 final class ShellState {
-    var isSidebarVisible = true
+    /// The main window is open. Commands that act on what it shows are off
+    /// while it is closed: the app keeps running without it (ADR-002).
+    var isWindowOpen = false {
+        didSet {
+            if !isWindowOpen { sessionList = nil }
+        }
+    }
+    var isSidebarVisible = true {
+        didSet {
+            // Cmd+K's popup is anchored in the sidebar and goes with it.
+            if !isSidebarVisible, sessionList == .everything { sessionList = nil }
+        }
+    }
     /// The right panel (session details and diagnostics; the file tree in phase 06).
     var isSidePanelVisible = true
     /// The widths the user dragged the islands to (`IslandLayout`), kept
@@ -35,6 +47,7 @@ final class ShellState {
     var sessionList: SessionListScope?
     /// Where the top bar's buttons are, in the window's top-left coordinates:
     /// a double click elsewhere in the top bar is a title bar double click.
+    /// A button that leaves the top bar takes its frame away.
     @ObservationIgnored var topBarControlFrames: [String: CGRect] = [:]
     /// The popup a click outside it closed, and when: the same click on its
     /// button must not open it again (`toggleSessionList`).

@@ -26,8 +26,9 @@ fi
 echo "layering: AIDeskCore imports no UI framework"
 
 # Colours, radii and fonts of the design system come only from DesignTokens
-# (DESIGN-SYSTEM.md, ADR-010): no system or raw colours, hex literals or
-# literal corner radii anywhere else in the app target.
+# (DESIGN-SYSTEM.md, ADR-010): no system or raw colours, hex literals,
+# literal corner radii or system fonts anywhere else in the app target.
+# Native controls keep their own fonts; only an explicit .font(...) counts.
 tokens_file=AIDesk/Design/DesignTokens.swift
 system_colors='(accentColor|secondary|primary|tertiary|quaternary|red|green|blue|orange|yellow|gray|grey|black|white|purple|pink|teal|cyan|mint|indigo|brown|separator)'
 appkit_colors='(textBackgroundColor|textColor|labelColor|secondaryLabelColor|tertiaryLabelColor|controlAccentColor|controlColor|controlTextColor|windowBackgroundColor|controlBackgroundColor|underPageBackgroundColor|separatorColor|gridColor|selectedContentBackgroundColor|unemphasizedSelectedContentBackgroundColor|selectedControlColor|linkColor|system(Red|Green|Blue|Orange|Yellow|Gray|Purple|Pink|Teal|Mint|Indigo|Brown|Cyan|Fill))'
@@ -39,6 +40,8 @@ design_rules=(
   '"#[0-9A-Fa-f]{6}'
   '\b0x[0-9A-Fa-f]{6}\b'
   '(cornerRadius|xRadius|yRadius): *[0-9]'
+  '\.font\(\.(system|largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2)\b'
+  '\b(Font\.system|NSFont\.(systemFont|boldSystemFont|monospacedSystemFont|monospacedDigitSystemFont))\('
 )
 design_findings=0
 for rule in $design_rules; do
@@ -47,7 +50,7 @@ for rule in $design_rules; do
   fi
 done
 if (( design_findings )); then
-  echo "error: colours and radii come from DesignTokens ($tokens_file, DESIGN-SYSTEM.md)" >&2
+  echo "error: colours, radii and fonts come from DesignTokens ($tokens_file, DESIGN-SYSTEM.md)" >&2
   exit 1
 fi
-echo "design tokens: no raw or system colours, hex literals or literal radii outside $tokens_file"
+echo "design tokens: no raw or system colours, hex literals, literal radii or fonts outside $tokens_file"

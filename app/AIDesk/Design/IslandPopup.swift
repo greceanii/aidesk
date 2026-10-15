@@ -41,11 +41,13 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
         IslandPopupPresenter()
     }
 
-    func makeNSView(context: Context) -> NSView {
-        NSView()
+    func makeNSView(context: Context) -> IslandPopupAnchorView {
+        let anchor = IslandPopupAnchorView()
+        anchor.onWindow = { [weak presenter = context.coordinator] in presenter?.showPending() }
+        return anchor
     }
 
-    func updateNSView(_ anchor: NSView, context: Context) {
+    func updateNSView(_ anchor: IslandPopupAnchorView, context: Context) {
         let presenter = context.coordinator
         presenter.onClose = onClose
         if isPresented {
@@ -59,8 +61,23 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
         }
     }
 
-    static func dismantleNSView(_ anchor: NSView, coordinator: IslandPopupPresenter) {
+    static func dismantleNSView(_ anchor: IslandPopupAnchorView, coordinator: IslandPopupPresenter) {
         coordinator.close()
+    }
+}
+
+/// The anchor's view. It tells when it joins a window: a popup asked for
+/// in the same update that made the anchor (Cmd+K showing the hidden
+/// sidebar, the split moving the tab row) can only be placed then.
+final class IslandPopupAnchorView: NSView {
+    var onWindow: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        // After SwiftUI has laid the new view out, so the popup goes next to
+        // its final frame.
+        Task { @MainActor [weak self] in self?.onWindow?() }
     }
 }
 
@@ -72,6 +89,9 @@ final class IslandPopupPresenter {
     var onClose: (() -> Void)?
     private var panel: IslandPopupPanel?
     private var observers: [NSObjectProtocol] = []
+    /// A popup asked for while its anchor was not in a window yet; it is
+    /// shown when the anchor joins one (`IslandPopupAnchorView`).
+    private var pending: (() -> Void)?
 
     /// The space between the anchor and the popup.
     private static let offset: CGFloat = 4
@@ -79,7 +99,14 @@ final class IslandPopupPresenter {
     var isShown: Bool { panel != nil }
 
     func show(_ content: some View, at anchor: NSView, edge: Edge) {
-        guard panel == nil, let parent = anchor.window else { return }
+        guard panel == nil else { return }
+        guard let parent = anchor.window else {
+            pending = { [weak self, weak anchor] in
+                if let self, let anchor { self.show(content, at: anchor, edge: edge) }
+            }
+            return
+        }
+        pending = nil
         let host = NSHostingView(rootView: content)
         let size = host.fittingSize
         let panel = IslandPopupPanel(
@@ -105,7 +132,14 @@ final class IslandPopupPresenter {
             })
     }
 
+    func showPending() {
+        let pending = pending
+        self.pending = nil
+        pending?()
+    }
+
     func close() {
+        pending = nil
         guard let panel else { return }
         self.panel = nil
         observers.forEach(NotificationCenter.default.removeObserver)

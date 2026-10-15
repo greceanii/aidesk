@@ -155,6 +155,67 @@ struct NavigationTests {
         model.rename(item, to: "   ")
         #expect(item.title == "Billing", "a blank name is ignored")
     }
+
+    /// A closed split's second session is an ordinary tab: closing the main
+    /// one shows its neighbour, and the split opened again does not show
+    /// that session twice (03.9).
+    @Test func afterTheSplitClosedTheNextTabIsTheNeighbour() {
+        let (model, projects) = model()
+        let alpha = tabs(model, 3, in: projects[0])
+        model.activate(alpha[0])
+        model.openSplit()
+        #expect(model.secondarySession === alpha[1])
+        model.closeSplit()
+
+        model.closeTab(alpha[0])
+        #expect(model.activeSession === alpha[1])
+        model.openSplit()
+        #expect(model.activeSession === alpha[1])
+        #expect(model.secondarySession === alpha[2])
+    }
+
+    /// Closing the session of the focused second pane gives the focus to
+    /// the main pane, so Cmd+J and the menu commands reach a terminal.
+    @Test func closingTheFocusedSecondPaneFocusesTheMainOne() {
+        let (model, projects) = model()
+        let alpha = tabs(model, 3, in: projects[0])
+        model.activate(alpha[0])
+        model.showInSecondPane(alpha[1])
+        #expect(model.shell.focusedPane == .secondary)
+        let requests = model.shell.terminalFocusRequest
+
+        model.closeTab(alpha[1])
+        #expect(model.isSplitOpen)
+        #expect(model.secondarySession == nil)
+        #expect(model.shell.focusedPane == .primary)
+        #expect(model.shell.terminalFocusRequest > requests)
+        #expect(model.currentSession === alpha[0])
+    }
+
+    /// "All N" belongs to its project: selecting another one closes it, so
+    /// it does not open again by itself on the way back. Cmd+K stays open
+    /// and goes with the sidebar it is anchored in; a closed window closes
+    /// either.
+    @Test func theSessionPopupClosesWithItsPlace() {
+        let (model, projects) = model()
+        model.shell.toggleSessionList(.project(projects[0]))
+        model.selectNeighbourProject(forward: true)
+        #expect(model.shell.sessionList == nil)
+        model.selectProject(projects[0])
+        #expect(model.shell.sessionList == nil)
+
+        model.shell.toggleSessionList(.everything)
+        model.selectProject(projects[1])
+        #expect(model.shell.sessionList == .everything)
+        model.shell.isSidebarVisible = false
+        #expect(model.shell.sessionList == nil)
+
+        model.shell.isSidebarVisible = true
+        model.shell.isWindowOpen = true
+        model.shell.toggleSessionList(.everything)
+        model.shell.isWindowOpen = false
+        #expect(model.shell.sessionList == nil)
+    }
 }
 
 /// The same navigation with real fixture runs: it must not start, stop or
@@ -256,6 +317,25 @@ struct NavigationWithRunsTests {
             #expect(model.sessions.isEmpty)
             #expect(model.selectedProjectID == nil)
             #expect(FileManager.default.fileExists(atPath: NSTemporaryDirectory()), "the folder stays")
+        }
+    }
+
+    /// The runtime decides what can be deleted: while it holds a live run
+    /// that the session's copy of the state does not show yet, the project
+    /// and every session of it stay.
+    @Test func aProjectStaysWhileTheRuntimeHoldsItsRun() async throws {
+        try await withModel { model in
+            let project = model.addProject(directory: NSTemporaryDirectory()).id
+            let item = try model.addResolvedSession(title: "silent", in: project) {
+                FixtureLaunch.zsh("silent.sh", run: $0)
+            }
+            // The copy lags: "not started", while the runtime runs it.
+            item.lifecycle = RunLifecycle()
+            #expect(!item.isLive)
+            #expect(!model.removeProject(project))
+            #expect(model.projects.project(project) != nil)
+            #expect(model.sessions.contains { $0 === item })
+            #expect(model.runtime.liveRuns == [item.run])
         }
     }
 }

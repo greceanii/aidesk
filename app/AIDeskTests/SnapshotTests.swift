@@ -25,8 +25,10 @@ struct SnapshotTests {
 
     /// Three projects (pinned, grouped, a long name), 24 tabs with long
     /// titles, 1000 records, two live fixture runs with coloured output.
-    private func sampleModel() throws -> (AppModel, [SessionItem]) {
+    private func sampleModel() async throws -> (AppModel, [SessionItem]) {
         let model = AppModel()
+        // Loaded, as in the app: "Add Project" waits for the list.
+        await model.loadProjects()
         let radar = model.addProject(directory: NSTemporaryDirectory()).id
         model.projects.rename(radar, to: "AI Radar")
         model.projects.setPinned(radar, true)
@@ -154,7 +156,7 @@ struct SnapshotTests {
     @Test(arguments: [false, true])
     func windowSplitAndPopups(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
-        let (model, runs) = try sampleModel()
+        let (model, runs) = try await sampleModel()
         defer {
             NSApp.appearance = nil
             Task { await stop(model) }

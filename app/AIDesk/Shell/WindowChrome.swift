@@ -21,6 +21,12 @@ struct WindowChrome: NSViewRepresentable {
             if isFullScreen != value { isFullScreen = value }
         }
         view.controlFrames = { [weak shell] in shell?.topBarControlFrames.values.map { $0 } ?? [] }
+        view.onOpenChange = { [weak shell] open in
+            // After the window change, outside SwiftUI's update of the view.
+            Task { @MainActor in
+                if shell?.isWindowOpen != open { shell?.isWindowOpen = open }
+            }
+        }
         return view
     }
 
@@ -29,16 +35,25 @@ struct WindowChrome: NSViewRepresentable {
 
 final class WindowChromeView: NSView {
     var onFullScreenChange: ((Bool) -> Void)?
+    /// The window was shown (true) or closed (false).
+    var onOpenChange: ((Bool) -> Void)?
     /// The top bar's buttons, where a double click is theirs.
     var controlFrames: () -> [CGRect] = { [] }
     private var observers: [NSObjectProtocol] = []
     private var doubleClickMonitor: Any?
 
+    /// The double click monitor is app-wide, so it lives exactly as long as
+    /// the window is open: it goes when the window closes or this view leaves
+    /// it, and comes back when the window is shown again.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        guard let window else { return }
+        guard let window else {
+            stopWatchingTitleBarDoubleClicks()
+            onOpenChange?(false)
+            return
+        }
         window.backgroundColor = DesignTokens.windowBackground.nsColor
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -55,8 +70,29 @@ final class WindowChromeView: NSView {
                     MainActor.assumeIsolated { self?.placeWindowControls() }
                 })
         }
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.windowIsShown() }
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.stopWatchingTitleBarDoubleClicks()
+                    self?.onOpenChange?(false)
+                }
+            })
         placeWindowControls()
+        windowIsShown()
+    }
+
+    /// The window joined or came back (a closed window can be shown again).
+    private func windowIsShown() {
         watchTitleBarDoubleClicks()
+        onOpenChange?(true)
     }
 
     /// SwiftUI's hosting view takes the presses in the title bar region: it
@@ -65,7 +101,7 @@ final class WindowChromeView: NSView {
     /// are sent: one in the top bar, not on one of its buttons, does the
     /// title bar's action.
     private func watchTitleBarDoubleClicks() {
-        if let doubleClickMonitor { NSEvent.removeMonitor(doubleClickMonitor) }
+        guard doubleClickMonitor == nil else { return }
         doubleClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window, event.clickCount == 2 else {
                 return event
@@ -98,12 +134,9 @@ final class WindowChromeView: NSView {
         container.frame = frame
     }
 
-    override func removeFromSuperview() {
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
+    private func stopWatchingTitleBarDoubleClicks() {
         if let doubleClickMonitor { NSEvent.removeMonitor(doubleClickMonitor) }
         doubleClickMonitor = nil
-        super.removeFromSuperview()
     }
 }
 
@@ -136,12 +169,14 @@ extension View {
     }
 
     /// Reports this control's frame, so a double click on it is not taken
-    /// for a title bar double click.
+    /// for a title bar double click. A control that goes away (no project:
+    /// no "+ Session") takes its frame with it.
     func topBarControl(_ identifier: String, shell: ShellState) -> some View {
         onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in
             shell.topBarControlFrames[identifier] = frame
         }
+        .onDisappear { shell.topBarControlFrames[identifier] = nil }
     }
 }

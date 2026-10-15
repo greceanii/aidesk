@@ -70,7 +70,7 @@ private struct SectionHeader: View {
         HStack(spacing: 4) {
             if isCollapsible {
                 Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(DesignTokens.disclosureFont)
                     .frame(width: 10)
             }
             Text(title)
@@ -199,6 +199,7 @@ struct SidebarFooter: View {
             .help("Add a project folder")
             .accessibilityLabel("Add Project")
             .accessibilityIdentifier("add-project")
+            .disabled(!model.projects.isLoaded)
             Spacer()
         }
         .font(DesignTokens.secondaryFont)

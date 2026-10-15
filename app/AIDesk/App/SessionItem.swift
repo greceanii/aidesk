@@ -116,7 +116,9 @@ final class SessionItem: Identifiable {
     /// facts only; agent statuses come in phase 04.
     var processStatus: ProcessStatus {
         if isResolving { return .starting }
-        if launchWasCancelled || problem != nil { return .ended }
+        if launchWasCancelled { return .ended }
+        // The launch failed before or at the start: no run, or a failed one.
+        if problem != nil { return .failed }
         switch lifecycle.state {
         case .notStarted: return .notStarted
         case .starting: return .starting

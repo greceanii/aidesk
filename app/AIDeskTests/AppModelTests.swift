@@ -87,6 +87,8 @@ struct AppModelTests {
         let item = try #require(model.sessions.last)
         #expect(!item.isLive)
         #expect(item.stateDescription.hasPrefix("failed: "))
+        #expect(item.processStatus == .failed, "the error colour, not a neutral end")
+        #expect(model.runsStarted == 0, "a launch that failed is not a run")
         #expect(model.delete(item))
         #expect(model.sessions.isEmpty)
     }

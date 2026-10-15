@@ -57,6 +57,30 @@ struct ProjectListTests {
         #expect(third.projects.projects.map(\.id) == [radar])
     }
 
+    /// Switching through projects keeps their order, and switches faster
+    /// than the writes are saved once, with the project opened last.
+    @Test func quickSwitchesSaveTheProjectOpenedLast() async throws {
+        let store = CountingStore()
+        let first = AppModel(projectStore: store)
+        await first.loadProjects()
+        let ids = ["a", "b", "c"].map { first.addProject(directory: "/private/tmp/aidesk-list/\($0)").id }
+        let order = first.projects.projects.map(\.id)
+        await first.projects.flush()
+        let saves = await store.saves
+
+        for _ in 0..<5 {
+            for id in ids { first.selectProject(id) }
+        }
+        #expect(first.projects.projects.map(\.id) == order, "the order does not follow the opening")
+        #expect(first.projects.isWriting, "Quit waits for the queued write")
+        await first.projects.flush()
+        #expect(await store.saves == saves + 1)
+
+        let second = AppModel(projectStore: store)
+        await second.loadProjects()
+        #expect(second.selectedProjectID == ids[2])
+    }
+
     @Test func aDamagedListIsShownAndKept() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-damaged")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -69,5 +93,24 @@ struct ProjectListTests {
         #expect(model.selectedProjectID == nil)
         let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(names.contains { $0.hasPrefix("projects.unreadable-") })
+    }
+}
+
+/// A project list in memory that counts its writes.
+private actor CountingStore: ProjectStore {
+    private let saved = InMemoryProjectStore()
+    private(set) var saves = 0
+
+    func projects() async throws -> [Project] {
+        await saved.projects()
+    }
+
+    func save(_ project: Project) async throws {
+        saves += 1
+        await saved.save(project)
+    }
+
+    func deleteProject(_ id: ProjectID) async throws {
+        await saved.deleteProject(id)
     }
 }
