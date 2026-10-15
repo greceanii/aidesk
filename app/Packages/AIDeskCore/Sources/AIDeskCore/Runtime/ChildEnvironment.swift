@@ -22,10 +22,13 @@ public enum ChildEnvironment {
     ///   - path: PATH for the child, from the login shell.
     ///   - lang: LANG when the app has no locale variables (a launch from Finder has none).
     ///   - overrides: variables the user set for this session. They win over
-    ///     everything except the run's IDs, which always name this run.
+    ///     everything except the app's own variables, which always name this
+    ///     app and this run.
+    ///   - agent: the hook variables of the agent adapter (`AIDESK_HOOK`,
+    ///     `AIDESK_EVENTS_SOCKET`, phase 04).
     public static func make(
         appEnvironment: [String: String], path: String, lang: String, run: RunIdentity?,
-        overrides: [String: String] = [:]
+        overrides: [String: String] = [:], agent: [String: String] = [:]
     ) -> [String: String] {
         var environment = appEnvironment.filter { key, _ in !isExcluded(key) }
         environment["PATH"] = path
@@ -35,6 +38,7 @@ public enum ChildEnvironment {
         }
         environment.merge(terminalIdentity) { _, identity in identity }
         environment.merge(overrides.filter { !$0.key.hasPrefix("AIDESK_") }) { _, override in override }
+        environment.merge(agent) { _, own in own }
         if let run {
             environment[sessionIDVariable] = run.session.description
             environment[runIDVariable] = run.run.description

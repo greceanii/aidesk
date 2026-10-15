@@ -12,15 +12,22 @@ public struct LaunchRequest: Hashable, Sendable {
     public var arguments: [String]
     /// Variables the user explicitly set for this session.
     public var environmentOverrides: [String: String]
+    /// Where the agent's hooks send events; nil when hooks are off for the
+    /// provider or the app cannot receive them (ADR-005).
+    public var hooks: HookEndpoint?
+    /// Why `hooks` is nil although the user wants hooks.
+    public var hooksUnavailable: String?
 
     public init(
         provider: SessionProvider, workingDirectory: String, arguments: [String] = [],
-        environmentOverrides: [String: String] = [:]
+        environmentOverrides: [String: String] = [:], hooks: HookEndpoint? = nil, hooksUnavailable: String? = nil
     ) {
         self.provider = provider
         self.workingDirectory = workingDirectory
         self.arguments = arguments
         self.environmentOverrides = environmentOverrides
+        self.hooks = hooks
+        self.hooksUnavailable = hooksUnavailable
     }
 }
 
@@ -41,10 +48,13 @@ public struct ResolvedLaunch: Hashable, Sendable {
     public var providerSessionRef: ProviderSessionRef?
     /// How the program ends by itself when the user stops the run gracefully.
     public var gracefulStop: GracefulStop
+    /// Whether the agent's hooks are attached to this launch (phase 04).
+    public var hooks: HookAttachment
 
     public init(
         executable: String, arguments: [String], workingDirectory: String, environment: [String: String],
-        providerSessionRef: ProviderSessionRef? = nil, gracefulStop: GracefulStop = .hangUp
+        providerSessionRef: ProviderSessionRef? = nil, gracefulStop: GracefulStop = .hangUp,
+        hooks: HookAttachment = .none
     ) {
         self.executable = executable
         self.arguments = arguments
@@ -52,6 +62,7 @@ public struct ResolvedLaunch: Hashable, Sendable {
         self.environment = environment
         self.providerSessionRef = providerSessionRef
         self.gracefulStop = gracefulStop
+        self.hooks = hooks
     }
 }
 

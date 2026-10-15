@@ -2,11 +2,31 @@ import Foundation
 
 /// What the agent in a session is doing (`DATA-MODEL.md`).
 public enum AgentState: String, Hashable, Sendable, Codable, CaseIterable {
+    /// No evidence: no events yet, events are off, or the agent has gone.
     case unknown
+    /// The agent itself reported that it sits at its prompt with nothing to
+    /// report: it started, or the user interrupted a turn (phase 04). Never
+    /// derived from silence.
+    case idle
     case working
+    /// The agent asks the user for something: a permission or an answer.
     case waitingForInput
+    /// The agent ended its turn.
     case taskCompleted
+    /// The turn ended with an error (an API failure, for example).
     case error
+}
+
+/// What a status is about, when the source says more than the state.
+public enum AgentStatusDetail: String, Hashable, Sendable, Codable {
+    /// Waiting for a permission (a tool call, a command).
+    case permission
+    /// Waiting for an answer to a question (an MCP elicitation).
+    case question
+    /// Idle because the user interrupted the turn.
+    case interrupted
+    /// The agent's session ended; its process is exiting.
+    case ended
 }
 
 /// The agent state together with its evidence.
@@ -20,8 +40,10 @@ public struct AgentStatus: Hashable, Sendable, Codable {
     public let source: EventSource?
     public let confidence: Confidence
     public let since: Date?
+    public let detail: AgentStatusDetail?
 
-    public static let unknown = AgentStatus(uncheckedState: .unknown, source: nil, confidence: .unknown, since: nil)
+    public static let unknown = AgentStatus(
+        uncheckedState: .unknown, source: nil, confidence: .unknown, since: nil, detail: nil)
 
     public enum Problem: Error, Hashable, Sendable {
         /// A known state needs a source and a confidence other than unknown.
@@ -30,17 +52,23 @@ public struct AgentStatus: Hashable, Sendable, Codable {
         case heuristicCannotBeConfirmed
     }
 
-    public init(state: AgentState, source: EventSource, confidence: Confidence, since: Date) throws(Problem) {
+    public init(
+        state: AgentState, source: EventSource, confidence: Confidence, since: Date, detail: AgentStatusDetail? = nil
+    ) throws(Problem) {
         if state != .unknown && confidence == .unknown { throw .missingEvidence }
         if source == .heuristic && confidence == .confirmed { throw .heuristicCannotBeConfirmed }
-        self.init(uncheckedState: state, source: source, confidence: confidence, since: since)
+        self.init(uncheckedState: state, source: source, confidence: confidence, since: since, detail: detail)
     }
 
-    private init(uncheckedState: AgentState, source: EventSource?, confidence: Confidence, since: Date?) {
+    private init(
+        uncheckedState: AgentState, source: EventSource?, confidence: Confidence, since: Date?,
+        detail: AgentStatusDetail?
+    ) {
         self.state = uncheckedState
         self.source = source
         self.confidence = confidence
         self.since = since
+        self.detail = detail
     }
 
     /// Decoding goes through the same checks as the initializer, so a stored
@@ -52,6 +80,7 @@ public struct AgentStatus: Hashable, Sendable, Codable {
         let source = try container.decodeIfPresent(EventSource.self, forKey: .source)
         let confidence = try container.decode(Confidence.self, forKey: .confidence)
         let since = try container.decodeIfPresent(Date.self, forKey: .since)
+        let detail = try container.decodeIfPresent(AgentStatusDetail.self, forKey: .detail)
         if source == nil, since == nil, state == .unknown, confidence == .unknown {
             self = .unknown
             return
@@ -62,7 +91,7 @@ public struct AgentStatus: Hashable, Sendable, Codable {
                     codingPath: decoder.codingPath, debugDescription: "a known agent status needs a source and a time"))
         }
         do {
-            try self.init(state: state, source: source, confidence: confidence, since: since)
+            try self.init(state: state, source: source, confidence: confidence, since: since, detail: detail)
         } catch {
             throw DecodingError.dataCorrupted(
                 .init(codingPath: decoder.codingPath, debugDescription: "invalid agent status", underlyingError: error))

@@ -7,7 +7,7 @@ source "${0:A:h}/common.sh"
 cd "$app_dir"
 
 swift format lint --strict --recursive --configuration .swift-format \
-  AIDesk AIDeskTests AIDeskUITests \
+  AIDesk AIDeskTests AIDeskUITests AIDeskHook \
   Packages/AIDeskCore/Package.swift Packages/AIDeskCore/Sources Packages/AIDeskCore/Tests
 echo "swift format lint: no findings"
 

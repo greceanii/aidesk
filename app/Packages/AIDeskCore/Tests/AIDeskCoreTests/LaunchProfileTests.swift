@@ -140,16 +140,97 @@ struct LaunchProfileResolverTests {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
 
-        func resolver(path: Result<String, LaunchProblem>, shell: String = "/bin/zsh")
-            -> LoginShellLaunchProfileResolver
-        {
+        func resolver(
+            path: Result<String, LaunchProblem>, shell: String = "/bin/zsh", agents: AgentAdapters? = nil
+        ) -> LoginShellLaunchProfileResolver {
             let host = LoginShellLaunchProfileResolver.Host(
                 loginShell: LoginShell(path: shell), homeDirectory: home.path,
                 appEnvironment: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home.path], lang: "en_US.UTF-8",
                 extraDirectories: [home.appending(path: ".local/bin").path, root.appending(path: "no-homebrew").path])
             return LoginShellLaunchProfileResolver(
-                host: host, pathSource: StubPath(result: path), ids: SequentialIDSource())
+                host: host, pathSource: StubPath(result: path), ids: SequentialIDSource(), agents: agents)
         }
+    }
+
+    private let endpoint = HookEndpoint(command: "/Apps/AIDesk.app/Contents/MacOS/aidesk-hook", socket: "/data/e.sock")
+
+    /// Phase 04: the hooks come with this launch only, before the user's
+    /// arguments, and the user's overrides cannot redirect them.
+    @Test func claudeGetsTheAppsHooksForThisLaunchOnly() async throws {
+        let sandbox = try Sandbox()
+        let resolver = sandbox.resolver(path: .success("/usr/bin"), agents: AgentAdapters())
+        let launch = try await resolver.resolve(
+            LaunchRequest(
+                provider: .claude, workingDirectory: sandbox.project.path, arguments: ["-n", "x"],
+                environmentOverrides: ["AIDESK_HOOK": "/elsewhere", "AIDESK_EVENTS_SOCKET": "/elsewhere"],
+                hooks: endpoint), for: run)
+        let claude = sandbox.home.appending(path: ".local/bin/claude").path
+        #expect(
+            Array(launch.arguments.suffix(7)) == [
+                claude, "--session-id", "00000000-0000-0000-0000-000000000001", "--settings",
+                ClaudeAdapter.settingsJSON, "-n", "x",
+            ])
+        #expect(launch.environment["AIDESK_HOOK"] == endpoint.command)
+        #expect(launch.environment["AIDESK_EVENTS_SOCKET"] == endpoint.socket)
+        #expect(launch.environment["AIDESK_RUN_ID"] == run.run.description)
+        #expect(launch.hooks == .attached)
+    }
+
+    @Test func withoutAnEndpointNoHookIsAttachedAndTheReasonIsKept() async throws {
+        let sandbox = try Sandbox()
+        let resolver = sandbox.resolver(path: .success("/usr/bin"), agents: AgentAdapters())
+        let off = try await resolver.resolve(
+            LaunchRequest(provider: .claude, workingDirectory: sandbox.project.path), for: run)
+        #expect(!off.arguments.contains("--settings"))
+        #expect(off.environment["AIDESK_HOOK"] == nil)
+        #expect(off.hooks == .off)
+        let unavailable = try await resolver.resolve(
+            LaunchRequest(
+                provider: .claude, workingDirectory: sandbox.project.path, hooksUnavailable: "no socket"), for: run)
+        #expect(unavailable.hooks == .unavailable(reason: "no socket"))
+        let shell = try await resolver.resolve(
+            LaunchRequest(provider: .shell, workingDirectory: sandbox.project.path, hooks: endpoint), for: run)
+        #expect(shell.hooks == .none)
+        #expect(shell.environment["AIDESK_HOOK"] == nil)
+    }
+
+    @Test func codexGetsHooksTrustedForThisLaunchFromItsOwnHookList() async throws {
+        let sandbox = try Sandbox()
+        let trust = CodexHookTrust { _, _, _, _, _ in CodexTrustSamples.answer() }
+        let resolver = sandbox.resolver(
+            path: .success(sandbox.bin.path), agents: AgentAdapters(codex: CodexAdapter(trust: trust)))
+        let launch = try await resolver.resolve(
+            LaunchRequest(
+                provider: .codex, workingDirectory: sandbox.project.path, arguments: ["resume", "x"], hooks: endpoint),
+            for: run)
+        let codex = sandbox.bin.appending(path: "codex").path
+        let start = try #require(launch.arguments.firstIndex(of: codex))
+        let arguments = Array(launch.arguments[(start + 1)...])
+        var expected = ["--no-daemon"]
+        expected += CodexAdapter.notificationArguments
+        expected += CodexHookTrust.hookArguments
+        expected += ["-c", CodexTrustSamples.expectedTable, "resume", "x"]
+        #expect(arguments == expected)
+        #expect(!arguments.contains("--dangerously-bypass-hook-trust"))
+        #expect(launch.environment["AIDESK_EVENTS_SOCKET"] == endpoint.socket)
+        #expect(launch.hooks == .attached)
+    }
+
+    @Test func codexWithoutTrustStartsWithoutHooks() async throws {
+        let sandbox = try Sandbox()
+        struct Broken: Error {}
+        let trust = CodexHookTrust { _, _, _, _, _ in throw Broken() }
+        let resolver = sandbox.resolver(
+            path: .success(sandbox.bin.path), agents: AgentAdapters(codex: CodexAdapter(trust: trust)))
+        let launch = try await resolver.resolve(
+            LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path, hooks: endpoint), for: run)
+        #expect(launch.arguments.suffix(3) == ["--no-daemon"] + CodexAdapter.notificationArguments)
+        #expect(launch.environment["AIDESK_HOOK"] == nil)
+        guard case .unavailable(let reason) = launch.hooks else {
+            Issue.record("hooks: \(launch.hooks)")
+            return
+        }
+        #expect(reason.contains("codex app-server failed"))
     }
 
     @Test func claudeRunsThroughTheLoginShellWithAPresetSessionID() async throws {
