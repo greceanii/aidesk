@@ -99,7 +99,7 @@ Findings of two code reviews were fixed on `phase-04` (`validation/04-attention.
 - `CodexHookTrust(probe:retryAfter:)`: a failed probe stands for 5 minutes.
 - `HookWire.swift` in `AIDeskCore` is compiled into the `AIDeskHook` target too.
 
-Open after the review: `Scripts/test.sh ui` (the user's Automation Mode approval) and `Scripts/test.sh cli-attention` (paid, opt-in) were not run again. A known limit, not changed: Claude Code's provider session reference stays the launch's `--session-id`; after `/clear` Claude starts a new session ID (phase 05 decides which one `claude --resume` gets).
+After the review the UI tests passed again, 22 / 22, with the user's Automation Mode approval. `Scripts/test.sh cli-attention` (paid, opt-in) was not run again. A known limit, not changed: Claude Code's provider session reference stays the launch's `--session-id`; after `/clear` Claude starts a new session ID (phase 05 decides which one `claude --resume` gets).
 
 ## Completion criteria
 

@@ -157,6 +157,6 @@ Checks after the fixes (`cd app`):
 | `Scripts/check.sh` | lint no findings; core: 147 tests in 27 suites passed (137 before); app: 131 tests in 23 suites, 120 passed and 11 opt-in skipped (123 before; 8 new); Debug and Release "BUILD SUCCEEDED" |
 | `xcodebuild test … -only-testing:AIDeskTests/AttentionTests -only-testing:AIDeskTests/RuntimeTests` | 42 tests passed |
 | Found on the way | The first version of the title test blocked the main thread for 0.7 s and made `RuntimeTests.hiddenBurstDoesNotBlockTheProgramOrTheMainThread` fail in parallel (gap 0.93 s); replaced by the injected title clock. `oneTurnGivesOneNotification` failed once in the full run (no notice within a fixed 500 ms while other suites loaded the main actor; it passed 3 of 3 alone and in the next full run); it now waits for the notice and then checks that it stays the only one |
-| `Scripts/test.sh ui` | NOT_RUN: needs the user's Automation Mode approval |
+| `Scripts/test.sh ui`, run with the user's Automation Mode approval (on 4e55626) | PASS: "Executed 22 tests, with 0 failures" (346 s): `LaunchSmokeTests` and `…Dark` (6), `TabsUITests` and `…Dark` (10), `IslandsUITests` (4), `AttentionUITests` and `AttentionUITestsDark` (2) |
 | `Scripts/test.sh cli-attention` | NOT_RUN: paid, opt-in; recommended after these changes (the tool names of real PermissionRequest / PostToolUse pairs, Codex in particular) |
 | `Scripts/perf-smoke.sh --phase 04` | NOT_RUN: takes the screen for about 5.5 min; the changes add a `Date()` per OSC sequence and reduce redraws (`lastAgentEvent`) |
