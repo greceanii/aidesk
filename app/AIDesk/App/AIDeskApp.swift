@@ -15,6 +15,9 @@ struct AIDeskApp: App {
             MainWindowView(model: appDelegate.model)
         }
         .defaultSize(width: 1280, height: 760)
+        // A transparent title bar over a full-size content view: the top bar
+        // of the Islands layout takes its place (14.5, `WindowChrome`).
+        .windowStyle(.hiddenTitleBar)
         // The window cannot get smaller than the layout's minimum (03.10).
         .windowResizability(.contentMinSize)
         .commands {

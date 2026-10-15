@@ -93,6 +93,14 @@ final class TerminalContainerView: NSView {
         setAccessibilityIdentifier("terminal-host")
         // SwiftTerm's view does not accept drops itself; the container does.
         registerForDraggedTypes([.fileURL])
+        // The terminal fills the bottom of its island, so the island's
+        // rounded corners clip it here, at the layer: SwiftUI's clip shape
+        // does not reach into an AppKit view (14.10).
+        wantsLayer = true
+        layer?.cornerRadius = DesignTokens.islandRadius
+        layer?.cornerCurve = .continuous
+        layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        layer?.masksToBounds = true
     }
 
     /// A container has no size of its own until SwiftUI lays it out.

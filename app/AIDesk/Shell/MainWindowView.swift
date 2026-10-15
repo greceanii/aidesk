@@ -2,55 +2,118 @@ import AIDeskCore
 import AppKit
 import SwiftUI
 
-/// The main window (`UX.md`, "Window"): projects on the left, the selected
-/// project with its tab row and terminals in the centre, the side panel on
-/// the right (session details and diagnostics now, the file tree in phase 06).
+/// The main window (`UX.md`, "Window"; `DESIGN-SYSTEM.md`, "Layout"): the
+/// top bar with the project header, then the islands — projects on the left,
+/// the selected project's tabs and terminals in the centre, the side panel
+/// on the right (session details and diagnostics now, the file tree in phase
+/// 06) — then the status bar, all on `windowBackground`.
 ///
-/// The minimum size is 1000 × 680 points (`UX.md`); at that size the three
-/// columns fit at their minimum widths, and the side panel steps aside while
-/// two terminals share the centre (03.10).
+/// The gaps between the islands resize them (14.6). The minimum size is
+/// 1000 × 680 points (`UX.md`); at that size every island fits at its
+/// minimum width, and the side panel steps aside while two terminals share
+/// the centre (03.10).
 struct MainWindowView: View {
     @Bindable var model: AppModel
+    @State private var isFullScreen = false
+    /// The width an island had when its gap began to be dragged.
+    @State private var dragStart: CGFloat = 0
 
     static let minimumSize = CGSize(width: 1000, height: 680)
 
     var body: some View {
-        HSplitView {
-            if model.shell.isSidebarVisible {
-                ProjectSidebar(model: model)
-                    .frame(minWidth: 200, idealWidth: 240, maxWidth: 360)
+        VStack(spacing: 0) {
+            TopBar(model: model, isFullScreen: isFullScreen)
+            GeometryReader { proxy in
+                islands(width: proxy.size.width)
             }
-            WorkspaceView(model: model)
-                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor))
-                .layoutPriority(1)
-            if model.shell.isSidePanelShown(split: model.isSplitOpen) {
-                SidePanel(model: model)
-                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 420)
-            }
+            StatusBar(model: model)
         }
+        .background(DesignTokens.windowBackground)
+        // The top bar takes the place of the transparent title bar.
+        .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+        .background(WindowChrome(isFullScreen: $isFullScreen))
         .background(WindowFocusObserver(shell: model.shell))
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
     }
+
+    private func islands(width: CGFloat) -> some View {
+        let shell = model.shell
+        let sidePanelShown = shell.isSidePanelShown(split: model.isSplitOpen)
+        let layout = IslandLayout(
+            width: width, sidebar: shell.isSidebarVisible ? shell.sidebarWidth : nil,
+            sidePanel: sidePanelShown ? shell.sidePanelWidth : nil)
+        return HStack(spacing: 0) {
+            if let sidebar = layout.sidebar {
+                ProjectSidebar(model: model)
+                    .frame(width: sidebar)
+                    .island()
+                ResizeGap(identifier: "resize-sidebar") {
+                    dragStart = sidebar
+                } onDrag: { delta in
+                    shell.sidebarWidth = layout.sidebarWidth(from: dragStart, by: delta)
+                }
+            }
+            WorkspaceView(model: model, width: layout.workspace)
+                .frame(width: layout.workspace)
+            if let panel = layout.sidePanel {
+                ResizeGap(identifier: "resize-side-panel") {
+                    dragStart = panel
+                } onDrag: { delta in
+                    shell.sidePanelWidth = layout.sidePanelWidth(from: dragStart, by: delta)
+                }
+                SidePanel(model: model)
+                    .frame(width: panel)
+                    .island()
+            }
+        }
+        .padding(.horizontal, DesignTokens.islandGap)
+        .frame(width: width, alignment: .leading)
+        .frame(maxHeight: .infinity)
+    }
 }
 
-/// The centre column: the selected project's header, tab row and terminals.
+/// The centre: the selected project's tab row and terminals, as one island,
+/// or as two side by side while the split is open (14.9).
 struct WorkspaceView: View {
     let model: AppModel
+    let width: CGFloat
+    @State private var dragStart: CGFloat = 0.5
 
     var body: some View {
         if let project = model.selectedProject {
-            VStack(spacing: 0) {
-                ProjectHeader(model: model, project: project)
-                Divider()
-                TabStrip(model: model, project: project)
-                Divider()
-                TerminalDeck(model: model, project: project)
+            if model.isSplitOpen {
+                let panes = IslandLayout.splitPanes(width: width, fraction: model.shell.splitFraction)
+                HStack(spacing: 0) {
+                    // The left island keeps the tab row; the right one has
+                    // its pane header on top.
+                    VStack(spacing: 0) {
+                        TabStrip(model: model, project: project)
+                        TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                    }
+                    .frame(width: panes.left)
+                    .island()
+                    ResizeGap(identifier: "resize-split") {
+                        dragStart = model.shell.splitFraction
+                    } onDrag: { delta in
+                        model.shell.splitFraction = IslandLayout.splitFraction(
+                            width: width, from: dragStart, by: delta)
+                    }
+                    TerminalPane(model: model, project: project, role: .secondary, item: model.secondarySession)
+                        .frame(width: panes.right)
+                        .island()
+                }
+            } else {
+                VStack(spacing: 0) {
+                    TabStrip(model: model, project: project)
+                    TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                }
+                .island()
             }
         } else {
             NoProjectView(model: model)
+                .island()
         }
     }
 }
@@ -63,11 +126,12 @@ struct NoProjectView: View {
         VStack(spacing: 12) {
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 40))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignTokens.textMuted)
             Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
                 .font(.title3)
+                .foregroundStyle(DesignTokens.textPrimary)
             Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignTokens.textMuted)
             Button("Add Project…") { ProjectPicker.addProject(to: model) }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("add-project-empty")

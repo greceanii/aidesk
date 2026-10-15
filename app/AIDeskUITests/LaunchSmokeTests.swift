@@ -3,7 +3,9 @@ import XCTest
 /// Launches the real app and checks the main window (01 checks: UI smoke test
 /// of the window launch). Every test gives the app its own data directory,
 /// so the user's project list is never read or changed.
-final class LaunchSmokeTests: XCTestCase {
+class LaunchSmokeTests: XCTestCase, ThemedUITest {
+    class var appearance: String { "light" }
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -13,7 +15,7 @@ final class LaunchSmokeTests: XCTestCase {
     @MainActor
     func testFirstLaunchOffersAProjectAndShowsDiagnostics() throws {
         let data = try UITestData(projects: [])
-        let app = data.app()
+        let app = data.app(appearance: Self.appearance)
         app.launch()
 
         let window = app.windows["AIDesk"]
@@ -26,6 +28,8 @@ final class LaunchSmokeTests: XCTestCase {
         XCTAssertEqual(architecture.value as? String, "arm64")
         let engine = app.staticTexts["diagnostics.terminal engine"].value as? String
         XCTAssertEqual(engine, "SwiftTerm v1.99.0", "the linked engine is not the pinned version")
+        let theme = app.staticTexts["runtime.theme"].value as? String
+        XCTAssertTrue(theme?.hasPrefix(Self.appearance.capitalized) == true, "theme: \(theme ?? "none")")
         app.terminate()
     }
 
@@ -35,7 +39,7 @@ final class LaunchSmokeTests: XCTestCase {
     @MainActor
     func testShellSessionRunsAndQuitAsksBeforeStoppingIt() throws {
         let data = try UITestData(projects: ["ui-shell"])
-        let app = data.app()
+        let app = data.app(appearance: Self.appearance)
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
 
@@ -70,7 +74,7 @@ final class LaunchSmokeTests: XCTestCase {
     @MainActor
     func testClosingTheWindowKeepsTheAppRunning() throws {
         let data = try UITestData(projects: [])
-        let app = data.app()
+        let app = data.app(appearance: Self.appearance)
         app.launch()
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
@@ -82,4 +86,9 @@ final class LaunchSmokeTests: XCTestCase {
         XCTAssertFalse(app.wait(for: .notRunning, timeout: 3), "the app quit after its window closed")
         app.terminate()
     }
+}
+
+/// The same tests in the dark theme.
+final class LaunchSmokeTestsDark: LaunchSmokeTests {
+    override class var appearance: String { "dark" }
 }

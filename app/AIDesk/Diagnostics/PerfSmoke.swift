@@ -12,8 +12,11 @@ import OSLog
 /// window with no input, then 20 switches of the visible session. The
 /// switch time runs from the selection change until the new terminal is in
 /// the window and the window finished drawing it. The app and its
-/// descendants are measured separately. At the end every run is stopped and
-/// the app quits.
+/// descendants are measured separately. Since phase 14 the theme is then
+/// switched 10 times with every terminal live (each switch installs the
+/// palette in all 30), and the app's CPU over 20 s before and after the
+/// switches shows whether they leave load behind. At the end every run is
+/// stopped and the app quits.
 ///
 /// Since phase 03 the runs are tabs of one project (its list is kept in
 /// memory only), so the window has its tab row, and a switch is a tab
@@ -32,6 +35,8 @@ final class PerfSmoke {
         var warmup: Duration = .seconds(60)
         var sample: Duration = .seconds(60)
         var switches = 20
+        var themeSwitches = 10
+        var themeSample: Duration = .seconds(20)
         var producing = 5
         var waiting = 25
         /// The session shown during the sample: 0 is a ticker (the profile),
@@ -93,6 +98,7 @@ final class PerfSmoke {
             "outputPerProducer": "81 bytes every 100 ms", "visible": 1, "warmupSeconds": seconds(options.warmup),
             "sampleSeconds": seconds(options.sample), "switches": options.switches,
             "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
+            "themeSwitches": options.themeSwitches, "themeSampleSeconds": seconds(options.themeSample),
         ]
     }
 
@@ -143,6 +149,45 @@ final class PerfSmoke {
         result["switchP95"] = rank(sorted, 0.95)
         result["switchMax"] = sorted.last ?? 0
         result["renderersAfterSwitches"] = renderers
+        try await measureThemeSwitches(back: sessions[options.visible], into: &result)
+    }
+
+    /// 10 theme switches with every terminal live (14.10): how long one
+    /// takes until the window drew it, and the app's CPU over the same
+    /// window of time before and after them.
+    private func measureThemeSwitches(back visible: SessionItem, into result: inout [String: Any]) async throws {
+        model.activate(visible)
+        try await Task.sleep(for: .seconds(3))
+        let before = try await ownCPU(over: options.themeSample)
+        let clock = ContinuousClock()
+        var times: [Double] = []
+        let startsDark = model.appearance.isDark
+        for step in 0..<options.themeSwitches {
+            let dark = step.isMultiple(of: 2) ? !startsDark : startsDark
+            let start = clock.now
+            model.appearance.select(dark ? .dark : .light)
+            for window in NSApp.windows { window.displayIfNeeded() }
+            times.append(seconds(clock.now - start) * 1000)
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        // Let the last frames and the programs' answers settle.
+        try await Task.sleep(for: .seconds(5))
+        let after = try await ownCPU(over: options.themeSample)
+        let sorted = times.sorted()
+        result["themeSwitchMilliseconds"] = times.map { ($0 * 10).rounded() / 10 }
+        result["themeSwitchMax"] = sorted.last ?? 0
+        result["appCPUBeforeThemeSwitches"] = before
+        result["appCPUAfterThemeSwitches"] = after
+        result["liveRunsAfterThemeSwitches"] = model.runtime.liveRuns.count
+    }
+
+    /// The app's CPU, in percent of a core, over `duration` with no input.
+    private func ownCPU(over duration: Duration) async throws -> Double {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let before = ResourceUsage.ownCPUTime()
+        try await Task.sleep(for: duration)
+        return percent(ResourceUsage.ownCPUTime() - before, of: clock.now - start)
     }
 
     private func startFixtures() throws -> [SessionItem] {

@@ -28,6 +28,8 @@ final class AppModel {
     let projects: ProjectList
     /// Window state that commands change too: panels, the popup, dialogs.
     let shell = ShellState()
+    /// System / Light / Dark (14.4); a theme change recolours every terminal.
+    let appearance: AppearanceSetting
     /// Opens the main window again; set by `AppCommands` from SwiftUI's
     /// `openWindow` (`MainWindow`).
     @ObservationIgnored var openMainWindow: (() -> Void)?
@@ -80,9 +82,10 @@ final class AppModel {
         diagnostics: LaunchDiagnostics = .current(extra: AppModel.buildFacts),
         host: LoginShellLaunchProfileResolver.Host = .current(),
         projectStore: any ProjectStore = InMemoryProjectStore(), ids: any IDSource = RandomIDSource(),
-        time: any TimeSource = SystemTimeSource()
+        time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil)
     ) {
         self.diagnostics = diagnostics
+        self.appearance = appearance
         self.ids = ids
         self.time = time
         runtime = PTYSessionRuntime(time: time)
@@ -98,6 +101,7 @@ final class AppModel {
         let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
         self.optionAsMeta = optionAsMeta
         runtime.optionAsMeta = optionAsMeta
+        appearance.onThemeChange = { [runtime] dark in runtime.palette = TerminalPalette(isDark: dark) }
         let events = runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {

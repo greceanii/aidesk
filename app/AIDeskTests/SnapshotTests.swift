@@ -1,16 +1,21 @@
 import AIDeskCore
 import AppKit
+import SwiftTerm
 import SwiftUI
 import Testing
 
 @testable import AIDesk
 
-/// Pictures of the real window content for the visual comparison with the
-/// mockup (03.10): light and dark, the default and the minimum size, the
-/// popup. Opt-in: `Scripts/test.sh snapshots` writes them to
-/// `validation/03-projects-tabs/raw/snapshots/` (not in Git). They are made
-/// from the views in memory, so no screen recording permission is needed;
-/// they are not a test of behaviour.
+/// Pictures of the real window content for the visual comparison (14.13):
+/// both themes, the default and the minimum size, the split, "All N" and
+/// Cmd+K, no project, the problem banner. Opt-in: `Scripts/test.sh
+/// snapshots` writes them to `validation/14-design-system/raw/snapshots/`
+/// (not in Git). They are not a test of behaviour.
+///
+/// The window has the style of the app's window (a transparent title bar
+/// over a full-size content view) and is drawn from its layer tree inside
+/// the test process, so the terminals and the window controls are in the
+/// picture and no screen recording permission is needed.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["AIDESK_SNAPSHOTS"] != nil))
 struct SnapshotTests {
@@ -19,7 +24,7 @@ struct SnapshotTests {
     }
 
     /// Three projects (pinned, grouped, a long name), 24 tabs with long
-    /// titles, 1000 records, two live fixture runs in a split.
+    /// titles, 1000 records, two live fixture runs with coloured output.
     private func sampleModel() throws -> (AppModel, [SessionItem]) {
         let model = AppModel()
         let radar = model.addProject(directory: NSTemporaryDirectory()).id
@@ -31,12 +36,14 @@ struct SnapshotTests {
         let lab = model.projects.add(directory: "/private/tmp/aidesk-snapshots/lab").id
         model.projects.rename(lab, to: "Laboratory project with a very long name that does not fit")
         var runs: [SessionItem] = []
-        for title in ["Billing", "API review"] {
-            runs.append(
-                try model.addResolvedSession(title: title, in: radar) {
-                    FixtureLaunch.zsh("ticker.sh", ["0.5"], run: $0)
-                })
-        }
+        runs.append(
+            try model.addResolvedSession(title: "Billing", in: radar) {
+                FixtureLaunch.zsh("ansi-colors.sh", run: $0)
+            })
+        runs.append(
+            try model.addResolvedSession(title: "API review", in: radar) {
+                FixtureLaunch.zsh("ticker.sh", ["0.5"], run: $0)
+            })
         let titles = [
             "Payment webhook", "Migration review of the subscription tables and the old invoices", "Dev server",
             "Authorization",
@@ -55,12 +62,24 @@ struct SnapshotTests {
         return (model, runs)
     }
 
-    private func render(_ view: some View, size: NSSize, dark: Bool, name: String) async throws {
+    /// Draws `view` in a window like the app's and writes `<name>.png`.
+    private func render(
+        _ view: some View, model: AppModel?, size: NSSize, dark: Bool, name: String, chrome: Bool = true
+    ) async throws {
+        model?.appearance.select(dark ? .dark : .light)
+        NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let style: NSWindow.StyleMask =
+            chrome ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless]
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable], backing: .buffered,
+            contentRect: NSRect(origin: NSPoint(x: 80, y: 80), size: size), styleMask: style, backing: .buffered,
             defer: false)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        if !chrome {
+            window.isOpaque = false
+            window.backgroundColor = .clear
+        }
         let host = NSHostingView(rootView: view)
         window.contentView = host
         window.setContentSize(size)
@@ -71,49 +90,113 @@ struct SnapshotTests {
         }
         // Layout, then let the terminals draw their output.
         try await Task.sleep(for: .seconds(1.5))
-        host.layoutSubtreeIfNeeded()
-        let bounds = host.bounds
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: bounds))
-        host.cacheDisplay(in: bounds, to: bitmap)
+        let frameView = try #require(host.superview)
+        frameView.layoutSubtreeIfNeeded()
+        frameView.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        let layer = try #require(frameView.layer)
+        let scale = window.backingScaleFactor
+        let bounds = frameView.bounds
+        let bitmap = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale), pixelsHigh: Int(bounds.height * scale),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+        bitmap.size = bounds.size
+        // The context already maps points to the bitmap's pixels (`bitmap.size`).
+        let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
+        layer.render(in: context.cgContext)
+        drawTerminals(in: frameView, context: context)
         let data = try #require(bitmap.representation(using: .png, properties: [:]))
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: directory.appending(path: "\(name).png"))
     }
 
-    @Test func windowLightDarkAndMinimum() async throws {
-        let (model, runs) = try sampleModel()
-        defer {
-            Task { await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1)))) }
+    /// The terminal's text lives in a layer that `render(in:)` cannot read,
+    /// so each terminal draws itself on top, clipped like its container.
+    private func drawTerminals(in frameView: NSView, context: NSGraphicsContext) {
+        var containers: [TerminalContainerView] = []
+        func collect(_ view: NSView) {
+            if let container = view as? TerminalContainerView { containers.append(container) }
+            view.subviews.forEach(collect)
         }
-        try await render(
-            MainWindowView(model: model), size: NSSize(width: 1280, height: 760), dark: false, name: "main-light")
-        try await render(
-            MainWindowView(model: model), size: NSSize(width: 1280, height: 760), dark: true, name: "main-dark")
-        try await render(
-            MainWindowView(model: model), size: MainWindowView.minimumSize, dark: false, name: "main-minimum")
-        model.showInSecondPane(runs[1])
-        try await render(
-            MainWindowView(model: model), size: NSSize(width: 1280, height: 760), dark: false, name: "split")
-        try await render(
-            MainWindowView(model: model), size: MainWindowView.minimumSize, dark: false, name: "split-minimum")
-        let project = try #require(model.selectedProjectID)
-        try await render(
-            SessionListPopup(model: model, scope: .project(project)), size: NSSize(width: 620, height: 470),
-            dark: false,
-            name: "popup")
-        try await render(
-            SessionListPopup(model: model, scope: .everything), size: NSSize(width: 620, height: 470), dark: true,
-            name: "popup-everything-dark")
+        collect(frameView)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        for container in containers {
+            guard let terminal = container.subviews.first, !terminal.bounds.isEmpty,
+                let cache = terminal.bitmapImageRepForCachingDisplay(in: terminal.bounds)
+            else { continue }
+            terminal.cacheDisplay(in: terminal.bounds, to: cache)
+            let rect = terminal.convert(terminal.bounds, to: frameView)
+            NSGraphicsContext.saveGraphicsState()
+            let radius = DesignTokens.islandRadius
+            let clip = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+            let top = NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2)
+            // Only the bottom corners are round: the top of the terminal is inside the island.
+            clip.append(NSBezierPath(rect: top))
+            clip.windingRule = .nonZero
+            clip.addClip()
+            // The default background is the layer's colour, not drawn by the view.
+            (terminal as? TerminalView)?.nativeBackgroundColor.setFill()
+            rect.fill()
+            // Over the fill: `draw(in:)` would copy the transparent pixels.
+            cache.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    private func stop(_ model: AppModel) async {
         await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
     }
 
-    @Test func emptyStates() async throws {
+    @Test(arguments: [false, true])
+    func windowSplitAndPopups(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let (model, runs) = try sampleModel()
+        defer {
+            NSApp.appearance = nil
+            Task { await stop(model) }
+        }
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "main-\(theme)")
+        try await render(
+            MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
+            name: "minimum-\(theme)")
+        model.showInSecondPane(runs[1])
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "split-\(theme)")
+        try await render(
+            MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
+            name: "split-minimum-\(theme)")
+        let project = try #require(model.selectedProjectID)
+        try await render(
+            IslandPopupChrome { SessionListPopup(model: model, scope: .project(project)) }.padding(20),
+            model: model, size: NSSize(width: 660, height: 510), dark: dark, name: "popup-all-\(theme)",
+            chrome: false)
+        try await render(
+            IslandPopupChrome { SessionListPopup(model: model, scope: .everything) }.padding(20),
+            model: model, size: NSSize(width: 660, height: 510), dark: dark, name: "popup-search-\(theme)",
+            chrome: false)
+        await stop(model)
+    }
+
+    @Test(arguments: [false, true])
+    func emptyStatesAndTheProblemBanner(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
         let model = AppModel()
         await model.loadProjects()
         try await render(
-            MainWindowView(model: model), size: MainWindowView.minimumSize, dark: false, name: "no-project")
+            MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
+            name: "no-project-\(theme)")
         model.addProject(directory: NSTemporaryDirectory())
+        model.projects.problem = "The project list could not be saved: the disk is full. The change is kept in memory."
         try await render(
-            MainWindowView(model: model), size: MainWindowView.minimumSize, dark: false, name: "empty-project")
+            MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
+            name: "problem-banner-\(theme)")
     }
 }

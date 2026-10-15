@@ -16,6 +16,8 @@ Deterministic test programs. They need no network, model, API key or user source
 | `osc-emitter.sh` | Prints OSC 0/2/7/9/99/777/133/52 and BEL, then `cat`s `escape-in-file.txt`, which has the same codes inside ordinary text |
 | `altscreen.py` | Enters the alternate screen, draws a box, exits it on `x` |
 | `keybytes.py [--kitty N] [--bracketed]` | Prints the bytes it receives as hex, one line per read; exits on `QUIT` |
+| `colorscheme.py` | Subscribes to colour-scheme updates (`CSI ? 2031 h`), asks for the scheme (`CSI ? 996 n`) and the colours (OSC 10, 11 and OSC 4 for ANSI 0–15), prints each answer escaped on its own line (`REPLY \x1b[?997;1n`), asks again after each scheme notice; exits on `q` |
+| `ansi-colors.sh` | Prints the 16 ANSI colours as text and as backgrounds, the text attributes, a truecolor and a 256-colour sample, then `ANSI-READY`, and waits for a line |
 | `unicode.txt` | Cyrillic, CJK, emoji, combining marks, RTL and box drawing (Cyrillic test data, `validation/13-english-translation.md`) |
 | `red-square.png` | A small PNG for the image paste and drop checks |
 

@@ -39,11 +39,15 @@ final class UITestData {
     }
 
     /// The app with this data, optionally seeded with fixture sessions and
-    /// metadata records in the first project.
+    /// metadata records in the first project, in the given theme (`light`,
+    /// `dark`; nil keeps the choice stored in the data directory).
     @MainActor
-    func app(sessions: Int = 0, records: Int = 0, windowSize: String? = nil) -> XCUIApplication {
+    func app(sessions: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil)
+        -> XCUIApplication
+    {
         let app = XCUIApplication()
         app.launchArguments = ["--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures]
+        if let appearance { app.launchArguments += ["--appearance", appearance] }
         if sessions > 0 { app.launchArguments += ["--seed-fixture-sessions", "\(sessions)"] }
         if records > 0 { app.launchArguments += ["--seed-records", "\(records)"] }
         if let windowSize { app.launchArguments += ["--window-size", windowSize] }
@@ -51,8 +55,22 @@ final class UITestData {
     }
 }
 
+/// The phase 02–03 UI tests run in both themes (14.13): a test class runs
+/// them in the light theme, its `…Dark` subclass in the dark one.
+protocol ThemedUITest {
+    static var appearance: String { get }
+}
+
 @MainActor
 extension XCUIApplication {
+    /// Chooses an item of a menu's submenu, such as View → Appearance → Dark.
+    func choose(_ item: String, inSubmenu submenu: String, ofMenu menu: String) {
+        let bar = menuBars.menuBarItems[menu]
+        bar.click()
+        bar.menuItems[submenu].hover()
+        bar.menuItems[submenu].menuItems[item].click()
+    }
+
     /// Chooses a menu command. Commands with a letter shortcut are chosen
     /// from the menu: XCUITest cannot type Command+letter while a non-Latin
     /// keyboard layout (the user's Russian one) is active, though AppKit

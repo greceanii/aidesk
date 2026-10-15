@@ -24,3 +24,30 @@ if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}${forb
   exit 1
 fi
 echo "layering: AIDeskCore imports no UI framework"
+
+# Colours, radii and fonts of the design system come only from DesignTokens
+# (DESIGN-SYSTEM.md, ADR-010): no system or raw colours, hex literals or
+# literal corner radii anywhere else in the app target.
+tokens_file=AIDesk/Design/DesignTokens.swift
+system_colors='(accentColor|secondary|primary|tertiary|quaternary|red|green|blue|orange|yellow|gray|grey|black|white|purple|pink|teal|cyan|mint|indigo|brown|separator)'
+appkit_colors='(textBackgroundColor|textColor|labelColor|secondaryLabelColor|tertiaryLabelColor|controlAccentColor|controlColor|controlTextColor|windowBackgroundColor|controlBackgroundColor|underPageBackgroundColor|separatorColor|gridColor|selectedContentBackgroundColor|unemphasizedSelectedContentBackgroundColor|selectedControlColor|linkColor|system(Red|Green|Blue|Orange|Yellow|Gray|Purple|Pink|Teal|Mint|Indigo|Brown|Cyan|Fill))'
+design_rules=(
+  "Color\\.${system_colors}\\b"
+  "\\.(foregroundStyle|foregroundColor|fill|stroke|strokeBorder|background|tint|border|overlay)\\(\\.${system_colors}\\b"
+  "\\b${appkit_colors}\\b"
+  '(^|[^.[:alnum:]])(Color|NSColor)\((red|srgbRed|calibratedRed|deviceRed|white|hue|displayP3Red):'
+  '"#[0-9A-Fa-f]{6}'
+  '\b0x[0-9A-Fa-f]{6}\b'
+  '(cornerRadius|xRadius|yRadius): *[0-9]'
+)
+design_findings=0
+for rule in $design_rules; do
+  if find AIDesk -name '*.swift' ! -path "$tokens_file" -print0 | xargs -0 grep -nE "$rule"; then
+    design_findings=1
+  fi
+done
+if (( design_findings )); then
+  echo "error: colours and radii come from DesignTokens ($tokens_file, DESIGN-SYSTEM.md)" >&2
+  exit 1
+fi
+echo "design tokens: no raw or system colours, hex literals or literal radii outside $tokens_file"

@@ -86,6 +86,13 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("b", modifiers: .command)
             Divider()
+            // A submenu with a check mark at the current choice (14.4).
+            Picker("Appearance", selection: appearanceMode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            Divider()
         }
         CommandMenu("Terminal") {
             // Option as Meta sends Option+B as ESC b (word back in both CLIs);
@@ -97,6 +104,10 @@ struct AppCommands: Commands {
     }
 
     private var sidePanelShown: Bool { model.shell.isSidePanelShown(split: model.isSplitOpen) }
+
+    private var appearanceMode: Binding<AppearanceMode> {
+        Binding(get: { model.appearance.mode }, set: { model.appearance.select($0) })
+    }
 
     private func toggleList(_ scope: SessionListScope?) {
         model.shell.sessionList = model.shell.sessionList == scope ? nil : scope

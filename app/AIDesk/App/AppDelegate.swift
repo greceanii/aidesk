@@ -11,8 +11,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "lifecycle")
 
     override init() {
-        model = AppModel(projectStore: options.projectStore())
+        model = AppModel(
+            projectStore: options.projectStore(),
+            appearance: AppearanceSetting(store: options.preferenceStore(), forced: options.appearance))
         super.init()
+    }
+
+    /// The theme is set before SwiftUI makes the window, so it never shows
+    /// the other theme first.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        model.appearance.start()
+        model.runtime.palette = TerminalPalette.current()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

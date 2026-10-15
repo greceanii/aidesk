@@ -1,29 +1,12 @@
 import AIDeskCore
 import SwiftUI
 
-/// The terminals of the selected project: the main pane, and the second pane
-/// while the split is open (03.9). Each pane has its own session, terminal,
-/// focus, folder and status; the model never puts one session in both, so a
-/// terminal view has one parent.
-struct TerminalDeck: View {
-    let model: AppModel
-    let project: Project
-
-    var body: some View {
-        if model.isSplitOpen {
-            HSplitView {
-                TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
-                    .frame(minWidth: 240)
-                TerminalPane(model: model, project: project, role: .secondary, item: model.secondarySession)
-                    .frame(minWidth: 240)
-            }
-        } else {
-            TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
-        }
-    }
-}
-
 /// One pane: a header with the session and its actions, then its terminal.
+///
+/// The pane shows its own session, terminal, focus, folder and status; the
+/// model never puts one session in both panes of a split, so a terminal view
+/// has one parent (03.9). With the split open, the focused pane is marked by
+/// a 2 pt `accent` line and the `selectionActiveMuted` header (14.9).
 struct TerminalPane: View {
     let model: AppModel
     let project: Project
@@ -34,11 +17,13 @@ struct TerminalPane: View {
         let focused = model.isSplitOpen && model.shell.focusedPane == role
         VStack(spacing: 0) {
             PaneHeader(model: model, project: project, role: role, item: item)
-                .background(focused ? Color.accentColor.opacity(0.08) : .clear)
+                .background(focused ? AnyShapeStyle(DesignTokens.selectionActiveMuted) : AnyShapeStyle(.clear))
                 .overlay(alignment: .top) {
-                    Rectangle().fill(focused ? Color.accentColor : .clear).frame(height: 2)
+                    if focused {
+                        Rectangle().fill(DesignTokens.accent).frame(height: 2)
+                    }
                 }
-            Divider()
+                .separatorBelow()
             if let item {
                 if let surface = model.surface(for: item) {
                     TerminalHostView(
@@ -48,7 +33,7 @@ struct TerminalPane: View {
                 } else {
                     // No terminal: the launch failed, was cancelled, or a record never ran.
                     Text(item.stateDescription)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DesignTokens.textMuted)
                         .multilineTextAlignment(.center)
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -78,6 +63,7 @@ struct PaneHeader: View {
             } else if let item {
                 Text(verbatim: "\(item.provider.displayName) · \(item.title)")
                     .fontWeight(.medium)
+                    .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(item.title)
@@ -85,15 +71,16 @@ struct PaneHeader: View {
             }
             if let item {
                 Text(item.workingDirectory.abbreviatingHome)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
                     .lineLimit(1)
                     .truncationMode(.head)
                     .help(item.workingDirectory)
                 Spacer(minLength: 4)
                 StatusDot(status: item.processStatus)
                 Text(item.stateDescription)
-                    .font(.caption)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(item.stateDescription)
@@ -101,10 +88,13 @@ struct PaneHeader: View {
                 Menu {
                     SessionActions(model: model, item: item)
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
+                .frame(width: 24, height: 22)
+                .modifier(HoverBackground(radius: DesignTokens.controlRadius))
                 .help("Session actions")
                 .accessibilityLabel("Session Actions")
                 .accessibilityIdentifier(role == .primary ? "session-actions" : "session-actions.secondary")
@@ -116,15 +106,16 @@ struct PaneHeader: View {
                     model.closeSplit()
                 } label: {
                     Image(systemName: "xmark")
+                        .frame(width: 22, height: 22)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .help("Close the second pane; its session keeps running (⇧⌘D)")
                 .accessibilityLabel("Close Split")
                 .accessibilityIdentifier("close-split")
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.vertical, 4)
         .frame(minHeight: 30)
     }
 }
@@ -168,7 +159,7 @@ struct EmptyPane: View {
         let total = model.sessions(of: project.id).count
         VStack(spacing: 10) {
             Text(message(total: total))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignTokens.textMuted)
                 .multilineTextAlignment(.center)
             HStack {
                 ForEach(SessionProvider.allCases, id: \.self) { provider in
@@ -179,7 +170,8 @@ struct EmptyPane: View {
             }
             if total > 0 {
                 Button(String("All \(total) Sessions…")) { model.shell.sessionList = .project(project.id) }
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(DesignTokens.textLink)
             }
         }
         .padding()

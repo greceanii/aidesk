@@ -1,0 +1,163 @@
+import AppKit
+import SwiftUI
+
+extension View {
+    /// Shows `content` in an Islands popup next to this view (14.8): a
+    /// borderless panel on `popupBackground` with a 1 pt `popupBorder`, the
+    /// popup radius and the system shadow, without the arrow of a popover.
+    ///
+    /// It behaves as the popover of phase 03 did: it takes the keyboard
+    /// focus, a click anywhere outside it closes it (`onClose`), and the
+    /// window under it gets the focus back when it closes.
+    func islandPopup(
+        isPresented: Bool, edge: Edge, onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
+        background(IslandPopupAnchor(isPresented: isPresented, edge: edge, onClose: onClose, content: content))
+    }
+}
+
+/// The look of a popup's content, also used for its window pictures.
+struct IslandPopupChrome<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.popupRadius, style: .continuous)
+        content
+            .background(DesignTokens.popupBackground)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(DesignTokens.popupBorder, lineWidth: 1))
+    }
+}
+
+/// An empty view in the anchor's place: it knows where the anchor is on the
+/// screen and owns the panel while the popup is shown.
+private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
+    let isPresented: Bool
+    let edge: Edge
+    let onClose: () -> Void
+    let content: () -> Content
+
+    func makeCoordinator() -> IslandPopupPresenter {
+        IslandPopupPresenter()
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        NSView()
+    }
+
+    func updateNSView(_ anchor: NSView, context: Context) {
+        let presenter = context.coordinator
+        presenter.onClose = onClose
+        if isPresented {
+            // The content watches the model itself; a shown popup keeps its
+            // view, so its search text and filter survive model changes.
+            if !presenter.isShown {
+                presenter.show(IslandPopupChrome { content() }, at: anchor, edge: edge)
+            }
+        } else {
+            presenter.close()
+        }
+    }
+
+    static func dismantleNSView(_ anchor: NSView, coordinator: IslandPopupPresenter) {
+        coordinator.close()
+    }
+}
+
+/// Puts a popup panel next to an anchor view and takes it away again.
+@MainActor
+final class IslandPopupPresenter {
+    /// Called when the popup closes by itself: a click outside it, Escape
+    /// with nothing focused that handles it, or the app going to the background.
+    var onClose: (() -> Void)?
+    private var panel: IslandPopupPanel?
+    private var observers: [NSObjectProtocol] = []
+
+    /// The space between the anchor and the popup.
+    private static let offset: CGFloat = 4
+
+    var isShown: Bool { panel != nil }
+
+    func show(_ content: some View, at anchor: NSView, edge: Edge) {
+        guard panel == nil, let parent = anchor.window else { return }
+        let host = NSHostingView(rootView: content)
+        let size = host.fittingSize
+        let panel = IslandPopupPanel(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = true
+        panel.contentView = host
+        panel.onCancel = { [weak self] in self?.closeByItself() }
+        panel.setFrame(Self.frame(for: size, at: anchor, edge: edge, in: parent), display: false)
+        parent.addChildWindow(panel, ordered: .above)
+        panel.makeKeyAndOrderFront(nil)
+        self.panel = panel
+        // A click in another window of the app, or in another app, takes
+        // the key status from the panel: the popover closed then too.
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.closeByItself() }
+            })
+    }
+
+    func close() {
+        guard let panel else { return }
+        self.panel = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        let parent = panel.parent
+        let wasKey = panel.isKeyWindow
+        parent?.removeChildWindow(panel)
+        panel.orderOut(nil)
+        // The focus goes back to where it was in the window: the terminal
+        // after Cmd+E, for example.
+        if wasKey { parent?.makeKey() }
+    }
+
+    private func closeByItself() {
+        guard panel != nil else { return }
+        close()
+        onClose?()
+    }
+
+    /// Below the anchor (`.bottom`) or beside it (`.trailing`), kept on the
+    /// anchor's screen.
+    private static func frame(for size: NSSize, at anchor: NSView, edge: Edge, in window: NSWindow) -> NSRect {
+        let anchorRect = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        var origin: NSPoint
+        switch edge {
+        case .trailing:
+            origin = NSPoint(x: anchorRect.maxX + offset, y: anchorRect.maxY - size.height)
+        case .leading:
+            origin = NSPoint(x: anchorRect.minX - offset - size.width, y: anchorRect.maxY - size.height)
+        case .top:
+            origin = NSPoint(x: anchorRect.minX, y: anchorRect.maxY + offset)
+        case .bottom:
+            origin = NSPoint(x: anchorRect.maxX - size.width, y: anchorRect.minY - offset - size.height)
+        }
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
+            origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
+        }
+        return NSRect(origin: origin, size: size)
+    }
+}
+
+/// A borderless panel that can take the keyboard focus (a borderless window
+/// cannot by default).
+final class IslandPopupPanel: NSPanel {
+    var onCancel: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    /// Escape when no control of the popup handles it.
+    override func cancelOperation(_ sender: Any?) {
+        onCancel?()
+    }
+}

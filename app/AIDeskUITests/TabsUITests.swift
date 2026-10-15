@@ -4,7 +4,9 @@ import XCTest
 /// accessibility identifiers: 24 tabs in one row, the popup with search and
 /// filters, Escape / click outside, project switches, Cmd+W, the split and
 /// the minimum window size. The sessions are `silent.sh` fixture runs.
-final class TabsUITests: XCTestCase {
+class TabsUITests: XCTestCase, ThemedUITest {
+    class var appearance: String { "light" }
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -32,9 +34,11 @@ final class TabsUITests: XCTestCase {
         XCUIApplication, UITestData
     ) {
         let data = try UITestData(projects: projects)
-        let app = data.app(sessions: 24, records: records)
+        let app = data.app(sessions: 24, records: records, appearance: Self.appearance)
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
+        // The theme of this run (`--appearance`), as the side panel reports it.
+        waitForValue(app.staticTexts["runtime.theme"], "value BEGINSWITH '\(Self.appearance.capitalized)'")
         let count = tabs(app).count
         if count != 24 {
             expectation(for: NSPredicate(format: "count == 24"), evaluatedWith: tabs(app))
@@ -193,7 +197,7 @@ final class TabsUITests: XCTestCase {
     @MainActor
     func testMinimumWindowSizeKeepsThePanelsApart() throws {
         let data = try UITestData(projects: ["ui-minimum"])
-        let app = data.app(sessions: 3, windowSize: "1000x680")
+        let app = data.app(sessions: 3, windowSize: "1000x680", appearance: Self.appearance)
         app.launch()
         let window = app.windows["AIDesk"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
@@ -215,4 +219,9 @@ final class TabsUITests: XCTestCase {
         }
         XCTAssertGreaterThan(host.frame.width, 400, "the terminal is too narrow")
     }
+}
+
+/// The same tests in the dark theme.
+final class TabsUITestsDark: TabsUITests {
+    override class var appearance: String { "dark" }
 }

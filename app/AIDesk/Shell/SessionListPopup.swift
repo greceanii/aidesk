@@ -43,15 +43,17 @@ struct SessionListPopup: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(title)
-                    .font(.headline)
+                    .font(DesignTokens.projectNameFont)
+                    .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                 Spacer()
                 Button {
                     close()
                 } label: {
                     Image(systemName: "xmark")
+                        .frame(width: 22, height: 22)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .accessibilityLabel("Close")
                 .accessibilityIdentifier("popup-close")
             }
@@ -77,9 +79,9 @@ struct SessionListPopup: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            Divider()
+            .separatorBelow()
             ColumnHeader()
-            Divider()
+                .separatorBelow()
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -96,21 +98,24 @@ struct SessionListPopup: View {
                 .overlay {
                     if rows.isEmpty {
                         Text(query.isEmpty ? "No sessions here yet" : "Nothing matches “\(query)”")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(DesignTokens.textMuted)
                     }
                 }
             }
-            Divider()
             HStack {
                 Text(verbatim: "\(matching.count) of \(inScope.count) sessions")
                     .accessibilityIdentifier("session-count")
                 Spacer()
                 Text("↑↓ move · Return opens · Esc closes")
+                    .foregroundStyle(DesignTokens.textSecondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(DesignTokens.textMuted)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+            .overlay(alignment: .top) {
+                Rectangle().fill(DesignTokens.separator).frame(height: 1)
+            }
         }
         .frame(width: 620, height: 470)
         .onChange(of: query, initial: true) { highlightFirst(in: rows) }
@@ -172,19 +177,20 @@ struct SessionListPopup: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "folder")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DesignTokens.textMuted)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(project.name).fontWeight(.semibold).lineLimit(1)
+                            .foregroundStyle(DesignTokens.textPrimary)
                         Text(project.rootPath.abbreviatingHome)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textMuted)
                             .lineLimit(1)
                             .truncationMode(.head)
                     }
                     Spacer()
-                    Text("Project").font(.caption).foregroundStyle(.secondary)
+                    Text("Project").font(DesignTokens.secondaryFont).foregroundStyle(DesignTokens.textMuted)
                 }
-                .rowStyle(highlighted: isHighlighted)
+                .modifier(PopupRowStyle(highlighted: isHighlighted))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("project-result")
@@ -194,7 +200,7 @@ struct SessionListPopup: View {
                 choose(row)
             } label: {
                 SessionRowContent(model: model, item: item, showsProject: scope == .everything)
-                    .rowStyle(highlighted: isHighlighted)
+                    .modifier(PopupRowStyle(highlighted: isHighlighted))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("session-row")
@@ -251,24 +257,26 @@ struct SessionRowContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .fontWeight(.semibold)
+                    .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(environment)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             .help("\(item.title)\n\(item.workingDirectory)")
             Spacer(minLength: 8)
             Text(stateText)
-                .font(.caption)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
                 .frame(width: 110, alignment: .leading)
                 .help(item.stateDescription)
             Text(verbatim: "\(activity.label) · \(Self.format.short(activity.date, now: model.time.now().wall))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
                 .lineLimit(1)
                 .frame(width: 150, alignment: .leading)
                 .help("\(activity.label): \(Self.format.full(activity.date))")
@@ -302,40 +310,52 @@ struct ColumnHeader: View {
             Text("State").frame(width: 110, alignment: .leading)
             Text("Last runtime event").frame(width: 150, alignment: .leading)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(DesignTokens.textMuted)
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
     }
 }
 
+/// "All", "Open", "History": the chosen one has the selection colour.
 struct FilterButton: View {
     let title: String
     let isSelected: Bool
     let action: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             Text(title)
+                .foregroundStyle(DesignTokens.textPrimary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 5).fill(isSelected ? Color.accentColor.opacity(0.18) : .clear)
-                )
+                .background {
+                    RowBackground(isSelected: isSelected, isHovered: isHovered)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-extension View {
-    fileprivate func rowStyle(highlighted: Bool) -> some View {
-        padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
+/// A row of the popup: the highlighted row (↑ / ↓, Return) has the
+/// selection colour, the row under the pointer the hover fill.
+private struct PopupRowStyle: ViewModifier {
+    let highlighted: Bool
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: highlighted, isHovered: isHovered))
             .contentShape(Rectangle())
-            .background(highlighted ? Color.accentColor.opacity(0.18) : .clear)
+            .padding(.horizontal, DesignTokens.rowSelectionInset)
+            .onHover { isHovered = $0 }
     }
 }
 

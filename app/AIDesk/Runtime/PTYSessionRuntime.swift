@@ -52,6 +52,15 @@ final class PTYSessionRuntime: SessionRuntime {
         }
     }
 
+    /// The colours of the current theme in every terminal, hidden ones and
+    /// those of finished runs included (14.10).
+    var palette = TerminalPalette.current() {
+        didSet {
+            guard palette != oldValue else { return }
+            for entry in entries.values { palette.install(in: entry.terminal.view, notify: true) }
+        }
+    }
+
     init(
         processTree: any ProcessTreeController = DarwinProcessTreeController(),
         time: any TimeSource = SystemTimeSource()
@@ -77,7 +86,7 @@ final class PTYSessionRuntime: SessionRuntime {
         // start the program in the app's directory; a CLI's wrapper also
         // changes to the directory again and fails if it is gone.
         try LoginShellLaunchProfileResolver.checkWorkingDirectory(launch.workingDirectory)
-        let terminal = RunTerminal(run: run, size: size, optionAsMeta: optionAsMeta)
+        let terminal = RunTerminal(run: run, size: size, optionAsMeta: optionAsMeta, palette: palette)
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
         apply(.launchRequested, to: run)

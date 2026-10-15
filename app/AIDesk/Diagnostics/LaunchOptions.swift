@@ -16,6 +16,10 @@ import OSLog
 ///   fourth archived: metadata for the popup, never a terminal.
 /// - `--window-size <w>x<h>`: the main window's content size at launch
 ///   (UI tests of the minimum size; the window never gets smaller than it).
+/// - `--appearance system|light|dark`: the theme for this launch (tests,
+///   snapshots, perf-smoke); a choice in the View menu is then not stored.
+///   With `--data-root` the choice is kept in `<dir>/preferences.plist`
+///   instead of the user defaults.
 /// - `--perf-smoke …` (`PerfSmoke.Options`) and the unit-test host keep the
 ///   list in memory only.
 struct LaunchOptions {
@@ -24,6 +28,7 @@ struct LaunchOptions {
     var seedFixtureSessions = 0
     var seedRecords = 0
     var windowSize: CGSize?
+    var appearance: AppearanceMode?
     var isPerfSmoke = false
     var isTestHost = false
 
@@ -40,6 +45,7 @@ struct LaunchOptions {
             let size = value("--window-size")?.split(separator: "x").compactMap { Double($0) }
             if let size, size.count == 2 { windowSize = CGSize(width: size[0], height: size[1]) }
         }
+        appearance = value("--appearance").flatMap(AppearanceMode.init)
         isPerfSmoke = arguments.contains("--perf-smoke")
         // Unit tests are hosted in the app; they must not read the user's data.
         isTestHost = environment["XCTestConfigurationFilePath"] != nil
@@ -63,6 +69,15 @@ struct LaunchOptions {
                 .error("no Application Support directory: \(String(describing: error), privacy: .public)")
             return InMemoryProjectStore()
         }
+    }
+
+    /// Where the theme choice is kept: never the user's defaults for a test
+    /// or a measurement.
+    @MainActor
+    func preferenceStore() -> (any PreferenceStore)? {
+        if let dataRoot { return FilePreferenceStore(url: dataRoot.appending(path: "preferences.plist")) }
+        if isPerfSmoke || isTestHost { return nil }
+        return DefaultsPreferenceStore()
     }
 
     /// Sets the main window's size once SwiftUI has made the window (UI tests).

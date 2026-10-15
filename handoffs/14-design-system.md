@@ -14,18 +14,18 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 14.1 | DONE | this commit; "Check of the sources" below | Every colour token, the geometry and the tab painter match `cc8a0a8`; the terminal palette was the Classic terminal's — replaced by the Reworked terminal's (user decision), light foreground `#080808` → `#000000` |
-| 14.2 | TODO | | |
-| 14.3 | TODO | | |
-| 14.4 | TODO | | |
-| 14.5 | TODO | | |
-| 14.6 | TODO | | |
-| 14.7 | TODO | | |
-| 14.8 | TODO | | |
-| 14.9 | TODO | | |
-| 14.10 | TODO | | |
-| 14.11 | TODO | | |
-| 14.12 | TODO | | |
-| 14.13 | TODO | | |
+| 14.2 | DONE | `AIDesk/Design/DesignTokens.swift`; `DesignTokensTests` | Colour tokens as `ThemeColor` (SwiftUI shape style + dynamic `NSColor`), terminal palette, geometry, type; `AccentColor` asset = `accent` |
+| 14.3 | DONE | `DesignTokensTests` (8 tests, both appearances) | Reads every table of `DESIGN-SYSTEM.md` (42 colours, 4 terminal, 16 ANSI, 12 geometry, type) and the accent asset; WCAG contrast thresholds |
+| 14.4 | DONE | `Design/Appearance.swift`, View → Appearance; `AppearanceSettingTests`, `IslandsUITests` (needs Automation Mode) | System / Light / Dark through `NSApp.appearance`, kept in the user defaults (a plist in `--data-root` for tests), `--appearance` forces one for a launch |
+| 14.5 | DONE | `Shell/WindowChrome.swift`, `Shell/TopBar.swift`; snapshots | `.hiddenTitleBar`, window controls centred in the 40 pt top bar, drag and double-click zoom (`IslandsUITests`), status bar |
+| 14.6 | DONE | `Shell/IslandLayout.swift`, `MainWindowView`; `IslandLayoutTests`, snapshots | Islands with 10 pt radius, 5 pt gaps as resize handles (`.columnResize` pointer), no `HSplitView`, no vibrant material; 1000 × 680 fits |
+| 14.7 | DONE | `Shell/TabStrip.swift`; snapshots | 28 pt pills, 1 pt border on the selected tab, inactive colours when the window is not key, hover fill, 75% titles; arrows / All N / + with hover and pressed backgrounds |
+| 14.8 | DONE | `ProjectSidebar`, `SessionListPopup`, `Design/IslandPopup.swift`; snapshots | Rows with rounded inset selection and hover; popups as Islands panels (no arrow, `popupBorder`, radius 10) with the phase 03 behaviour; warning banner; status dots on status tokens |
+| 14.9 | DONE | `WorkspaceView`; snapshots `split-*` | Two islands with a resize gap; the left keeps the tab row; focused pane: 2 pt accent line and `selectionActiveMuted` header |
+| 14.10 | DONE | `Terminal/TerminalPalette.swift`; `TerminalThemeTests` (3) | SF Mono 13, palette on every new terminal, live switch into every terminal (hidden too), `updateColorScheme` → `CSI ? 997 ; 1/2 n`, OSC 10/11/4 answer the new colours; bottom corners clipped at the container layer |
+| 14.11 | DONE | `Scripts/lint.sh` | No system / raw colours, hex literals or literal radii outside `DesignTokens.swift` (checked to fail on a probe file) |
+| 14.12 | DONE | `RealCLIThemeTests` (`Scripts/test.sh cli-theme`), raw pictures; config checksums unchanged | Claude Code 2.1.300 readable in both themes and follows a live switch; Codex 0.162.1 readable when started in the theme, does not follow a live switch (RISKS Q29) |
+| 14.13 | IN_PROGRESS | snapshots of both themes done | perf-smoke, UI tests (Automation Mode) and the user's comparison with PhpStorm pending |
 | 14.14 | TODO | | |
 
 ## Environment

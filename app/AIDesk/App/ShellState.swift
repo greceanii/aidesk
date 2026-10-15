@@ -1,4 +1,5 @@
 import AIDeskCore
+import CoreGraphics
 import Observation
 
 /// Which pane of the split has the keyboard focus.
@@ -24,8 +25,17 @@ final class ShellState {
     var isSidebarVisible = true
     /// The right panel (session details and diagnostics; the file tree in phase 06).
     var isSidePanelVisible = true
+    /// The widths the user dragged the islands to (`IslandLayout`), kept
+    /// while the app runs, like the panels' visibility.
+    var sidebarWidth: CGFloat = 240
+    var sidePanelWidth: CGFloat = 260
+    /// The left pane's share of a split.
+    var splitFraction: CGFloat = 0.5
     /// The open popup; nil when it is closed.
     var sessionList: SessionListScope?
+    /// The popup a click outside it closed, and when: the same click on its
+    /// button must not open it again (`toggleSessionList`).
+    @ObservationIgnored private var closedByOutsideClick: (scope: SessionListScope, time: ContinuousClock.Instant)?
     var focusedPane: TerminalPaneRole = .primary
     /// Increased when the main pane's terminal should take the keyboard
     /// focus (a tab chosen, Cmd+J, the popup closed with a choice).
@@ -55,5 +65,24 @@ final class ShellState {
 
     func toggleSidePanel(split: Bool) {
         if split { isSidePanelVisibleInSplit.toggle() } else { isSidePanelVisible.toggle() }
+    }
+
+    /// Opens the popup, or closes it when it is open (its button, Cmd+E, Cmd+K).
+    func toggleSessionList(_ scope: SessionListScope) {
+        if sessionList == nil, let closed = closedByOutsideClick, closed.scope == scope,
+            ContinuousClock.now - closed.time < .milliseconds(500)
+        {
+            // A click on the popup's own button closed it on the way: the
+            // click meant "close", as it did with the popover.
+            closedByOutsideClick = nil
+            return
+        }
+        sessionList = sessionList == scope ? nil : scope
+    }
+
+    /// The popup lost the focus to a click outside it.
+    func sessionListClosedByOutsideClick() {
+        if let sessionList { closedByOutsideClick = (sessionList, .now) }
+        sessionList = nil
     }
 }
