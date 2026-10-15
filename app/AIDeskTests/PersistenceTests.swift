@@ -211,6 +211,9 @@ final class PersistenceTests {
         let cleared = "bbbbbbbb-0000-4000-8000-000000000002"
         hook("SessionStart", ["session_id": cleared, "source": "clear"])
         #expect(agent.providerSessionRef?.value == cleared)
+        // The old session's end, delivered late, does not take the reference back.
+        hook("SessionEnd", ["session_id": launched.value, "reason": "clear"])
+        #expect(agent.providerSessionRef?.value == cleared)
         await end(model, agent)
         await model.finishSavingForQuit()
 
@@ -227,6 +230,26 @@ final class PersistenceTests {
         let saved = try await model.persistence.store.savedState()
         #expect(saved.sessions.first { $0.id == agent.id }?.providerSessionRef?.value == cleared)
         #expect(saved.latestRuns[agent.id]?.providerSessionRef?.value == cleared)
+    }
+
+    /// 05.10: a recording the app may not write is shown, and the run goes on.
+    @Test func aRecordingThatCannotBeWrittenIsShownAndTheRunGoesOn() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        try FileManager.default.createDirectory(at: paths.transcripts, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: paths.transcripts.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: paths.transcripts.path)
+        }
+        let item = try fixture(model, "Denied", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        #expect(await eventually { item.recording.state == .failed })
+        #expect(model.persistence.problem?.contains("The terminal recording stopped") == true)
+        #expect(item.lifecycle.state == .running, "the run is not affected")
+        await end(model, item)
+        #expect(item.recording.state == .failed)
+        #expect(item.recording.lostBytes > 0)
     }
 
     /// "Delete Session…" deletes its rows and its recording, nothing else.

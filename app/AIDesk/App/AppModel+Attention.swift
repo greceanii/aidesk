@@ -72,7 +72,10 @@ extension AppModel {
             // reference for its resume. Codex has no other; Claude's is preset
             // and changes with `/clear`. The newest wins (the user's decision,
             // phase 05).
+            // `SessionEnd` names the session that ends (after `/clear`, the old
+            // one): it never becomes the reference, even if it arrives last.
             if observation.source == .providerHook, item.provider != .shell,
+                observation.metadata["event"] != "SessionEnd",
                 let reference = observation.metadata["providerSession"], !reference.isEmpty
             {
                 adoptProviderSession(

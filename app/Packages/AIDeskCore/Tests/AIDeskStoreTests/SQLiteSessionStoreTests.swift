@@ -133,6 +133,19 @@ import Testing
 
     /// The events of one batch are written together or not at all; a
     /// sequence is never written twice.
+    /// 05.9: dates are stored in UTC with milliseconds, whatever the Mac's
+    /// time zone (Europe/Chisinau, UTC+3, on the target Mac).
+    @Test func datesAreStoredInUTC() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        // 1 800 000 000 s after 1970 is 15 January 2027, 08:00 UTC.
+        let project = Project(
+            id: ids.makeID(), name: "p", rootPath: "/p", createdAt: Date(timeIntervalSince1970: 1_800_000_000.25))
+        try await store.save(project)
+        let raw = try await store.pool.read { db in try String.fetchOne(db, sql: "SELECT createdAt FROM project") }
+        #expect(raw == "2027-01-15 08:00:00.250")
+        #expect(try await store.projects().first?.createdAt == project.createdAt)
+    }
+
     @Test func eventsAreAppendedInOneTransaction() async throws {
         let store = try SQLiteSessionStore(url: url)
         let item = sample()

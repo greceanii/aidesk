@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [snapshots] [cli] [cli-theme] [cli-attention]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [snapshots] [cli] [cli-theme] [cli-attention] [cli-resume]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
@@ -17,6 +17,11 @@
 #         finishes, through the app's hooks and event socket; screens, OSC codes
 #         and Claude's debug log in validation/04-attention/raw/cli/ (not in Git).
 #         Never part of the default run.
+#   cli-resume  the real Claude Code / Codex saved, restored and resumed through
+#         the app (RealCLIResumeTests, phase 05): one short paid turn per CLI,
+#         then a restart on the same temporary database, the history, the
+#         provider resume and Claude's /clear; screens in
+#         validation/05-persistence-history/raw/cli/ (not in Git). Never part of the default run.
 #   cli   the real Claude Code / Codex smoke tests (RealCLISmokeTests): they
 #         run the login shell startup files, the installed CLIs and one short
 #         paid request per CLI, in AIDESK_CLI_FIXTURE (default: the phase 00
@@ -60,6 +65,11 @@ for suite in $suites; do
         run_xcodebuild test-cli-attention test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIAttentionTests
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-attention.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
+    cli-resume)
+      TEST_RUNNER_AIDESK_REAL_CLI_RESUME=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
+        run_xcodebuild test-cli-resume test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIResumeTests
+      grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-resume.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
     cli)
       # xcodebuild passes TEST_RUNNER_<name> to the test process as <name>.
       TEST_RUNNER_AIDESK_REAL_CLI=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
@@ -67,7 +77,7 @@ for suite in $suites; do
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     *)
-      echo "unknown suite: $suite (core, unit, ui, snapshots, cli, cli-theme, cli-attention)" >&2
+      echo "unknown suite: $suite (core, unit, ui, snapshots, cli, cli-theme, cli-attention, cli-resume)" >&2
       exit 2
       ;;
   esac
