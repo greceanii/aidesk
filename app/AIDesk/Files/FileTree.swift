@@ -98,6 +98,58 @@ final class FileTree {
         for path in listings.keys { load(path) }
     }
 
+    // MARK: Keyboard (UX.md: every main action from the keyboard)
+
+    /// The entries drawn, in order.
+    private var entryRows: [FileEntry] {
+        rows.compactMap { row in
+            if case .entry(let entry, _, _) = row.kind { return entry }
+            return nil
+        }
+    }
+
+    /// ↑ / ↓: the previous or next row.
+    func moveSelection(by delta: Int) {
+        let entries = entryRows
+        guard !entries.isEmpty else { return }
+        let current = entries.firstIndex { $0.path == selection } ?? (delta > 0 ? -1 : entries.count)
+        selection = entries[min(max(current + delta, 0), entries.count - 1)].path
+    }
+
+    /// → : opens a folder, or goes into an open one. Returns a selected
+    /// file, which the caller opens.
+    func expandSelection() -> String? {
+        guard let entry = entryRows.first(where: { $0.path == selection }) else { return nil }
+        guard entry.isDirectory else { return entry.kind == .file ? entry.path : nil }
+        if !expanded.contains(entry.path) {
+            toggle(entry)
+        } else {
+            moveSelection(by: 1)
+        }
+        return nil
+    }
+
+    /// ← : closes a folder, or goes to the folder above.
+    func collapseSelection() {
+        guard let entry = entryRows.first(where: { $0.path == selection }) else { return }
+        if entry.isDirectory && expanded.contains(entry.path) {
+            toggle(entry)
+            return
+        }
+        let parent = (entry.path as NSString).deletingLastPathComponent
+        if parent != root && entryRows.contains(where: { $0.path == parent }) { selection = parent }
+    }
+
+    /// Return: opens a file (the path is returned) or opens / closes a folder.
+    func activateSelection() -> String? {
+        guard let entry = entryRows.first(where: { $0.path == selection }) else { return nil }
+        if entry.isDirectory {
+            toggle(entry)
+            return nil
+        }
+        return entry.kind == .file ? entry.path : nil
+    }
+
     // MARK: Loading
 
     private func load(_ directory: String) {

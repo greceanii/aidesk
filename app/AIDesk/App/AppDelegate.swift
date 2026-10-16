@@ -158,6 +158,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Unsaved files first: a buffer is never lost without a choice (06.6).
+        let unsaved = model.documents.dirtyDocuments
+        if !unsaved.isEmpty, !confirmDiscarding(unsaved) {
+            logger.notice("Quit cancelled with \(unsaved.count, privacy: .public) unsaved files")
+            return .terminateCancel
+        }
         switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
         case .quitNow:
             // The last changes and recordings are written before the app ends.
@@ -193,6 +199,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         } catch {
             logger.error("WAL checkpoint at Quit failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Quit with unsaved files: Cancel is the default; the files are named.
+    private func confirmDiscarding(_ documents: [TextDocument]) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText =
+            documents.count == 1 ? "1 file has unsaved changes" : "\(documents.count) files have unsaved changes"
+        let names = documents.prefix(6).map { "• \($0.relativePath)" }
+        let more = documents.count > 6 ? ["and \(documents.count - 6) more"] : []
+        alert.informativeText =
+            (names + more).joined(separator: "\n") + "\n\nQuitting now loses these changes. Cancel, then save them."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Discard Changes and Quit")
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private func confirmStopping(liveRuns: Int) -> Bool {

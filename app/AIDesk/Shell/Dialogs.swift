@@ -133,7 +133,7 @@ struct ProjectDialogs: ViewModifier {
             .onChange(of: model.shell.groupingProject) { draft = "" }
             .alert(removeTitle, isPresented: isPresent(\.removingProject), presenting: model.shell.removingProject) {
                 id in
-                if liveSessions > 0 {
+                if liveSessions > 0 || unsavedFiles > 0 {
                     Button("OK", role: .cancel) {}
                 } else {
                     Button("Remove", role: .destructive) { model.removeProject(id) }
@@ -153,15 +153,22 @@ struct ProjectDialogs: ViewModifier {
 
     private var liveSessions: Int { removingID.map(model.liveSessionCount) ?? 0 }
 
+    private var unsavedFiles: Int { removingID.map { model.unsavedDocuments(of: $0).count } ?? 0 }
+
     private var removeTitle: String {
         let name = model.projects.project(removingID)?.name ?? ""
-        return liveSessions > 0 ? "“\(name)” has running sessions" : "Remove “\(name)” from the list?"
+        if liveSessions > 0 { return "“\(name)” has running sessions" }
+        if unsavedFiles > 0 { return "“\(name)” has unsaved files" }
+        return "Remove “\(name)” from the list?"
     }
 
     private var removeMessage: String {
         guard let id = removingID else { return "" }
         if liveSessions > 0 {
             return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
+        }
+        if unsavedFiles > 0 {
+            return "Save or close its \(unsavedFiles == 1 ? "unsaved file" : "\(unsavedFiles) unsaved files") first."
         }
         let finished = model.sessions(of: id).count
         let recordings =

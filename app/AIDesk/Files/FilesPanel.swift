@@ -237,6 +237,7 @@ private struct SearchRow: View {
 private struct FileTreeList: View {
     let model: AppModel
     let tree: FileTree
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         if case .failed(let problem) = tree.rootListing {
@@ -251,14 +252,42 @@ private struct FileTreeList: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView([.vertical]) {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(tree.rows) { row in
-                        TreeRow(model: model, tree: tree, row: row)
+            ScrollViewReader { proxy in
+                ScrollView([.vertical]) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(tree.rows) { row in
+                            TreeRow(model: model, tree: tree, row: row, onSelect: { isFocused = true })
+                        }
                     }
+                    .padding(.horizontal, DesignTokens.rowSelectionInset)
+                    .padding(.vertical, 4)
                 }
-                .padding(.horizontal, DesignTokens.rowSelectionInset)
-                .padding(.vertical, 4)
+                .focusable()
+                .focusEffectDisabled()
+                .focused($isFocused)
+                .onKeyPress(.downArrow) {
+                    tree.moveSelection(by: 1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    tree.moveSelection(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.rightArrow) {
+                    if let file = tree.expandSelection() { model.openFile(file) }
+                    return .handled
+                }
+                .onKeyPress(.leftArrow) {
+                    tree.collapseSelection()
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    if let file = tree.activateSelection() { model.openFile(file) }
+                    return .handled
+                }
+                .onChange(of: tree.selection) { _, selection in
+                    if let selection { proxy.scrollTo(selection) }
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("file-tree")
@@ -270,6 +299,7 @@ private struct TreeRow: View {
     let model: AppModel
     let tree: FileTree
     let row: FileTree.Row
+    let onSelect: () -> Void
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
@@ -331,6 +361,7 @@ private struct TreeRow: View {
 
     private func activate() {
         guard case .entry(let entry, _, _) = row.kind else { return }
+        onSelect()
         tree.selection = entry.path
         if entry.isDirectory {
             tree.toggle(entry)

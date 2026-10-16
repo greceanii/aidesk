@@ -154,6 +154,25 @@ extension AppModel {
         }
     }
 
+    /// The unsaved documents of a project's workspaces.
+    func unsavedDocuments(of project: ProjectID) -> [TextDocument] {
+        var workspaces = Set(sessions(of: project).map(\.session.workspaceID))
+        if let shared = workspaceIDs[project] { workspaces.insert(shared) }
+        return documents.dirtyDocuments.filter { workspaces.contains($0.key.workspace) }
+    }
+
+    /// Closes the documents of a project that is removed; it has no unsaved ones.
+    func closeDocuments(of project: ProjectID) {
+        var workspaces = Set(sessions(of: project).map(\.session.workspaceID))
+        if let shared = workspaceIDs[project] { workspaces.insert(shared) }
+        for workspace in workspaces {
+            for document in documents.tabs(of: workspace) { documents.close(document) }
+            fileTrees[workspace] = nil
+            fileSearches[workspace]?.cancel()
+            fileSearches[workspace] = nil
+        }
+    }
+
     func closeDiscarding(_ document: TextDocument) {
         documents.close(document)
         updateWatchedFolders()

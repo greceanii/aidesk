@@ -457,7 +457,9 @@ final class AppModel {
     func removeProject(_ id: ProjectID) -> Bool {
         defer { navigationChanged() }
         let own = sessions(of: id)
-        guard own.allSatisfy(canDelete) else { return false }
+        // Running sessions and unsaved files keep the project in the list.
+        guard own.allSatisfy(canDelete), unsavedDocuments(of: id).isEmpty else { return false }
+        closeDocuments(of: id)
         for item in own { delete(item) }
         if selectedProjectID == id {
             let order = ProjectSection.sidebarOrder(of: projects.projects)

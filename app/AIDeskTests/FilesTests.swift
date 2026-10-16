@@ -89,6 +89,52 @@ struct FilesTests {
         #expect(alpha.isExpanded(vendor.path), "the tree keeps what was open")
     }
 
+    @Test func theTreeWorksFromTheKeyboard() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        model.showFileTree()
+        let tree = try #require(model.fileTree)
+        #expect(await eventually { tree.rows.contains { $0.id == LocalFileWorkspace.join(tree.root, "app") } })
+        tree.moveSelection(by: 1)
+        #expect(tree.selection == LocalFileWorkspace.join(tree.root, ".github"))
+        tree.moveSelection(by: 1)
+        let app = LocalFileWorkspace.join(tree.root, "app")
+        #expect(tree.selection == app)
+        #expect(tree.expandSelection() == nil)
+        #expect(await eventually { tree.isExpanded(app) && tree.rows.contains { $0.id == app + "/Http" } })
+        _ = tree.expandSelection()
+        #expect(tree.selection == app + "/Http")
+        tree.collapseSelection()
+        #expect(tree.selection == app)
+        tree.collapseSelection()
+        #expect(!tree.isExpanded(app))
+        // A file: Return gives its path to open.
+        for _ in 0..<20 where tree.selection != LocalFileWorkspace.join(tree.root, "composer.json") {
+            tree.moveSelection(by: 1)
+        }
+        #expect(tree.activateSelection() == LocalFileWorkspace.join(tree.root, "composer.json"))
+    }
+
+    @Test func aProjectWithUnsavedFilesStaysInTheList() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let project = try #require(model.selectedProjectID)
+        let document = try #require(model.openFile(folders[0].appending(path: "README.md").path))
+        #expect(await eventually { document.content == .text })
+        document.startEditing()
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "x")
+        await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        #expect(await eventually { !sessions[0].isLive })
+        #expect(model.unsavedDocuments(of: project).map(\.key) == [document.key])
+        #expect(!model.removeProject(project))
+        #expect(model.projects.project(project) != nil)
+        await document.load()
+        #expect(model.removeProject(project))
+        #expect(model.documents.documents.isEmpty)
+    }
+
     @Test func findFileSearchesOneWorkspaceWithoutGeneratedFolders() async throws {
         let (model, folders, sessions) = try await model(projects: ["Alpha", "Beta"])
         defer { Task { await cleanUp(model, folders) } }
