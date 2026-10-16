@@ -76,6 +76,28 @@ struct IslandLayout: Equatable {
     }
 }
 
+extension IslandLayout {
+    /// The shortest editor and terminal islands while both are shown (phase 06).
+    static let editorMinimum: CGFloat = 160
+    static let terminalMinimum: CGFloat = 140
+
+    /// The heights of the editor island and the terminals below it in a
+    /// centre of `height`; `fraction` is the editor's share.
+    static func editorHeights(height: CGFloat, fraction: CGFloat) -> (editor: CGFloat, terminal: CGFloat) {
+        let room = height - DesignTokens.islandGap
+        let editor = (room * fraction).clamped(to: editorMinimum...max(editorMinimum, room - terminalMinimum))
+        return (editor, max(0, room - editor))
+    }
+
+    /// The editor's share after the gap below it was dragged `delta` points.
+    static func editorFraction(height: CGFloat, from start: CGFloat, by delta: CGFloat) -> CGFloat {
+        let room = height - DesignTokens.islandGap
+        guard room > 0 else { return 0.55 }
+        let editor = (room * start + delta).clamped(to: editorMinimum...max(editorMinimum, room - terminalMinimum))
+        return editor / room
+    }
+}
+
 extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self {
         min(max(self, range.lowerBound), range.upperBound)

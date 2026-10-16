@@ -1,10 +1,35 @@
 import AIDeskCore
 import SwiftUI
 
-/// The right panel: the current session's facts, the runtime counters and
-/// the launch diagnostics. The file tree takes this place in phase 06
-/// (Cmd+B shows and hides it already). An island, like the projects.
+/// The right panel, an island like the projects (Cmd+B shows and hides it):
+/// the shown workspace's files (phase 06) or the session's details.
 struct SidePanel: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var shell = model.shell
+        VStack(spacing: 0) {
+            Picker("Side panel", selection: $shell.sidePanelTab) {
+                Text("Files").tag(SidePanelTab.files)
+                Text("Session").tag(SidePanelTab.session)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+            .accessibilityIdentifier("side-panel-tab")
+            switch model.shell.sidePanelTab {
+            case .files: FilesPanel(model: model)
+            case .session: SessionDetailsPanel(model: model)
+            }
+        }
+    }
+}
+
+/// The current session's facts, the runtime counters and the launch
+/// diagnostics.
+struct SessionDetailsPanel: View {
     let model: AppModel
     private static let format = ActivityTimeFormat()
 
@@ -61,6 +86,8 @@ struct SidePanel: View {
                     fact("agent events", hubDescription, id: "runtime.agent-events")
                     fact("attention", "\(model.attention.items.count)", id: "runtime.attention")
                     fact("notifications", model.notifier.stateDescription, id: "runtime.notifications")
+                    fact("open files", openFilesDescription, id: "runtime.open-files")
+                    fact("watched folders", watchDescription, id: "runtime.watched")
                 }
             }
         }
@@ -122,6 +149,19 @@ struct SidePanel: View {
         var text = "listening · \(hub.accepted) accepted · \(hub.refused) refused"
         if let refusal = hub.lastRefusal { text += " (last: \(refusal))" }
         return text
+    }
+
+    /// "3 · 1 unsaved": open documents in every workspace.
+    private var openFilesDescription: String {
+        let count = model.documents.documents.count
+        let dirty = model.documents.dirtyDocuments.count
+        return dirty > 0 ? "\(count) · \(dirty) unsaved" : "\(count)"
+    }
+
+    /// "1 · 12 reports": folders the watcher follows and its reports.
+    private var watchDescription: String {
+        let folders = model.fileWatcher?.watchedPaths.count ?? 0
+        return "\(folders) · \(model.fileChangeReports) reports"
     }
 
     /// "Dark (System)": what the window draws and the choice behind it.

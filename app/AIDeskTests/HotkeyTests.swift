@@ -81,6 +81,9 @@ struct HotkeyTests {
                 ("Focus Terminal", Shortcut(key: "j", modifiers: .command)),
                 // Phase 04.
                 ("Show Next Waiting Session", Shortcut(key: "u", modifiers: [.command, .shift])),
+                // Phase 06: Save is in the menu but acts only from the editor.
+                ("Find File…", Shortcut(key: "p", modifiers: .command)),
+                ("Save", Shortcut(key: "s", modifiers: .command)),
             ] + (1...9).map { ("Tab \($0)", Shortcut(key: "\($0)", modifiers: .command)) }
         let shortcuts = menuShortcuts
         try #require(!shortcuts.isEmpty, "the app has no main menu")
@@ -90,10 +93,6 @@ struct HotkeyTests {
         }
         // Cmd+B shows / hides the side panel (the tree from phase 06).
         #expect(shortcuts.filter { $0.shortcut == Shortcut(key: "b", modifiers: .command) }.count == 1)
-        // Reserved for phase 06; nothing else may take it meanwhile.
-        for reserved in [Shortcut(key: "p", modifiers: .command)] {
-            #expect(shortcuts.filter { $0.shortcut == reserved }.isEmpty, "\(reserved) is reserved")
-        }
     }
 
     /// Ctrl, Option, Esc and Tab belong to the terminal: the menu has no

@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
         if let problem = opened.problem { model.persistence.problem = problem }
+        if let tab = options.sidePanelTab { model.shell.sidePanelTab = tab }
         super.init()
     }
 

@@ -33,6 +33,8 @@ import OSLog
 /// - `--seed-store <projects>x<sessions>` (phase 05): with `--data-root`,
 ///   an empty database is filled with that many projects and sessions
 ///   (`StoreSeed`, the P-A launch measurement).
+/// - `--side-panel files|session` (phase 06): the side panel's tab at
+///   launch; the UI tests that read the runtime counters choose `session`.
 /// - `--perf-smoke …` (`PerfSmoke.Options`) keeps its data in a temporary
 ///   directory of its own; the unit-test host keeps it in memory only.
 ///
@@ -49,6 +51,7 @@ struct LaunchOptions {
     var notifications: String?
     var windowSize: CGSize?
     var appearance: AppearanceMode?
+    var sidePanelTab: SidePanelTab?
     var isPerfSmoke = false
     var isTestHost = false
 
@@ -69,6 +72,7 @@ struct LaunchOptions {
             if let size, size.count == 2 { windowSize = CGSize(width: size[0], height: size[1]) }
         }
         appearance = value("--appearance").flatMap(AppearanceMode.init)
+        sidePanelTab = value("--side-panel").flatMap(SidePanelTab.init)
         notifications = value("--notifications")
         isPerfSmoke = arguments.contains("--perf-smoke")
         // Unit tests are hosted in the app; they must not read the user's data.

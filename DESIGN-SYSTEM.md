@@ -20,7 +20,8 @@ This document is the source of truth for colours, geometry and type. The code ke
   - `platform/platform-resources/src/themes/islands/IslandSchemeDark.xml` — the dark editor scheme (parent Darcula), and `platform/platform-resources/src/themes/expUI/expUI_lightScheme.xml` — the light editor scheme (parent Default);
   - `platform/platform-resources/src/DefaultColorSchemesManager.xml` — the Default and Darcula schemes: the terminal ANSI colours (`BLOCK_TERMINAL_*`), the console colours and the defaults the two Islands schemes inherit;
   - `plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalOptionsProvider.kt` (the default terminal engine is `REWORKED`), `plugins/terminal/frontend/src/com/intellij/terminal/frontend/view/impl/TerminalSessionColorSchemeUpdating.kt` and `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/BlockTerminalColorPalette.kt` (the 16 ANSI colours of that terminal), `platform/execution-impl/src/com/intellij/terminal/BlockTerminalColors.kt` (their order), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/TerminalUi.kt` (the default foreground and background), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/output/TerminalCaretPainter.kt` (the cursor);
-  - `platform/platform-impl/src/com/intellij/openapi/application/impl/islands/IslandsTabPainter.kt` and `platform/util/ui/src/com/intellij/util/ui/JBUI.java` — the tab geometry.
+  - `platform/platform-impl/src/com/intellij/openapi/application/impl/islands/IslandsTabPainter.kt` and `platform/util/ui/src/com/intellij/util/ui/JBUI.java` — the tab geometry;
+  - the editor and syntax colours (phase 06): the two editor schemes above with `DefaultColorSchemesManager.xml`, resolved as the IDE does (`platform/editor-ui-ex/src/com/intellij/openapi/editor/colors/impl/EditorColorsSchemeImpl.java`, `DefaultColorsScheme.java`, `AbstractColorsScheme.java`), the fallback keys of `platform/core-api/src/com/intellij/openapi/editor/DefaultLanguageHighlighterColors.java` and of the language keys used: `json/src/com/intellij/json/highlighting/JsonSyntaxHighlighterFactory.java`, `plugins/yaml/src/YAMLHighlighter.java`, `plugins/markdown/core/src/org/intellij/plugins/markdown/highlighting/MarkdownHighlighterColors.java`, `plugins/sh/core/src/com/intellij/sh/highlighter/ShHighlighterColors.java`, `xml/xml-psi-impl/src/com/intellij/openapi/editor/XmlHighlighterColors.java`.
 - [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the meaning of the `Island.*` keys; arcs are diameters (`Island.arc` 20 → radius 10), the gap is `Island.borderWidth` − 1.
 - [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/) and [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the intent — clear separation of the work areas, a more visible active tab, distinct borders that make resizing easier.
 - Visual reference: `references/phpstorm-workflow.jpg` — the user's PhpStorm in Islands Light (local only, do not publish).
@@ -147,6 +148,46 @@ The attention reasons use the feedback colours, for the banner in the top bar an
 
 Phase 05 adds no token. The banner above a history or an ended run (`RunBanner`) is a feedback banner: `info` when the recording is whole, `warning` when it lacks something; its icon uses the text colour of the kind, its title `textPrimary` semibold at the secondary size, its facts `textMuted`, its problems `textWarning`. Its actions are native buttons at the small control size; Resume is the prominent one (the accent). The "History" and "Resumed" labels of a pane header (`FeedbackChip`) are a word on the `info` feedback background with its 1 pt border and `controlRadius`, in `textLink` at the secondary size. The replayed terminal uses the terminal palette like a live one and changes with the theme.
 
+## Editor and syntax
+
+Phase 06 adds the file viewer and editor (`UX.md`, "Files") and its syntax highlighting (step 06.11, ADR-011). The colours are the IDE editor's: the light scheme "Light" (`expUI_lightScheme.xml`, parent Default) and "Islands Dark" (`IslandSchemeDark.xml`, parent Darcula), each key resolved as the IDE resolves it — the key in the scheme, else its fallback chain in the same scheme, else the parent scheme. `DesignTokensTests` compares both tables with the code.
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `editorBackground` | `TEXT` background | `#FFFFFF` | `#191A1C` | The text and its line numbers (the gutter has no colour of its own in either scheme) |
+| `editorForeground` | `TEXT` foreground | `#080808` | `#BCBEC4` | Text without a syntax token |
+| `editorCaret` | `CARET_COLOR` | `#000000` | `#CED0D6` | The insertion point |
+| `editorCaretRow` | `CARET_ROW_COLOR` | `#F5F8FE` | `#1F2024` | The line with the insertion point, while editing |
+| `editorSelection` | `SELECTION_BACKGROUND` | `#A6D2FF` | `#214283` | Selected text; the text keeps its colours (`SELECTION_FOREGROUND` is empty) |
+| `editorLineNumber` | `LINE_NUMBERS_COLOR` | `#AEB3C2` | `#4B5059` | Line numbers |
+| `editorLineNumberCurrent` | `LINE_NUMBER_ON_CARET_ROW_COLOR` | `#767A8A` | `#A1A3AB` | The number of the insertion point's line |
+
+The syntax tokens are the kinds of `SyntaxToken` (`AIDeskSyntax`). Each takes one IDE key: a language key where the language has one in the open sources, through its fallback, otherwise the language default. Calls, class references, variables and parameters resolve to the text colour in both schemes, so they have no token.
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `syntaxKeyword` | `DEFAULT_KEYWORD` | `#0033B3` | `#CF8E6D` | Keywords, `true` / `false` / `null`, built-in types, PHP tags, YAML keys (`YAML_SCALAR_KEY`), Markdown markers (`MARKDOWN_HEADER_MARKER`, `MARKDOWN_LIST_MARKER`, `MARKDOWN_CODE_FENCE_MARKER`) |
+| `syntaxString` | `DEFAULT_STRING` | `#067D17` | `#6AAB73` | Strings, HTML attribute values (`HTML_ATTRIBUTE_VALUE`) |
+| `syntaxEscape` | `DEFAULT_VALID_STRING_ESCAPE` | `#0037A6` | `#CF8E6D` | Escapes inside strings |
+| `syntaxNumber` | `DEFAULT_NUMBER` | `#1750EB` | `#2AACB8` | Numbers |
+| `syntaxComment` | `DEFAULT_LINE_COMMENT` | `#8C8C8C` | `#7A7E85` | Comments (`DEFAULT_BLOCK_COMMENT` has the same colours) |
+| `syntaxDocComment` | `DEFAULT_DOC_COMMENT` | `#8C8C8C` | `#5F826B` | `/** … */` and `///` comments, YAML comments (`YAML_COMMENT`) |
+| `syntaxFunction` | `DEFAULT_FUNCTION_DECLARATION` | `#00627A` | `#56A8F5` | The name of a function or method where it is declared |
+| `syntaxConstant` | `DEFAULT_CONSTANT` | `#871094` | `#C77DBB` | Constants (`LIMIT`, `MAX_SIZE`) |
+| `syntaxProperty` | `DEFAULT_INSTANCE_FIELD` | `#871094` | `#C77DBB` | Properties and fields, JSON keys (`JSON.PROPERTY_KEY`), CSS properties |
+| `syntaxMetadata` | `DEFAULT_METADATA` | `#9E880D` | `#B3AE60` | Swift attributes (`@MainActor`) |
+| `syntaxTag` | `HTML_TAG_NAME` | `#0033B3` | `#D5B778` | HTML tags, CSS element selectors |
+| `syntaxAttribute` | `HTML_ATTRIBUTE_NAME` | `#174AD4` | `#BCBEC4` | HTML attribute names, CSS pseudo-classes |
+| `syntaxEntity` | `HTML_ENTITY_REFERENCE` | `#174BE6` | `#56A8F5` | HTML entities (`&amp;`) |
+| `syntaxHeading` | `MARKDOWN_HEADER_LEVEL_1` | `#871094` | `#C77DBB` | Markdown headings, every level (`MARKDOWN_HEADER_LEVEL_2`–`6` have no colour of their own in either scheme) |
+| `syntaxLink` | `MARKDOWN_LINK_TEXT` | `#006DCC` | `#56A8F5` | Markdown link targets and references |
+
+- Colours only. The IDE's font styles (italic comments in the light scheme, italic constants) are not applied: the highlighting draws temporary colour attributes and never changes the text's font, so a long line keeps its layout.
+- The languages whose IDE colours come from closed plugins (PHP in PhpStorm, CSS in WebStorm) use the language defaults above; a PHP variable is the text colour.
+- The colours are dynamic: a theme switch redraws an open document in the new colours without touching its text, its undo history or the highlighting already done.
+- Contrast against `editorBackground`: every syntax colour has at least 3:1 in both themes (the lowest are the light comment 3.36:1 and the light metadata 3.51:1); the text 20:1 / 9.4:1. The line numbers are below that on purpose, as in the IDE (2.1:1 in both themes); the contrast tests check everything else of this section.
+- The editor uses SF Mono 13 pt, the terminal's font (`editorFontSize`).
+
 ## Terminal palette
 
 The terminal uses the colours of the IDE's terminal — the Reworked terminal, the default engine at the pinned commit (PhpStorm 2026.2 included). It takes the editor scheme of the theme: Islands Dark (parent Darcula), Islands Light (scheme "Light", parent Default). The Classic terminal and the Run console use other ANSI colours (`CONSOLE_*`); they are not the reference (user decision 2026-10-15, phase 14).
@@ -189,6 +230,7 @@ The terminal uses the colours of the IDE's terminal — the Reworked terminal, t
 - **UI:** the system font (SF Pro), as the IDE uses on macOS. Body 13 pt; secondary rows 11 pt; the project name in the top bar 13 pt semibold. No custom UI font.
 - **Other UI text:** the empty window's title 15 pt, its icon 40 pt; a group's chevron 9 pt semibold; in SF Mono, the agent mark of a tab at the secondary size and the side panel's values 12 pt.
 - **Terminal:** SF Mono 13 pt (`NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)`). A font setting is out of scope; the size is one token (`terminalFontSize`).
+- **Editor (phase 06):** SF Mono 13 pt as well (`editorFontSize`); line numbers in SF Mono at the secondary size.
 
 ## Geometry
 

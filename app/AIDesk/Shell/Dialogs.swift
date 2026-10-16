@@ -183,3 +183,50 @@ struct ProjectDialogs: ViewModifier {
             set: { if !$0 { model.shell[keyPath: path] = nil } })
     }
 }
+
+extension View {
+    /// Closing or reverting a file with unsaved changes (06.6).
+    func documentDialogs(model: AppModel) -> some View {
+        modifier(DocumentDialogs(model: model))
+    }
+}
+
+/// A file with unsaved changes is never closed or reverted without a
+/// choice: save, discard, or go on editing (06.6).
+struct DocumentDialogs: ViewModifier {
+    @Bindable var model: AppModel
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "Save the changes to “\(model.shell.closingDocument?.fileName ?? "")”?",
+                isPresented: isPresent(\.closingDocument), presenting: model.shell.closingDocument
+            ) { document in
+                Button("Save") {
+                    Task {
+                        if await document.save() == .saved { model.closeDiscarding(document) }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Don't Save", role: .destructive) { model.closeDiscarding(document) }
+                Button("Keep Editing", role: .cancel) {}
+            } message: { document in
+                Text("\(document.relativePath) has unsaved changes. If you don't save them, they are lost.")
+            }
+            .alert(
+                "Discard the changes to “\(model.shell.revertingDocument?.fileName ?? "")”?",
+                isPresented: isPresent(\.revertingDocument), presenting: model.shell.revertingDocument
+            ) { document in
+                Button("Discard Changes", role: .destructive) { Task { await document.load() } }
+                Button("Keep Editing", role: .cancel) {}
+            } message: { _ in
+                Text("The file is read from disk again; the unsaved text is lost.")
+            }
+    }
+
+    private func isPresent(_ keyPath: ReferenceWritableKeyPath<ShellState, TextDocument?>) -> Binding<Bool> {
+        Binding(
+            get: { model.shell[keyPath: keyPath] != nil },
+            set: { if !$0 { model.shell[keyPath: keyPath] = nil } })
+    }
+}

@@ -43,6 +43,17 @@ final class AppModel {
     let attentionSettings: AttentionSettings
     /// The recordings' total limit (phase 05).
     let recordingSettings: RecordingSettings
+    /// Open files of every workspace (phase 06, `AppModel+Files.swift`).
+    let documents = DocumentStore()
+    /// The workspace whose files the window shows; set by the navigation.
+    var files: FilesContext?
+    /// The lazy tree and the file search of each workspace shown so far.
+    var fileTrees: [WorkspaceID: FileTree] = [:]
+    var fileSearches: [WorkspaceID: FileSearch] = [:]
+    /// The one watcher of the shown workspace and the open documents (06.8).
+    @ObservationIgnored var fileWatcher: FileWatcher?
+    /// Reports of the watcher handled, for the side panel and the measurements.
+    var fileChangeReports = 0
     @ObservationIgnored let notifier: any AttentionNotifier
     /// Notices waiting a moment before they are posted (`scheduleNotice`).
     @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
@@ -165,6 +176,7 @@ final class AppModel {
         }
         persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
+        fileWatcher = FileWatcher { [weak self] report in self?.filesChanged(report) }
     }
 
     /// Keeps SwiftUI's window opener for code outside the views (`MainWindow`).
@@ -180,6 +192,7 @@ final class AppModel {
         markSeenSessionsRead()
         persistNavigation()
         keepShownHistories()
+        updateFiles()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the

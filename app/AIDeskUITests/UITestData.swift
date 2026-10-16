@@ -52,13 +52,18 @@ final class UITestData {
 
     /// The app with this data, optionally seeded with fixture sessions and
     /// metadata records in the first project, in the given theme (`light`,
-    /// `dark`; nil keeps the choice stored in the data directory).
+    /// `dark`; nil keeps the choice stored in the data directory). The side
+    /// panel shows the session's details and counters, which most tests
+    /// read; the file tests ask for `files` (phase 06).
     @MainActor
     func app(
-        sessions: Int = 0, agents: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil
+        sessions: Int = 0, agents: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil,
+        sidePanel: String = "session"
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures]
+        app.launchArguments = [
+            "--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures, "--side-panel", sidePanel,
+        ]
         if let appearance { app.launchArguments += ["--appearance", appearance] }
         if sessions > 0 { app.launchArguments += ["--seed-fixture-sessions", "\(sessions)"] }
         if agents > 0 { app.launchArguments += ["--seed-agent-sessions", "\(agents)"] }

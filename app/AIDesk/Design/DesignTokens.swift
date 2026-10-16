@@ -1,3 +1,4 @@
+import AIDeskSyntax
 import AppKit
 import SwiftUI
 
@@ -116,6 +117,60 @@ enum DesignTokens {
         ThemeColor("ansi15", light: "#D2D4D9", dark: "#FFFFFF"),
     ]
 
+    // MARK: Editor and syntax (phase 06)
+
+    static let editorBackground = ThemeColor("editorBackground", light: "#FFFFFF", dark: "#191A1C")
+    static let editorForeground = ThemeColor("editorForeground", light: "#080808", dark: "#BCBEC4")
+    static let editorCaret = ThemeColor("editorCaret", light: "#000000", dark: "#CED0D6")
+    static let editorCaretRow = ThemeColor("editorCaretRow", light: "#F5F8FE", dark: "#1F2024")
+    static let editorSelection = ThemeColor("editorSelection", light: "#A6D2FF", dark: "#214283")
+    static let editorLineNumber = ThemeColor("editorLineNumber", light: "#AEB3C2", dark: "#4B5059")
+    static let editorLineNumberCurrent = ThemeColor("editorLineNumberCurrent", light: "#767A8A", dark: "#A1A3AB")
+
+    static let editorColors: [ThemeColor] = [
+        editorBackground, editorForeground, editorCaret, editorCaretRow, editorSelection, editorLineNumber,
+        editorLineNumberCurrent,
+    ]
+
+    static let syntaxKeyword = ThemeColor("syntaxKeyword", light: "#0033B3", dark: "#CF8E6D")
+    static let syntaxString = ThemeColor("syntaxString", light: "#067D17", dark: "#6AAB73")
+    static let syntaxEscape = ThemeColor("syntaxEscape", light: "#0037A6", dark: "#CF8E6D")
+    static let syntaxNumber = ThemeColor("syntaxNumber", light: "#1750EB", dark: "#2AACB8")
+    static let syntaxComment = ThemeColor("syntaxComment", light: "#8C8C8C", dark: "#7A7E85")
+    static let syntaxDocComment = ThemeColor("syntaxDocComment", light: "#8C8C8C", dark: "#5F826B")
+    static let syntaxFunction = ThemeColor("syntaxFunction", light: "#00627A", dark: "#56A8F5")
+    static let syntaxConstant = ThemeColor("syntaxConstant", light: "#871094", dark: "#C77DBB")
+    static let syntaxProperty = ThemeColor("syntaxProperty", light: "#871094", dark: "#C77DBB")
+    static let syntaxMetadata = ThemeColor("syntaxMetadata", light: "#9E880D", dark: "#B3AE60")
+    static let syntaxTag = ThemeColor("syntaxTag", light: "#0033B3", dark: "#D5B778")
+    static let syntaxAttribute = ThemeColor("syntaxAttribute", light: "#174AD4", dark: "#BCBEC4")
+    static let syntaxEntity = ThemeColor("syntaxEntity", light: "#174BE6", dark: "#56A8F5")
+    static let syntaxHeading = ThemeColor("syntaxHeading", light: "#871094", dark: "#C77DBB")
+    static let syntaxLink = ThemeColor("syntaxLink", light: "#006DCC", dark: "#56A8F5")
+
+    /// The colour of each syntax token (`DESIGN-SYSTEM.md`, "Editor and syntax").
+    static func syntaxColor(for token: SyntaxToken) -> ThemeColor {
+        switch token {
+        case .keyword: syntaxKeyword
+        case .string: syntaxString
+        case .escape: syntaxEscape
+        case .number: syntaxNumber
+        case .comment: syntaxComment
+        case .docComment: syntaxDocComment
+        case .function: syntaxFunction
+        case .constant: syntaxConstant
+        case .property: syntaxProperty
+        case .metadata: syntaxMetadata
+        case .tag: syntaxTag
+        case .attribute: syntaxAttribute
+        case .entity: syntaxEntity
+        case .heading: syntaxHeading
+        case .link: syntaxLink
+        }
+    }
+
+    static var syntaxColors: [ThemeColor] { SyntaxToken.allCases.map(syntaxColor) }
+
     // MARK: Typography
 
     /// Body text: the system font, as the IDE uses on macOS.
@@ -142,6 +197,11 @@ enum DesignTokens {
     static let factFont = Font.system(size: factFontSize, design: .monospaced)
     /// SF Mono, the system monospaced font.
     static var terminalFont: NSFont { NSFont.monospacedSystemFont(ofSize: terminalFontSize, weight: .regular) }
+    /// The editor's text (phase 06): the terminal's font.
+    static let editorFontSize: CGFloat = 13
+    static var editorFont: NSFont { NSFont.monospacedSystemFont(ofSize: editorFontSize, weight: .regular) }
+    /// The editor's line numbers, in SF Mono at the secondary size.
+    static var lineNumberFont: NSFont { NSFont.monospacedSystemFont(ofSize: secondaryFontSize, weight: .regular) }
 
     // MARK: Geometry
 
