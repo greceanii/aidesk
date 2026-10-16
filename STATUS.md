@@ -31,7 +31,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 14 | [Design system: Islands look, light and dark](phases/14-design-system.md) | 03 | DONE | [handoff](handoffs/14-design-system.md), [report](validation/14-design-system.md) | 1 / 1 |
 | 04 | [Attention: agent statuses and notifications](phases/04-attention.md) | 03 | DONE | [handoff](handoffs/04-attention.md), [report](validation/04-attention.md) | 1 / 1 |
 | 05 | [Session and history storage](phases/05-persistence-history.md) | 03 | DONE | [handoff](handoffs/05-persistence-history.md), [report](validation/05-persistence-history.md) | 3 / 2 |
-| 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | TODO | — | — |
+| 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | IN_PROGRESS | [handoff](handoffs/06-files-editor.md) | — |
 | 07 | [Git, worktree, diff](phases/07-git-worktrees.md) | 06 | TODO | — | — |
 | 08 | [Task timeline, dates, resume](phases/08-timeline-history.md) | 04, 05 | TODO | — | — |
 | 09 | [Scale and performance](phases/09-performance.md) | 05, 06, 07, 08 | TODO | — | — |
@@ -42,6 +42,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
+
+- 2026-10-16, phase 06 — **IN_PROGRESS** (branch `phase-06` from `main` = `origin/main` 6f84c4d). **Scope change by user decision (2026-10-16):** basic syntax highlighting in the viewer and the editor (PHP, JS / TS, JSON, YAML, Markdown, shell, Swift, CSS / HTML; no LSP, no autocomplete) — new step 06.11 with its checks in `phases/06-files-editor.md`; the library in ADR-011, pinned exactly and checked by `verify-dependencies.sh`; token colours from the Islands editor schemes at `intellij-community` `cc8a0a8` as a table of `DESIGN-SYSTEM.md`. Handoff — `handoffs/06-files-editor.md`.
 
 - 2026-10-16, phase 05 — **DONE** (PR #7 merged into `origin/main` 3ac3a09; closed on the branch `phase-05-close` from it, not pushed). The user's checks with the real data passed ("ok" for each): the import of `projects.json` (4 projects, kept as `projects.imported-20261016T034206Z.json`, not imported again at two relaunches from Finder), the restored tabs, history and split with no run started, Resume of Claude Code and Codex, Settings → Terminal history; the data folder and the unified log agree, with no error of the Release app. The store errors the log showed at 06:08–06:12 came from the Debug test host during the PR 7 review fixes: the foreign key ones from the review tests run without their fixes (R02), the login shell one from a test without a login shell by design, and the UNIQUE one on the event sequence from two crash tests whose "crashed" first launch kept writing after the second launch started; it still came on 3ac3a09 and is fixed in the tests (`CrashableStore`, both launches asserted free of write problems, red → green, 10 iterations), a third test asserts the event log goes on after a restart with no number used twice. Only tests changed (the app's sources are fe015e1's): lint, core 182, app 160 (14 opt-in), Debug and Release passed; perf-smoke and the UI tests not run again. New risk Q34 for phase 10: no guard against two AIDesk processes on one data directory. Report — `validation/05-persistence-history.md` ("Closing the phase"), handoff — `handoffs/05-persistence-history.md`.
 
