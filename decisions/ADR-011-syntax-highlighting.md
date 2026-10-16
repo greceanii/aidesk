@@ -50,14 +50,15 @@ Every version is older than two weeks on 2026-10-16 (tree-sitter-swift 0.7.4, 20
 How it is used:
 
 - `SyntaxHighlighter` is an actor: the parse and the queries run on the concurrency pool, never on the main thread; the tree-sitter objects stay inside it. A document parses its whole text once per change and asks for the spans of the visible part only; a short text or a diff asks for all of it (`SyntaxHighlighter.spans(of:language:)`).
-- Limit: texts above 2 Mi UTF-16 units (about 2 MB) are not parsed; the editor says why and shows the text plain. At the limit a parse takes about 0.2 s in Release and the tree 4–20 MB.
+- Limit: texts above 1 Mi UTF-16 units (about 1 MB) are not parsed; the editor says why and shows the text plain. The tree's memory follows the code's density: the probe's PHP took 7–8 MB per MB, the app's denser measurement file about 60 MB for 1 MB (and 118 MB for 2 MB, which is why the limit is 1 Mi, not the 2 Mi first chosen). A document keeps its tree only while a view shows it (`SyntaxHighlighter.forget`); shown again, it is parsed again. Measured in the Release app (`Scripts/perf-files.sh`): a 1 MB PHP file shows its text in 74 ms and its first coloured page in 238 ms, the main thread stalls at most 36 ms while it opens.
 - Tokens: the queries' capture names map to 15 tokens (`SyntaxToken`), each one IDE colour key; captures the IDE draws in the text colour (calls, class references, variables) get none. The colours are `DesignTokens` dynamic colours drawn as temporary attributes, so a theme switch recolours an open document without touching its text or highlighting it again.
 - Not used: language injections (JavaScript inside HTML, HTML inside PHP, code inside Markdown fences), folding, the incremental parse (a change parses the text again; a debounce keeps typing fast), the `locals` and `tags` queries.
 
 ## Evidence
 
 - `experiments/phase-06-syntax` (probe and `results/run-2.txt`), `validation/06-files-editor.md`.
-- `AIDeskSyntaxTests`: every language produces its tokens on a fixture; a page gives the same spans as the whole text there; a text above the limit is not parsed; the highlighter never runs on the main thread.
+- `AIDeskSyntaxTests`: every language produces its tokens on a fixture; a page gives the same spans as the whole text there; a text above the limit is not parsed; the highlighter never runs on the main thread. `FilesTests` (app): a theme switch redraws an open document in the dark colours with no new parse and no change of its text or undo history; a hidden document drops its tree and is parsed again when shown; a file above the limit says why it is plain.
+- `Scripts/perf-files.sh` (Release, `validation/06-files-editor.md`): the opening times and the memory above.
 - `Scripts/verify-dependencies.sh`: the 13 exact requirements, the same commits in both lock files, a clean resolve into an empty directory.
 - Licences read in the checkouts: SwiftTreeSitter BSD 3-Clause, tree-sitter and every grammar MIT.
 

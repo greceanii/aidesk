@@ -161,7 +161,9 @@ import Testing
         }
         for recorder in recorders { recorder.record(Array("output".utf8)[...]) }
         #expect(recorders.allSatisfy { $0.recording.recordedBytes == 6 })
-        #expect(openRecordingFiles().filter { $0.contains(directory.lastPathComponent) }.isEmpty)
+        // This test's own folder: the recordings of the suite's other tests,
+        // which run in parallel, all end in `сессия/run` too.
+        #expect(openRecordingFiles().filter { $0.contains(base.lastPathComponent) }.isEmpty)
         for recorder in recorders { recorder.finish() }
     }
 

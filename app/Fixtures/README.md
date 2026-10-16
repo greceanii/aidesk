@@ -22,5 +22,6 @@ Deterministic test programs. They need no network, model, API key or user source
 | `ansi-colors.sh` | Prints the 16 ANSI colours as text and as backgrounds, the text attributes, a truecolor and a 256-colour sample, then `ANSI-READY`, and waits for a line |
 | `unicode.txt` | Cyrillic, CJK, emoji, combining marks, RTL and box drawing (Cyrillic test data, `validation/13-english-translation.md`) |
 | `red-square.png` | A small PNG for the image paste and drop checks |
+| `highlight-samples/` | One file per highlighted language (phase 06): PHP, JavaScript, TypeScript, TSX, JSON, YAML, Markdown, shell, Swift, CSS, HTML, and a plain text file — for the visual check of the highlighting in both themes. Copy it to a temporary folder before adding it as a project, so editing never changes the repository |
 
 The PTY fixtures are the verified versions of `experiments/phase-00/fixtures/`, rewritten in zsh where that needs no Python.

@@ -5,7 +5,7 @@ The rules are the repository's: [`../AGENTS.md`](../AGENTS.md) (single source fo
 ## Scope
 
 - Code, tests, fixtures and scripts of the app live here; the plan, ADRs, handoffs and validation reports live in the repository root. A phase commits both together, from the root, with `git add` by path.
-- `Packages/AIDeskCore` is the domain and the UI-free runtime parts: Foundation, Darwin and the toolchain's own Dispatch and Synchronization only, no SwiftUI / AppKit / SwiftTerm (`Scripts/lint.sh` fails otherwise). Its `AIDeskStore` target (phase 05) is the only place that imports GRDB. UI and the terminal engine are in `AIDesk/`.
+- `Packages/AIDeskCore` is the domain and the UI-free runtime parts: Foundation, Darwin and the toolchain's own Dispatch and Synchronization only, no SwiftUI / AppKit / SwiftTerm (`Scripts/lint.sh` fails otherwise). Its `AIDeskStore` target (phase 05) is the only place that imports GRDB; its `AIDeskSyntax` target (phase 06, ADR-011) the only one that imports tree-sitter and its grammars. UI and the terminal engine are in `AIDesk/`.
 - Interfaces in `AIDeskCore` (`SessionRuntime`, `TerminalAdapter`, `SessionStore`, `AgentAdapter`, `AttentionCenter`, `FileWorkspace`, `GitService`, `LaunchProfileResolver`, `ProcessTreeController`) are contracts for later phases; the phase that implements one may refine it and records the change in its handoff.
 - Colours, sizes and fonts of the UI come only from `AIDesk/Design/DesignTokens.swift`, which mirrors `../DESIGN-SYSTEM.md` (ADR-010): change the document first, then the tokens (`DesignTokensTests` compares them). `Scripts/lint.sh` fails on system or raw colours, hex literals, literal radii and system fonts elsewhere. Native controls keep their system styles.
 - Do not edit `experiments/`: they are evidence of earlier phases.
@@ -23,6 +23,7 @@ Scripts/test.sh cli              # real Claude / Codex smoke: opt-in, paid reque
 Scripts/test.sh cli-attention    # real Claude / Codex permission and finish through the app's hooks (phase 04): opt-in, paid
 Scripts/test.sh cli-resume       # real Claude / Codex saved, restored and resumed (phase 05): opt-in, paid
 Scripts/perf-store.sh            # launch with 1000 saved sessions, in a temporary directory (phase 05)
+Scripts/perf-files.sh            # tree, Find File, large files with highlighting, a watcher storm (phase 06)
 Scripts/perf-smoke.sh --phase NN # P-S row for validation/perf-smoke.md (--record appends it)
 Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 ```
@@ -32,4 +33,4 @@ Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 - `app/build/` — derived data, cloned packages, build and test logs. Summarize results in `validation/NN-name.md`; large raw output goes to `validation/NN-name/raw/` (ignored).
 - The app's launch diagnostics are allow-listed, but build and test logs contain local paths: quote only the lines needed.
 - Never read, print or commit the user's app data (`~/Library/Application Support/dev.aidesk.AIDesk`: `metadata.sqlite`, the terminal recordings in `transcripts/`, the imported `projects.json`); tests and UI tests use their own data directory (`--data-root`, temporary directories), CLI histories and configs (`~/.claude`, `~/.claude.json`, `~/.codex`) or shell startup files. Terminal recordings can contain secrets a program printed: never attach them to a report.
-- Tests create their own temporary directories and processes (`AIDeskTestSupport`) and clean them up; real CLIs run only in fixture directories from a phase assignment.
+- Tests create their own temporary directories and processes (`AIDeskTestSupport`) and clean them up; real CLIs run only in fixture directories from a phase assignment. The file tests (phase 06) write their projects into temporary folders (`FileFixtures`, `UITestData.write`); no test opens, lists or saves a folder of the user's.

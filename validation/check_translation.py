@@ -51,6 +51,9 @@ KEEP = {
     'app/Packages/AIDeskCore/Tests/AIDeskStoreTests/ProjectListImportTests.swift': {'\u0417\u0432\u0451\u0437\u0434\u044b', '\u043f\u0440\u043e\u0435\u043a\u0442'},
     'app/Packages/AIDeskCore/Tests/AIDeskStoreTests/SQLiteSessionStoreTests.swift': {'\u041a\u043b\u0438\u0435\u043d\u0442\u044b', '\u041f\u0440\u043e\u0435\u043a\u0442', '\u0430\u0431\u0432', '\u0434\u043b\u0438\u043d\u043d\u0430\u044f', '\u043e\u0447\u0435\u043d\u044c', '\u043f\u0430\u043f\u043a\u0430', '\u043f\u0440\u043e\u0431\u0435\u043b\u043e\u043c', '\u043f\u0440\u043e\u0435\u043a\u0442', '\u0440\u0435\u0432\u044c\u044e', '\u0441'},
     'app/Packages/AIDeskCore/Tests/AIDeskStoreTests/StoreMigrationTests.swift': {'\u0414\u0430\u043d\u043d\u044b\u0435', '\u041f\u0440\u043e\u0435\u043a\u0442', '\u043f\u0440\u043e\u0435\u043a\u0442'},
+    # Phase 06: a UTF-8 file with a Cyrillic greeting and a UTF-16 one with
+    # Cyrillic text, saved back byte for byte (Unicode test data).
+    'app/Packages/AIDeskCore/Tests/AIDeskCoreTests/FilesTests.swift': {'\u043f\u0440\u0438\u0432\u0435\u0442', '\u0442\u0435\u043a\u0441\u0442'},
     # Documents that quote this test data.
     'handoffs/00-feasibility.md': {KADR},  # the fixture path of the drop test
     'phases/13-english-translation.md': {KADR},  # names the drop-path test data
