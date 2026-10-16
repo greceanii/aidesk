@@ -32,13 +32,20 @@ final class PersistenceTests {
 
     /// A launch of the app on the test data: the SQLite store and the
     /// recordings in `root`; no login shell (the fixtures need none).
-    private func launch() throws -> AppModel {
+    /// - Parameter store: a store over the same database (a launch that crashes).
+    private func launch(store: (any SessionStore)? = nil) throws -> AppModel {
         let model = AppModel(
             host: LoginShellLaunchProfileResolver.Host(
                 loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
-            store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths)
+            store: try store ?? SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths)
         model.shell.isWindowOpen = true
         return model
+    }
+
+    /// A launch whose writes stop at `CrashableStore.crash()`.
+    private func crashableLaunch() throws -> (AppModel, CrashableStore) {
+        let store = CrashableStore(try SQLiteSessionStore(url: paths.metadataDatabase))
+        return (try launch(store: store), store)
     }
 
     @discardableResult
@@ -117,7 +124,7 @@ final class PersistenceTests {
     /// after the restart, never running by its old PID; its recording is
     /// reconciled and shows what was written.
     @Test func aRunLiveWhenTheAppEndedIsInterruptedAfterARestart() async throws {
-        let first = try launch()
+        let (first, firstStore) = try crashableLaunch()
         await first.loadProjects()
         let project = first.addProject(directory: projectFolder.path).id
         let item = try fixture(first, "Crashed", in: project)
@@ -127,7 +134,9 @@ final class PersistenceTests {
         #expect(await eventually { item.startedAt != nil })
         item.recorder?.flushNow()
         await first.persistence.flush()
-        // The first launch "crashes": its state stays as saved while it ran.
+        // The first launch "crashes": its state stays as saved while it ran,
+        // and the end of its fixture process at the end of the test is not written.
+        await firstStore.crash()
 
         let second = try launch()
         await second.loadProjects()
@@ -148,6 +157,11 @@ final class PersistenceTests {
         await second.loadHistory(history, of: restored)
         #expect(history.text.contains("SILENT-READY"))
         await first.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !item.isLive && item.recorder == nil })
+        await first.persistence.flush()
+        await second.persistence.flush()
+        #expect(first.persistence.problem == nil, "the crashed launch writes nothing")
+        #expect(second.persistence.problem == nil)
     }
 
     /// 05.7: the history of an ended run is its recording, read-only, and its
@@ -188,6 +202,9 @@ final class PersistenceTests {
         #expect(kinds.contains(.historyOpened))
         #expect(kinds.contains(.providerResumed))
         #expect(kinds.firstIndex(of: .runStarted)! < kinds.firstIndex(of: .runExited)!)
+        // The log goes on after the restart: one order, no number used twice.
+        #expect(events.map(\.sequence) == Array(1...Int64(events.count)))
+        #expect(second.persistence.problem == nil)
         let runs = try await second.persistence.store.runs(of: agent.id)
         #expect(runs.map(\.id) == [oldRun.run, restored.run.run])
         #expect(runs.last?.resumed == agent.providerSessionRef)
@@ -508,7 +525,7 @@ final class PersistenceTests {
     /// removal comes before or after its reconciliation, and stays removed:
     /// in the window, in the database and on disk.
     @Test func aRecordingRemovedWhileItIsReconciledStaysRemoved() async throws {
-        let first = try launch()
+        let (first, firstStore) = try crashableLaunch()
         await first.loadProjects()
         let project = first.addProject(directory: projectFolder.path).id
         // Small segments: closed ones are indexed with their size before the crash.
@@ -521,6 +538,7 @@ final class PersistenceTests {
         try await Task.sleep(for: .milliseconds(100))
         await first.persistence.flush()
         #expect(try await first.persistence.store.recordingsStoredBytes() > 1)
+        await firstStore.crash()
 
         let second = try launch()
         second.persistence.policy.totalLimitBytes = 1
@@ -536,6 +554,11 @@ final class PersistenceTests {
         #expect(try await second.persistence.store.segments(of: item.run).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: item.run).path))
         await first.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !item.isLive && item.recorder == nil })
+        await first.persistence.flush()
+        await second.persistence.flush()
+        #expect(first.persistence.problem == nil, "the crashed launch writes nothing")
+        #expect(second.persistence.problem == nil)
     }
 
     /// While a run records, the window shows how much its recording holds.

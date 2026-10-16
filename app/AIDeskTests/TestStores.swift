@@ -67,3 +67,56 @@ actor CountingStore: SessionStore {
         await saved.markRecordingRemoved(run, at: date)
     }
 }
+
+/// The store of a launch that crashes (phase 05 tests of a restart after a
+/// crash): it writes through to the real store until `crash()`, then drops
+/// every write, as the process of a crashed app writes nothing more. The
+/// test's model and its fixture processes stay alive in the test process;
+/// without this, stopping them at the end of the test wrote the run's end
+/// with event sequences the next launch had already used.
+actor CrashableStore: SessionStore {
+    private let base: any SessionStore
+    private var crashed = false
+
+    init(_ base: any SessionStore) {
+        self.base = base
+    }
+
+    func crash() {
+        crashed = true
+    }
+
+    func projects() async throws -> [Project] { try await base.projects() }
+    func savedState() async throws -> SavedState { try await base.savedState() }
+    func workspaces(of project: ProjectID) async throws -> [Workspace] { try await base.workspaces(of: project) }
+    func sessions(of project: ProjectID) async throws -> [Session] { try await base.sessions(of: project) }
+    func runs(of session: SessionID) async throws -> [Run] { try await base.runs(of: session) }
+
+    func events(of session: SessionID, after sequence: Int64?, limit: Int) async throws -> [SessionEvent] {
+        try await base.events(of: session, after: sequence, limit: limit)
+    }
+
+    func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { try await base.segments(of: run) }
+
+    func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+        try await base.removableRecordings()
+    }
+
+    func recordingsStoredBytes() async throws -> Int64 { try await base.recordingsStoredBytes() }
+
+    func save(_ project: Project) async throws { if !crashed { try await base.save(project) } }
+    func deleteProject(_ id: ProjectID) async throws { if !crashed { try await base.deleteProject(id) } }
+    func save(_ workspace: Workspace) async throws { if !crashed { try await base.save(workspace) } }
+    func save(_ session: Session) async throws { if !crashed { try await base.save(session) } }
+    func save(_ sessions: [Session]) async throws { if !crashed { try await base.save(sessions) } }
+    func save(_ run: Run) async throws { if !crashed { try await base.save(run) } }
+    func deleteSession(_ id: SessionID) async throws { if !crashed { try await base.deleteSession(id) } }
+    func append(_ events: [SessionEvent]) async throws { if !crashed { try await base.append(events) } }
+    func save(_ layout: WindowLayout) async throws { if !crashed { try await base.save(layout) } }
+    func save(_ view: ProjectView) async throws { if !crashed { try await base.save(view) } }
+    func save(_ segment: TranscriptSegment) async throws { if !crashed { try await base.save(segment) } }
+
+    func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
+        if !crashed { try await base.markRecordingRemoved(run, at: date) }
+    }
+}
