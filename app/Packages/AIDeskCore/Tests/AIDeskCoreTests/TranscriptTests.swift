@@ -180,6 +180,34 @@ import Testing
         recorder.finish()
     }
 
+    /// The delayed write reports the bytes recorded so far; once finished,
+    /// the last event says every file is written and compressed.
+    @Test func theRecordedBytesAreReportedAndTheEndComesLast() async throws {
+        let recorder = recorder(
+            TranscriptPolicy(segmentBytes: 10, flushInterval: .milliseconds(20), flushBytes: 1 << 20))
+        recorder.record(Array("first output".utf8)[...])
+        for _ in 0..<200 where !recorded.contains(where: { if case .recordingWritten = $0 { true } else { false } }) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let written = RunRecording(state: .recording, recordedBytes: 12, changedAt: time.now().wall)
+        #expect(recorded.contains(.recordingWritten(written)))
+        recorder.record(Array("more".utf8)[...])
+        recorder.finish()
+        for _ in 0..<200 where recorded.last != .finished { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(recorded.last == .finished)
+        #expect(recorded.filter { $0 == .finished }.count == 1)
+        let compressed = recorded.compactMap { if case .segmentCompressed(let segment) = $0 { segment } else { nil } }
+        #expect(compressed.map(\.index) == [1, 2])
+        // Nothing reports a recording state after the final one.
+        let states = recorded.compactMap { event -> RunRecording? in
+            switch event {
+            case .recordingChanged(let recording), .recordingWritten(let recording): recording
+            default: nil
+            }
+        }
+        #expect(states.last?.state == .complete)
+    }
+
     /// Past the per-run limit the recording stops, says so in the file and
     /// counts what it did not record.
     @Test func theRunLimitStopsTheRecordingVisibly() async throws {
@@ -245,6 +273,72 @@ import Testing
         #expect(gap.loadedOutputBytes == 200)
     }
 
+    /// The history pages through a run a terminal's scrollback at a time:
+    /// every line is on a page, no page holds more lines than allowed, and
+    /// each page starts with the grid its output was printed at.
+    @Test func pagesCoverTheWholeRunAndEachFitsTheLimit() async throws {
+        let recorder = recorder(TranscriptPolicy(segmentBytes: 50_000, flushInterval: .seconds(60)))
+        recorder.recordSize(TerminalSize(columns: 80, rows: 24))
+        for line in 1...12_000 {
+            if line == 6000 { recorder.recordSize(TerminalSize(columns: 72, rows: 20)) }
+            recorder.record(Array(String(format: "line-%05d\r\n", line).utf8)[...])
+        }
+        recorder.finish()
+        let closed = closedSegments()
+        let segments = await compressed(closed.count)
+        #expect(segments.count == closed.count && segments.count > 2)
+        let limit = TranscriptReader.PageLimit(lines: 2500, bytes: 4 << 20)
+
+        func lines(_ page: TranscriptReader.Loaded) -> [String] {
+            String(decoding: output(page.records), as: UTF8.self).split(separator: "\r\n").map(String.init)
+        }
+        var page = TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
+        #expect(!page.hasLaterOutput)
+        #expect(lines(page).last == "line-12000")
+        var seen = lines(page)
+        var pages = 1
+        while page.hasEarlierOutput {
+            #expect(lines(page).count <= limit.lines)
+            #expect(page.problems.isEmpty)
+            if case .size = page.records.first {} else { Issue.record("page \(pages) does not start with a size") }
+            page = TranscriptReader.page(segments: segments, in: directory, endingAt: page.startOffset, limit: limit)
+            seen = lines(page) + seen
+            pages += 1
+        }
+        #expect(seen == (1...12_000).map { String(format: "line-%05d", $0) })
+        #expect(pages == 5)
+        #expect(page.records.first == .size(TerminalSize(columns: 80, rows: 24), at: time.now().wall))
+
+        // Forward again from the first page: the same lines, in order.
+        var forward = lines(page)
+        while page.hasLaterOutput {
+            page = TranscriptReader.page(segments: segments, in: directory, startingAt: page.endOffset, limit: limit)
+            #expect(lines(page).count <= limit.lines)
+            forward += lines(page)
+        }
+        #expect(forward == seen)
+        #expect(page.endOffset == page.totalOutputBytes)
+        // The page after the resize starts at its grid.
+        let late = TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
+        #expect(late.records.first == .size(TerminalSize(columns: 72, rows: 20), at: time.now().wall))
+    }
+
+    /// Output without line feeds (a program redrawing its screen) is paged
+    /// by bytes.
+    @Test func aPageOfOutputWithoutLinesStopsAtTheByteLimit() async throws {
+        let recorder = recorder(TranscriptPolicy(flushInterval: .seconds(60)))
+        for _ in 0..<100 { recorder.record(Array(String(repeating: "\u{1b}[H screen ", count: 10).utf8)[...]) }
+        recorder.finish()
+        let segments = await compressed(1)
+        let limit = TranscriptReader.PageLimit(lines: 2500, bytes: 4000)
+        let last = TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
+        #expect(last.loadedOutputBytes == 4000)
+        #expect(last.endOffset == last.totalOutputBytes)
+        let earlier = TranscriptReader.page(segments: segments, in: directory, endingAt: last.startOffset, limit: limit)
+        #expect(earlier.endOffset == last.startOffset)
+        #expect(earlier.loadedOutputBytes == 4000)
+    }
+
     // MARK: After a crash
 
     /// The app ended while a run recorded: the open segment ends in a cut
@@ -274,6 +368,27 @@ import Testing
         #expect(loaded.problems.isEmpty)
         #expect(loaded.loadedOutputBytes == 180)
         #expect(!FileManager.default.fileExists(atPath: open.path))
+    }
+
+    /// The app ended right after the recorder created a segment, before its
+    /// first write: the empty file becomes an empty segment, not a problem.
+    @Test func aSegmentCreatedJustBeforeTheEndIsEmptyNotDamaged() async throws {
+        let recorder = recorder(TranscriptPolicy(segmentBytes: 100, flushInterval: .seconds(60), flushBytes: 10))
+        recorder.record(Array(String(repeating: "x", count: 120).utf8)[...])
+        _ = await compressed(1)
+        // The "crash": segment 2 exists, its header never written.
+        let empty = directory.appending(path: TranscriptSegment.fileName(index: 2))
+        #expect(FileManager.default.createFile(atPath: empty.path, contents: Data()))
+
+        let repaired = TranscriptArchive.reconcile(run: run, directory: directory, startedAt: time.now().wall)
+        #expect(repaired.problems.isEmpty)
+        #expect(repaired.segments.map(\.index) == [1, 2])
+        #expect(repaired.segments.last?.firstOffset == 120)
+        #expect(repaired.segments.last?.outputBytes == 0)
+        #expect(repaired.recordedBytes == 120)
+        let loaded = TranscriptReader.load(segments: repaired.segments, in: directory, tailBytes: nil)
+        #expect(loaded.problems.isEmpty)
+        #expect(loaded.loadedOutputBytes == 120)
     }
 
     @Test func storedBytesAndRemoval() async throws {

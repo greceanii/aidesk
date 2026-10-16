@@ -269,7 +269,7 @@ public final class SQLiteSessionStore: SessionStore {
                     UPDATE run SET recordingState = 'removedByLimit', recordingProblem = ?, recordingChangedAt = ?
                     WHERE id = ?
                     """,
-                arguments: ["removed to keep the total recording limit", date, run.run.description])
+                arguments: [RunRecording.removedByLimitProblem, date, run.run.description])
         }
     }
 

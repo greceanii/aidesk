@@ -103,7 +103,8 @@ enum RealCLIResume {
         #expect(history.text.contains(word), "the history does not show the reply")
         note(
             provider,
-            "history: \(restored.recording.recordedBytes) bytes recorded, \(history.loaded?.records.count ?? 0) records"
+            "history: \(restored.recording.recordedBytes) bytes recorded, "
+                + "page \(history.page?.startOffset ?? 0)..<\(history.page?.endOffset ?? 0)"
         )
 
         // The resume: a new run of the CLI's own resume, the conversation shown again.

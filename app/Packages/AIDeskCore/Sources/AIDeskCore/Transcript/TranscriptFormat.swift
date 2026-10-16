@@ -135,6 +135,14 @@ public enum TranscriptFormat {
         }
     }
 
+    /// A file shorter than a header that starts like one, or an empty one: the
+    /// recorder created it, and the app ended before its first write (the
+    /// header comes with it) was whole.
+    public static func isCutHeader(_ data: Data) -> Bool {
+        // Magic, version and the reserved bytes; the offset that follows is not known.
+        data.count < headerBytes && data.elementsEqual(header(firstOffset: 0).prefix(min(data.count, 8)))
+    }
+
     /// Reads a whole segment. A cut record at the end is not an error
     /// (`hasCutTail`); anything else that does not fit the format is.
     public static func decode(_ data: Data) throws(Problem) -> Decoded {

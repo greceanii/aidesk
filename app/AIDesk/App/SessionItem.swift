@@ -182,6 +182,18 @@ final class SessionItem: Identifiable {
         session.agentStatus = .unknown
     }
 
+    /// The run started with the launch's reference (Claude's preset session
+    /// ID, the conversation a resume continues). A new conversation without
+    /// one (Codex until its hook names it) has none yet: Resume must not
+    /// reopen the previous conversation. A launch that never started keeps it.
+    func adoptLaunchReference(_ reference: ProviderSessionRef?) {
+        if let reference {
+            providerSessionRef = reference
+        } else if resumed == nil {
+            providerSessionRef = nil
+        }
+    }
+
     /// The current run as the store keeps it.
     var runValue: Run {
         var value = Run(

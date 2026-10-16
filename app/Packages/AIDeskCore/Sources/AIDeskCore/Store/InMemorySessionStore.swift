@@ -145,7 +145,7 @@ public actor InMemorySessionStore: SessionStore {
         segmentIndex[run] = nil
         guard var saved = runsByID[run.run] else { return }
         saved.recording.state = .removedByLimit
-        saved.recording.problem = "removed to keep the total recording limit"
+        saved.recording.problem = RunRecording.removedByLimitProblem
         saved.recording.changedAt = date
         runsByID[run.run] = saved
     }

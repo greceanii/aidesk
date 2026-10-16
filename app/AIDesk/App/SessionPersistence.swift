@@ -2,6 +2,7 @@ import AIDeskCore
 import Foundation
 import OSLog
 import Observation
+import Synchronization
 
 /// What the app saves and how (phase 05): sessions, runs, the event log, the
 /// recording index and the window's layout, written in batches through the
@@ -38,6 +39,14 @@ final class SessionPersistence {
     @ObservationIgnored private var views: [ProjectID: ProjectView] = [:]
     @ObservationIgnored private var savedViews: [ProjectID: ProjectView] = [:]
     @ObservationIgnored private var savedLayout: WindowLayout?
+    /// Sessions the user deleted: a late report about one (a title, a
+    /// recorder's last segment) is not written, or it would bring back a row
+    /// of a deleted session.
+    @ObservationIgnored private var deletedSessions: Set<SessionID> = []
+    /// Recordings deleted to keep the total limit, read by the write queue.
+    @ObservationIgnored private let removedRecordings = RemovedRecordings()
+    /// A recording was deleted to keep the total limit (the app shows it).
+    @ObservationIgnored var onRecordingRemoved: (@MainActor (RunIdentity, Date) -> Void)?
     @ObservationIgnored private var batchTask: Task<Void, Never>?
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "persistence")
 
@@ -71,30 +80,41 @@ final class SessionPersistence {
     }
 
     func save(_ session: Session) {
+        guard !deletedSessions.contains(session.id) else { return }
         sessions[session.id] = session
         scheduleBatch()
     }
 
     func save(_ run: Run) {
+        guard !deletedSessions.contains(run.sessionID) else { return }
         runs[run.id] = run
         scheduleBatch()
     }
 
     func append(_ event: SessionEvent) {
+        guard !deletedSessions.contains(event.sessionID) else { return }
         events.append(event)
         scheduleBatch()
     }
 
+    /// Back to the saved layout before the batch: what waits is dropped, so
+    /// an intermediate one (a restore sets the sizes one by one) is not written.
     func save(_ layout: WindowLayout) {
-        guard layout != savedLayout else { return }
-        self.layout = layout
-        scheduleBatch()
+        self.layout = layout == savedLayout ? nil : layout
+        if self.layout != nil { scheduleBatch() }
     }
 
     func save(_ view: ProjectView) {
-        guard view != savedViews[view.projectID] else { return }
-        views[view.projectID] = view
-        scheduleBatch()
+        views[view.projectID] = view == savedViews[view.projectID] ? nil : view
+        if views[view.projectID] != nil { scheduleBatch() }
+    }
+
+    /// A project leaves the list: its view is not written after its row is
+    /// gone, and what waits is written before the project's delete is queued.
+    func projectRemoved(_ id: ProjectID) {
+        views[id] = nil
+        savedViews[id] = nil
+        flushNow()
     }
 
     /// Writes what waits now, in the queue's order (tests, Quit, before a read).
@@ -126,6 +146,7 @@ final class SessionPersistence {
         let runs = Array(self.runs.values)
         let events = self.events
         let segments = dirtySegments.compactMap { self.segments[$0.run]?[$0.index] }
+        let removed = removedRecordings
         let layout = self.layout
         let views = Array(self.views.values)
         self.workspaces = [:]
@@ -153,9 +174,13 @@ final class SessionPersistence {
             }
             for workspace in workspaces { await attempt { try await store.save(workspace) } }
             await attempt { try await store.save(sessions) }
-            for run in runs { await attempt { try await store.save(run) } }
+            // A recording the total limit removed after this batch was made
+            // stays removed: the run says so, its segments are not indexed again.
+            for run in runs { await attempt { try await store.save(removed.applied(to: run)) } }
             await attempt { try await store.append(ordered) }
-            for segment in segments { await attempt { try await store.save(segment) } }
+            for segment in segments where !removed.contains(segment.run) {
+                await attempt { try await store.save(segment) }
+            }
             for view in views { await attempt { try await store.save(view) } }
             if let layout { await attempt { try await store.save(layout) } }
             if let first = failures.first { throw first }
@@ -165,16 +190,29 @@ final class SessionPersistence {
     // MARK: Recordings
 
     /// A recorder for a run that starts now; nil when the app records nothing.
-    /// - Parameter onChange: the recording's state changed (on the main actor).
+    ///
+    /// Its events reach the main actor through one ordered channel, so an
+    /// older report never follows a newer one. Once its last file is written
+    /// and indexed, the total limit is checked: the run's recording counts now.
+    /// - Parameter onChange: the recording's state or size changed.
     func makeRecorder(
         for run: RunIdentity, onChange: @escaping @MainActor (RunIdentity, RunRecording) -> Void
     ) -> TranscriptRecorder? {
         guard let paths else { return nil }
-        return TranscriptRecorder(
+        let (events, channel) = AsyncStream.makeStream(of: TranscriptRecorder.Event.self)
+        let recorder = TranscriptRecorder(
             run: run, directory: paths.transcriptDirectory(for: run), policy: policy, time: time
-        ) { [weak self] event in
-            Task { @MainActor in self?.recorderReported(event, for: run, onChange: onChange) }
+        ) { event in
+            channel.yield(event)
+            if event == .finished { channel.finish() }
         }
+        Task { [weak self] in
+            for await event in events {
+                self?.recorderReported(event, for: run, onChange: onChange)
+            }
+            self?.enforceTotalLimit()
+        }
+        return recorder
     }
 
     private func recorderReported(
@@ -184,24 +222,20 @@ final class SessionPersistence {
         switch event {
         case .segmentOpened(let segment), .segmentClosed(let segment), .segmentCompressed(let segment):
             merge(segment)
-        case .recordingChanged(let recording):
+        case .recordingChanged(let recording), .recordingWritten(let recording):
             if [.failed, .stoppedAtLimit].contains(recording.state) {
                 problem = "The terminal recording stopped: \(recording.problem ?? "unknown reason")."
             }
             onChange(run, recording)
+        case .finished:
+            break
         }
     }
 
-    /// The events of a segment arrive from two threads; the most complete
-    /// state wins (compressed over closed over open), never an older one.
+    /// A segment's newest state for the index. Never one of a deleted session
+    /// or of a recording the total limit removed: its row would come back.
     private func merge(_ segment: TranscriptSegment) {
-        let known = segments[segment.run]?[segment.index]
-        func rank(_ value: TranscriptSegment) -> Int { value.isCompressed ? 2 : value.isClosed ? 1 : 0 }
-        if let known,
-            rank(known) > rank(segment) || (rank(known) == rank(segment) && known.outputBytes > segment.outputBytes)
-        {
-            return
-        }
+        guard !deletedSessions.contains(segment.run.session), !removedRecordings.contains(segment.run) else { return }
         segments[segment.run, default: [:]][segment.index] = segment
         dirtySegments.insert(SegmentKey(run: segment.run, index: segment.index))
         scheduleBatch()
@@ -220,53 +254,66 @@ final class SessionPersistence {
 
     /// A run of an earlier launch that recorded when the app ended: its
     /// files are reconciled (a cut record removed, segments closed and
-    /// compressed) and the index rebuilt from them, off the main actor.
+    /// compressed) and the index rebuilt from them, on the recordings' queue,
+    /// so a removal of the same files waits for it. Then its size is known
+    /// and counts toward the total limit.
     func reconcile(_ run: Run, onDone: @escaping @MainActor (RunRecording) -> Void) {
         guard let paths else { return }
         let directory = paths.transcriptDirectory(for: run.identity)
         let startedAt = run.startedAt
         let identity = run.identity
         var recording = run.recording
-        Task.detached(priority: .utility) {
-            let repaired = TranscriptArchive.reconcile(run: identity, directory: directory, startedAt: startedAt)
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                for segment in repaired.segments { merge(segment) }
-                recording.state = .interrupted
-                recording.recordedBytes = repaired.recordedBytes
-                recording.problem =
-                    repaired.problems.isEmpty
-                    ? "the app ended while the run was live; its last moment may be missing"
-                    : repaired.problems.joined(separator: "; ")
-                recording.changedAt = time.now().wall
-                onDone(recording)
-                logger.notice(
-                    "run \(identity.run, privacy: .public): recording reconciled, \(repaired.cutBytes, privacy: .public) bytes cut"
-                )
+        Task { [weak self] in
+            let repaired = await TranscriptRecorder.performFileWork {
+                TranscriptArchive.reconcile(run: identity, directory: directory, startedAt: startedAt)
             }
+            guard let self else { return }
+            for segment in repaired.segments { merge(segment) }
+            recording.state = .interrupted
+            recording.recordedBytes = repaired.recordedBytes
+            recording.problem =
+                repaired.problems.isEmpty
+                ? "the app ended while the run was live; its last moment may be missing"
+                : repaired.problems.joined(separator: "; ")
+            recording.changedAt = time.now().wall
+            onDone(recording)
+            logger.notice(
+                "run \(identity.run, privacy: .public): recording reconciled, \(repaired.cutBytes, privacy: .public) bytes cut"
+            )
+            enforceTotalLimit()
         }
     }
 
     /// Keeps the recordings under the total limit: the oldest finished runs
-    /// lose theirs first, a recording run never (`TranscriptPolicy`).
-    /// - Parameter onRemoved: each run whose recording was deleted.
-    func enforceTotalLimit(onRemoved: @escaping @MainActor (RunIdentity, Date) -> Void) {
+    /// lose theirs first, a recording run never (`TranscriptPolicy`). Each
+    /// removed run is reported to `onRecordingRemoved`.
+    func enforceTotalLimit() {
         guard let paths else { return }
         flushNow()
         let limit = policy.totalLimitBytes
         let now = time.now().wall
-        writer.enqueue("the recording limit") { store in
+        let removed = removedRecordings
+        writer.enqueue("the recording limit") { [weak self] store in
             var total = try await store.recordingsStoredBytes()
             guard total > limit else { return }
             // Down to 90 %, so the next run does not start the cleanup again at once.
             let target = limit / 10 * 9
             for (run, bytes) in try await store.removableRecordings() where total > target {
-                try TranscriptArchive.remove(paths.transcriptDirectory(for: run))
+                let directory = paths.transcriptDirectory(for: run)
+                try await TranscriptRecorder.performFileWork { Result { try TranscriptArchive.remove(directory) } }
+                    .get()
                 try await store.markRecordingRemoved(run, at: now)
+                removed.insert(run, at: now)
                 total -= bytes
-                await MainActor.run { onRemoved(run, now) }
+                await self?.recordingWasRemoved(run, at: now)
             }
         }
+    }
+
+    private func recordingWasRemoved(_ run: RunIdentity, at date: Date) {
+        segments[run] = nil
+        dirtySegments = dirtySegments.filter { $0.run != run }
+        onRecordingRemoved?(run, date)
     }
 
     /// Bytes on disk of every recording, by the index (the settings).
@@ -276,21 +323,57 @@ final class SessionPersistence {
     }
 
     /// Deletes a session: its rows and its recordings (the user's "Delete").
+    /// The files go once the recordings' queue has finished with them.
     func deleteSession(_ id: SessionID) {
         flushNow()
         sessions[id] = nil
+        deletedSessions.insert(id)
         let directory = paths?.transcripts.appending(path: id.description, directoryHint: .isDirectory)
         for key in segments.keys where key.session == id { segments[key] = nil }
+        dirtySegments = dirtySegments.filter { $0.run.session != id }
         writer.enqueue("the deleted session") { store in
             try await store.deleteSession(id)
-            if let directory { try TranscriptArchive.remove(directory) }
+            if let directory {
+                try await TranscriptRecorder.performFileWork { Result { try TranscriptArchive.remove(directory) } }
+                    .get()
+            }
         }
     }
 
-    /// The recordings of a session on disk, for the delete confirmation.
-    func recordingBytes(of session: SessionID) -> Int64 {
+    /// The recordings of sessions on disk, for the delete confirmations; the
+    /// folders are walked off the main actor.
+    func recordingBytes(of sessions: [SessionID]) async -> Int64 {
         guard let paths else { return 0 }
-        return TranscriptArchive.storedBytes(
-            in: paths.transcripts.appending(path: session.description, directoryHint: .isDirectory))
+        let directories = sessions.map {
+            paths.transcripts.appending(path: $0.description, directoryHint: .isDirectory)
+        }
+        return await Task.detached(priority: .userInitiated) {
+            directories.reduce(Int64(0)) { $0 + TranscriptArchive.storedBytes(in: $1) }
+        }.value
+    }
+}
+
+/// The recordings the total limit deleted, for the write queue: a batch made
+/// before a removal and written after it must not bring the recording back
+/// (`SessionPersistence.writeBatch`).
+private final class RemovedRecordings: Sendable {
+    private let removed = Mutex<[RunIdentity: Date]>([:])
+
+    func insert(_ run: RunIdentity, at date: Date) {
+        removed.withLock { $0[run] = date }
+    }
+
+    func contains(_ run: RunIdentity) -> Bool {
+        removed.withLock { $0[run] != nil }
+    }
+
+    /// The run as saved: with its recording marked removed if it was.
+    func applied(to run: Run) -> Run {
+        guard let date = removed.withLock({ $0[run.identity] }) else { return run }
+        var run = run
+        run.recording.state = .removedByLimit
+        run.recording.changedAt = date
+        run.recording.problem = RunRecording.removedByLimitProblem
+        return run
     }
 }

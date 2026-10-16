@@ -55,6 +55,9 @@ public struct RunRecording: Hashable, Sendable, Codable {
 
     /// There is output to show.
     public var hasOutput: Bool { recordedBytes > 0 && state != .removedByLimit }
+
+    /// The problem a recording removed to keep the total limit names.
+    public static let removedByLimitProblem = "removed to keep the total recording limit"
 }
 
 /// One file of a run's recording: `transcripts/<SessionID>/<RunID>/<name>`

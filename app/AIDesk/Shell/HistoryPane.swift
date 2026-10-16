@@ -18,7 +18,7 @@ struct HistoryPane: View {
                     surface: history.surface, role: role, caption: "History: \(item.title)", focusesOnAttach: false
                 )
                 .overlay {
-                    if history.isReplaying {
+                    if history.isLoading {
                         ProgressView().controlSize(.small)
                     }
                 }
@@ -32,11 +32,18 @@ struct HistoryPane: View {
                     .accessibilityIdentifier("history-empty")
             }
         }
-        .task(id: item.run) {
+        // Again once the recording has output: after a crash its size is
+        // known only when the reconciliation of its files is done.
+        .task(id: HistoryKey(run: item.run, hasOutput: item.recording.hasOutput)) {
             let history = model.history(for: item)
             self.history = history
-            if history.loaded == nil, item.recording.hasOutput { await model.loadHistory(history, of: item) }
+            if history.page == nil, item.recording.hasOutput { await model.loadHistory(history, of: item) }
         }
+    }
+
+    private struct HistoryKey: Hashable {
+        let run: RunIdentity
+        let hasOutput: Bool
     }
 
     private var emptyText: String {
@@ -99,13 +106,19 @@ struct RunBanner: View {
     @ViewBuilder
     private var actions: some View {
         HStack(spacing: 6) {
-            if let history, history.loaded?.hasEarlierOutput == true {
-                Button("Load Earlier Output") {
-                    Task { await model.loadHistory(history, of: item, tailBytes: nil) }
+            if let history, let page = history.page, page.hasEarlierOutput || page.hasLaterOutput {
+                Button("Earlier Output") {
+                    Task { await model.loadHistory(history, of: item, page: .earlier) }
                 }
-                .disabled(history.isReplaying)
-                .help("Replays the whole recording of this run")
-                .accessibilityIdentifier("load-earlier")
+                .disabled(history.isLoading || !page.hasEarlierOutput)
+                .help("Shows the output before this page of the recording")
+                .accessibilityIdentifier("history-earlier")
+                Button("Later Output") {
+                    Task { await model.loadHistory(history, of: item, page: .later) }
+                }
+                .disabled(history.isLoading || !page.hasLaterOutput)
+                .help("Shows the output after this page of the recording")
+                .accessibilityIdentifier("history-later")
             }
             if model.canResume(item) {
                 Button("Resume \(item.provider.displayName)") { model.startNewRun(item, resuming: true) }
@@ -137,9 +150,10 @@ struct RunBanner: View {
         if item.recording.recordedBytes > 0 {
             parts.append("\(Self.size(item.recording.recordedBytes)) recorded")
         }
-        if let loaded = history?.loaded, loaded.hasEarlierOutput {
+        if let page = history?.page, page.hasEarlierOutput || page.hasLaterOutput {
             parts.append(
-                "showing the last \(Self.size(loaded.loadedOutputBytes)) of \(Self.size(loaded.totalOutputBytes))")
+                "showing \(Self.size(page.startOffset))–\(Self.size(page.endOffset)) "
+                    + "of \(Self.size(page.totalOutputBytes))")
         }
         return parts.joined(separator: " · ")
     }
@@ -165,7 +179,7 @@ struct RunBanner: View {
         case .none, .recording, .complete:
             break
         }
-        lines += history?.loaded?.problems.map { "The \($0.description)." } ?? []
+        lines += history?.page?.problems.map { "The \($0.description)." } ?? []
         return lines
     }
 

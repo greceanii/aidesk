@@ -29,7 +29,8 @@ final class AppModel {
     /// Sessions, runs, events, recordings and the layout saved between
     /// launches (phase 05), through the one write queue shared with `projects`.
     let persistence: SessionPersistence
-    /// Read-only replays of saved runs, by session (phase 05).
+    /// Read-only replays of saved runs, by session (phase 05): only those the
+    /// panes show are kept (`keepShownHistories`).
     var histories: [SessionID: HistoryTerminal] = [:]
     /// Window state that commands change too: panels, the popup, dialogs.
     let shell = ShellState()
@@ -160,8 +161,9 @@ final class AppModel {
         recordingSettings.onChange = { [weak self] limit in
             guard let self else { return }
             persistence.policy.totalLimitBytes = limit
-            persistence.enforceTotalLimit { [weak self] run, date in self?.recordingRemoved(run, at: date) }
+            persistence.enforceTotalLimit()
         }
+        persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
     }
 
@@ -177,6 +179,7 @@ final class AppModel {
         // A session the window shows now is read (phase 04).
         markSeenSessionsRead()
         persistNavigation()
+        keepShownHistories()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the
@@ -224,19 +227,22 @@ final class AppModel {
 
     func launch(_ item: SessionItem, _ request: LaunchRequest) async {
         persistRun(item)
+        // The run this launch is for: after a Stop while it was resolved, a
+        // New Run may already have made the session's next one.
+        let run = item.run
         do throws(LaunchProblem) {
-            let launch = try await resolver.resolve(request, for: item.run)
-            // Stopped while the launch was resolved. No await from here to
-            // the start, so a Stop cannot slip in between.
-            guard item.isResolving else { return }
-            if let reference = launch.providerSessionRef { item.providerSessionRef = reference }
+            let launch = try await resolver.resolve(request, for: run)
+            // Stopped while the launch was resolved, or replaced. No await
+            // from here to the start, so a Stop cannot slip in between.
+            guard item.isResolving, item.run == run else { return }
+            item.adoptLaunchReference(launch.providerSessionRef)
             item.hooks = launch.hooks
             try start(launch, for: item)
             item.isResolving = false
             copyLifecycle(to: item)
             followSignals(of: item)
         } catch {
-            guard item.isResolving else { return }
+            guard item.isResolving, item.run == run else { return }
             // The run never started; nothing pretends that it runs (02.12).
             item.isResolving = false
             item.problem = error.description
@@ -450,6 +456,8 @@ final class AppModel {
         secondarySessionByProject[id] = nil
         splitProjects.remove(id)
         workspaceIDs[id] = nil
+        // Its view and every write waiting go to the queue before its delete.
+        persistence.projectRemoved(id)
         projects.remove(id)
         return true
     }

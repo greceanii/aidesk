@@ -19,6 +19,8 @@ extension View {
 struct SessionDialogs: ViewModifier {
     @Bindable var model: AppModel
     @State private var draft = ""
+    /// The recordings of the session being deleted, measured off the main actor.
+    @State private var deletingBytes: Int64?
 
     func body(content: Content) -> some View {
         content
@@ -57,8 +59,13 @@ struct SessionDialogs: ViewModifier {
             .alert(deleteTitle, isPresented: isPresent(\.deleting), presenting: model.shell.deleting) { item in
                 Button("Delete", role: .destructive) { model.delete(item) }
                 Button("Cancel", role: .cancel) {}
-            } message: { item in
-                Text(deleteMessage(item))
+            } message: { _ in
+                Text(deleteMessage)
+            }
+            .task(id: model.shell.deleting?.id) {
+                deletingBytes = nil
+                guard let id = model.shell.deleting?.id else { return }
+                deletingBytes = await model.persistence.recordingBytes(of: [id])
             }
     }
 
@@ -75,14 +82,15 @@ struct SessionDialogs: ViewModifier {
         "Delete “\(model.shell.deleting?.title ?? "")”?"
     }
 
-    /// The history goes with the session; its size is stated (`UX.md`,
-    /// "Closing, archiving, stopping": delete history).
-    private func deleteMessage(_ item: SessionItem) -> String {
-        let bytes = model.persistence.recordingBytes(of: item.id)
+    /// The history goes with the session; its size is stated once measured
+    /// (`UX.md`, "Closing, archiving, stopping": delete history).
+    private var deleteMessage: String {
         let recording =
-            bytes > 0
-            ? "its terminal recordings (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) on disk)"
-            : "its terminal output"
+            if let bytes = deletingBytes, bytes > 0 {
+                "its terminal recordings (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) on disk)"
+            } else {
+                "its terminal output"
+            }
         return "The session, its event log and \(recording) are deleted. A resumed agent conversation of the CLI "
             + "itself is not touched, nor are the files in the project folder."
     }
@@ -97,6 +105,8 @@ struct SessionDialogs: ViewModifier {
 struct ProjectDialogs: ViewModifier {
     @Bindable var model: AppModel
     @State private var draft = ""
+    /// The recordings of the project's sessions, measured off the main actor.
+    @State private var removingBytes: Int64?
 
     func body(content: Content) -> some View {
         content
@@ -132,6 +142,11 @@ struct ProjectDialogs: ViewModifier {
             } message: { _ in
                 Text(removeMessage)
             }
+            .task(id: model.shell.removingProject) {
+                removingBytes = nil
+                guard let id = model.shell.removingProject else { return }
+                removingBytes = await model.persistence.recordingBytes(of: model.sessions(of: id).map(\.id))
+            }
     }
 
     private var removingID: ProjectID? { model.shell.removingProject }
@@ -149,11 +164,12 @@ struct ProjectDialogs: ViewModifier {
             return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
         }
         let finished = model.sessions(of: id).count
-        let bytes = model.sessions(of: id).reduce(Int64(0)) { $0 + model.persistence.recordingBytes(of: $1.id) }
         let recordings =
-            bytes > 0
-            ? ", with \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of terminal recordings,"
-            : ""
+            if let bytes = removingBytes, bytes > 0 {
+                ", with \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of terminal recordings,"
+            } else {
+                ""
+            }
         let sessions =
             finished == 0
             ? ""

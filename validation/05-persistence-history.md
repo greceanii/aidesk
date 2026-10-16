@@ -105,6 +105,16 @@ Command: `cd app && Scripts/perf-store.sh`: a temporary data directory seeded on
 - **Test interference:** the recording bursts and the replay ran on the main actor next to the runtime's main-thread measurement (`hiddenBurstDoesNotBlock…`, 0.65–1.35 s gaps when run together, 0 failures alone); `RecordingTests` now run nested in the serialized `RuntimeTests` and do their heavy checks off the main actor; the history replay yields every 64 KiB. Two tests waited on the wrong condition (a `\r\n` line split, an interrupted state set before the reconciliation) and were corrected.
 - **Wording:** the recording holds what the terminal shows, the echo of typed text included; "never what you type" was replaced by the exact statement (input written to the PTY is never recorded; text typed without echo is not in it).
 
+## Review of PR 7 (2026-10-16)
+
+The findings of two reviews of bef3616 and their fixes are listed in the handoff ("Review of PR 7"). Commands, from `app/`:
+
+| ID | Command / steps | Expected result | Actual result | Status |
+|---|---|---|---|---|
+| R01 | `Scripts/check.sh` | Lint, core and app tests, Debug and Release builds | "swift format lint: no findings" and the layering / token rules; core: 182 tests in 32 suites passed (+5: ordered events and the end report, pages over a whole run and by bytes, an empty segment of a crash, `accept` failures); app: 160 tests in 26 suites passed, 14 opt-in skipped (+13: `PersistenceTests` "Review of PR 7" 12, `RecordingTests.aReplayInAWindowHonoursTheRecordedSizes`); "BUILD SUCCEEDED" for Debug and Release | PASS |
+| R02 | The new app tests with their fixes taken out again (`xcodebuild test -only-testing:AIDeskTests/PersistenceTests/<test>`) | Each fails without its fix | Removing a project: "SQLite error 19: FOREIGN KEY constraint failed"; a deleted session's last segment: the same; Quit with the end event on its way: the recorder stayed open; a live run's size: stayed 0. The tests of the other agent's reproductions (`app/build/review-pr7/`) failed on bef3616: a stopped launch started under the new run, earliest line 6972 of 12 000, the history never loaded after the reconciliation, a 72×20 recording replayed at 80×25 in a window, the Codex reference kept, the in-between layout and tab written, the finished run over the limit kept | PASS |
+| R03 | perf-smoke, UI tests, `cli-resume` | — | Not run again: perf-smoke needs the Mac idle for 5.5 min (the change adds at most one main-actor event a second per recording run); the UI tests need the user; `cli-resume` is paid | NOT_RUN |
+
 ## Not checked in this phase
 
 - The UI tests and the manual checks with the user's data (T14a, T14b): they need the user.

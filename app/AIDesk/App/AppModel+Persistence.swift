@@ -52,14 +52,16 @@ extension AppModel {
             }
             if latest.recording.state == .recording {
                 persistence.reconcile(latest) { [weak self, weak item] recording in
-                    guard let self, let item, item.run == latest.identity else { return }
+                    // Removed to keep the total limit meanwhile: that is final.
+                    guard let self, let item, item.run == latest.identity, item.recording.state != .removedByLimit
+                    else { return }
                     item.recording = recording
                     persistRun(item)
                 }
             }
         }
         restoreViews(saved)
-        persistence.enforceTotalLimit { [weak self] run, date in self?.recordingRemoved(run, at: date) }
+        persistence.enforceTotalLimit()
     }
 
     /// The session each project showed, its split, and the panels.
@@ -139,29 +141,30 @@ extension AppModel {
 
     // MARK: Recordings
 
-    /// The run ended: its recording is closed and the total limit kept.
+    /// The run ended: its recording is closed. The total limit is kept
+    /// once its last file is written (`SessionPersistence.makeRecorder`).
     func finishRecording(of item: SessionItem) {
         guard let recorder = item.recorder else { return }
         item.recorder = nil
         item.recording = recorder.finish()
         if let last = recorder.lastOutputAt { item.noteOutput(at: last) }
-        persistence.enforceTotalLimit { [weak self] run, date in self?.recordingRemoved(run, at: date) }
     }
 
-    /// The recorder reported a change: a limit, a failure, the end.
+    /// The recorder reported the recording's state or size, in order. Once
+    /// `finish` set the final state, the reports still on their way are older.
+    /// A size alone is not written: the run's next save carries it.
     func recordingChanged(of run: RunIdentity, to recording: RunRecording) {
-        guard let item = sessions.first(where: { $0.run == run }) else { return }
-        // `finish` already set the final state; a late report of the same
-        // state changes nothing.
-        if item.recording.state == .recording || recording.state != .complete { item.recording = recording }
-        persistRun(item)
+        guard let item = sessions.first(where: { $0.run == run }), item.recorder != nil else { return }
+        let stateChanged = item.recording.state != recording.state
+        item.recording = recording
+        if stateChanged { persistRun(item) }
     }
 
     func recordingRemoved(_ run: RunIdentity, at date: Date) {
         if let item = sessions.first(where: { $0.run == run }) {
             item.recording.state = .removedByLimit
             item.recording.changedAt = date
-            item.recording.problem = "removed to keep the total recording limit"
+            item.recording.problem = RunRecording.removedByLimitProblem
         }
         if let history = histories[run.session], history.run == run { histories[run.session] = nil }
     }
@@ -176,20 +179,46 @@ extension AppModel {
         return history
     }
 
-    /// Loads the newest part of the recording (all of it when `tailBytes`
-    /// is nil) off the main actor and replays it. The first opening is logged.
-    func loadHistory(_ history: HistoryTerminal, of item: SessionItem, tailBytes: Int64? = HistoryTerminal.firstPart)
-        async
-    {
-        guard let paths = persistence.paths else { return }
-        let firstOpening = history.loaded == nil
+    /// Keeps the replays of the sessions the panes show; the others go with
+    /// their terminals and scrollback, and replay again when shown.
+    func keepShownHistories() {
+        let shown = Set([activeSession?.id, secondarySession?.id].compactMap { $0 })
+        guard histories.keys.contains(where: { !shown.contains($0) }) else { return }
+        histories = histories.filter { shown.contains($0.key) }
+    }
+
+    /// Which page of the recording `loadHistory` shows.
+    enum HistoryPage {
+        /// The last page: what the run printed last.
+        case newest
+        /// The page before the one shown.
+        case earlier
+        /// The page after the one shown.
+        case later
+    }
+
+    /// Reads a page of the recording off the main actor and replays it. One
+    /// page loads at a time: a request while one loads does nothing. The
+    /// first opening is logged.
+    func loadHistory(_ history: HistoryTerminal, of item: SessionItem, page: HistoryPage = .newest) async {
+        guard let paths = persistence.paths, history.beginLoading() else { return }
+        defer { history.endLoading() }
+        let shown = history.page
         let segments = await persistence.segments(of: history.run)
         let directory = paths.transcriptDirectory(for: history.run)
+        let limit = HistoryTerminal.pageLimit
         let loaded = await Task.detached(priority: .userInitiated) {
-            TranscriptReader.load(segments: segments, in: directory, tailBytes: tailBytes)
+            switch (page, shown) {
+            case (.earlier, let shown?):
+                TranscriptReader.page(segments: segments, in: directory, endingAt: shown.startOffset, limit: limit)
+            case (.later, let shown?):
+                TranscriptReader.page(segments: segments, in: directory, startingAt: shown.endOffset, limit: limit)
+            default:
+                TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
+            }
         }.value
         await history.replay(loaded)
-        if firstOpening {
+        if shown == nil {
             log(
                 item.makeEvent(
                     .historyOpened, id: ids.makeID(), at: time.now().wall, source: .user,
@@ -243,11 +272,17 @@ extension AppModel {
         persistRun(item)
     }
 
-    /// Quit: the recordings of runs that ended are closed (the run-end
-    /// events may still be on their way) and everything waiting is written.
+    /// Quit: the recordings of runs that ended are closed and everything
+    /// waiting is written. The runtime's state decides: a run-end event may
+    /// still be on its way. A run that is still live stays recording (the
+    /// next launch shows it interrupted); what it printed is written.
     func finishSavingForQuit() async {
-        for item in sessions where item.recorder != nil && !item.lifecycle.state.isLive {
+        for item in sessions where item.recorder != nil {
             copyLifecycle(to: item)
+            guard !item.lifecycle.state.isLive else {
+                item.recorder?.flushNow()
+                continue
+            }
             finishRecording(of: item)
             persistRun(item)
         }
@@ -260,6 +295,6 @@ extension AppModel {
     func themeChanged(dark: Bool) {
         let palette = TerminalPalette(isDark: dark)
         runtime.palette = palette
-        for history in histories.values { palette.install(in: history.view, notify: false) }
+        for history in histories.values { history.palette = palette }
     }
 }

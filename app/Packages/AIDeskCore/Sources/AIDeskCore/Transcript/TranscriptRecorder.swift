@@ -20,6 +20,9 @@ import Synchronization
 /// echo the screen shows), never the input the app writes to the PTY. Files are created for
 /// the user only (directories 0700, files 0600). A failed write stops the
 /// recording, never the run: the loss is counted and reported (`Event`).
+///
+/// The events arrive in the order they happened: a report of an older state
+/// never follows a newer one, so the receiver applies each as it comes.
 public final class TranscriptRecorder: Sendable {
     public enum Event: Hashable, Sendable {
         /// A new segment file was created.
@@ -31,6 +34,12 @@ public final class TranscriptRecorder: Sendable {
         /// The recording's state or counts changed in a way the user must see:
         /// the limit was reached, writing failed, the run ended.
         case recordingChanged(RunRecording)
+        /// Output was written: the recorded bytes grew. At most once per
+        /// flush interval while the run records, never after `finish`.
+        case recordingWritten(RunRecording)
+        /// The recording is finished and every file of it is written and
+        /// compressed: no event follows.
+        case finished
     }
 
     public let run: RunIdentity
@@ -54,13 +63,17 @@ public final class TranscriptRecorder: Sendable {
         var size: TerminalSize?
         var lastOutputAt: Date?
         var isFinished = false
+        /// The recorded bytes the last `recordingWritten` reported.
+        var reportedBytes: Int64 = 0
     }
 
     /// - Parameters:
     ///   - directory: the run's directory, `AppPaths.transcriptDirectory(for:)`;
     ///     created when the first output arrives.
-    ///   - onEvent: called on the IO thread or a utility queue, never under the
-    ///     recorder's lock.
+    ///   - onEvent: called in the order the events happen, on the IO thread,
+    ///     the caller's thread or a utility queue, and mostly under the
+    ///     recorder's lock (that keeps the order): it must return at once and
+    ///     never call the recorder.
     public init(
         run: RunIdentity, directory: URL, policy: TranscriptPolicy = .standard, time: any TimeSource,
         onEvent: @escaping @Sendable (Event) -> Void = { _ in }
@@ -82,8 +95,9 @@ public final class TranscriptRecorder: Sendable {
     public func record(_ bytes: ArraySlice<UInt8>) {
         guard !bytes.isEmpty else { return }
         let now = time.now().wall
-        var events: [Event] = []
         state.withLock { state in
+            var events: [Event] = []
+            defer { deliver(events) }
             state.lastOutputAt = now
             let count = Int64(bytes.count)
             guard state.recording.state == .recording, !state.isFinished else {
@@ -113,7 +127,6 @@ public final class TranscriptRecorder: Sendable {
                 closeSegment(&state, at: now, events: &events)
             }
         }
-        deliver(events)
     }
 
     /// The terminal's grid changed: replay needs it to lay the output out
@@ -134,9 +147,10 @@ public final class TranscriptRecorder: Sendable {
     @discardableResult
     public func finish() -> RunRecording {
         let now = time.now().wall
-        var events: [Event] = []
-        let result = state.withLock { state -> RunRecording in
+        return state.withLock { state -> RunRecording in
             guard !state.isFinished else { return state.recording }
+            var events: [Event] = []
+            defer { deliver(events) }
             if state.segment != nil {
                 flush(&state, at: now, events: &events)
                 closeSegment(&state, at: now, events: &events)
@@ -146,20 +160,24 @@ public final class TranscriptRecorder: Sendable {
                 state.recording.changedAt = now
             }
             state.isFinished = true
+            events.append(.recordingChanged(state.recording))
+            // One serial queue: this runs after the compression of the last
+            // segment, queued above.
+            let onEvent = onEvent
+            Self.queue.async { onEvent(.finished) }
             return state.recording
         }
-        events.append(.recordingChanged(result))
-        deliver(events)
-        return result
     }
 
     /// Writes what waits now (tests, Quit). Not needed for correctness:
     /// pending output is written within the flush interval.
     public func flushNow() {
         let now = time.now().wall
-        var events: [Event] = []
-        state.withLock { state in flush(&state, at: now, events: &events) }
-        deliver(events)
+        state.withLock { state in
+            var events: [Event] = []
+            defer { deliver(events) }
+            flush(&state, at: now, events: &events)
+        }
     }
 
     // MARK: Files
@@ -229,14 +247,21 @@ public final class TranscriptRecorder: Sendable {
         }
     }
 
+    /// The delayed write; it also reports the recorded bytes, so the window
+    /// shows them growing without an event per write.
     private func flushScheduledOutput() {
         let now = time.now().wall
-        var events: [Event] = []
         state.withLock { state in
+            var events: [Event] = []
+            defer { deliver(events) }
             state.flushScheduled = false
             flush(&state, at: now, events: &events)
+            guard !state.isFinished, state.recording.state == .recording,
+                state.recording.recordedBytes != state.reportedBytes
+            else { return }
+            state.reportedBytes = state.recording.recordedBytes
+            events.append(.recordingWritten(state.recording))
         }
-        deliver(events)
     }
 
     private func closeSegment(_ state: inout State, at now: Date, events: inout [Event]) {
@@ -287,6 +312,15 @@ public final class TranscriptRecorder: Sendable {
     /// autorelease pool: Foundation's compression returns autoreleased data
     /// of a segment's size, which would otherwise stay until the thread ends.
     static let queue = DispatchQueue(label: "dev.aidesk.transcripts", qos: .utility, autoreleaseFrequency: .workItem)
+
+    /// Runs `work` on the recordings' queue, after everything queued there:
+    /// removing or reconciling a recording never overlaps a compression of
+    /// its files, which would leave a file behind or read a half-written one.
+    public static func performFileWork<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: work()) }
+        }
+    }
 
     static func makeDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(

@@ -145,6 +145,40 @@ extension RuntimeTests {
             #expect(history.text == terminal.text)
         }
 
+        /// A replay while the history is in a window gives what one outside a
+        /// window gives: every recorded size applies, nothing resizes it midway.
+        @Test func aReplayInAWindowHonoursTheRecordedSizes() async throws {
+            let directory = base.appending(path: "window")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let run = RunIdentity.make()
+            let segment = TranscriptSegment(run: run, index: 1, firstOffset: 0, startedAt: .now)
+            var bytes = TranscriptFormat.header(firstOffset: 0)
+            for record: TranscriptFormat.Record in [
+                .size(TerminalSize(columns: 80, rows: 24), at: .now),
+                .output(Data("\u{1b}[2J\u{1b}[Hbefore".utf8), at: .now),
+                .size(TerminalSize(columns: 72, rows: 20), at: .now),
+                .output(Data("\u{1b}[20;70HXYZABC\r\nNEXT".utf8), at: .now),
+            ] {
+                TranscriptFormat.append(record, to: &bytes)
+            }
+            try Data(bytes).write(to: directory.appending(path: segment.fileName))
+            let loaded = TranscriptReader.load(segments: [segment], in: directory, tailBytes: nil)
+
+            let outside = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
+            await outside.replay(loaded)
+            let shown = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            window.contentView = shown.view
+            defer { window.contentView = nil }
+            await shown.replay(loaded)
+            #expect(shown.view.terminalDimensions.cols == 72)
+            #expect(shown.view.terminalDimensions.rows == 20)
+            #expect(
+                shown.view.terminalStateSnapshot().visibleRows == outside.view.terminalStateSnapshot().visibleRows)
+        }
+
         /// A recording the app may not write: the run is not affected.
         @Test func aDeniedRecordingLeavesTheRunWorking() async throws {
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)

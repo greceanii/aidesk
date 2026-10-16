@@ -1,6 +1,8 @@
 import AIDeskCore
 import AIDeskStore
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import AIDesk
@@ -263,7 +265,7 @@ final class PersistenceTests {
         await model.persistence.flush()
         let directory = paths.transcripts.appending(path: item.id.description)
         #expect(FileManager.default.fileExists(atPath: directory.path))
-        #expect(model.persistence.recordingBytes(of: item.id) > 0)
+        #expect(await model.persistence.recordingBytes(of: [item.id]) > 0)
 
         #expect(model.delete(item))
         await model.persistence.flush()
@@ -287,7 +289,7 @@ final class PersistenceTests {
         await model.persistence.flush()
 
         model.persistence.policy.totalLimitBytes = 1
-        model.persistence.enforceTotalLimit { run, date in model.recordingRemoved(run, at: date) }
+        model.persistence.enforceTotalLimit()
         await model.persistence.flush()
         #expect(old.recording.state == .removedByLimit)
         #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: old.run).path))
@@ -329,5 +331,328 @@ final class PersistenceTests {
         print("STORE-1000 app: restore \(restore), searches \(durations)")
         #expect(restore < .seconds(3))
         #expect(durations.allSatisfy { $0 < .milliseconds(100) })
+    }
+
+    // MARK: Review of PR 7
+
+    /// Stop while the launch is resolved, then New Run: the stopped launch
+    /// never starts, neither as its own run nor as the new one.
+    @Test func aLaunchStoppedWhileResolvingNeverStartsForTheNextRun() async throws {
+        let shell = root.appending(path: "sh")
+        // A login shell whose PATH probe waits for the test; a session runs /bin/sh.
+        try #"""
+        #!/bin/sh
+        if [ "$2" = '-i' ]; then
+            /usr/bin/touch "$FIXTURE_ROOT/probing"
+            while [ ! -e "$FIXTURE_ROOT/release" ]; do /bin/sleep 0.01; done
+            printf '__AIDESK_PATH__=/usr/bin:/bin\n'
+            exit 0
+        fi
+        if [ "$1" = '-l' ]; then shift; fi
+        exec /bin/sh "$@"
+        """#.write(to: shell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shell.path)
+        let model = AppModel(
+            host: LoginShellLaunchProfileResolver.Host(
+                loginShell: LoginShell(path: shell.path), homeDirectory: root.path,
+                appEnvironment: ["HOME": root.path, "FIXTURE_ROOT": root.path], lang: "en_US.UTF-8"))
+        await model.loadProjects()
+        _ = model.addProject(directory: projectFolder.path)
+        let item = try #require(model.newSession(.shell, arguments: ["-c", "printf 'STALE-LAUNCH\\n'"]))
+        #expect(await eventually { FileManager.default.fileExists(atPath: root.appending(path: "probing").path) })
+        model.stop(item)
+        #expect(item.launchWasCancelled)
+        model.startNewRun(item, resuming: false)
+        let next = item.run
+        try Data().write(to: root.appending(path: "release"))
+
+        #expect(await eventually { model.runtime.terminal(for: next) != nil })
+        let terminal = try #require(model.runtime.terminal(for: next))
+        model.runtime.write(Array("echo RUN=$AIDESK_RUN_ID\r".utf8), to: next)
+        #expect(await eventually { terminal.text.contains("RUN=\(next.run.description)") })
+        #expect(!terminal.text.contains("STALE-LAUNCH"))
+        #expect(model.runsStarted == 1)
+        await model.stopAll(mode: .forced(.standard))
+    }
+
+    /// A panel or a tab that goes back to the saved value before the batch
+    /// is written leaves the saved value, not the one in between.
+    @Test func goingBackToTheSavedLayoutOrTabBeforeTheBatchKeepsIt() async throws {
+        let store = InMemorySessionStore()
+        let original = WindowLayout()
+        await store.save(original)
+        let model = AppModel(store: store)
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let first = try #require(model.addRecord(title: "First", provider: .shell, in: project, visibility: .visible))
+        let second = try #require(model.addRecord(title: "Second", provider: .shell, in: project, visibility: .visible))
+        model.activate(first)
+        await model.persistence.flush()
+
+        model.shell.isSidebarVisible.toggle()
+        model.shell.isSidebarVisible.toggle()
+        model.activate(second)
+        model.activate(first)
+        await model.persistence.flush()
+        let saved = await store.savedState()
+        #expect(saved.layout == original)
+        #expect(saved.projectViews.first?.activeSession == first.id)
+    }
+
+    /// New Run of a Codex session without hooks starts a new conversation the
+    /// app has no reference for: Resume must not reopen the previous one. A
+    /// resume keeps its conversation, a launch that never started the old one.
+    @Test func aNewConversationWithoutAReferenceForgetsThePreviousOne() throws {
+        let session = Session(
+            id: SessionID(UUID()), projectID: ProjectID(UUID()), workspaceID: WorkspaceID(UUID()), provider: .codex,
+            title: "Codex", createdAt: .now)
+        let item = SessionItem(
+            record: session, run: RunIdentity(session: session.id, run: RunID(UUID())),
+            workingDirectory: projectFolder.path)
+        let old = ProviderSessionRef(provider: .codex, value: "old-conversation")
+        item.providerSessionRef = old
+        item.beginRun(RunIdentity(session: item.id, run: RunID(UUID())), at: .now, resuming: nil)
+        #expect(item.providerSessionRef == old, "nothing started yet")
+        item.adoptLaunchReference(nil)
+        #expect(item.providerSessionRef == nil)
+
+        item.providerSessionRef = old
+        item.beginRun(RunIdentity(session: item.id, run: RunID(UUID())), at: .now, resuming: old)
+        item.adoptLaunchReference(old)
+        #expect(item.providerSessionRef == old)
+    }
+
+    /// Removing a project with sessions: its view is not written after its
+    /// row is gone (the database refuses it).
+    @Test func removingAProjectWithSessionsLeavesNoWriteBehind() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        model.addRecord(title: "One", provider: .shell, in: project, visibility: .visible)
+        let second = try #require(model.addRecord(title: "Two", provider: .shell, in: project, visibility: .visible))
+        model.activate(second)
+        await model.persistence.flush()
+
+        #expect(model.removeProject(project))
+        await model.persistence.flush()
+        #expect(model.persistence.problem == nil)
+        let saved = try await model.persistence.store.savedState()
+        #expect(saved.projects.isEmpty)
+        #expect(saved.sessions.isEmpty)
+        #expect(saved.projectViews.isEmpty)
+    }
+
+    /// Quit while a run's end event is still on its way: the runtime knows
+    /// the run ended, so its recording is closed and saved as complete.
+    @Test func quitClosesTheRecordingOfARunWhoseEndIsOnItsWay() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try fixture(model, "Quit", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        let live = item.lifecycle
+        let recorder = try #require(item.recorder)
+        await end(model, item)
+        // As the item was before the end event reached it: running, recording.
+        item.lifecycle = live
+        item.recorder = recorder
+        await model.finishSavingForQuit()
+        #expect(item.recorder == nil)
+        let saved = try await model.persistence.store.savedState()
+        #expect(saved.latestRuns[item.id]?.recording.state == .complete)
+        #expect(saved.latestRuns[item.id]?.recording.recordedBytes ?? 0 > 0)
+    }
+
+    /// A session deleted right after its run ended: the recorder's last
+    /// reports (the compressed segment) write nothing and leave no file.
+    @Test func aDeletedSessionsLastRecordingReportsWriteNothing() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try fixture(model, "Short", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        // The recordings' queue waits, so the last segment's compression and
+        // its report come after the delete.
+        let gate = DispatchSemaphore(value: 0)
+        let held = Task.detached { await TranscriptRecorder.performFileWork { gate.wait() } }
+        await end(model, item)
+        #expect(model.delete(item))
+        gate.signal()
+        await held.value
+        _ = await TranscriptRecorder.performFileWork {}
+        try await Task.sleep(for: .milliseconds(100))
+        await model.persistence.flush()
+        #expect(model.persistence.problem == nil)
+        #expect(!FileManager.default.fileExists(atPath: paths.transcripts.appending(path: item.id.description).path))
+        #expect(try await model.persistence.store.segments(of: item.run).isEmpty)
+        #expect(try await model.persistence.store.savedState().sessions.isEmpty)
+    }
+
+    /// A finished recording counts toward the total limit as soon as its last
+    /// file is written, without waiting for another run.
+    @Test func aFinishedRecordingCountsTowardTheTotalLimitAtOnce() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        model.persistence.policy.totalLimitBytes = 1
+        let item = try fixture(model, "Over the limit", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        await end(model, item)
+        #expect(await eventually { item.recording.state == .removedByLimit })
+        await model.persistence.flush()
+        #expect(try await model.persistence.store.recordingsStoredBytes() == 0)
+        #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: item.run).path))
+    }
+
+    /// After a crash, a recording over the total limit is removed whether the
+    /// removal comes before or after its reconciliation, and stays removed:
+    /// in the window, in the database and on disk.
+    @Test func aRecordingRemovedWhileItIsReconciledStaysRemoved() async throws {
+        let first = try launch()
+        await first.loadProjects()
+        let project = first.addProject(directory: projectFolder.path).id
+        // Small segments: closed ones are indexed with their size before the crash.
+        first.persistence.policy.segmentBytes = 8
+        let item = try fixture(first, "Crashed", in: project)
+        try await waitForOutput(first, item, "SILENT-READY")
+        #expect(await eventually { item.startedAt != nil })
+        item.recorder?.flushNow()
+        _ = await TranscriptRecorder.performFileWork {}
+        try await Task.sleep(for: .milliseconds(100))
+        await first.persistence.flush()
+        #expect(try await first.persistence.store.recordingsStoredBytes() > 1)
+
+        let second = try launch()
+        second.persistence.policy.totalLimitBytes = 1
+        await second.loadProjects()
+        let restored = try #require(second.session(item.id))
+        #expect(await eventually { restored.recording.state == .removedByLimit })
+        _ = await TranscriptRecorder.performFileWork {}
+        try await Task.sleep(for: .milliseconds(200))
+        await second.persistence.flush()
+        #expect(restored.recording.state == .removedByLimit)
+        let run = try await second.persistence.store.runs(of: item.id).last
+        #expect(run?.recording.state == .removedByLimit)
+        #expect(try await second.persistence.store.segments(of: item.run).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: item.run).path))
+        await first.stopAll(mode: .forced(.standard))
+    }
+
+    /// While a run records, the window shows how much its recording holds.
+    @Test func aLiveRunShowsHowMuchItsRecordingHolds() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try fixture(model, "Live", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        #expect(await eventually { item.recording.recordedBytes > 0 })
+        #expect(item.recording.state == .recording)
+        await model.stopAll(mode: .forced(.standard))
+    }
+
+    /// The history pane of a run the app lost loads once the reconciliation
+    /// found its output: the size it had saved was zero.
+    @Test func theHistoryLoadsOnceTheReconciliationFindsOutput() async throws {
+        let store = InMemorySessionStore()
+        let model = AppModel(store: store, recordings: paths)
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try #require(model.addRecord(title: "Lost", provider: .shell, in: project, visibility: .visible))
+        model.activate(item)
+        item.recording = RunRecording(state: .interrupted)
+        let directory = paths.transcriptDirectory(for: item.run)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let segment = TranscriptSegment(run: item.run, index: 1, firstOffset: 0, outputBytes: 5, startedAt: .now)
+        var bytes = TranscriptFormat.header(firstOffset: 0)
+        TranscriptFormat.append(.output(Data("saved".utf8), at: .now), to: &bytes)
+        try Data(bytes).write(to: directory.appending(path: segment.fileName))
+        await store.save(segment)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.borderless], backing: .buffered,
+            defer: false)
+        window.contentView = NSHostingView(rootView: HistoryPane(model: model, item: item, role: .primary))
+        window.orderFront(nil)
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+        #expect(await eventually { model.histories[item.id] != nil })
+        #expect(model.histories[item.id]?.page == nil, "nothing to load yet")
+        item.recording.recordedBytes = 5
+        #expect(await eventually { model.histories[item.id]?.page != nil })
+        #expect(model.histories[item.id]?.text.contains("saved") == true)
+    }
+
+    /// The history pages through a run longer than the terminal's scrollback:
+    /// every line can be reached, one page loads at a time.
+    @Test func theHistoryPagesThroughARunLongerThanTheScrollback() async throws {
+        let store = InMemorySessionStore()
+        let model = AppModel(store: store, recordings: paths)
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try #require(model.addRecord(title: "Long", provider: .shell, in: project, visibility: .visible))
+        model.activate(item)
+        let run = item.run
+        let directory = paths.transcriptDirectory(for: run)
+        let recorder = TranscriptRecorder(
+            run: run, directory: directory, policy: TranscriptPolicy(segmentBytes: 50_000), time: SystemTimeSource())
+        recorder.recordSize(TerminalSize(columns: 100, rows: 30))
+        for line in 1...12_000 { recorder.record(Array(String(format: "history-line-%05d\r\n", line).utf8)[...]) }
+        item.recording = recorder.finish()
+        _ = await TranscriptRecorder.performFileWork {}
+        let segments = await Task.detached {
+            TranscriptArchive.reconcile(run: run, directory: directory, startedAt: .now).segments
+        }.value
+        for segment in segments { await store.save(segment) }
+
+        let history = model.history(for: item)
+        var seen = Set<String>()
+        func collect() {
+            for line in history.text.split(whereSeparator: \.isNewline) where line.hasPrefix("history-line-") {
+                seen.insert(String(line))
+            }
+        }
+        await model.loadHistory(history, of: item)
+        #expect(history.page?.hasLaterOutput == false)
+        #expect(history.text.contains("history-line-12000"))
+        collect()
+        // Two clicks at once move one page.
+        let newest = try #require(history.page)
+        async let click: Void = model.loadHistory(history, of: item, page: .earlier)
+        async let again: Void = model.loadHistory(history, of: item, page: .earlier)
+        _ = await (click, again)
+        #expect(history.page?.endOffset == newest.startOffset)
+        collect()
+        while history.page?.hasEarlierOutput == true {
+            await model.loadHistory(history, of: item, page: .earlier)
+            collect()
+        }
+        #expect(history.text.contains("history-line-00001"))
+        #expect(seen.count == 12_000)
+        await model.loadHistory(history, of: item, page: .later)
+        #expect(history.page?.startOffset ?? 0 > 0)
+        await model.persistence.flush()
+        let events = await store.events(of: item.id, after: nil, limit: 50)
+        #expect(events.filter { $0.kind == .historyOpened }.count == 1)
+    }
+
+    /// Only the replays the panes show are kept; the others replay again
+    /// when shown.
+    @Test func onlyTheHistoriesThePanesShowAreKept() async throws {
+        let model = AppModel(store: InMemorySessionStore())
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let first = try #require(model.addRecord(title: "First", provider: .shell, in: project, visibility: .visible))
+        let second = try #require(model.addRecord(title: "Second", provider: .shell, in: project, visibility: .visible))
+        model.activate(first)
+        _ = model.history(for: first)
+        model.activate(second)
+        _ = model.history(for: second)
+        #expect(Set(model.histories.keys) == [second.id])
+        model.showInSecondPane(first)
+        _ = model.history(for: first)
+        model.activate(second)
+        #expect(Set(model.histories.keys) == [first.id, second.id])
     }
 }

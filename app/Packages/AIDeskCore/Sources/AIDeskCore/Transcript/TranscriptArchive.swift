@@ -60,8 +60,12 @@ public enum TranscriptArchive {
     /// A run that was live when the app ended: its files are the truth. A
     /// record cut short at the end of a file is cut off, every segment is
     /// closed and compressed, and the index is rebuilt from the files.
+    /// A segment created just before the end, before its header was written,
+    /// holds no output: it gets its header and is an empty segment.
     public static func reconcile(run: RunIdentity, directory: URL, startedAt: Date) -> Reconciled {
         var result = Reconciled(segments: [], recordedBytes: 0, cutBytes: 0, problems: [])
+        // The segments follow each other: where the next one starts.
+        var nextOffset: Int64 = 0
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         let indexes = Set(
             names.compactMap { name -> Int? in
@@ -76,7 +80,7 @@ public enum TranscriptArchive {
             let packed = directory.appending(
                 path: TranscriptSegment.fileName(index: index) + TranscriptFormat.compressedSuffix)
             do {
-                let data: Data
+                var data: Data
                 let isCompressed: Bool
                 if FileManager.default.fileExists(atPath: packed.path),
                     let unpacked = try? TranscriptFormat.decompress(Data(contentsOf: packed))
@@ -89,6 +93,10 @@ public enum TranscriptArchive {
                 } else {
                     data = try Data(contentsOf: raw)
                     isCompressed = false
+                }
+                if !isCompressed, TranscriptFormat.isCutHeader(data) {
+                    data = Data(TranscriptFormat.header(firstOffset: nextOffset))
+                    try writeProtected(data, to: raw)
                 }
                 let decoded = try TranscriptFormat.decode(data)
                 if decoded.hasCutTail && !isCompressed {
@@ -103,6 +111,7 @@ public enum TranscriptArchive {
                 if !isCompressed, let compressed = try? compress(segment, in: directory) { segment = compressed }
                 result.segments.append(segment)
                 result.recordedBytes += segment.outputBytes
+                nextOffset = segment.endOffset
             } catch {
                 result.problems.append("segment \(index): \(error)")
             }

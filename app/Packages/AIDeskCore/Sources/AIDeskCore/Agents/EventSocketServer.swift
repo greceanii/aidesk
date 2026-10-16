@@ -115,6 +115,26 @@ public final class EventSocketServer: Sendable {
         queue.asyncAfter(deadline: .now() + 1) { source.resume() }
     }
 
+    /// What a failed `accept` means for the connections still queued.
+    enum AcceptFailure: Equatable {
+        /// Interrupted, or one connection that went away before it was
+        /// accepted (a hook command that timed out): the next one is accepted.
+        case retry
+        /// Nothing more is queued.
+        case drained
+        /// The app cannot take a connection now (out of descriptors or
+        /// memory): the queued one would wake the listener again at once.
+        case pause
+    }
+
+    static func acceptFailure(_ code: Int32) -> AcceptFailure {
+        switch code {
+        case EINTR, ECONNABORTED, EPROTO: .retry
+        case EAGAIN, EWOULDBLOCK: .drained
+        default: .pause
+        }
+    }
+
     /// Stops listening and removes the socket file. Connections being read finish.
     public func stop() {
         let source = listener.withLock { state -> DispatchSourceRead? in
@@ -131,9 +151,13 @@ public final class EventSocketServer: Sendable {
             let client = accept(descriptor, nil, nil)
             if client < 0 {
                 let code = errno
-                if code == EINTR { continue }
-                if code != EAGAIN && code != EWOULDBLOCK { pauseAccepting(after: code) }
-                return  // EAGAIN: nothing more to accept
+                switch Self.acceptFailure(code) {
+                case .retry: continue
+                case .drained: return
+                case .pause:
+                    pauseAccepting(after: code)
+                    return
+                }
             }
             _ = fcntl(client, F_SETFD, FD_CLOEXEC)
             // An accepted socket inherits the listener's non-blocking mode on Darwin.
