@@ -74,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let options = options
             let perfLaunch = PerfLaunch(arguments: CommandLine.arguments)
+            // The file measurements of phase 06 need a data directory of their own.
+            let perfFiles = options.dataRoot == nil ? nil : PerfFiles.Options(arguments: CommandLine.arguments)
             Task {
                 await prepareStore()
                 let clock = ContinuousClock()
@@ -81,6 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 await model.loadProjects()
                 if let perfLaunch {
                     await perfLaunch.finish(model: model, restore: clock.now - start)
+                    return
+                }
+                if let perfFiles {
+                    await PerfFiles(model: model, options: perfFiles).run()
                     return
                 }
                 options.seed(model)

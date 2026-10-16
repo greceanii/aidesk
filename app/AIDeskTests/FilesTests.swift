@@ -448,6 +448,38 @@ struct FilesTests {
         #expect(!document.undoManager.canUndo)
     }
 
+    /// A document that is not shown drops its syntax tree (the memory of a
+    /// large file); shown again, it is parsed and coloured again.
+    @Test func aHiddenDocumentDropsItsTreeAndParsesWhenShown() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let document = try #require(model.openFile(folders[0].appending(path: FileFixtures.controller).path))
+        #expect(await eventually { document.highlight == .ready })
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func show() {
+            window.contentView = NSHostingView(
+                rootView: CodeTextView(
+                    document: document, isEditable: false, highlightRevision: document.highlightRevision,
+                    highlight: document.highlight, onFocusChange: { _ in }))
+        }
+        show()
+        #expect(await eventually { findTextView(in: window.contentView) != nil })
+        let parses = await document.parseCount()
+        window.contentView = nil
+        #expect(await eventually { document.highlight == .parsing })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await !document.highlighterHasTree())
+        show()
+        #expect(await eventually { document.highlight == .ready })
+        #expect(await document.highlighterHasTree())
+        #expect(await document.parseCount() == parses + 1)
+    }
+
     @Test func aFileAboveTheLimitIsShownPlainWithTheReason() async throws {
         let (model, folders, sessions) = try await model(projects: ["Alpha"])
         defer { Task { await cleanUp(model, folders) } }

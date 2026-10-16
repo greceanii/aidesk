@@ -73,7 +73,11 @@ final class TextDocument: Identifiable {
     @ObservationIgnored private var savedText = ""
     @ObservationIgnored private var highlighter: SyntaxHighlighter?
     @ObservationIgnored private var parsedGeneration = -1
+    /// The text generation a parse is running for; -1 when none runs.
+    @ObservationIgnored private var parsingGeneration = -1
     @ObservationIgnored private var parseTask: Task<Void, Never>?
+    /// The highlighter dropping its tree; a parse waits for it.
+    @ObservationIgnored private var forgetting: Task<Void, Never>?
     @ObservationIgnored private var editTask: Task<Void, Never>?
     @ObservationIgnored private let observer = StorageObserver()
     @ObservationIgnored private var isReplacingText = false
@@ -379,12 +383,39 @@ final class TextDocument: Identifiable {
         parseTask?.cancel()
         let generation = textGeneration
         if highlight != .ready { highlight = .parsing }
+        let forgetting = forgetting
+        parsingGeneration = generation
         parseTask = Task { [weak self] in
+            await forgetting?.value
             let parsed = await highlighter.setText(text)
             guard let self, !Task.isCancelled else { return }
+            parsingGeneration = -1
             parsedGeneration = parsed ? generation : -1
             highlight = parsed ? .ready : .plain(Self.tooLargeReason((text as NSString).length))
             highlightRevision += 1
+        }
+    }
+
+    /// The document's view went away (a tab or project switch, the editor
+    /// hidden): the highlighter drops its tree, which costs memory; the next
+    /// view parses again (`viewAppeared`).
+    func viewDisappeared() {
+        guard let highlighter, highlight == .ready || highlight == .parsing else { return }
+        parseTask?.cancel()
+        parsedGeneration = -1
+        parsingGeneration = -1
+        highlight = .parsing
+        forgetting = Task { await highlighter.forget() }
+    }
+
+    /// A view shows the document: it is parsed if it is not.
+    func viewAppeared() {
+        guard content == .text, language != nil, highlight != .ready else { return }
+        if highlighter == nil {
+            startHighlighting()
+        } else if parsingGeneration != textGeneration {
+            // Not already being parsed (as right after `load`).
+            reparse(storage.string)
         }
     }
 
@@ -400,6 +431,11 @@ final class TextDocument: Identifiable {
     /// Parses done by this document's highlighter (tests: a theme switch adds none).
     func parseCount() async -> Int {
         await highlighter?.parses ?? 0
+    }
+
+    /// Whether the highlighter holds a parsed tree (tests: a hidden document does not).
+    func highlighterHasTree() async -> Bool {
+        await highlighter?.hasTree ?? false
     }
 
     /// Whether the highlighter ever ran on the main thread (tests of 06.11).

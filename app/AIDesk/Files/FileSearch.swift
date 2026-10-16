@@ -25,6 +25,8 @@ final class FileSearch {
         }
     }
     private(set) var results: [FileSearchIndex.Match] = []
+    /// The query the results are for (the measurements wait for it).
+    private(set) var resultsQuery = ""
     private(set) var indexState: IndexState = .none
     /// Indexes built, for the tests: one per search after a change, never more.
     private(set) var indexesBuilt = 0
@@ -60,6 +62,7 @@ final class FileSearch {
         let text = query
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             results = []
+            resultsQuery = text
             return
         }
         searching = Task {
@@ -69,6 +72,7 @@ final class FileSearch {
             let matches = await Task.detached(priority: .userInitiated) { index.search(text) }.value
             guard !Task.isCancelled, text == query else { return }
             results = matches
+            resultsQuery = text
         }
     }
 

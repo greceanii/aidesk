@@ -12,10 +12,12 @@ import SwiftTreeSitter
 /// for a short one or a diff (phase 07).
 ///
 /// Above `sizeLimit` nothing is parsed: the document says why it shows the
-/// text plain.
+/// text plain. The tree costs memory in proportion to the code's density:
+/// dense PHP takes about 60 bytes per character (a 1 MB file about 60 MB),
+/// so a document keeps it only while it is shown (`forget`).
 public actor SyntaxHighlighter {
     /// UTF-16 units (about characters) above which a text is not highlighted.
-    public static let sizeLimit = 2 * 1024 * 1024
+    public static let sizeLimit = 1024 * 1024
 
     public let language: SyntaxLanguage
     private let grammar: SyntaxGrammars.Grammar
@@ -49,12 +51,31 @@ public actor SyntaxHighlighter {
             text = ""
             return false
         }
-        text = copy
-        tree = parser.parse(newText)
-        inlineTree = language == .markdown ? parseMarkdownInline(newText) : nil
+        // A native, contiguous copy: a text that came from a text view is an
+        // NSString, and reading it by UTF-16 offsets would copy it piece by
+        // piece. The bridging leaves autoreleased objects behind, so the
+        // work runs in its own pool.
+        var source = newText
+        source.makeContiguousUTF8()
+        text = source as NSString
+        autoreleasepool {
+            tree = parser.parse(source)
+            inlineTree = language == .markdown ? parseMarkdownInline(source) : nil
+        }
         parses += 1
         return tree != nil
     }
+
+    /// Drops the tree and the text (the document is not shown); `setText`
+    /// parses again.
+    public func forget() {
+        tree = nil
+        inlineTree = nil
+        text = ""
+    }
+
+    /// Whether a parsed text is held.
+    public var hasTree: Bool { tree != nil }
 
     /// The highlighted spans inside `range` (the whole text when nil), in
     /// order and without overlaps.
@@ -65,15 +86,18 @@ public actor SyntaxHighlighter {
             range.map { NSIntersectionRange($0, NSRange(location: 0, length: text.length)) }
             ?? NSRange(location: 0, length: text.length)
         guard window.length > 0 else { return [] }
-        var captures = collect(grammar.query, in: tree, window: window, laterPatternWins: grammar.laterPatternWins)
-        if let inlineTree, let inline = try? SyntaxGrammars.markdownInlineQuery() {
-            // Inline nodes sit inside block nodes: painted after them.
-            let offset = captures.count
-            captures += collect(inline, in: inlineTree, window: window, laterPatternWins: true).map {
-                Capture(range: $0.range, order: offset + $0.order, token: $0.token)
+        return autoreleasepool {
+            var captures = collect(
+                grammar.query, in: tree, window: window, laterPatternWins: grammar.laterPatternWins)
+            if let inlineTree, let inline = try? SyntaxGrammars.markdownInlineQuery() {
+                // Inline nodes sit inside block nodes: painted after them.
+                let offset = captures.count
+                captures += collect(inline, in: inlineTree, window: window, laterPatternWins: true).map {
+                    Capture(range: $0.range, order: offset + $0.order, token: $0.token)
+                }
             }
+            return Self.paint(captures, in: window)
         }
-        return Self.paint(captures, in: window)
     }
 
     /// Highlights a text once, for a diff or a preview (phase 07): parse and

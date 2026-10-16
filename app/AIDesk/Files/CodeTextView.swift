@@ -59,6 +59,7 @@ struct CodeTextView: NSViewRepresentable {
         NotificationCenter.default.addObserver(
             coordinator, selector: #selector(Coordinator.visibleAreaChanged),
             name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        document.viewAppeared()
         DispatchQueue.main.async {
             textView.scroll(document.viewState.origin)
             coordinator.requestHighlights()
@@ -112,6 +113,7 @@ struct CodeTextView: NSViewRepresentable {
             if let layoutManager, let document {
                 // The storage outlives the view; the view's layout leaves it.
                 document.storage.removeLayoutManager(layoutManager)
+                document.viewDisappeared()
             }
             textView = nil
             document = nil
