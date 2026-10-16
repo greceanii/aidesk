@@ -25,9 +25,9 @@ Source of truth for resuming: the next session continues from the first step tha
 | 05.10 | DONE | `TranscriptTests` (denied write, missing segment, cut record), `PersistenceTests.aRecordingThatCannotBeWritten…` | Shown in the banner, the side panel and the sidebar; the run goes on |
 | 05.11 | DONE | `SQLiteSessionStoreTests.aThousandSessions…` (31 ms), `PersistenceTests.aThousandSavedSessions…` (restore 55 ms, search ≤ 24 ms, Debug) | History shows a page at a time (2500 lines / 4 MiB), the newest first (PR 7 review) |
 | 05.12 | DONE | 6cf999a; `ProjectListImport`, `ProjectListImportTests`; app wiring in `AppDelegate.prepareStore` | Real data only when the user launches the app (05.15) |
-| 05.13 | IN_PROGRESS | lint; core 182; app 160 (146 run, 14 opt-in); Debug / Release (after the PR 7 review fixes); snapshots and `cli-resume` before them | UI tests (24, with `PersistenceUITests`) need the user's Automation Mode approval (05.15 step 1) |
+| 05.13 | IN_PROGRESS | lint; core 182; app 160 (146 run, 14 opt-in); Debug / Release (after the PR 7 review fixes); snapshots and `cli-resume` before them | UI tests: 24 passed, run by the user on fe015e1 (T14a) |
 | 05.14 | DONE | row de1eb16 in `validation/perf-smoke.md`; `Scripts/perf-store.sh`; `validation/05-persistence-history.md` | p95 +26% against 13008d7 analysed: the phase 04 code the same evening gives the same; 1000 sessions +30 ms at launch; 80 MB recorded, footprint +≤5.4 MB |
-| 05.15 | TODO |  | Waits for the user: UI tests, the import of the real `projects.json` and a restart from Finder, resume of Claude and Codex |
+| 05.15 | IN_PROGRESS | T14a (UI tests, 24 passed on fe015e1) | Waits for the user: the import of the real `projects.json` and a restart from Finder, resume of Claude and Codex |
 | 05.16 | DONE | ADR-004 (extended), INDEX, DATA-MODEL, ARCHITECTURE, CLI-INTEGRATION, UX, DESIGN-SYSTEM, RISKS (Q07, Q31–Q33), BUILD, app/AGENTS, report, STATUS, ACCEPTANCE |  |
 
 ## Environment
@@ -57,7 +57,7 @@ Two reviews of the branch at bef3616 (Claude's `/code-review`, 15 findings; anot
 - **Launch and Quit.** A launch stopped while it was resolved started for the session's next run after New Run (its old run ID in the environment); it now checks its own run. A Codex New Run without a hook kept the previous conversation's reference, so Resume reopened it; a new conversation without a reference now has none (a launch that never started keeps it). Quit skipped runs whose end event was still on its way; it now asks the runtime, and writes what a still-live run printed.
 - **Smaller.** An empty segment file of a crash (created, header not yet written) is completed as an empty segment instead of being reported as damaged; the delete dialogs measure the recordings off the main actor.
 
-Checks after the fixes: `Scripts/check.sh` passed (lint; core 182; app 160, 146 run and 14 opt-in; Debug and Release). Not run again: UI tests (the user), perf-smoke (the recorded-size report adds at most one main-actor event a second per recording run), `cli-resume` (paid).
+Checks after the fixes: `Scripts/check.sh` passed (lint; core 182; app 160, 146 run and 14 opt-in; Debug and Release); the user ran the 24 UI tests on fe015e1, 0 failures. Not run again: perf-smoke (the recorded-size report adds at most one main-actor event a second per recording run), `cli-resume` (paid).
 
 ## Not implemented
 
@@ -78,7 +78,7 @@ Checks after the fixes: `Scripts/check.sh` passed (lint; core 182; app 160, 146 
 
 ## Checks
 
-`validation/05-persistence-history.md`: T01–T13 PASS, T14a / T14b NOT_RUN (the user). perf-smoke row de1eb16: RSS 85.5 MB, descendants 32.3 MB, CPU 10.22%, switch p95 37.4 ms, 1 renderer; against 13008d7 the p95 +26% is the evening's state of the Mac (the phase 04 code then: 37.0 ms); large output: 78 MB recorded in 3.2 s, 2.8 MB on disk, footprint +≤5.4 MB. Launch with 1000 sessions: 272–281 ms to the drawn window (empty 244–257 ms), restore 27–36 ms. Real CLIs: `cli-resume` passed for both (Claude's `/clear` on the second run). Global CLI configs unchanged. Commands:
+`validation/05-persistence-history.md`: T01–T13 and T14a PASS, T14b NOT_RUN (the user). perf-smoke row de1eb16: RSS 85.5 MB, descendants 32.3 MB, CPU 10.22%, switch p95 37.4 ms, 1 renderer; against 13008d7 the p95 +26% is the evening's state of the Mac (the phase 04 code then: 37.0 ms); large output: 78 MB recorded in 3.2 s, 2.8 MB on disk, footprint +≤5.4 MB. Launch with 1000 sessions: 272–281 ms to the drawn window (empty 244–257 ms), restore 27–36 ms. Real CLIs: `cli-resume` passed for both (Claude's `/clear` on the second run). Global CLI configs unchanged. Commands:
 
 ```sh
 cd app
@@ -130,7 +130,7 @@ Phase 05 is the checkpoint "full dogfooding on a limited set of projects" (`ROAD
 
 ## Next actions
 
-Step 05.15 waits for the user (see "Running and manual checks"): the UI tests with the Automation Mode approval, the import of the real `projects.json` with a restart from Finder, and the resume of Claude Code and Codex. Then 05.13 and the phase can be closed: the completion criteria below, `STATUS.md` DONE, `ACCEPTANCE.md` A08, A10, A11, the final commit. After phase 05 the next ready phases are 06 (files) and 08 (timeline; it needs 04 and 05). The branch `phase-05` is not pushed: the user pushes it and opens the PR.
+Step 05.15 waits for the user (see "Running and manual checks", steps 2–4; step 1, the UI tests, passed on fe015e1): the import of the real `projects.json` with a restart from Finder, and the resume of Claude Code and Codex. Then 05.13 and the phase can be closed: the completion criteria below, `STATUS.md` DONE, `ACCEPTANCE.md` A08, A10, A11, the final commit. After phase 05 the next ready phases are 06 (files) and 08 (timeline; it needs 04 and 05). The branch `phase-05` is not pushed: the user pushes it and opens the PR.
 
 ## Completion criteria
 
