@@ -1,13 +1,16 @@
 import AIDeskCore
+import AIDeskStore
 import AppKit
 import OSLog
 
 /// Command-line options for tests and measurements. Without any, the app
-/// keeps the user's project list in Application Support.
+/// keeps the user's data in Application Support (`metadata.sqlite`, the
+/// recordings; phase 05).
 ///
-/// - `--data-root <dir>`: the project list is `<dir>/projects.json` instead
-///   (UI tests). The seed options work only together with it, so test data
-///   never enters the user's list.
+/// - `--data-root <dir>`: the database, the recordings and the phase 03
+///   `projects.json` to import are in `<dir>` instead (UI tests). The seed
+///   options work only together with it, so test data never enters the
+///   user's database.
 /// - `--fixtures <dir>`: the fixture programs (`app/Fixtures`).
 /// - `--seed-fixture-sessions <n>`: n sessions running `silent.sh` in the
 ///   first project; they need no login shell and no CLI.
@@ -27,8 +30,11 @@ import OSLog
 /// - `--notifications record|system`: `record` keeps notices and the Dock
 ///   counter in memory (shown in the side panel) instead of asking macOS;
 ///   the default with `--data-root`, for perf-smoke and the unit-test host.
-/// - `--perf-smoke …` (`PerfSmoke.Options`) and the unit-test host keep the
-///   list in memory only.
+/// - `--seed-store <projects>x<sessions>` (phase 05): with `--data-root`,
+///   an empty database is filled with that many projects and sessions
+///   (`StoreSeed`, the P-A launch measurement).
+/// - `--perf-smoke …` (`PerfSmoke.Options`) keeps its data in a temporary
+///   directory of its own; the unit-test host keeps it in memory only.
 ///
 /// The event socket of agent hooks goes under `--data-root`, or the app's
 /// data directory; the unit-test host has none (its tests make their own).
@@ -38,6 +44,8 @@ struct LaunchOptions {
     var seedFixtureSessions = 0
     var seedAgentSessions = 0
     var seedRecords = 0
+    /// Projects × sessions for an empty database (`--seed-store`).
+    var seedStore: (projects: Int, sessions: Int)?
     var notifications: String?
     var windowSize: CGSize?
     var appearance: AppearanceMode?
@@ -55,6 +63,8 @@ struct LaunchOptions {
             seedFixtureSessions = value("--seed-fixture-sessions").flatMap(Int.init) ?? 0
             seedAgentSessions = value("--seed-agent-sessions").flatMap(Int.init) ?? 0
             seedRecords = value("--seed-records").flatMap(Int.init) ?? 0
+            let store = value("--seed-store")?.split(separator: "x").compactMap { Int($0) }
+            if let store, store.count == 2 { seedStore = (store[0], store[1]) }
             let size = value("--window-size")?.split(separator: "x").compactMap { Double($0) }
             if let size, size.count == 2 { windowSize = CGSize(width: size[0], height: size[1]) }
         }
@@ -69,20 +79,49 @@ struct LaunchOptions {
         LaunchOptions(arguments: CommandLine.arguments, environment: ProcessInfo.processInfo.environment)
     }
 
-    func projectStore() -> any ProjectStore {
+    /// The store of this launch and where its recordings go.
+    struct OpenedStore {
+        let store: any SessionStore
+        /// Where recordings go; nil records nothing.
+        let paths: AppPaths?
+        /// The SQLite store, for the import, the seed and the checkpoint at Quit.
+        let database: SQLiteSessionStore?
+        /// Why the user's data could not be opened: the launch saves nothing.
+        let problem: String?
+    }
+
+    /// The database of `--data-root`, of perf-smoke (a fresh temporary
+    /// directory) or of the user; in memory for the unit-test host. A
+    /// database that cannot be opened is never replaced: the launch keeps
+    /// everything in memory and says so.
+    func openStore() -> OpenedStore {
+        if isTestHost { return OpenedStore(store: InMemorySessionStore(), paths: nil, database: nil, problem: nil) }
+        let paths: AppPaths
         if let dataRoot {
-            return JSONProjectStore(
-                file: AppPaths(root: dataRoot, caches: dataRoot.appending(path: "Caches")).projectList)
+            paths = AppPaths(root: dataRoot, caches: dataRoot.appending(path: "Caches"))
+        } else if isPerfSmoke {
+            let root = FileManager.default.temporaryDirectory.appending(
+                path: "aidesk-perf-smoke-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
+            paths = AppPaths(root: root, caches: root.appending(path: "Caches"))
+        } else {
+            do {
+                paths = try AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier)
+            } catch {
+                return inMemory(problem: "There is no Application Support directory: \(error).")
+            }
         }
-        if isPerfSmoke || isTestHost { return InMemoryProjectStore() }
         do {
-            return JSONProjectStore(
-                file: try AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier).projectList)
+            let database = try SQLiteSessionStore(url: paths.metadataDatabase)
+            return OpenedStore(store: database, paths: paths, database: database, problem: nil)
         } catch {
-            Logger(subsystem: AppModel.bundleIdentifier, category: "projects")
-                .error("no Application Support directory: \(String(describing: error), privacy: .public)")
-            return InMemoryProjectStore()
+            return inMemory(problem: "\(error)")
         }
+    }
+
+    private func inMemory(problem: String) -> OpenedStore {
+        Logger(subsystem: AppModel.bundleIdentifier, category: "store")
+            .error("the saved data is not used: \(problem, privacy: .public)")
+        return OpenedStore(store: InMemorySessionStore(), paths: nil, database: nil, problem: problem)
     }
 
     /// Where the theme choice is kept: never the user's defaults for a test

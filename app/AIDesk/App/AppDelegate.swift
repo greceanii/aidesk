@@ -1,4 +1,5 @@
 import AIDeskCore
+import AIDeskStore
 import AppKit
 import OSLog
 import UserNotifications
@@ -9,19 +10,43 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let options = LaunchOptions.current
     let model: AppModel
+    /// The database of this launch (phase 05); nil when it keeps everything in memory.
+    private let opened: LaunchOptions.OpenedStore
     private var keyMonitor: Any?
     private var focusObservers: [any NSObjectProtocol] = []
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "lifecycle")
 
     override init() {
         let preferences = options.preferenceStore()
+        let opened = options.openStore()
+        self.opened = opened
         model = AppModel(
-            projectStore: options.projectStore(),
+            store: opened.store, recordings: opened.paths,
+            recordingSettings: RecordingSettings(store: preferences),
             appearance: AppearanceSetting(store: preferences, forced: options.appearance),
             attentionSettings: AttentionSettings(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
+        if let problem = opened.problem { model.persistence.problem = problem }
         super.init()
+    }
+
+    /// Before the saved state is read: the test database of `--seed-store`
+    /// and the one import of the phase 03 project list (05.12).
+    private func prepareStore() async {
+        guard let database = opened.database, let paths = opened.paths else { return }
+        if let seed = options.seedStore, (try? await database.projects().isEmpty) == true {
+            do {
+                try await StoreSeed.fill(
+                    database, projects: seed.projects, sessionsPerProject: seed.sessions,
+                    root: paths.root.appending(path: "seed").path)
+            } catch {
+                model.persistence.problem = "The test data could not be written: \(error)."
+            }
+        }
+        let outcome = await ProjectListImport.run(into: database, file: paths.projectList, time: SystemTimeSource())
+        logger.notice("project list import: \(String(describing: outcome), privacy: .public)")
+        if let message = outcome.message { model.projects.problem = message }
     }
 
     /// The theme is set before SwiftUI makes the window, so it never shows
@@ -47,8 +72,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 model.prefetchLaunchProfile()
             }
             let options = options
+            let perfLaunch = PerfLaunch(arguments: CommandLine.arguments)
             Task {
+                await prepareStore()
+                let clock = ContinuousClock()
+                let start = clock.now
                 await model.loadProjects()
+                if let perfLaunch {
+                    await perfLaunch.finish(model: model, restore: clock.now - start)
+                    return
+                }
                 options.seed(model)
                 await options.applyWindowSize(model)
             }
@@ -126,10 +159,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
         case .quitNow:
-            guard model.projects.isWriting else { return .terminateNow }
-            // The last change of the project list is written before the app ends.
+            // The last changes and recordings are written before the app ends.
             Task {
-                await model.projects.flush()
+                await finishSaving()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater
@@ -144,10 +176,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
             Task {
                 await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
-                await model.projects.flush()
+                await finishSaving()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater
+        }
+    }
+
+    /// Closes the recordings of ended runs, writes every pending change and
+    /// leaves a small WAL (phase 05).
+    private func finishSaving() async {
+        await model.finishSavingForQuit()
+        do {
+            try opened.database?.checkpoint()
+        } catch {
+            logger.error("WAL checkpoint at Quit failed: \(String(describing: error), privacy: .public)")
         }
     }
 

@@ -6,8 +6,9 @@ import Observation
 /// The projects of the sidebar and their saving (03.1, 03.12).
 ///
 /// Changes apply here at once and are written to the store in the order they
-/// were made: each write waits for the previous one, so a quick rename and
-/// pin cannot reach the file in the wrong order. A failed load or write is
+/// were made, through the app's one write queue (`StoreWriter`, phase 05), so
+/// a quick rename and pin cannot reach the database in the wrong order, and a
+/// session is never written before its project. A failed load or write is
 /// shown in the sidebar, never hidden.
 @MainActor
 @Observable
@@ -18,18 +19,15 @@ final class ProjectList {
     /// The last load or save problem, as shown to the user.
     var problem: String?
 
-    @ObservationIgnored private let store: any ProjectStore
+    @ObservationIgnored private let writer: StoreWriter
     @ObservationIgnored private let ids: any IDSource
     @ObservationIgnored private let time: any TimeSource
-    @ObservationIgnored private var lastWrite: Task<Void, Never>?
     /// The project opened last, while its queued write has not run yet.
     @ObservationIgnored private var openedToSave: ProjectID?
-    /// Writes queued or running; Quit waits for them.
-    @ObservationIgnored private(set) var pendingWrites = 0
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "projects")
 
-    init(store: any ProjectStore, ids: any IDSource, time: any TimeSource) {
-        self.store = store
+    init(writer: StoreWriter, ids: any IDSource, time: any TimeSource) {
+        self.writer = writer
         self.ids = ids
         self.time = time
     }
@@ -48,11 +46,17 @@ final class ProjectList {
 
     func load() async {
         do {
-            projects = try await store.projects()
+            projects = try await writer.store.projects()
         } catch {
             problem = "\(error)"
             logger.error("project list not loaded: \(String(describing: error), privacy: .public)")
         }
+        isLoaded = true
+    }
+
+    /// The projects read with the rest of the saved state (phase 05).
+    func restore(_ saved: [Project]) {
+        projects = Project.inListOrder(saved)
         isLoaded = true
     }
 
@@ -114,11 +118,12 @@ final class ProjectList {
         enqueue { store in try await store.deleteProject(id) }
     }
 
-    var isWriting: Bool { pendingWrites > 0 }
+    /// Any write of the store is queued (tests, Quit).
+    var isWriting: Bool { writer.isWriting }
 
     /// Waits until every change made so far is written (tests, Quit).
     func flush() async {
-        await lastWrite?.value
+        await writer.flush()
     }
 
     // MARK: Writing
@@ -136,22 +141,17 @@ final class ProjectList {
             projects.append(project)
         }
         projects = Project.inListOrder(projects)
-        enqueue { store in try await store.save(project) }
+        let id = project.id
+        enqueue { [weak self] store in
+            // The project as it is when the write runs, so a snapshot queued
+            // earlier never overwrites a later change (the time it was opened).
+            // Removed meanwhile: its removal is queued after this.
+            guard let current = await self?.project(id) else { return }
+            try await store.save(current)
+        }
     }
 
     private func enqueue(_ write: @escaping @Sendable (any ProjectStore) async throws -> Void) {
-        let previous = lastWrite
-        let store = store
-        pendingWrites += 1
-        lastWrite = Task { [weak self] in
-            await previous?.value
-            do {
-                try await write(store)
-            } catch {
-                self?.problem = "\(error)"
-                self?.logger.error("project list not saved: \(String(describing: error), privacy: .public)")
-            }
-            self?.pendingWrites -= 1
-        }
+        writer.enqueue("the project list") { store in try await write(store) }
     }
 }

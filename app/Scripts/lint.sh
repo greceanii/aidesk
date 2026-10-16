@@ -25,6 +25,15 @@ if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}${forb
 fi
 echo "layering: AIDeskCore imports no UI framework"
 
+# The domain does not depend on the database library either (ADR-004): only
+# the AIDeskStore target uses GRDB and maps its rows to the domain types.
+if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}GRDB\b" \
+  Packages/AIDeskCore/Sources/AIDeskCore Packages/AIDeskCore/Sources/AIDeskTestSupport AIDesk; then
+  echo "error: only AIDeskStore imports GRDB" >&2
+  exit 1
+fi
+echo "layering: only AIDeskStore imports GRDB"
+
 # Colours, radii and fonts of the design system come only from DesignTokens
 # (DESIGN-SYSTEM.md, ADR-010): no system or raw colours, hex literals,
 # literal corner radii or system fonts anywhere else in the app target.

@@ -3,7 +3,8 @@ import AppKit
 import OSLog
 import SwiftTerm
 
-/// `SessionRuntime` over SwiftTerm's `LocalProcessTerminalView` (phase 02).
+/// `SessionRuntime` over SwiftTerm's terminal view and `LocalProcess` (phase 02;
+/// `PTYTerminalView` since phase 05, so a run's output can be recorded).
 ///
 /// The app creates one runtime for the whole launch (`AppModel`, ADR-002).
 /// Each run has a `RunTerminal`: the PTY, the process and the terminal state.
@@ -79,6 +80,14 @@ final class PTYSessionRuntime: SessionRuntime {
     }
 
     func start(_ launch: ResolvedLaunch, as run: RunIdentity, size: TerminalSize) throws(LaunchProblem) {
+        try start(launch, as: run, size: size, recorder: nil)
+    }
+
+    /// - Parameter recorder: where the run's output is recorded (phase 05);
+    ///   the caller finishes it when the run ended.
+    func start(
+        _ launch: ResolvedLaunch, as run: RunIdentity, size: TerminalSize, recorder: TranscriptRecorder?
+    ) throws(LaunchProblem) {
         // One start per run: a view that appears again attaches to the run it has (02.8).
         guard entries[run] == nil else { throw .spawnFailed(errno: EBUSY) }
         // The launch was resolved before an await (the PATH probe), so the
@@ -86,7 +95,8 @@ final class PTYSessionRuntime: SessionRuntime {
         // start the program in the app's directory; a CLI's wrapper also
         // changes to the directory again and fails if it is gone.
         try LoginShellLaunchProfileResolver.checkWorkingDirectory(launch.workingDirectory)
-        let terminal = RunTerminal(run: run, size: size, optionAsMeta: optionAsMeta, palette: palette)
+        let terminal = RunTerminal(
+            run: run, size: size, optionAsMeta: optionAsMeta, palette: palette, recorder: recorder)
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
         apply(.launchRequested, to: run)

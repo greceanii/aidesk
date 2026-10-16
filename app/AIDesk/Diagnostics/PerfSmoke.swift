@@ -21,10 +21,12 @@ import OSLog
 /// event every half second each through the real hook command and the event
 /// socket; the app's CPU over the same window before, during and after that
 /// load shows whether agent events and flickering titles keep it busy (RISKS
-/// Q14). At the end every run is stopped and the app quits.
+/// Q14). Since phase 05 every run is recorded (`TranscriptRecorder`, in a
+/// temporary data directory of its own), and a last stage prints a large
+/// output in one hidden run, without and with a recording, for the memory
+/// and the time it costs. At the end every run is stopped and the app quits.
 ///
-/// Since phase 03 the runs are tabs of one project (its list is kept in
-/// memory only), so the window has its tab row, and a switch is a tab
+/// Since phase 03 the runs are tabs of one project, so the window has its tab row, and a switch is a tab
 /// activation: the tab row, the pane and the side panel update with it.
 ///
 /// The window is put on the primary screen (the one with the menu bar) at a
@@ -44,6 +46,8 @@ final class PerfSmoke {
         var themeSample: Duration = .seconds(20)
         var agents = 5
         var agentSample: Duration = .seconds(30)
+        /// Lines of 80 bytes the large-output stage prints (phase 05).
+        var largeOutputLines = 1_000_000
         var producing = 5
         var waiting = 25
         /// The session shown during the sample: 0 is a ticker (the profile),
@@ -92,7 +96,9 @@ final class PerfSmoke {
         result["zombiesAfterStop"] = ProcessInspector.zombieChildren(of: getpid()).count
         write(result)
         if model.runtime.liveRuns.isEmpty {
-            NSApp.terminate(nil)
+            // From the run loop, not from this main-actor job: Quit waits for
+            // the last writes on the main actor (`AppDelegate.finishSaving`).
+            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         } else {
             // Quit would ask about the live runs; the result already says they survived.
             exit(1)
@@ -107,6 +113,7 @@ final class PerfSmoke {
             "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
             "themeSwitches": options.themeSwitches, "themeSampleSeconds": seconds(options.themeSample),
             "agents": options.agents, "agentSampleSeconds": seconds(options.agentSample),
+            "largeOutputLines": options.largeOutputLines,
         ]
     }
 
@@ -159,6 +166,82 @@ final class PerfSmoke {
         result["renderersAfterSwitches"] = renderers
         try await measureThemeSwitches(back: sessions[options.visible], into: &result)
         try await measureAgentLoad(showing: sessions[options.producing], into: &result)
+        try await measureLargeOutput(showing: sessions[options.producing], into: &result)
+    }
+
+    /// Phase 05: one hidden run prints `largeOutputLines` lines of 80 bytes
+    /// as fast as the terminal reads them, once without a recording and once
+    /// recorded: the time, the app's CPU time and memory (before, the peak
+    /// while it prints, after), and what reached the disk. The terminal keeps
+    /// its 5000 lines either way; the recording must not grow in memory.
+    private func measureLargeOutput(showing waiting: SessionItem, into result: inout [String: Any]) async throws {
+        model.activate(waiting)
+        try await Task.sleep(for: .seconds(3))
+        var stages: [String: Any] = ["lines": options.largeOutputLines]
+        for recorded in [false, true] {
+            stages[recorded ? "recorded" : "notRecorded"] = try await largeOutput(recorded: recorded)
+            try await Task.sleep(for: .seconds(3))
+        }
+        result["largeOutput"] = stages
+    }
+
+    private func largeOutput(recorded: Bool) async throws -> [String: Any] {
+        let run = RunIdentity(session: SessionID(UUID()), run: RunID(UUID()))
+        // A run of no session: its recording is not indexed in the database.
+        let recorder = model.persistence.paths.flatMap { paths in
+            recorded
+                ? TranscriptRecorder(
+                    run: run, directory: paths.transcriptDirectory(for: run), policy: model.persistence.policy,
+                    time: SystemTimeSource()) : nil
+        }
+        let launch = ResolvedLaunch(
+            executable: "/bin/zsh",
+            arguments: ["-f", options.fixtures.appending(path: "burst.sh").path, "\(options.largeOutputLines)"],
+            workingDirectory: NSTemporaryDirectory(),
+            environment: ChildEnvironment.make(
+                appEnvironment: ProcessInfo.processInfo.environment, path: "/usr/bin:/bin:/usr/sbin:/sbin",
+                lang: "en_US.UTF-8", run: run))
+        let before = ResourceUsage.ownMemory()
+        let cpuBefore = ResourceUsage.ownCPUTime()
+        let clock = ContinuousClock()
+        let start = clock.now
+        try model.runtime.start(launch, as: run, size: TerminalSize(columns: 100, rows: 30), recorder: recorder)
+        guard let terminal = model.runtime.terminal(for: run) else { throw PerfSmokeError.noTerminal }
+        var peakResident: UInt64 = before?.resident ?? 0
+        var peakFootprint: UInt64 = before?.footprint ?? 0
+        let done = "BURST-DONE \(options.largeOutputLines)"
+        while !terminal.view.visibleRowsText(0..<30).contains(where: { $0.contains(done) }) {
+            guard clock.now - start < .seconds(600) else { throw PerfSmokeError.switchTimedOut }
+            try await Task.sleep(for: .milliseconds(250))
+            if let memory = ResourceUsage.ownMemory() {
+                peakResident = max(peakResident, memory.resident)
+                peakFootprint = max(peakFootprint, memory.footprint)
+            }
+        }
+        let elapsed = clock.now - start
+        let cpu = ResourceUsage.ownCPUTime() - cpuBefore
+        model.runtime.write([13], to: run)
+        while model.runtime.lifecycle(of: run)?.state.isFinal != true, clock.now - start < .seconds(620) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let recording = recorder?.finish()
+        // The last segment is compressed on a utility queue.
+        try await Task.sleep(for: .seconds(3))
+        let after = ResourceUsage.ownMemory()
+        model.runtime.discard(run)
+        var stage: [String: Any] = [
+            "seconds": (seconds(elapsed) * 100).rounded() / 100, "appCPUSeconds": (seconds(cpu) * 100).rounded() / 100,
+            "residentBeforeMB": megabytes(before?.resident ?? 0), "residentPeakMB": megabytes(peakResident),
+            "residentAfterMB": megabytes(after?.resident ?? 0), "footprintBeforeMB": megabytes(before?.footprint ?? 0),
+            "footprintPeakMB": megabytes(peakFootprint), "footprintAfterMB": megabytes(after?.footprint ?? 0),
+        ]
+        if let recording, let paths = model.persistence.paths {
+            stage["recordedMB"] = megabytes(UInt64(recording.recordedBytes))
+            stage["lostBytes"] = recording.lostBytes
+            stage["state"] = recording.state.rawValue
+            stage["diskMB"] = megabytes(UInt64(TranscriptArchive.storedBytes(in: paths.transcriptDirectory(for: run))))
+        }
+        return stage
     }
 
     /// Phase 04: busy agents in hidden tabs while a waiting session is shown
@@ -205,6 +288,9 @@ final class PerfSmoke {
             "titleFramesSent": options.agents * Int(seconds(options.agentSample) * 10),
             "titleChangesApplied": titlesApplied, "noticesRecorded": notices,
             "hooks": model.hub.endpoint == nil ? (model.hub.problem ?? "off") : "attached",
+            "hubAcceptedTotal": model.hub.accepted, "hubRefusedTotal": model.hub.refused,
+            "hubLastRefusal": model.hub.lastRefusal ?? "",
+            "agentHooks": agents.map { "\($0.hooks)" }, "agentEvents": agents.map(\.agentEvents.count),
             "windowVisible": MainWindow.current?.occlusionState.contains(.visible) ?? false,
         ]
     }

@@ -15,8 +15,13 @@ public struct Run: Identifiable, Hashable, Sendable, Codable {
     public var workingDirectory: String
     public var size: TerminalSize
     public var cliVersion: String?
-    /// Set when it differs from the session's reference, for example after a fork.
+    /// The agent's session reference this run worked in (phase 05): the
+    /// launch's or the one it resumed, then the newest its hooks reported.
     public var providerSessionRef: ProviderSessionRef?
+    /// The run continued an earlier agent conversation (provider resume).
+    public var resumed: ProviderSessionRef?
+    /// The terminal recording of the run's output (phase 05).
+    public var recording: RunRecording
 
     public init(
         id: RunID, sessionID: SessionID, startedAt: Date, workingDirectory: String, size: TerminalSize
@@ -27,6 +32,7 @@ public struct Run: Identifiable, Hashable, Sendable, Codable {
         self.lifecycle = RunLifecycle()
         self.workingDirectory = workingDirectory
         self.size = size
+        self.recording = RunRecording()
     }
 
     public var identity: RunIdentity { RunIdentity(session: sessionID, run: id) }

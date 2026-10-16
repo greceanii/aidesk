@@ -191,3 +191,25 @@ struct FeedbackBanner<Content: View>: View {
             }
     }
 }
+
+/// A short label on a feedback colour, such as "History" or "Resumed" in a
+/// pane header (phase 05): the banner's colours at the size of a word.
+struct FeedbackChip: View {
+    let kind: FeedbackKind
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(kind.foreground)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background {
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .fill(kind.background)
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .strokeBorder(kind.border, lineWidth: 1)
+            }
+    }
+}

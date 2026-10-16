@@ -24,7 +24,9 @@ struct AIDeskApp: App {
             AppCommands(model: appDelegate.model)
         }
         Settings {
-            SettingsView(settings: appDelegate.model.attentionSettings)
+            SettingsView(
+                settings: appDelegate.model.attentionSettings, recordings: appDelegate.model.recordingSettings,
+                persistence: appDelegate.model.persistence)
         }
     }
 }

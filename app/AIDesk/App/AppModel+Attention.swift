@@ -48,8 +48,17 @@ extension AppModel {
         let now = time.now().wall
         let observations = hub.adapters.adapter(for: item.provider).interpret(input, for: item.run)
         for (index, observation) in observations.enumerated() {
-            let outcome = item.applyAgent(
+            let (outcome, event) = item.applyAgent(
                 observation, messageID: index == 0 ? messageID : nil, receivedAt: now, eventID: ids.makeID())
+            // The log keeps every hook event and the terminal signals that
+            // changed something; a busy agent's repeated status is not stored
+            // again (phase 05).
+            if let event,
+                event.source == .providerHook || observation.kind == .attentionSignal
+                    || { if case .changed = outcome { true } else { false } }()
+            {
+                log(event)
+            }
             switch outcome {
             case .duplicate, .otherRun, .stale: continue
             case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
@@ -59,13 +68,18 @@ extension AppModel {
                 attentionChanged(
                     attention.signal(item.id, confidence: observation.confidence, at: observation.occurredAt ?? now))
             }
-            // Codex names its session only in its hooks (ADR-005): the
-            // reference for `codex resume`. A new session in the same
-            // process (`/new`) brings a new one.
-            if item.provider == .codex, let reference = observation.metadata["providerSession"], !reference.isEmpty,
-                item.providerSessionRef?.value != reference
+            // The agent names its session in its hooks (ADR-005): the
+            // reference for its resume. Codex has no other; Claude's is preset
+            // and changes with `/clear`. The newest wins (the user's decision,
+            // phase 05).
+            // `SessionEnd` names the session that ends (after `/clear`, the old
+            // one): it never becomes the reference, even if it arrives last.
+            if observation.source == .providerHook, item.provider != .shell,
+                observation.metadata["event"] != "SessionEnd",
+                let reference = observation.metadata["providerSession"], !reference.isEmpty
             {
-                item.providerSessionRef = ProviderSessionRef(provider: .codex, value: reference)
+                adoptProviderSession(
+                    ProviderSessionRef(provider: item.provider, value: reference), for: item, at: now)
             }
         }
     }

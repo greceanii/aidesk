@@ -266,6 +266,37 @@ struct LaunchProfileResolverTests {
         #expect(launch.providerSessionRef == nil)
     }
 
+    /// Phase 05: resume of a saved session is typed, not arguments the user
+    /// wrote: Claude resumes its own ID, Codex gets its subcommand first.
+    @Test func providerResumeContinuesTheSavedConversation() async throws {
+        let sandbox = try Sandbox()
+        let resolver = sandbox.resolver(path: .success("\(sandbox.bin.path):/usr/bin"))
+        let claudeRef = ProviderSessionRef(provider: .claude, value: "4f3c2a10-0000-4000-8000-000000000001")
+        let claude = try await resolver.resolve(
+            LaunchRequest(provider: .claude, workingDirectory: sandbox.project.path, resume: claudeRef), for: run)
+        #expect(Array(claude.arguments.suffix(2)) == ["--resume", claudeRef.value])
+        #expect(!claude.arguments.contains("--session-id"))
+        #expect(claude.providerSessionRef == claudeRef)
+
+        let codexRef = ProviderSessionRef(provider: .codex, value: "019a0000-1111-7222-8333-444455556666")
+        let codex = try await resolver.resolve(
+            LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path, resume: codexRef), for: run)
+        let cli = sandbox.bin.appending(path: "codex").path
+        #expect(Array(codex.arguments.drop { $0 != cli }) == [cli, "resume", "--no-daemon", codexRef.value])
+        #expect(codex.providerSessionRef == codexRef)
+
+        await #expect(throws: LaunchProblem.resumeNotSupported(.claude)) {
+            try await resolver.resolve(
+                LaunchRequest(provider: .claude, workingDirectory: sandbox.project.path, resume: codexRef), for: run)
+        }
+        await #expect(throws: LaunchProblem.resumeNotSupported(.shell)) {
+            try await resolver.resolve(
+                LaunchRequest(
+                    provider: .shell, workingDirectory: sandbox.project.path,
+                    resume: ProviderSessionRef(provider: .shell, value: "x")), for: run)
+        }
+    }
+
     @Test func codexIsFoundInPathAndRunsWithoutTheDaemon() async throws {
         let sandbox = try Sandbox()
         let resolver = sandbox.resolver(path: .success("relative/bin:\(sandbox.bin.path):/usr/bin"))

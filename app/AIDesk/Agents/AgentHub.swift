@@ -58,6 +58,13 @@ final class AgentHub {
                     MainActor.assumeIsolated { self?.receive(message) }
                 }
             }
+            // Out of descriptors: hook commands time out silently, so it is
+            // counted and shown with the refusals.
+            server.onAcceptFailure = { [weak self] reason in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.refuse("the event socket: \(reason)") }
+                }
+            }
             try server.start()
             self.server = server
             endpoint = HookEndpoint(command: hookCommand, socket: path)

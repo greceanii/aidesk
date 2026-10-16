@@ -1,0 +1,138 @@
+import AIDeskCore
+import AppKit
+import Observation
+import SwiftTerm
+
+/// A run's saved output, shown read-only (phase 05, 05.6–05.7).
+///
+/// The recording is replayed into a terminal of its own that has no
+/// process: what the user types goes nowhere, and the program's queries
+/// (cursor reports, clipboard) get no answer. It is a view of past output,
+/// never a live run, a reattach or the agent's context (`ARCHITECTURE.md`,
+/// "Recovery levels").
+///
+/// The replay is exact for what it contains, checked against the live
+/// terminal (`RecordingTests`): the bytes go through the same engine in the
+/// same order, at the grid size they were printed at. The run is shown a page
+/// at a time (`pageLimit`, `TranscriptReader.page`), the newest first, so the
+/// terminal's 5000 lines of scrollback hold the whole page. Its limits: a page
+/// that starts in the middle of a program's screen may begin with the screen's
+/// colours or modes missing, and a page of very long wrapped lines can still
+/// pass the scrollback. SwiftTerm 1.99.0 cannot save or restore its state, so
+/// there are no checkpoints: the recording is the only source.
+@MainActor
+@Observable
+final class HistoryTerminal {
+    let run: RunIdentity
+    /// The terminal of the page shown. Each page is replayed into a new one
+    /// that is in no window, then takes its place: the window never resizes
+    /// it in the middle of a replay, and a page never mixes with another.
+    private(set) var view: TerminalView
+    private(set) var surface: TerminalSurface
+    /// The page shown: where it is in the run's output and what it lacks.
+    /// Its records are in the terminal, not kept here.
+    private(set) var page: TranscriptReader.Loaded?
+    /// A page is being read or replayed.
+    private(set) var isLoading = false
+    var palette: TerminalPalette {
+        didSet { palette.install(in: view, notify: false) }
+    }
+    /// A page: half the scrollback in lines, so wrapped lines still fit,
+    /// and at most 4 MiB of output.
+    static let pageLimit = TranscriptReader.PageLimit(lines: RunTerminal.scrollbackLines / 2, bytes: 4 << 20)
+    @ObservationIgnored private var geometry: (cell: NSSize, reserved: CGFloat)?
+
+    init(run: RunIdentity, palette: TerminalPalette) {
+        self.run = run
+        self.palette = palette
+        let view = Self.makeView(palette: palette)
+        self.view = view
+        surface = TerminalSurface(view: view)
+    }
+
+    private static func makeView(palette: TerminalPalette) -> TerminalView {
+        var options = TerminalOptions.default
+        options.scrollback = RunTerminal.scrollbackLines
+        let view = TerminalView(
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont, options: options)
+        palette.install(in: view, notify: false)
+        return view
+    }
+
+    /// Starts loading a page; false while another one loads.
+    func beginLoading() -> Bool {
+        guard !isLoading else { return false }
+        isLoading = true
+        return true
+    }
+
+    func endLoading() {
+        isLoading = false
+    }
+
+    /// Replays the records into a new terminal, yielding to the main actor
+    /// every `batchBytes` so the window stays responsive, then shows it. A
+    /// window shows it at the pane's size, as it would a live terminal.
+    func replay(_ loaded: TranscriptReader.Loaded, batchBytes: Int = 64 << 10) async {
+        let replayed = Self.makeView(palette: palette)
+        var sinceYield = 0
+        for record in loaded.records {
+            switch record {
+            case .output(let data, _):
+                replayed.feed(byteArray: [UInt8](data)[...])
+                sinceYield += data.count
+                if sinceYield >= batchBytes {
+                    sinceYield = 0
+                    await Task.yield()
+                }
+            case .size(let size, _):
+                resize(replayed, to: size)
+            case .gap:
+                // Shown above the terminal (`HistoryPane`), never written into
+                // the recorded screen.
+                break
+            }
+        }
+        // The theme may have changed meanwhile.
+        palette.install(in: replayed, notify: false)
+        view = replayed
+        surface = TerminalSurface(view: replayed)
+        var shown = loaded
+        shown.records = []
+        page = shown
+    }
+
+    /// The grid the output was printed at: the frame that gives it, as a
+    /// live terminal's frame gives its grid.
+    private func resize(_ view: TerminalView, to size: TerminalSize) {
+        guard size.columns > 0, size.rows > 0 else { return }
+        let geometry = self.geometry ?? measure()
+        view.setFrameSize(
+            NSSize(
+                width: geometry.cell.width * CGFloat(size.columns) + geometry.reserved + 0.5,
+                height: geometry.cell.height * CGFloat(size.rows) + 0.5))
+    }
+
+    /// The cell size, as `RunTerminal` measures it, on a terminal of its
+    /// own: measuring resets a terminal's modes.
+    private func measure() -> (cell: NSSize, reserved: CGFloat) {
+        let view = Self.makeView(palette: palette)
+        let dimensions = view.terminalDimensions
+        view.resize(cols: dimensions.cols + 10, rows: dimensions.rows)
+        let wide = view.getOptimalFrameSize().size
+        view.resize(cols: dimensions.cols, rows: dimensions.rows)
+        let exact = view.getOptimalFrameSize().size
+        let cellWidth = (wide.width - exact.width) / 10
+        let measured = (
+            cell: NSSize(width: cellWidth, height: exact.height / CGFloat(max(dimensions.rows, 1))),
+            reserved: exact.width - cellWidth * CGFloat(dimensions.cols)
+        )
+        geometry = measured
+        return measured
+    }
+
+    /// The whole buffer as text (tests, copy of the whole history).
+    var text: String {
+        String(decoding: view.getBufferAsData(kind: .active), as: UTF8.self)
+    }
+}

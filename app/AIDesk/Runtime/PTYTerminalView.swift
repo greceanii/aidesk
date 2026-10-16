@@ -1,0 +1,153 @@
+import AIDeskCore
+import AppKit
+import SwiftTerm
+import Synchronization
+
+/// The terminal view of one run, wired to its PTY process here instead of by
+/// SwiftTerm's `LocalProcessTerminalView` (phase 05).
+///
+/// `LocalProcessTerminalView` hands the PTY output straight to its parser
+/// and offers no way to see the bytes; recording a run's output
+/// (`TranscriptRecorder`) needs them. So this view owns a `LocalProcess` whose
+/// delegate (`OutputTap`) passes each batch to the recorder and then to the
+/// view's parser, on SwiftTerm's IO thread, in order, before the next batch
+/// is read. The parse stays synchronous, so the PTY keeps its backpressure:
+/// a busy parser or disk slows the program, memory does not grow. The rest is
+/// what `LocalProcessTerminalView` does: the window size for the PTY, input
+/// to the process, the title and the directory to the host.
+@MainActor
+final class PTYTerminalView: TerminalView, TerminalViewDelegate {
+    let process: LocalProcess
+    /// The title a program set (OSC 0 / 2).
+    var onTitle: ((String) -> Void)?
+    /// The directory a shell reported (OSC 7).
+    var onDirectory: ((String) -> Void)?
+    /// Once, after the last output was parsed: the exit code, nil for a signal.
+    var onTerminated: ((Int32?) -> Void)?
+    private let tap: OutputTap
+
+    init(frame: NSRect, font: NSFont, options: TerminalOptions) {
+        let tap = OutputTap()
+        self.tap = tap
+        // Output is parsed on the IO thread (direct delivery); the exit is
+        // reported on the main queue after the last output was parsed.
+        process = LocalProcess(delegate: tap, dispatchQueue: .main, directDelivery: true)
+        super.init(frame: frame, font: font, options: options)
+        tap.attach(self)
+        tap.onTerminated = { [weak self] exitCode in self?.processTerminated(exitCode: exitCode) }
+        terminalDelegate = self
+        tap.windowSize.withLock { $0 = currentWindowSize() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("not used")
+    }
+
+    /// Where the run's output goes besides the terminal; set before the start.
+    var recorder: TranscriptRecorder? {
+        get { tap.recorder.withLock { $0 } }
+        set { tap.recorder.withLock { $0 = newValue } }
+    }
+
+    private func processTerminated(exitCode: Int32?) {
+        programStatusProcessExited()
+        onTerminated?(exitCode)
+    }
+
+    /// The PTY's window size in cells and pixels. The pixels are those of
+    /// the grid's frame (SwiftTerm keeps the exact cell size internal); only
+    /// image protocols read them.
+    private func currentWindowSize() -> winsize {
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let dimensions = terminalDimensions
+        let grid = getOptimalFrameSize().size
+        return winsize(
+            ws_row: UInt16(clamping: dimensions.rows), ws_col: UInt16(clamping: dimensions.cols),
+            ws_xpixel: UInt16(clamping: Int(grid.width * scale)), ws_ypixel: UInt16(clamping: Int(grid.height * scale)))
+    }
+
+    // MARK: TerminalViewDelegate
+
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+        var size = currentWindowSize()
+        tap.windowSize.withLock { $0 = size }
+        _ = process.updateWindowSize(&size)
+        tap.recorder.withLock { $0 }?.recordSize(TerminalSize(columns: newCols, rows: newRows))
+    }
+
+    func setTerminalTitle(source: TerminalView, title: String) {
+        onTitle?(title)
+    }
+
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {
+        if let directory { onDirectory?(directory) }
+    }
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        process.send(data: data)
+    }
+
+    func scrolled(source: TerminalView, position: Double) {}
+
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+
+    func kittyClipboardCapabilities(source: TerminalView) -> KittyClipboardCapabilities { [] }
+
+    func kittyClipboardAvailableMimeTypes(source: TerminalView, location: KittyClipboardLocation) -> [String]? {
+        nil
+    }
+
+    func kittyClipboardRead(
+        source: TerminalView, location: KittyClipboardLocation, mimeType: String
+    ) -> KittyClipboardReadResult? {
+        nil
+    }
+
+    func kittyClipboardWrite(
+        source: TerminalView, location: KittyClipboardLocation, content: KittyClipboardWriteContent
+    ) -> KittyClipboardWriteResult {
+        .unsupported
+    }
+
+    func kittyClipboardRequestPermission(
+        source: TerminalView, request: KittyClipboardPermissionRequest
+    ) -> KittyClipboardPermissionResult {
+        .deny
+    }
+}
+
+/// The `LocalProcess` delegate of a `PTYTerminalView`: called on SwiftTerm's
+/// IO thread for output and on the main queue for the exit.
+///
+/// It holds the view weakly: the view owns it, and SwiftTerm documents the
+/// view's `feed` as safe from a background thread. Everything else it reads
+/// is behind a lock.
+private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
+    let recorder = Mutex<TranscriptRecorder?>(nil)
+    let windowSize = Mutex(winsize())
+    /// Set once on the main actor before the start; called there.
+    nonisolated(unsafe) var onTerminated: (@MainActor (Int32?) -> Void)?
+    nonisolated(unsafe) private weak var view: TerminalView?
+
+    @MainActor
+    func attach(_ view: TerminalView) {
+        self.view = view
+    }
+
+    func dataReceived(slice: ArraySlice<UInt8>) {
+        // Recorded first, so the recording has the batch even if the parse
+        // stops the program (it never does; the order only keeps them equal).
+        recorder.withLock { $0 }?.record(slice)
+        view?.feed(byteArray: slice)
+    }
+
+    /// On the main queue (the process's dispatch queue), after the last output.
+    func processTerminated(_ source: LocalProcess, exitCode: Int32?) {
+        MainActor.assumeIsolated { onTerminated?(exitCode) }
+    }
+
+    func getWindowSize() -> winsize {
+        windowSize.withLock { $0 }
+    }
+}

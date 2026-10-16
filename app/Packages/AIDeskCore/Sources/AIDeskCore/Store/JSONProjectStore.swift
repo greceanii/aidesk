@@ -91,14 +91,7 @@ public actor JSONProjectStore: ProjectStore {
             throw .readFailed(reason: error.localizedDescription)
         }
         do {
-            let list = try Self.decoder.decode(ListFile.self, from: data)
-            guard list.formatVersion == Self.formatVersion else {
-                throw DecodingError.dataCorrupted(
-                    .init(codingPath: [], debugDescription: "format version \(list.formatVersion)"))
-            }
-            // A hand-edited file may repeat an ID; the last record wins.
-            let unique = Dictionary(list.projects.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-            let projects = Project.inListOrder(Array(unique.values))
+            let projects = try Self.decodeList(data)
             current = projects
             return projects
         } catch {
@@ -106,6 +99,36 @@ public actor JSONProjectStore: ProjectStore {
             current = []
             throw .unreadable(keptAt: kept.lastPathComponent, reason: Self.reason(error))
         }
+    }
+
+    /// Reads the list without changing anything on disk: the import of
+    /// phase 05 (step 05.12) leaves an unreadable file where it is. Nil when
+    /// there is no file; `.unreadable` names the file itself.
+    public static func readList(at file: URL) throws(Problem) -> [Project]? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        } catch {
+            throw .readFailed(reason: error.localizedDescription)
+        }
+        do {
+            return try decodeList(data)
+        } catch {
+            throw .unreadable(keptAt: file.lastPathComponent, reason: reason(error))
+        }
+    }
+
+    private static func decodeList(_ data: Data) throws -> [Project] {
+        let list = try decoder.decode(ListFile.self, from: data)
+        guard list.formatVersion == formatVersion else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: [], debugDescription: "format version \(list.formatVersion)"))
+        }
+        // A hand-edited file may repeat an ID; the last record wins.
+        let unique = Dictionary(list.projects.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        return Project.inListOrder(Array(unique.values))
     }
 
     /// Renames an unreadable file instead of deleting or overwriting it.

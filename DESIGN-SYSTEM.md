@@ -143,6 +143,10 @@ The attention reasons use the feedback colours, for the banner in the top bar an
 | `attentionSignal` | `info` |
 | `userMark` | `info` |
 
+## History and resume
+
+Phase 05 adds no token. The banner above a history or an ended run (`RunBanner`) is a feedback banner: `info` when the recording is whole, `warning` when it lacks something; its icon uses the text colour of the kind, its title `textPrimary` semibold at the secondary size, its facts `textMuted`, its problems `textWarning`. Its actions are native buttons at the small control size; Resume is the prominent one (the accent). The "History" and "Resumed" labels of a pane header (`FeedbackChip`) are a word on the `info` feedback background with its 1 pt border and `controlRadius`, in `textLink` at the secondary size. The replayed terminal uses the terminal palette like a live one and changes with the theme.
+
 ## Terminal palette
 
 The terminal uses the colours of the IDE's terminal — the Reworked terminal, the default engine at the pinned commit (PhpStorm 2026.2 included). It takes the editor scheme of the theme: Islands Dark (parent Darcula), Islands Light (scheme "Light", parent Default). The Classic terminal and the Run console use other ANSI colours (`CONSOLE_*`); they are not the reference (user decision 2026-10-15, phase 14).

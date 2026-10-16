@@ -1,4 +1,5 @@
 import AIDeskCore
+import AIDeskStore
 import AppKit
 import SwiftTerm
 import SwiftUI
@@ -254,6 +255,72 @@ struct SnapshotTests {
             model: model, size: NSSize(width: 660, height: 360), dark: dark, name: "attention-popup-\(theme)",
             chrome: false)
         await stop(model)
+    }
+
+    /// Phase 05: a restored session's history with Resume, the split with a
+    /// run of this launch that ended, and a lost run's interrupted recording.
+    @Test(arguments: [false, true])
+    func historyAndResume(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "aidesk-snap-history-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        defer {
+            NSApp.appearance = nil
+            try? FileManager.default.removeItem(at: root)
+        }
+        let paths = AppPaths(root: root.appending(path: "data"), caches: root.appending(path: "caches"))
+        let folder = root.appending(path: "AI Radar")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func launch() throws -> AppModel {
+            let model = AppModel(
+                host: LoginShellLaunchProfileResolver.Host(
+                    loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
+                store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths)
+            model.shell.isWindowOpen = true
+            return model
+        }
+        let first = try launch()
+        await first.loadProjects()
+        let project = first.addProject(directory: folder.path).id
+        first.projects.rename(project, to: "AI Radar")
+        let agent = try first.addResolvedSession(title: "Billing webhook", in: project, provider: .claude) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: folder.path, run: $0)
+        }
+        agent.providerSessionRef = ProviderSessionRef(provider: .claude, value: "4f3c2a10-0000-4000-8000-000000000001")
+        let lost = try first.addResolvedSession(title: "Dev server", in: project) {
+            FixtureLaunch.zsh("ticker.sh", ["0.2"], in: folder.path, run: $0)
+        }
+        let terminal = try #require(first.runtime.terminal(for: agent.run))
+        #expect(await eventually { terminal.text.contains("ANSI-READY") })
+        first.runtime.write(Array("done\r".utf8), to: agent.run)
+        #expect(await eventually(.seconds(10)) { !agent.isLive && agent.recorder == nil })
+        try await Task.sleep(for: .seconds(1))
+        lost.recorder?.flushNow()
+        first.activate(agent)
+        await first.persistence.flush()
+
+        let second = try launch()
+        await second.loadProjects()
+        let ended = try second.addResolvedSession(title: "Tests", in: project) {
+            FixtureLaunch.zsh("exit-with.sh", ["0"], in: folder.path, run: $0)
+        }
+        #expect(await eventually(.seconds(10)) { ended.hasEndedRun })
+        let history = try #require(second.session(agent.id))
+        second.activate(history)
+        try await render(
+            MainWindowView(model: second), model: second, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "history-\(theme)")
+        second.showInSecondPane(ended)
+        try await render(
+            MainWindowView(model: second), model: second, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "history-ended-split-\(theme)")
+        second.closeSplit()
+        second.activate(try #require(second.session(lost.id)))
+        try await render(
+            MainWindowView(model: second), model: second, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "history-interrupted-\(theme)")
+        await stop(first)
+        await stop(second)
     }
 
     @Test(arguments: [false, true])

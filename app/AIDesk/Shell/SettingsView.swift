@@ -1,10 +1,15 @@
+import AIDeskCore
 import SwiftUI
 
 /// AIDesk → Settings… (⌘,): agent events and attention (phase 04; `UX.md`,
-/// "Attention and notifications"). Native controls, as the IDE's settings
-/// would be on macOS; the explanations use the design tokens.
+/// "Attention and notifications") and the terminal history (phase 05).
+/// Native controls, as the IDE's settings would be on macOS; the
+/// explanations use the design tokens.
 struct SettingsView: View {
     let settings: AttentionSettings
+    let recordings: RecordingSettings
+    let persistence: SessionPersistence
+    @State private var storedBytes: Int64?
 
     var body: some View {
         Form {
@@ -36,11 +41,47 @@ struct SettingsView: View {
             } header: {
                 Text("Attention")
             }
+            Section {
+                Picker(
+                    "Keep at most",
+                    selection: Binding(get: { recordings.totalLimitBytes }, set: { recordings.setTotalLimit($0) })
+                ) {
+                    ForEach(TranscriptPolicy.totalLimitChoices, id: \.self) { bytes in
+                        Text(Self.size(bytes)).tag(bytes)
+                    }
+                }
+                .accessibilityIdentifier("setting.transcripts.totalLimit")
+                LabeledContent("Used now", value: storedBytes.map(Self.size) ?? "…")
+                    .accessibilityIdentifier("setting.transcripts.used")
+                Text(historyExplanation)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            } header: {
+                Text("Terminal history")
+            }
         }
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("settings")
+        .task(id: recordings.totalLimitBytes) { storedBytes = await persistence.storedBytes() }
+    }
+
+    private var historyExplanation: String {
+        let folder = persistence.paths.map { $0.transcripts.path.abbreviatingHome } ?? "nowhere in this launch"
+        let perRun = Self.size(persistence.policy.runLimitBytes)
+        return "What the terminals show is recorded on this Mac only, in \(folder), readable by your user only: "
+            + "the programs' output and the echo of what you type, never your keystrokes themselves (a password "
+            + "typed without echo is not recorded) and never the environment. A run records at most \(perRun); "
+            + "above the limit "
+            + "the oldest finished runs lose their recordings first, a running one never. Output can contain "
+            + "secrets: delete a session to delete its recordings."
+    }
+
+    private static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     private func toggle(_ title: String, _ key: AttentionSettings.Key, _ explanation: String?) -> some View {

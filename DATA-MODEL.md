@@ -1,6 +1,6 @@
 # Data model and state contract
 
-This is a logical model; migrations are created in phase 05. Do not assume the tables already exist.
+This is the logical model. Since phase 05 it is stored in `metadata.sqlite` (the `AIDeskStore` target, migrations `v1-projects`, `v2-sessions-runs-events`, `v3-recordings-view`; ADR-004) and the terminal recordings in files; the columns are those of `StoreMigrations.swift`.
 
 ## Main entities
 
@@ -8,13 +8,13 @@ This is a logical model; migrations are created in phase 05. Do not assume the t
 |---|---|
 | Project | id, name, rootPath, group, favorite, sortOrder, createdAt, lastOpenedAt |
 | Workspace | id, projectId, type(shared/worktree), cwd, gitCommonDir?, worktreeBranch?, availability |
-| Session | id, projectId, workspaceId, title, titleSource(user/terminal/default), terminalTitle?, provider(claude/codex/shell), lifecycle, createdAt, archivedAt?, providerSessionRef?, lastOutputAt?, lastInteractionAt?, lastEventAt?, attentionSince?, attentionReadAt? |
-| Run | id, sessionId, startedAt, endedAt?, exitCode?, terminationReason?, runtimeIdentity?, launchProfileRef, cols, rows, cliVersion?, providerSessionRef? (if it differs from the session, for example after a fork) |
+| Session | id, projectId, workspaceId, title, titleSource(user/terminal/default), terminalTitle?, provider(claude/codex/shell), visibility, isUnread, createdAt, archivedAt?, providerSessionRef? (the newest the agent reported), lastOutputAt?, lastInteractionAt?, lastActivityAt (stored since phase 05); attentionSince? / attentionReadAt? are not stored yet: the queue starts empty after a restart |
+| Run | id, sessionId, startedAt, endedAt?, state, exitCode?, terminationSignal?, stopRequested, failureReason?, leader (pid + start time)?, workingDirectory, cols, rows, cliVersion?, providerSessionRef? (the conversation the run worked in), resumed? (the reference it continued), recording (state, recordedBytes, lostBytes, problem?, changedAt?) |
 | SessionEvent | id, sessionId, runId?, sequence, type, occurredAt, receivedAt, source, confidence, taskId?, metadata |
 | TaskInterval | id, sessionId, runId, startedEventId, endedEventId?, result?, duration?, reliability |
-| TranscriptSegment | id, runId, index, relativePath, byteCount, firstSequence, lastSequence, formatVersion, checksum? |
-| TerminalCheckpoint | id, runId, sequence, relativePath, engineVersion, compatibleFormat, cols, rows |
-| ViewPreferences | projectId?, lastSessionId?, panelWidths, treeVisible, splitSessionIds?, sidebarState |
+| TranscriptSegment | (runId, index), sessionId, formatVersion, firstOffset (the run's output offset of its first byte), outputBytes, storedBytes, isClosed, isCompressed, startedAt; the file is `transcripts/<SessionID>/<RunID>/<index>.aidt[.lzfse]`. No checksum: a compressed copy is read back before the raw file goes, and the format detects damage |
+| TerminalCheckpoint | Not implemented: SwiftTerm 1.99.0 cannot save or restore its state, so the recording is the only source of a replay (ADR-004, phase 05) |
+| ViewPreferences | `WindowLayout` (sidebar and side panel visibility and widths, the split's share; one `setting` row) and `ProjectView` per project (activeSessionId, secondarySessionId, isSplitOpen); the selected project is the one with the newest `lastOpenedAt`. The tree's visibility arrives with the tree (06) |
 | OpenDocument | id, workspaceId, canonicalPath, encoding, baselineVersion, modifiedBufferRef?, selectedRange? |
 
 Do not store every PTY chunk as a separate SQLite row; segment the archive. Do not save large file texts and full terminal buffers in `ViewPreferences`. Separate draft storage is needed only if recovery of unsaved edits is adopted.
@@ -29,7 +29,7 @@ Do not store every PTY chunk as a separate SQLite row; segment the archive. Do n
 
 ## Events
 
-`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `terminalTitleObserved`, `attentionSignal`, `agentStateReported`, `attentionRead`, `cwdReported`, `workspaceUnavailable`. `agentStateReported` (phase 04) is a state report that is not a task boundary: ready, working again after a permission, interrupted, ended. A failed turn is `taskCompleted` with the state `error`.
+`sessionCreated`, `runStarted`, `inputSubmitted`, `outputObserved`, `taskStarted`, `inputRequired`, `taskCompleted`, `runExited`, `runInterrupted`, `historyOpened`, `providerResumed`, `runtimeReattached`, `titleChanged`, `terminalTitleObserved`, `attentionSignal`, `agentStateReported`, `attentionRead`, `providerSessionChanged`, `cwdReported`, `workspaceUnavailable`. `agentStateReported` (phase 04) is a state report that is not a task boundary: ready, working again after a permission, interrupted, ended. A failed turn is `taskCompleted` with the state `error`. `providerSessionChanged` (phase 05): the agent reported another session reference of its own (Claude Code after `/clear`, Codex after `/new`); the resume follows the newest (user decision).
 
 Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / user / heuristic`. `terminalSignal` — OSC / BEL sequences received from the engine (`CLI-INTEGRATION.md`, "Terminal signals"). Reliability: `confirmed / inferred / unknown`. Inferred events must not pretend to be exact task boundaries. `outputObserved` is aggregated and not recorded for every character.
 
@@ -45,11 +45,15 @@ Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / use
 - If the UI says "last output", use lastOutputAt; "last input" — lastInteractionAt. Do not merge them into vague evidence of agent activity.
 - A terminal checkpoint must have a version guard. Replaying an incompatible checkpoint must not crash; a fallback to the recording or a message about the limitation is needed.
 
-Phase 04 keeps each run's agent events in memory (the newest 200 per session), with the source's time (`occurredAt`: the hook command's clock or the arrival of a terminal signal) and the app's receive time; phase 05 stores them through `SessionStore.append`.
+Phase 04 keeps each run's agent events in memory (the newest 200 per session), with the source's time (`occurredAt`: the hook command's clock or the arrival of a terminal signal) and the app's receive time. Since phase 05 they are stored through `SessionStore.append`: every hook event, and the terminal signals that changed the status or asked for attention (a busy agent's repeated status is not stored again). The runtime logs `sessionCreated`, `runStarted` (pid, the resumed reference), `runExited` (code, or a failed start), `runInterrupted` (signal and whether the user stopped it, a lost run, or "the app ended while the run was live" at the next launch); the user `historyOpened`, `providerResumed`; the hooks `providerSessionChanged` (`previous` and the new reference, phase 05). Sequences are per session and continue after the saved log across restarts. Terminal titles are kept in the session row, not as events.
 
 ## Before SQLite
 
-Phase 03 keeps only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009); phase 05 imports it into the `Project` table (step 05.12). Sessions, workspaces, runs, events and view preferences live in memory until phase 05.
+Phase 03 kept only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009). Phase 05 imports it once into the `project` table with the same IDs and renames the file to `projects.imported-<UTC time>.json` (step 05.12, `ProjectListImport`).
+
+## Restore (phase 05)
+
+A launch reads the saved state at once (`SessionStore.savedState()`: projects, workspaces, sessions, each session's newest run, the last event sequence of each session, the layout, the project views), never a recording or the event log. Nothing starts. A run saved as `starting` / `running` was live when the app ended: it becomes `unknown` (shown as interrupted, never as running by its old PID) with a `runInterrupted` event, and its recording is reconciled from the files. The attention queue starts empty: the agents of an earlier launch report nothing. `Session.lastActivityAt` (a stored column) is the newest of creation, output, input, archiving and the session's events.
 
 ## SQLite and migrations
 
@@ -60,3 +64,5 @@ Tests: a new DB; upgrade of the previous version; rollback of a failed migration
 ## Deletion and quotas
 
 Deleting a project record must not automatically delete the project sources or a worktree. Deleting a transcript is a separate operation with a clear range. Automatic rotation acts only according to the accepted retention policy; an active recording is not deleted. Deleted history cannot be promised to be restored via provider resume.
+
+Phase 05 (proposal, ADR-004; the retention is decided in phase 11): a run records at most 256 MB of output (then a gap record, the loss counted); all recordings together at most 2 GB on disk (a setting), the oldest finished runs losing theirs first and saying so; no age limit. "Delete Session…" deletes the session's rows and its recordings with their size stated; removing a project from the list deletes its finished sessions and their recordings, never the project's folder.

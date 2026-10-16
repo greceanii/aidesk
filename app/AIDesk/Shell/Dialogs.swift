@@ -19,6 +19,8 @@ extension View {
 struct SessionDialogs: ViewModifier {
     @Bindable var model: AppModel
     @State private var draft = ""
+    /// The recordings of the session being deleted, measured off the main actor.
+    @State private var deletingBytes: Int64?
 
     func body(content: Content) -> some View {
         content
@@ -58,9 +60,12 @@ struct SessionDialogs: ViewModifier {
                 Button("Delete", role: .destructive) { model.delete(item) }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text(
-                    "The session and its terminal output kept in memory are deleted. "
-                        + "Files in the project folder are not touched.")
+                Text(deleteMessage)
+            }
+            .task(id: model.shell.deleting?.id) {
+                deletingBytes = nil
+                guard let id = model.shell.deleting?.id else { return }
+                deletingBytes = await model.persistence.recordingBytes(of: [id])
             }
     }
 
@@ -77,6 +82,19 @@ struct SessionDialogs: ViewModifier {
         "Delete “\(model.shell.deleting?.title ?? "")”?"
     }
 
+    /// The history goes with the session; its size is stated once measured
+    /// (`UX.md`, "Closing, archiving, stopping": delete history).
+    private var deleteMessage: String {
+        let recording =
+            if let bytes = deletingBytes, bytes > 0 {
+                "its terminal recordings (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) on disk)"
+            } else {
+                "its terminal output"
+            }
+        return "The session, its event log and \(recording) are deleted. A resumed agent conversation of the CLI "
+            + "itself is not touched, nor are the files in the project folder."
+    }
+
     private func isPresent<Value>(_ path: ReferenceWritableKeyPath<ShellState, Value?>) -> Binding<Bool> {
         Binding(
             get: { model.shell[keyPath: path] != nil },
@@ -87,6 +105,8 @@ struct SessionDialogs: ViewModifier {
 struct ProjectDialogs: ViewModifier {
     @Bindable var model: AppModel
     @State private var draft = ""
+    /// The recordings of the project's sessions, measured off the main actor.
+    @State private var removingBytes: Int64?
 
     func body(content: Content) -> some View {
         content
@@ -122,6 +142,11 @@ struct ProjectDialogs: ViewModifier {
             } message: { _ in
                 Text(removeMessage)
             }
+            .task(id: model.shell.removingProject) {
+                removingBytes = nil
+                guard let id = model.shell.removingProject else { return }
+                removingBytes = await model.persistence.recordingBytes(of: model.sessions(of: id).map(\.id))
+            }
     }
 
     private var removingID: ProjectID? { model.shell.removingProject }
@@ -139,10 +164,16 @@ struct ProjectDialogs: ViewModifier {
             return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
         }
         let finished = model.sessions(of: id).count
+        let recordings =
+            if let bytes = removingBytes, bytes > 0 {
+                ", with \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of terminal recordings,"
+            } else {
+                ""
+            }
         let sessions =
             finished == 0
             ? ""
-            : " Its \(finished == 1 ? "finished session is" : "\(finished) finished sessions are") deleted from the list."
+            : " Its \(finished == 1 ? "finished session is" : "\(finished) finished sessions are")\(recordings) deleted with it."
         return "The folder and its files are not touched.\(sessions)"
     }
 

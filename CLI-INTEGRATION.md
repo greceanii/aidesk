@@ -141,9 +141,13 @@ The output may contain passwords, tokens, source code. Record only the necessary
 
 Limit history with a quota and rotation once the policy is accepted. Inability to write because of disk / permissions must be visible; do not interrupt the CLI without an explicit reason and do not imitate a successful save.
 
+As implemented in phase 05 (ADR-004): every run's PTY output is recorded on its way to the terminal (`PTYTerminalView` → `TranscriptRecorder`, SwiftTerm's IO thread, before the parse), in segment files of format v1 with the time of each batch and the terminal sizes. What is recorded is what the terminal shows: the output and the echo of typed text; the input written to the PTY never is, so a password typed without echo is not recorded. A failed write stops the recording, never the run, and is shown in the pane, the side panel and the sidebar; a run above the per-run limit (256 MB) stops being recorded with a gap record. Recordings stay on this Mac, readable by the user only, and go only when the user deletes the session or the total limit (2 GB, a setting) removes the oldest finished runs' recordings. The final retention is decided in phase 11.
+
 ## Resume
 
 Check the official capabilities of each installed CLI. Save the provider reference and cwd, show the selected history. Claude: `claude --resume <providerSessionRef>` in the original cwd; Codex: `codex resume <id>`. Resume creates a new Run and does not promise to keep external processes / an unfinished shell command. Do not restore a process by an old PID alone.
+
+As implemented in phase 05 (checked with Claude Code 2.1.300 and Codex CLI 0.162.1, `RealCLIResumeTests`): `LaunchRequest.resume` is a typed reference, never text the user wrote. Claude: `claude --resume <id> <hooks…>` (no `--session-id`; the session keeps its ID, its SessionStart hook says `source=resume`). Codex: `codex resume --no-daemon <hooks and flags…> <id>` — the subcommand first, its options after it (its hooks are trusted for the launch as before). Both show the earlier conversation and work in the session's folder. The reference resume uses follows the newest the agent reports in its hooks (user decision 2026-10-15): Claude's `/clear` sends `SessionEnd` (`reason=clear`, the old ID) and `SessionStart` (`source=clear`, a new ID), and the new one is kept; a `SessionEnd` never sets the reference; each change is logged as `providerSessionChanged` with the previous reference. Without hooks Claude's reference stays the launch's `--session-id`. The restore never resumes by itself (phase 08 adds the timeline and the errors of an unavailable resume).
 
 ## What must not be considered implemented in advance
 

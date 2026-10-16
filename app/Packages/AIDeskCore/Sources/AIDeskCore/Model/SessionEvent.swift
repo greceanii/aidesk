@@ -26,6 +26,10 @@ public struct SessionEvent: Identifiable, Hashable, Sendable, Codable {
         /// its prompt, working again after a permission, interrupted, ended.
         case agentStateReported
         case attentionRead
+        /// The agent's own session reference changed: Claude Code after
+        /// `/clear`, Codex after `/new` (phase 05). `metadata` has the
+        /// previous and the new reference.
+        case providerSessionChanged
         case cwdReported
         case workspaceUnavailable
     }
