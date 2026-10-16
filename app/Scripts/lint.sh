@@ -34,6 +34,16 @@ if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}GRDB\b
 fi
 echo "layering: only AIDeskStore imports GRDB"
 
+# The highlighter's libraries stay in AIDeskSyntax (ADR-011): the domain and
+# the app use its tokens and spans, never tree-sitter itself.
+if grep -rnE "^[[:space:]]*${attributes}${access}import[[:space:]]+${kind}(SwiftTreeSitter|TreeSitter[[:alnum:]]*)\b" \
+  Packages/AIDeskCore/Sources/AIDeskCore Packages/AIDeskCore/Sources/AIDeskStore \
+  Packages/AIDeskCore/Sources/AIDeskTestSupport AIDesk; then
+  echo "error: only AIDeskSyntax imports tree-sitter" >&2
+  exit 1
+fi
+echo "layering: only AIDeskSyntax imports tree-sitter"
+
 # Colours, radii and fonts of the design system come only from DesignTokens
 # (DESIGN-SYSTEM.md, ADR-010): no system or raw colours, hex literals,
 # literal corner radii or system fonts anywhere else in the app target.
