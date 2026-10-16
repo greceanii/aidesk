@@ -33,6 +33,15 @@ final class UITestData {
         try? FileManager.default.removeItem(at: root)
     }
 
+    /// Writes a file into a project's folder (phase 06).
+    @discardableResult
+    func write(_ text: String, to path: String, inProject index: Int = 0) throws -> URL {
+        let file = projectFolders[index].appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+        return file
+    }
+
     /// Makes the seeded agent session `Agent <number>` do `action`
     /// (`Fixtures/agent-events.sh`), such as `hook PermissionRequest`.
     func play(_ action: String, agent number: Int) throws {
