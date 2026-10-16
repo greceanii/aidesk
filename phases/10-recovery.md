@@ -38,6 +38,7 @@ Hard: 05 (storage), 08 (provider resume), an accepted ADR-002. Recommended after
 - Kill UI → restart → resume Claude and Codex in the original cwd in a fixture directory.
 - The helper branch: UI crash → reattach to the same Run, no duplicate process, correct ownership / reap.
 - Interrupted migration / write, corrupted tail / checkpoint, disk full and path unavailable.
+- A second AIDesk process on the same data directory (RISKS Q34): it neither writes over the first one's sessions nor marks its live runs interrupted.
 - Dirty document restart / external conflict and no secrets in the diagnostic report.
 
 ## Outputs
