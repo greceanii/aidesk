@@ -23,6 +23,14 @@ class FilesUITests: XCTestCase, ThemedUITest {
         waitForExpectations(timeout: timeout)
     }
 
+    /// Waits until an element's value is exactly `text`; the text goes in as
+    /// an argument, since a format string cannot hold a line break.
+    @MainActor
+    private func waitForText(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 10) {
+        expectation(for: NSPredicate(format: "value == %@", text), evaluatedWith: element)
+        waitForExpectations(timeout: timeout)
+    }
+
     @MainActor
     private func treeRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name))
@@ -72,7 +80,7 @@ class FilesUITests: XCTestCase, ThemedUITest {
 
         // An unchanged buffer follows an external change.
         try Data("<?php\n// two\n".utf8).write(to: file)
-        waitForValue(text, "value == '<?php\n// two\n'")
+        waitForText(text, "<?php\n// two\n")
 
         // A changed one does not: the conflict banner, the file keeps the other version.
         text.click()
@@ -83,7 +91,7 @@ class FilesUITests: XCTestCase, ThemedUITest {
         app.choose("Save", inMenu: "File")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "<?php\n// three\n")
         app.buttons["conflict-reload"].click()
-        waitForValue(text, "value == '<?php\n// three\n'")
+        waitForText(text, "<?php\n// three\n")
         XCTAssertFalse(element(app, "editor-conflict").exists)
 
         // Find File: this workspace, generated folders skipped.
