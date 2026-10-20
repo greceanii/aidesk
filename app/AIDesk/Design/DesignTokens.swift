@@ -1,3 +1,4 @@
+import AIDeskCore
 import AIDeskSyntax
 import AppKit
 import SwiftUI
@@ -170,6 +171,39 @@ enum DesignTokens {
     }
 
     static var syntaxColors: [ThemeColor] { SyntaxToken.allCases.map(syntaxColor) }
+
+    // MARK: Git changes and diff (phase 07)
+
+    static let diffInsertedBackground = ThemeColor("diffInsertedBackground", light: "#BEE6BE", dark: "#294436")
+    static let diffDeletedBackground = ThemeColor("diffDeletedBackground", light: "#D6D6D6", dark: "#484A4A")
+    static let diffModifiedBackground = ThemeColor("diffModifiedBackground", light: "#C2D8F2", dark: "#385570")
+    static let diffSeparatorBackground = ThemeColor("diffSeparatorBackground", light: "#E4E6EB", dark: "#2B2D30")
+    static let fileStatusAdded = ThemeColor("fileStatusAdded", light: "#067D17", dark: "#73BD79")
+    static let fileStatusModified = ThemeColor("fileStatusModified", light: "#0033B3", dark: "#70AEFF")
+    static let fileStatusDeleted = ThemeColor("fileStatusDeleted", light: "#6C707E", dark: "#6F737A")
+    static let fileStatusRenamed = ThemeColor("fileStatusRenamed", light: "#0033B3", dark: "#70AEFF")
+    static let fileStatusUntracked = ThemeColor("fileStatusUntracked", light: "#B23247", dark: "#E88F89")
+    static let fileStatusConflict = ThemeColor("fileStatusConflict", light: "#DE1B2E", dark: "#DE6A66")
+
+    static let diffColors: [ThemeColor] = [
+        diffInsertedBackground, diffDeletedBackground, diffModifiedBackground, diffSeparatorBackground,
+    ]
+    static let fileStatusColors: [ThemeColor] = [
+        fileStatusAdded, fileStatusModified, fileStatusDeleted, fileStatusRenamed, fileStatusUntracked,
+        fileStatusConflict,
+    ]
+
+    /// The colour of a file's name and status letter in the Changes list.
+    static func fileStatusColor(for kind: GitChange.Kind) -> ThemeColor {
+        switch kind {
+        case .added, .copied: fileStatusAdded
+        case .modified, .typeChanged: fileStatusModified
+        case .deleted: fileStatusDeleted
+        case .renamed: fileStatusRenamed
+        case .untracked: fileStatusUntracked
+        case .conflicted: fileStatusConflict
+        }
+    }
 
     // MARK: Typography
 

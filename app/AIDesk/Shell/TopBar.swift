@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The top bar (14.5): on `windowBackground` without a border, where a title
 /// bar would be, as the IDE's main toolbar. It shows the selected project's
-/// name and folder (the branch arrives with Git in phase 07) and the window's
-/// actions. Its empty part moves the window and zooms it on a double click
+/// name, the shown workspace's environment, folder and branch (phase 07) and
+/// the window's actions. Its empty part moves the window and zooms it on a double click
 /// (`windowTitleBarBehaviour`).
 struct TopBar: View {
     let model: AppModel
@@ -21,7 +21,7 @@ struct TopBar: View {
             ) { model.shell.isSidebarVisible.toggle() }
             .topBarControl("toggle-sidebar", shell: model.shell)
             if let project = model.selectedProject {
-                ProjectTitle(project: project)
+                ProjectTitle(model: model, project: project)
                     .padding(.leading, 6)
             }
             Spacer(minLength: 12)
@@ -91,11 +91,16 @@ struct AttentionBanner: View {
     }
 }
 
-/// The project's name and folder on one line: "AIDesk  ~/Sites/aidesk".
+/// The project's name and the shown workspace on one line (07.8): "AIDesk
+/// [Worktree · fix-cart] ~/Sites/aidesk.worktrees/fix-cart ⎇ fix/cart" —
+/// the same folder as the tree, the editor and the session's pane.
 struct ProjectTitle: View {
+    let model: AppModel
     let project: Project
 
     var body: some View {
+        let context = model.files
+        let folder = context?.root ?? project.rootPath
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(project.name)
                 .font(DesignTokens.projectNameFont)
@@ -105,14 +110,28 @@ struct ProjectTitle: View {
                 .help(project.name)
                 .accessibilityIdentifier("project-title")
                 .layoutPriority(1)
-            Text(project.rootPath.abbreviatingHome)
+            if let context, context.kind == .worktree {
+                FeedbackChip(kind: .info, text: context.environment)
+                    .fixedSize()
+                    .accessibilityIdentifier("project-environment")
+            }
+            Text(folder.abbreviatingHome)
                 .font(DesignTokens.secondaryFont)
                 .foregroundStyle(DesignTokens.textMuted)
                 .lineLimit(1)
                 .truncationMode(.head)
-                .help(project.rootPath)
+                .help(folder)
                 .accessibilityIdentifier("project-path")
-            if !FileManager.default.directoryExists(atPath: project.rootPath) {
+            if let head = model.shownGit?.head {
+                Label(head.title, systemImage: "arrow.triangle.branch")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help("Checked out in this folder")
+                    .accessibilityIdentifier("project-branch")
+            }
+            if !FileManager.default.directoryExists(atPath: folder) {
                 // Nothing is recreated: new sessions fail with this reason (`UX.md`, errors).
                 Label("Folder not found", systemImage: "exclamationmark.triangle.fill")
                     .font(DesignTokens.secondaryFont)
@@ -147,19 +166,44 @@ struct HeaderToggle: View {
     }
 }
 
-/// "+ Session": a shell, Claude Code or Codex in the project's folder.
+/// "+ Session": a shell, Claude Code or Codex in the project's shared
+/// folder, in one of its attached worktrees, or in a worktree chosen or
+/// created in a sheet (phase 07).
 struct NewSessionMenu: View {
     let model: AppModel
     var label: String?
 
     var body: some View {
         Menu {
-            Button("Shell") { model.newSession(.shell) }
-                .accessibilityIdentifier("new-shell")
-            Button("Claude Code") { model.newSession(.claude) }
-                .accessibilityIdentifier("new-claude")
-            Button("Codex") { model.newSession(.codex) }
-                .accessibilityIdentifier("new-codex")
+            Section("Shared folder") {
+                Button("Shell") { model.newSession(.shell) }
+                    .accessibilityIdentifier("new-shell")
+                Button("Claude Code") { model.newSession(.claude) }
+                    .accessibilityIdentifier("new-claude")
+                Button("Codex") { model.newSession(.codex) }
+                    .accessibilityIdentifier("new-codex")
+            }
+            if let project = model.selectedProject {
+                let worktrees = model.worktrees(of: project.id)
+                if !worktrees.isEmpty {
+                    Section("Worktrees") {
+                        ForEach(worktrees) { workspace in
+                            let missing = !FileManager.default.directoryExists(atPath: workspace.workingDirectory)
+                            Menu(menuTitle(workspace, missing: missing)) {
+                                ForEach(SessionProvider.allCases, id: \.self) { provider in
+                                    Button(provider.displayName) {
+                                        model.newSession(provider, in: project.id, workspace: workspace.id)
+                                    }
+                                }
+                            }
+                            .disabled(missing)
+                        }
+                    }
+                }
+                Divider()
+                Button("New Session in Worktree…") { model.shell.worktreeSheet = project.id }
+                    .accessibilityIdentifier("new-worktree-session")
+            }
         } label: {
             if let label {
                 Label(label, systemImage: "plus")
@@ -173,9 +217,16 @@ struct NewSessionMenu: View {
         .padding(.horizontal, 6)
         .frame(height: 26)
         .modifier(HoverBackground())
-        .help("New session in this project (⌘T repeats the current agent)")
+        .help("New session in this project: its shared folder or a worktree (⌘T repeats the current agent)")
         .accessibilityLabel("New Session")
         .accessibilityIdentifier(label == nil ? "new-session-tab" : "new-session")
+    }
+
+    /// "Worktree · fix-cart (fix/cart)", or that its folder is gone.
+    private func menuTitle(_ workspace: Workspace, missing: Bool) -> String {
+        var title = model.environmentName(of: workspace.id)
+        if let branch = workspace.worktreeBranch { title += " (\(branch))" }
+        return missing ? title + " — folder not found" : title
     }
 }
 

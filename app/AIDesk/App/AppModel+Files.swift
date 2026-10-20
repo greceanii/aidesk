@@ -12,9 +12,9 @@ struct FilesContext: Equatable {
     let kind: Workspace.Kind
     let projectName: String
 
-    /// "Shared folder" now; "Worktree <branch>" with phase 07.
+    /// "Shared folder", or "Worktree · <folder name>" (phase 07).
     var environment: String {
-        kind == .shared ? "Shared folder" : "Worktree"
+        kind == .shared ? "Shared folder" : "Worktree · \((root as NSString).lastPathComponent)"
     }
 }
 
@@ -29,6 +29,7 @@ extension AppModel {
     /// shown (`showFileTree`).
     func updateFiles() {
         let context = currentFilesContext()
+        let previous = files?.workspace
         if context != files {
             let shownAgain = context.flatMap { $0.workspace != files?.workspace ? fileTrees[$0.workspace] : nil }
             if let old = files, old.workspace != context?.workspace { fileSearches[old.workspace]?.cancel() }
@@ -46,6 +47,7 @@ extension AppModel {
                 fileSearches[context.workspace] = FileSearch(root: context.root)
             }
         }
+        updateGit(previous: previous)
         updateWatchedFolders()
     }
 
@@ -59,9 +61,13 @@ extension AppModel {
     private func currentFilesContext() -> FilesContext? {
         guard let project = selectedProject else { return nil }
         if let item = activeSession {
+            let workspace = workspaces[item.session.workspaceID]
+            // A worktree's folder, even when the run started elsewhere; the
+            // shared folder is where the session's runs start.
+            let folder = workspace?.kind == .worktree ? workspace?.workingDirectory : nil
             return FilesContext(
-                workspace: item.session.workspaceID, root: canonicalFolder(item.workingDirectory), kind: .shared,
-                projectName: project.name)
+                workspace: item.session.workspaceID, root: canonicalFolder(folder ?? item.workingDirectory),
+                kind: workspace?.kind ?? .shared, projectName: project.name)
         }
         return FilesContext(
             workspace: sharedWorkspace(of: project), root: canonicalFolder(project.rootPath), kind: .shared,
@@ -73,12 +79,14 @@ extension AppModel {
     }
 
     /// The project's shared-folder workspace, made (and saved) the first
-    /// time a project without a session is shown.
+    /// time a project is shown or gets a session.
     func sharedWorkspace(of project: Project) -> WorkspaceID {
         if let known = workspaceIDs[project.id] { return known }
         let id: WorkspaceID = ids.makeID()
         workspaceIDs[project.id] = id
-        persistence.save(Workspace(id: id, projectID: project.id, kind: .shared, workingDirectory: project.rootPath))
+        let workspace = Workspace(id: id, projectID: project.id, kind: .shared, workingDirectory: project.rootPath)
+        workspaces[id] = workspace
+        persistence.save(workspace)
         return id
     }
 
@@ -86,9 +94,14 @@ extension AppModel {
     /// folders of open documents.
     func updateWatchedFolders() {
         var folders = documents.watchedFolders
-        if let root = files?.root, fileTree?.rootListing != nil {
+        // The Changes tab or a diff needs the folder watched too (07.9).
+        let git = shownGit
+        if let root = files?.root, fileTree?.rootListing != nil || git?.wantsStatus == true {
             folders = folders.filter { !$0.hasPrefix(root + "/") && $0 != root }
             folders.insert(root)
+        }
+        if let git, git.wantsStatus || fileTree?.rootListing != nil {
+            folders.formUnion(git.watchedGitFolders)
         }
         fileWatcher?.watch(Array(folders))
     }
@@ -111,6 +124,7 @@ extension AppModel {
             Task { await document.checkDisk() }
         }
         if batch.searchIndexIsStale { fileSearch?.markStale() }
+        shownGit?.filesChanged(report.paths, rescan: report.mustRescan)
     }
 
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.
@@ -166,16 +180,22 @@ extension AppModel {
 
     /// The unsaved documents of a project's workspaces.
     func unsavedDocuments(of project: ProjectID) -> [TextDocument] {
-        var workspaces = Set(sessions(of: project).map(\.session.workspaceID))
-        if let shared = workspaceIDs[project] { workspaces.insert(shared) }
+        let workspaces = workspaceIDs(of: project)
         return documents.dirtyDocuments.filter { workspaces.contains($0.key.workspace) }
+    }
+
+    /// The shared folder, the attached worktrees and the sessions' workspaces of a project.
+    func workspaceIDs(of project: ProjectID) -> Set<WorkspaceID> {
+        var result = Set(sessions(of: project).map(\.session.workspaceID))
+        if let shared = workspaceIDs[project] { result.insert(shared) }
+        for workspace in workspaces.values where workspace.projectID == project { result.insert(workspace.id) }
+        return result
     }
 
     /// Closes the documents of a project that is removed; it has no unsaved ones.
     func closeDocuments(of project: ProjectID) {
-        var workspaces = Set(sessions(of: project).map(\.session.workspaceID))
-        if let shared = workspaceIDs[project] { workspaces.insert(shared) }
-        for workspace in workspaces {
+        for workspace in workspaceIDs(of: project) {
+            documents.closeDiff(of: workspace)
             for document in documents.tabs(of: workspace) { documents.close(document) }
             fileTrees[workspace] = nil
             fileSearches[workspace]?.cancel()

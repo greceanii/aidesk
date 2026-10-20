@@ -21,13 +21,20 @@ struct AppCommands: Commands {
         // The only way to open a SwiftUI window from AppKit code (`MainWindow`).
         let _ = model.keepOpenMainWindow(openWindow)
         CommandGroup(replacing: .newItem) {
-            Button("New Session") { model.newSession(model.currentSession?.provider ?? .shell) }
-                .keyboardShortcut("t", modifiers: .command)
-                .disabled(model.selectedProject == nil || !windowIsOpen)
+            Button("New Session") {
+                model.newSession(
+                    model.currentSession?.provider ?? .shell, workspace: model.currentSession?.session.workspaceID)
+            }
+            .keyboardShortcut("t", modifiers: .command)
+            .disabled(model.selectedProject == nil || !windowIsOpen)
             ForEach(SessionProvider.allCases, id: \.self) { provider in
                 Button("New \(provider.displayName) Session") { model.newSession(provider) }
                     .disabled(model.selectedProject == nil || !windowIsOpen)
             }
+            Button("New Session in Worktree…") {
+                if let project = model.selectedProject { model.shell.worktreeSheet = project.id }
+            }
+            .disabled(model.selectedProject == nil || !windowIsOpen)
             Divider()
             AddProjectButton(model: model)
             Divider()
@@ -105,7 +112,11 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("b", modifiers: .command)
             Button(editorShown ? "Hide Editor" : "Show Editor") { model.toggleEditor() }
-                .disabled(model.documents.tabs(of: model.files?.workspace).isEmpty)
+                .disabled(
+                    model.documents.tabs(of: model.files?.workspace).isEmpty
+                        && model.files.flatMap { model.documents.diffs[$0.workspace] } == nil)
+            Button("Show Changes") { model.showChanges() }
+                .disabled(model.selectedProject == nil || !windowIsOpen)
             Divider()
             // A submenu with a check mark at the current choice (14.4).
             Picker("Appearance", selection: appearanceMode) {

@@ -11,6 +11,7 @@ struct SidePanel: View {
         VStack(spacing: 0) {
             Picker("Side panel", selection: $shell.sidePanelTab) {
                 Text("Files").tag(SidePanelTab.files)
+                Text("Changes").tag(SidePanelTab.changes)
                 Text("Session").tag(SidePanelTab.session)
             }
             .pickerStyle(.segmented)
@@ -21,6 +22,7 @@ struct SidePanel: View {
             .accessibilityIdentifier("side-panel-tab")
             switch model.shell.sidePanelTab {
             case .files: FilesPanel(model: model)
+            case .changes: ChangesPanel(model: model)
             case .session: SessionDetailsPanel(model: model)
             }
         }
@@ -88,6 +90,7 @@ struct SessionDetailsPanel: View {
                     fact("notifications", model.notifier.stateDescription, id: "runtime.notifications")
                     fact("open files", openFilesDescription, id: "runtime.open-files")
                     fact("watched folders", watchDescription, id: "runtime.watched")
+                    fact("git", gitDescription, id: "runtime.git")
                 }
             }
         }
@@ -162,6 +165,14 @@ struct SessionDetailsPanel: View {
     private var watchDescription: String {
         let folders = model.fileWatcher?.watchedPaths.count ?? 0
         return "\(folders) · \(model.fileChangeReports) reports"
+    }
+
+    /// "/opt/homebrew/bin/git · 14 commands · 3 status": Git since launch (phase 07).
+    private var gitDescription: String {
+        guard let executable = model.gitExecutable else { return "not found" }
+        let commands = model.gitCommands
+        return "\(executable.abbreviatingHome) · \(commands.total) commands · "
+            + "\(commands.bySubcommand["status", default: 0]) status"
     }
 
     /// "Dark (System)": what the window draws and the choice behind it.

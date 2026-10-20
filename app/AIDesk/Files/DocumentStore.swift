@@ -18,6 +18,10 @@ final class DocumentStore {
     private(set) var selected: [WorkspaceID: DocumentKey] = [:]
     /// Workspaces whose editor the user hid ("Full Terminal").
     var hiddenEditors: Set<WorkspaceID> = []
+    /// The diff each workspace shows in its one diff tab (phase 07).
+    private(set) var diffs: [WorkspaceID: DiffDocument] = [:]
+    /// Workspaces whose editor shows the diff tab rather than a file.
+    private(set) var diffSelected: Set<WorkspaceID> = []
 
     func document(_ key: DocumentKey?) -> TextDocument? {
         key.flatMap { documents[$0] }
@@ -33,11 +37,36 @@ final class DocumentStore {
         return document(selected[workspace])
     }
 
-    /// The editor island shows: the workspace has an open file and the user
-    /// did not hide it.
+    /// The diff the editor shows instead of a file, if its tab is selected.
+    func selectedDiff(of workspace: WorkspaceID?) -> DiffDocument? {
+        guard let workspace, diffSelected.contains(workspace) else { return nil }
+        return diffs[workspace]
+    }
+
+    /// The editor island shows: the workspace has an open file or diff and
+    /// the user did not hide it.
     func isEditorShown(for workspace: WorkspaceID?) -> Bool {
         guard let workspace else { return false }
-        return !(tabs[workspace] ?? []).isEmpty && !hiddenEditors.contains(workspace)
+        return (!(tabs[workspace] ?? []).isEmpty || diffs[workspace] != nil) && !hiddenEditors.contains(workspace)
+    }
+
+    /// Shows a diff in the workspace's diff tab, replacing the one there.
+    func showDiff(_ diff: DiffDocument) {
+        let workspace = diff.key.workspace
+        diffs[workspace] = diff
+        diffSelected.insert(workspace)
+        hiddenEditors.remove(workspace)
+    }
+
+    func selectDiff(of workspace: WorkspaceID) {
+        guard diffs[workspace] != nil else { return }
+        diffSelected.insert(workspace)
+        hiddenEditors.remove(workspace)
+    }
+
+    func closeDiff(of workspace: WorkspaceID) {
+        diffs[workspace] = nil
+        diffSelected.remove(workspace)
     }
 
     /// Every document with unsaved changes, in any workspace (Quit asks about them).
@@ -57,6 +86,7 @@ final class DocumentStore {
             LocalFileWorkspace.canonicalPath(folder) ?? folder, (path as NSString).lastPathComponent)
         let key = DocumentKey(workspace: files.workspace, canonicalPath: canonical)
         hiddenEditors.remove(files.workspace)
+        diffSelected.remove(files.workspace)
         selected[files.workspace] = key
         if let open = documents[key] { return open }
         let document = TextDocument(key: key, openedPath: path, files: files)
@@ -68,6 +98,7 @@ final class DocumentStore {
 
     func select(_ document: TextDocument) {
         selected[document.key.workspace] = document.key
+        diffSelected.remove(document.key.workspace)
         hiddenEditors.remove(document.key.workspace)
     }
 
@@ -84,6 +115,8 @@ final class DocumentStore {
             let next = index.flatMap { list.indices.contains($0) ? list[$0] : list.last }
             selected[workspace] = next
         }
+        // The diff tab is what is left.
+        if list.isEmpty, diffs[workspace] != nil { diffSelected.insert(workspace) }
     }
 
     /// Every open document's folder, for the watcher.

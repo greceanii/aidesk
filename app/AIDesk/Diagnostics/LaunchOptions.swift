@@ -33,7 +33,7 @@ import OSLog
 /// - `--seed-store <projects>x<sessions>` (phase 05): with `--data-root`,
 ///   an empty database is filled with that many projects and sessions
 ///   (`StoreSeed`, the P-A launch measurement).
-/// - `--side-panel files|session` (phase 06): the side panel's tab at
+/// - `--side-panel files|changes|session` (phases 06, 07): the side panel's tab at
 ///   launch; the UI tests that read the runtime counters choose `session`.
 /// - `--perf-smoke …` (`PerfSmoke.Options`) keeps its data in a temporary
 ///   directory of its own; the unit-test host keeps it in memory only.

@@ -1,3 +1,4 @@
+import AIDeskCore
 import AIDeskSyntax
 import AppKit
 import Foundation
@@ -50,6 +51,29 @@ struct DesignTokensTests {
             #expect(
                 DesignTokens.syntaxColor(for: token).name == "syntax" + token.rawValue.prefix(1).uppercased()
                     + token.rawValue.dropFirst())
+        }
+    }
+
+    /// The diff and file status colours of phase 07: the table, one colour
+    /// per change kind, and the readability of text on them.
+    @Test func theDiffAndFileStatusColoursMatchTheDocument() {
+        let rows = Self.document.colours(inSection: "## Git changes and diff")
+        #expect(rows.count == 10, "diff rows found in the document: \(rows.count)")
+        expectSame(rows, DesignTokens.diffColors + DesignTokens.fileStatusColors)
+        let kinds: [GitChange.Kind] = [
+            .added, .modified, .deleted, .renamed, .copied, .typeChanged, .untracked, .conflicted,
+        ]
+        #expect(Set(kinds.map { DesignTokens.fileStatusColor(for: $0).name }).count == 6)
+        for dark in [false, true] {
+            for background in DesignTokens.diffColors {
+                let ratio = Contrast.ratio(
+                    DesignTokens.editorForeground.value(dark: dark), background.value(dark: dark))
+                #expect(ratio >= 7, "editorForeground on \(background.name): \(ratio)")
+            }
+            for status in DesignTokens.fileStatusColors {
+                let ratio = Contrast.ratio(status.value(dark: dark), DesignTokens.islandBackground.value(dark: dark))
+                #expect(ratio >= 3, "\(status.name) on islandBackground: \(ratio)")
+            }
         }
     }
 
@@ -114,7 +138,7 @@ struct DesignTokensTests {
         var environment = EnvironmentValues()
         environment.colorScheme = dark ? .dark : .light
         for token in DesignTokens.colors + DesignTokens.terminalColors + DesignTokens.ansi + DesignTokens.editorColors
-            + DesignTokens.syntaxColors
+            + DesignTokens.syntaxColors + DesignTokens.diffColors + DesignTokens.fileStatusColors
         {
             var resolved: NSColor?
             appearance.performAsCurrentDrawingAppearance { resolved = token.nsColor.usingColorSpace(.sRGB) }

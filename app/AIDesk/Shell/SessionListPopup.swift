@@ -153,7 +153,7 @@ struct SessionListPopup: View {
     private func fields(_ item: SessionItem, projectName: String?) -> SessionSearchFields {
         SessionSearchFields(
             title: item.title, provider: item.provider, workingDirectory: item.workingDirectory,
-            projectName: projectName ?? "")
+            projectName: projectName ?? "", worktreeName: model.worktreeName(of: item.session.workspaceID))
     }
 
     // MARK: Keyboard
@@ -314,6 +314,9 @@ struct SessionRowContent: View {
     private var environment: String {
         var parts = [item.provider.displayName]
         if showsProject, let project = model.projects.project(item.projectID) { parts.append(project.name) }
+        if model.workspaces[item.session.workspaceID]?.kind == .worktree {
+            parts.append(model.environmentName(of: item.session.workspaceID))
+        }
         parts.append(item.workingDirectory.abbreviatingHome)
         if item.visibility == .hidden { parts.append("tab closed") }
         if item.visibility == .archived { parts.append("archived") }

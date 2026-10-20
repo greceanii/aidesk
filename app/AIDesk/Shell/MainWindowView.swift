@@ -37,6 +37,14 @@ struct MainWindowView: View {
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
         .documentDialogs(model: model)
+        .sheet(
+            isPresented: Binding(
+                get: { model.shell.worktreeSheet != nil }, set: { if !$0 { model.shell.worktreeSheet = nil } })
+        ) {
+            if let project = model.projects.project(model.shell.worktreeSheet) {
+                WorktreeSheet(model: model, project: project)
+            }
+        }
     }
 
     private func islands(width: CGFloat) -> some View {

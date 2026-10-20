@@ -22,6 +22,7 @@ This document is the source of truth for colours, geometry and type. The code ke
   - `plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalOptionsProvider.kt` (the default terminal engine is `REWORKED`), `plugins/terminal/frontend/src/com/intellij/terminal/frontend/view/impl/TerminalSessionColorSchemeUpdating.kt` and `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/BlockTerminalColorPalette.kt` (the 16 ANSI colours of that terminal), `platform/execution-impl/src/com/intellij/terminal/BlockTerminalColors.kt` (their order), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/ui/TerminalUi.kt` (the default foreground and background), `plugins/terminal/src/org/jetbrains/plugins/terminal/block/output/TerminalCaretPainter.kt` (the cursor);
   - `platform/platform-impl/src/com/intellij/openapi/application/impl/islands/IslandsTabPainter.kt` and `platform/util/ui/src/com/intellij/util/ui/JBUI.java` — the tab geometry;
   - the editor and syntax colours (phase 06): the two editor schemes above with `DefaultColorSchemesManager.xml`, resolved as the IDE does (`platform/editor-ui-ex/src/com/intellij/openapi/editor/colors/impl/EditorColorsSchemeImpl.java`, `DefaultColorsScheme.java`, `AbstractColorsScheme.java`), the fallback keys of `platform/core-api/src/com/intellij/openapi/editor/DefaultLanguageHighlighterColors.java` and of the language keys used: `json/src/com/intellij/json/highlighting/JsonSyntaxHighlighterFactory.java`, `plugins/yaml/src/YAMLHighlighter.java`, `plugins/markdown/core/src/org/intellij/plugins/markdown/highlighting/MarkdownHighlighterColors.java`, `plugins/sh/core/src/com/intellij/sh/highlighter/ShHighlighterColors.java`, `xml/xml-psi-impl/src/com/intellij/openapi/editor/XmlHighlighterColors.java`.
+  - the diff and file status colours (phase 07): `DIFF_INSERTED`, `DIFF_DELETED`, `DIFF_MODIFIED`, `DIFF_SEPARATORS_BACKGROUND` and `FILESTATUS_*` of the two editor schemes and their parents, and how the unified diff viewer uses them: `platform/diff-impl/src/com/intellij/diff/util/DiffDrawUtil.java`, `platform/diff-impl/src/com/intellij/diff/util/TextDiffTypeFactory.java`.
 - [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the meaning of the `Island.*` keys; arcs are diameters (`Island.arc` 20 → radius 10), the gap is `Island.borderWidth` − 1.
 - [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/) and [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the intent — clear separation of the work areas, a more visible active tab, distinct borders that make resizing easier.
 - Visual reference: `references/phpstorm-workflow.jpg` — the user's PhpStorm in Islands Light (local only, do not publish).
@@ -194,6 +195,27 @@ The syntax tokens are the kinds of `SyntaxToken` (`AIDeskSyntax`). Each takes on
 - Contrast against `editorBackground`: every syntax colour has at least 3:1 in both themes (the lowest are the light comment 3.36:1 and the light metadata 3.51:1); the text 20:1 / 9.4:1. The line numbers are below that on purpose, as in the IDE (2.1:1 in both themes); the contrast tests check everything else of this section.
 - The editor uses SF Mono 13 pt, the terminal's font (`editorFontSize`).
 
+## Git changes and diff
+
+Phase 07 adds the Changes tab of the side panel and the diff of a change in the editor island (`UX.md`, "Git"). The colours are the IDE's, resolved from the same two editor schemes as "Editor and syntax" (`expUI_lightScheme.xml` → Default, `IslandSchemeDark.xml` → Darcula; neither Islands scheme sets `DIFF_INSERTED` or `DIFF_DELETED`, so both come from the parent; the light scheme sets its own `DIFF_MODIFIED`). The IDE's unified diff viewer (`platform/diff-impl/src/com/intellij/diff/util/DiffDrawUtil.java`, `createUnifiedChunkHighlighters`) paints the removed lines of a change with `DIFF_DELETED` and its added lines with `DIFF_INSERTED`, also when a change both removes and adds; AIDesk does the same and marks such a modified block in the line-number gutter with `DIFF_MODIFIED`, as the IDE's side-by-side viewer and gutter mark a modified range. The file status colours are the IDE's colours of file names in its Commit and Changes views. `DesignTokensTests` compares this table with the code.
+
+| Token | Source | Light | Dark | Use |
+|---|---|---|---|---|
+| `diffInsertedBackground` | `DIFF_INSERTED` background | `#BEE6BE` | `#294436` | Added lines and their line numbers |
+| `diffDeletedBackground` | `DIFF_DELETED` background | `#D6D6D6` | `#484A4A` | Removed lines and their line numbers |
+| `diffModifiedBackground` | `DIFF_MODIFIED` background | `#C2D8F2` | `#385570` | The line numbers of a block that removes and adds lines |
+| `diffSeparatorBackground` | `DIFF_SEPARATORS_BACKGROUND` | `#E4E6EB` | `#2B2D30` | The `@@` row that starts a hunk |
+| `fileStatusAdded` | `FILESTATUS_ADDED` | `#067D17` | `#73BD79` | An added or copied file's name and letter |
+| `fileStatusModified` | `FILESTATUS_MODIFIED` | `#0033B3` | `#70AEFF` | A modified file (also a type change) |
+| `fileStatusDeleted` | `FILESTATUS_DELETED` | `#6C707E` | `#6F737A` | A deleted file |
+| `fileStatusRenamed` | `FILESTATUS_RENAMED` | `#0033B3` | `#70AEFF` | A renamed file |
+| `fileStatusUntracked` | `FILESTATUS_UNKNOWN` | `#B23247` | `#E88F89` | An untracked file (the IDE's "unversioned") |
+| `fileStatusConflict` | `FILESTATUS_IDEA_FILESTATUS_MERGED_WITH_CONFLICTS` | `#DE1B2E` | `#DE6A66` | A file with a merge conflict |
+
+- The diff text is the editor's: `editorFont`, `editorForeground` and the syntax colours of the file's language (ADR-011) over the line backgrounds; `editorForeground` keeps at least 7:1 on every diff background in both themes. Context lines have no background.
+- A row of the Changes list is `rowHeight` high with the `RowBackground` selection: a one-letter status (M, A, D, R, C, T, U, ?) and the file name in the status colour, the folder in `textMuted`, the old name of a rename after an arrow; the letter and the accessible value say the status in words too (principle 5). Each status colour keeps at least 3:1 against `islandBackground` in both themes. Group headers (Conflicts, Staged, Changes, Untracked) are `textMuted` semibold at the secondary size with their count.
+- What a diff cannot show as lines (a binary file, a new empty file, a mode change, a rename, a file above the size limit, a diff cut at its line limit) is a feedback banner above it (`info`, or `warning` for a limit); a worktree whose folder is gone is a `warning` banner, a Git failure an `error` banner.
+
 ## Terminal palette
 
 The terminal uses the colours of the IDE's terminal — the Reworked terminal, the default engine at the pinned commit (PhpStorm 2026.2 included). It takes the editor scheme of the theme: Islands Dark (parent Darcula), Islands Light (scheme "Light", parent Default). The Classic terminal and the Run console use other ANSI colours (`CONSOLE_*`); they are not the reference (user decision 2026-10-15, phase 14).
@@ -276,7 +298,7 @@ Compact mode (`Island.arc.compact`, `Island.borderWidth.compact`) is not adopted
 ```
 
 - **Window:** transparent title bar with a full-size content view; the window controls sit on `windowBackground`. The top bar keeps dragging the window and the double-click zoom of a native title bar.
-- **Top bar:** on `windowBackground`, no border, `topBarHeight` high with the window controls centred in it. It takes over the project header (name, folder, branch, actions) that phase 03 placed above the tab row — as the IDE's main toolbar does. The branch arrives with Git (phase 07).
+- **Top bar:** on `windowBackground`, no border, `topBarHeight` high with the window controls centred in it. It takes over the project header (name, folder, branch, actions) that phase 03 placed above the tab row — as the IDE's main toolbar does. Since phase 07 it shows the shown workspace: a worktree's name as an `info` feedback chip, its folder in `textMuted`, and the branch with the `arrow.triangle.branch` symbol in `textMuted`.
 - **Islands:** projects, workspace and side panel are islands on `islandBackground` with `islandRadius`, separated from each other and from the window edges by `islandGap`. No island shadow or border (`Island.borderColor` equals the island colour).
 - **Resizing:** the gap between two islands is the resize handle (resize cursor over the whole gap). Native split-view dividers are not drawn. The minimum window size 1000×680 and the panel minimums of phase 03 stay.
 - **Workspace island:** the tab row (`tabRowHeight`), a `separator`, the pane header, the terminal. The terminal fills the island and is clipped by its rounded corners.

@@ -3,9 +3,11 @@ import CoreGraphics
 import Observation
 
 /// What the right panel shows (phase 06): the file tree of the shown
-/// workspace, or the session's details and the diagnostics.
+/// workspace, its Git changes (phase 07), or the session's details and the
+/// diagnostics.
 enum SidePanelTab: String, CaseIterable {
     case files
+    case changes
     case session
 }
 
@@ -82,6 +84,8 @@ final class ShellState {
     var closingDocument: TextDocument?
     /// A dirty document whose changes the user asked to discard.
     var revertingDocument: TextDocument?
+    /// The project whose "New Session in Worktree" sheet is open (phase 07).
+    var worktreeSheet: ProjectID?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
