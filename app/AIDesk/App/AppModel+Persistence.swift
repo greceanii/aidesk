@@ -317,7 +317,7 @@ extension AppModel {
     func adoptProviderSession(
         _ reference: ProviderSessionRef, for item: SessionItem, reportedAt: Date? = nil, at date: Date
     ) {
-        let (changed, previous) = item.adoptProviderSession(reference, reportedAt: reportedAt)
+        let (changed, previous) = item.adoptProviderSession(reference, reportedAt: reportedAt, receivedAt: date)
         guard changed else { return }
         var metadata = ["providerSession": reference.value]
         if let previous { metadata["previous"] = previous.value }

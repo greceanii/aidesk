@@ -161,10 +161,11 @@ public actor InMemorySessionStore: SessionStore {
     public func searchSessions(matching query: String, limit: Int) -> [SessionTextMatch] {
         let titles = sessionOrder.compactMap { sessionsByID[$0] }.filter { TextSearch.matches($0.title, query: query) }
             .map { SessionTextMatch(session: $0.id, field: .title, text: TextSearch.snippet($0.title)) }
-        let notes = notesByID.values.sorted { $0.createdAt < $1.createdAt }
-            .filter { TextSearch.matches($0.text, query: query) }
+        var noted = Set<SessionID>()
+        let notes = notesByID.values.sorted { ($0.createdAt, $0.id.description) < ($1.createdAt, $1.id.description) }
+            .filter { TextSearch.matches($0.text, query: query) && noted.insert($0.sessionID).inserted }
             .map { SessionTextMatch(session: $0.sessionID, field: .note, text: TextSearch.snippet($0.text)) }
-        return Array((titles + notes).prefix(limit))
+        return Array(titles.prefix(limit)) + Array(notes.prefix(limit))
     }
 
     public func markRecordingRemoved(_ run: RunIdentity, at date: Date) {

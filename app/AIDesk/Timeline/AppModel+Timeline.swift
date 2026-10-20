@@ -99,7 +99,7 @@ extension AppModel {
             createdAt: time.now().wall)
         write(note)
         if let timeline, timeline.session == item.id {
-            timeline.notesChanged(timeline.currentNotes + [note])
+            timeline.noteSaved(note)
             timeline.selection = .note(note.id)
         }
     }
@@ -113,7 +113,7 @@ extension AppModel {
         }
         write(edited)
         if let timeline, timeline.session == note.sessionID {
-            timeline.notesChanged(timeline.currentNotes.map { $0.id == note.id ? edited : $0 })
+            timeline.noteSaved(edited)
         }
     }
 
@@ -121,7 +121,7 @@ extension AppModel {
         persistence.flushNow()
         persistence.writer.enqueue("a note") { store in try await store.deleteNote(note.id) }
         if let timeline, timeline.session == note.sessionID {
-            timeline.notesChanged(timeline.currentNotes.filter { $0.id != note.id })
+            timeline.noteDeleted(note.id)
         }
     }
 
@@ -134,8 +134,10 @@ extension AppModel {
 
     /// Sessions whose title or a note has every word of `query`, from the
     /// store (08.5): the popup adds the note matches to its metadata search.
-    func searchTitlesAndNotes(_ query: String, limit: Int = 200) async -> [SessionTextMatch] {
+    /// By default as many of each as there are sessions, so none is left out.
+    func searchTitlesAndNotes(_ query: String, limit: Int? = nil) async -> [SessionTextMatch] {
         await persistence.flush()
+        let limit = limit ?? max(sessions.count, 1)
         return (try? await persistence.store.searchSessions(matching: query, limit: limit)) ?? []
     }
 }

@@ -10,6 +10,8 @@ import Observation
 ///
 /// New events are applied together at most every `rebuildDelay`: a busy
 /// agent's reports do not rebuild a timeline of thousands of rows each time.
+/// The rows are built and searched on another thread: a timeline of
+/// `eventLimit` events takes tens of milliseconds.
 @MainActor
 @Observable
 final class SessionTimelineModel {
@@ -22,6 +24,9 @@ final class SessionTimelineModel {
     private(set) var days: [TimelineDay] = []
     /// The rows the search keeps, all of them.
     private(set) var shownCount = 0
+    /// The query the listed rows were searched with: `query` after a pause
+    /// in typing (`searchDelay`).
+    private(set) var searchedQuery = ""
     /// Rows the search keeps that are older than the ones listed.
     private(set) var earlierCount = 0
     private(set) var rowLimit = SessionTimelineModel.rowPage
@@ -37,7 +42,7 @@ final class SessionTimelineModel {
         didSet {
             guard oldValue != query else { return }
             rowLimit = Self.rowPage
-            applyQuery()
+            scheduleSearch()
         }
     }
     /// The selected row; its details show under the list.
@@ -45,16 +50,26 @@ final class SessionTimelineModel {
 
     @ObservationIgnored private var events: [SessionEvent] = []
     @ObservationIgnored private var notes: [SessionNote] = []
+    /// Notes added, edited or deleted before the saved ones were read: the
+    /// read may come before their write, so they are applied on top of it.
+    @ObservationIgnored private var noteChangesBeforeRead: [NoteChange]? = []
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     /// Increased by every build; a build older than the one shown is dropped.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var shownGeneration = 0
+    /// The rows the search keeps, all of them, oldest first.
+    @ObservationIgnored private var matching: [TimelineEntry] = []
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// Increased by every search; a search older than the one shown is dropped.
+    @ObservationIgnored private var searchGeneration = 0
     @ObservationIgnored private let format: ActivityTimeFormat
 
     /// The most events one timeline keeps, the newest: about a week of a busy agent.
     static let eventLimit = 50_000
     static let pageSize = 5000
     static let rebuildDelay = Duration.milliseconds(500)
+    /// The pause in typing before the rows are searched.
+    static let searchDelay = Duration.milliseconds(150)
     static let rowPage = 200
 
     init(session: SessionID, format: ActivityTimeFormat = ActivityTimeFormat()) {
@@ -86,10 +101,12 @@ final class SessionTimelineModel {
                 after = last.sequence
             }
             isTruncated = dropped > 0
-            notes = try await store.notes(of: session)
+            let saved = try await store.notes(of: session)
+            notes = (noteChangesBeforeRead ?? []).reduce(saved) { $1.applied(to: $0) }
         } catch {
             problem = "The session's log could not be read: \(error)."
         }
+        noteChangesBeforeRead = nil
         merge(loaded)
         await rebuildOffMain()
     }
@@ -100,10 +117,21 @@ final class SessionTimelineModel {
         scheduleRebuild()
     }
 
-    /// The notes changed (added, edited, deleted).
-    func notesChanged(_ notes: [SessionNote]) {
-        self.notes = notes
-        rebuild()
+    /// A note was added or edited.
+    func noteSaved(_ note: SessionNote) {
+        apply(.saved(note))
+    }
+
+    func noteDeleted(_ id: NoteID) {
+        apply(.deleted(id))
+    }
+
+    private func apply(_ change: NoteChange) {
+        noteChangesBeforeRead?.append(change)
+        notes = change.applied(to: notes)
+        rebuildTask?.cancel()
+        rebuildTask = nil
+        Task { await rebuildOffMain() }
     }
 
     var currentNotes: [SessionNote] { notes }
@@ -131,18 +159,6 @@ final class SessionTimelineModel {
         }
     }
 
-    /// Builds the rows again from the log (`SessionTimeline.build`).
-    func rebuild() {
-        rebuildTask?.cancel()
-        rebuildTask = nil
-        generation &+= 1
-        shownGeneration = generation
-        let start = ContinuousClock.now
-        timeline = SessionTimeline.build(events: events, notes: notes)
-        lastBuild = ContinuousClock.now - start
-        applyQuery()
-    }
-
     /// Builds the rows on another thread (tens of thousands of events take
     /// tens of milliseconds), then shows them, unless a newer build is
     /// already shown. A newer build that has not finished does not drop this
@@ -159,17 +175,40 @@ final class SessionTimelineModel {
         shownGeneration = current
         lastBuild = ContinuousClock.now - start
         timeline = built
-        applyQuery()
+        await search()
     }
 
     /// Lists `rowPage` more of the older rows.
     func showEarlierRows() {
         rowLimit += Self.rowPage
-        applyQuery()
+        showMatching()
     }
 
-    private func applyQuery() {
-        let matching = timeline.entries(matching: query)
+    private func scheduleSearch() {
+        searchTask?.cancel()
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.searchDelay)
+            guard !Task.isCancelled else { return }
+            await self?.search()
+        }
+    }
+
+    /// Finds the rows of the query, on another thread for a non-empty one.
+    private func search() async {
+        searchGeneration &+= 1
+        let current = searchGeneration
+        let (timeline, query) = (timeline, query)
+        let found =
+            query.contains(where: { !$0.isWhitespace })
+            ? await Task.detached(priority: .userInitiated) { timeline.entries(matching: query) }.value
+            : timeline.entries
+        guard current == searchGeneration else { return }
+        matching = found
+        searchedQuery = query
+        showMatching()
+    }
+
+    private func showMatching() {
         shownCount = matching.count
         earlierCount = max(0, matching.count - rowLimit)
         let entries = matching.suffix(rowLimit)
@@ -183,11 +222,31 @@ final class SessionTimelineModel {
             }
         }
         days = grouped
-        if let selection, timeline.entry(selection) == nil { self.selection = nil }
+        // Only the newest build may drop the selection: one that started
+        // before a note was added and finished first does not have the note.
+        if shownGeneration == generation, let selection, timeline.entry(selection) == nil { self.selection = nil }
     }
 
     var selectedEntry: TimelineEntry? {
         selection.flatMap(timeline.entry)
+    }
+}
+
+/// A change of the notes the timeline shows.
+private enum NoteChange {
+    case saved(SessionNote)
+    case deleted(NoteID)
+
+    func applied(to notes: [SessionNote]) -> [SessionNote] {
+        switch self {
+        case .saved(let note):
+            guard let index = notes.firstIndex(where: { $0.id == note.id }) else { return notes + [note] }
+            var changed = notes
+            changed[index] = note
+            return changed
+        case .deleted(let id):
+            return notes.filter { $0.id != id }
+        }
     }
 }
 

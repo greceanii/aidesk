@@ -155,6 +155,8 @@ final class PerfTimeline {
         for query in ["task", "hook", "Stop", "note", "permission", "Output", "café", "nothing-matches", "run", ""] {
             let begin = clock.now
             timeline.query = query
+            // The rows are searched after a pause in typing, on another thread.
+            try await until { timeline.searchedQuery == query }
             window?.displayIfNeeded()
             searches.append(milliseconds(clock.now - begin))
             try await Task.sleep(for: .milliseconds(200))

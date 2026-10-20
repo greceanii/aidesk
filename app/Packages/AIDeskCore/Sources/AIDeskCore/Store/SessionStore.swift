@@ -58,6 +58,7 @@ public protocol SessionStore: ProjectStore {
     func save(_ note: SessionNote) async throws
     func deleteNote(_ id: NoteID) async throws
     /// Sessions whose title or one of whose notes has every word of `query`
-    /// (`TextSearch`), titles first, at most `limit` matches.
+    /// (`TextSearch`): titles first, then notes, at most `limit` sessions of
+    /// each, a session's first matching note only, oldest first.
     func searchSessions(matching query: String, limit: Int) async throws -> [SessionTextMatch]
 }

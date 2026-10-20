@@ -8,17 +8,28 @@ import Foundation
 /// the run's output, never read for keywords.
 extension SessionItem {
     /// The session's folder no longer exists: nothing can start in it, and
-    /// AIDesk does not recreate it.
-    var folderIsGone: Bool {
+    /// AIDesk does not recreate it. A file system call: views ask
+    /// `checkFolderIsGone` instead, off the main thread.
+    var folderIsGone: Bool { Self.isGone(workingDirectory) }
+
+    /// `folderIsGone` on another thread: a folder on a network or removable
+    /// volume that does not answer must not stop the window.
+    func checkFolderIsGone() async -> Bool {
+        let folder = workingDirectory
+        return await Task.detached(priority: .userInitiated) { Self.isGone(folder) }.value
+    }
+
+    private nonisolated static func isGone(_ folder: String) -> Bool {
         var isDirectory: ObjCBool = false
-        return !FileManager.default.fileExists(atPath: workingDirectory, isDirectory: &isDirectory)
-            || !isDirectory.boolValue
+        return !FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory) || !isDirectory.boolValue
     }
 
     /// The lines the run banner shows on the warning colours.
-    /// - Parameter afterEndedRun: the banner is about a run of this launch
-    ///   that ended (a resume that failed is said only there).
-    func resumeProblems(afterEndedRun: Bool) -> [String] {
+    /// - Parameters:
+    ///   - afterEndedRun: the banner is about a run of this launch that ended
+    ///     (a resume that failed is said only there).
+    ///   - folderIsGone: what `checkFolderIsGone` found.
+    func resumeProblems(afterEndedRun: Bool, folderIsGone: Bool) -> [String] {
         guard !isLive, provider != .shell else { return [] }
         var lines: [String] = []
         if afterEndedRun, let reference = resumed {

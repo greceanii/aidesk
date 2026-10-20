@@ -230,7 +230,9 @@ enum RealCLIResume {
             provider,
             "resume of \(bogus.value): ended \(ended), \(missing.stateDescription), "
                 + "after \(missing.runLength.map(DurationText.text) ?? "?"), failed resume \(missing.isFailedResume)")
-        for line in missing.resumeProblems(afterEndedRun: true) { note(provider, "banner: \(line)") }
+        for line in missing.resumeProblems(afterEndedRun: true, folderIsGone: false) {
+            note(provider, "banner: \(line)")
+        }
         if !ended {
             _ = await second.runtime.stop(missing.run, mode: .graceful(timeout: .seconds(8), then: .standard))
         }

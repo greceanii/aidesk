@@ -109,7 +109,30 @@ import Testing
             #expect(try await store.searchSessions(matching: "WARMUP", limit: 10).map(\.field) == [.title])
             #expect(try await store.searchSessions(matching: "nothing here", limit: 10).isEmpty)
             #expect(try await store.searchSessions(matching: "  ", limit: 10).isEmpty)
-            #expect(try await store.searchSessions(matching: "корзин", limit: 1).count == 1)
+            // The limit is per field: a title never crowds a note out.
+            #expect(try await store.searchSessions(matching: "корзин", limit: 1).map(\.field) == [.title, .note])
+        }
+    }
+
+    /// The popup keeps only the note matches: as many titles as the limit
+    /// do not crowd them out, and the notes of one session count once.
+    @Test func theTitlesAndOneSessionsNotesDoNotCrowdOtherNotesOut() async throws {
+        let sqlite = try SQLiteSessionStore(url: url)
+        for store in [sqlite as any SessionStore, InMemorySessionStore()] {
+            for index in 0..<3 { _ = try await session("claude \(index)", in: store) }
+            let chatty = try await session("Chatty", in: store)
+            let quiet = try await session("Quiet", in: store)
+            for (index, owner) in [chatty, chatty, chatty, quiet].enumerated() {
+                try await store.save(
+                    SessionNote(
+                        id: ids.makeID(), sessionID: owner.id, text: "ask claude \(index)",
+                        createdAt: created.addingTimeInterval(Double(index))))
+            }
+            let matches = try await store.searchSessions(matching: "claude", limit: 2)
+            #expect(matches.filter { $0.field == .title }.count == 2)
+            let notes = matches.filter { $0.field == .note }
+            #expect(notes.map(\.session) == [chatty.id, quiet.id])
+            #expect(notes.first?.text == "ask claude 0")
         }
     }
 

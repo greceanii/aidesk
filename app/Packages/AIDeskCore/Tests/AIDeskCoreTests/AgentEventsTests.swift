@@ -166,6 +166,26 @@ struct AgentStatusMachineTests {
         #expect(machine.status.state == .working)
     }
 
+    /// The clock is set back an hour; a hook sent just before that arrives
+    /// after a report of the new clock. Its date is in the future of the new
+    /// clock: it is ordered by its arrival, so it does not make every report
+    /// of the next hour stale.
+    @Test func aReportSentBeforeTheClockWasSetBackIsOrderedByItsArrival() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: -1), of: run, receivedAt: start)
+        let back = -3600.0
+        _ = machine.apply(
+            hook(.waitingForInput, at: back, .permission), of: run, receivedAt: start.addingTimeInterval(back))
+        #expect(
+            machine.apply(hook(.working, at: -0.1), of: run, receivedAt: start.addingTimeInterval(back + 1))
+                != .stale)
+        #expect(machine.status.since == start.addingTimeInterval(back + 1))
+        #expect(
+            machine.apply(hook(.taskCompleted, at: back + 5), of: run, receivedAt: start.addingTimeInterval(back + 5))
+                != .stale)
+        #expect(machine.status.state == .taskCompleted)
+    }
+
     /// Delivered as working@10, working@30, waiting@20: the wait is older
     /// than the newest report, although the status started at 10.
     @Test func aRepeatedReportIsNewerEvidenceThanTheStateStart() {

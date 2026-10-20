@@ -93,8 +93,9 @@ final class SessionItem: Identifiable {
     @ObservationIgnored private var lastOutputReport: (date: Date, recordedBytes: Int64)?
     /// The last input report logged (`inputSubmitted`).
     @ObservationIgnored private var lastInputReport: Date?
-    /// When the agent named the reference it has now (its hook's clock).
-    @ObservationIgnored private var referenceReportedAt: Date?
+    /// The order of the references the current run's agent named (its
+    /// hooks' clock): the newest wins.
+    @ObservationIgnored private var referenceOrder = ReportOrder()
     static let outputReportInterval: TimeInterval = 60
     static let inputReportInterval: TimeInterval = 1
 
@@ -202,6 +203,7 @@ final class SessionItem: Identifiable {
         agentEvents = []
         lastAgentEvent = nil
         task = TaskTracker()
+        referenceOrder = ReportOrder()
         startedMonotonic = nil
         endedMonotonic = nil
         liveLastOutputAt = nil
@@ -298,8 +300,11 @@ final class SessionItem: Identifiable {
     ///
     /// The event also carries the state it reported and, since phase 08,
     /// what it means for the run's task (`TaskRules`): a stale report is
-    /// marked and changes no task; a start and an end of a task get the task
-    /// metadata, the end with its length on the monotonic clock.
+    /// marked; a start and an end of a task get the task metadata, the end
+    /// with its length on the monotonic clock. Tasks have their own order
+    /// (`TaskTracker`): a hook's start that is stale for the status, because
+    /// the terminal's status was read after the hook was sent and before it
+    /// arrived, still starts the task the hook confirmed.
     func applyAgent(
         _ observation: AgentObservation, messageID: UUID?, received: Timestamp, eventID: SessionEventID
     ) -> (outcome: AgentStatusMachine.Outcome, event: SessionEvent?) {
@@ -314,21 +319,19 @@ final class SessionItem: Identifiable {
         if let state = observation.state { metadata[TaskRules.Key.state] = state.rawValue }
         if let detail = observation.detail { metadata[TaskRules.Key.detail] = detail.rawValue }
         let occurredAt = observation.occurredAt ?? receivedAt
-        if case .stale = outcome {
-            metadata[TaskRules.Key.ignored] = "stale"
-        } else {
-            let signal = TaskRules.signal(
-                kind: observation.kind, source: observation.source, confidence: observation.confidence,
-                state: observation.state, detail: observation.detail, metadata: observation.metadata)
-            // Only a task signal touches the tracker: views that show the
-            // task are not redrawn for every report of a busy agent.
-            if signal != .none {
-                metadata.merge(
-                    task.apply(
-                        signal, run: run.run, sequence: nextSequence, occurredAt: occurredAt,
-                        source: observation.source, at: received)
-                ) { _, task in task }
-            }
+        if case .stale = outcome { metadata[TaskRules.Key.ignored] = "stale" }
+        let signal = TaskRules.signal(
+            kind: observation.kind, source: observation.source, confidence: observation.confidence,
+            state: observation.state, detail: observation.detail, metadata: observation.metadata)
+        // Only a task signal touches the tracker: views that show the task
+        // are not redrawn for every report of a busy agent. Once the run
+        // ended, the status machine says stale and the run's end ended the task.
+        if signal != .none, !agentMachine.hasEnded {
+            metadata.merge(
+                task.apply(
+                    signal, run: run.run, sequence: nextSequence, occurredAt: occurredAt,
+                    source: observation.source, at: received)
+            ) { _, task in task }
         }
         let event = SessionEvent(
             id: eventID, sessionID: session.id, runID: run.run, sequence: nextSequence, kind: observation.kind,
@@ -350,14 +353,14 @@ final class SessionItem: Identifiable {
     /// Code's terminal status after `/clear` can be read after the new
     /// session's hook was sent and before it arrived, which makes the hook
     /// stale for the status but not for the reference (found in phase 08 with
-    /// Claude Code 2.1.304).
-    func adoptProviderSession(_ reference: ProviderSessionRef, reportedAt occurredAt: Date? = nil) -> (
-        changed: Bool, previous: ProviderSessionRef?
-    ) {
+    /// Claude Code 2.1.304). The order is the run's own and copes with a
+    /// clock set back (`ReportOrder`); a new run starts it again.
+    func adoptProviderSession(
+        _ reference: ProviderSessionRef, reportedAt occurredAt: Date? = nil, receivedAt: Date
+    ) -> (changed: Bool, previous: ProviderSessionRef?) {
         let previous = providerSessionRef
-        if let occurredAt {
-            if let last = referenceReportedAt, occurredAt < last { return (false, previous) }
-            referenceReportedAt = occurredAt
+        if occurredAt != nil, !referenceOrder.acceptIfNewest(occurredAt: occurredAt, receivedAt: receivedAt) {
+            return (false, previous)
         }
         guard previous != reference else { return (false, previous) }
         providerSessionRef = reference
@@ -557,12 +560,14 @@ final class SessionItem: Identifiable {
     }
 
     /// The user pressed Return in the run's terminal at `date` (phase 08).
-    /// The last input is always kept; it is logged at most once a second.
-    /// What was typed is never seen here, only that Return was pressed.
+    /// It is logged and saved at most once a second: a change of `session`
+    /// redraws every view of the session and writes its row, so the saved
+    /// last input can be up to a second older than the last Return. What
+    /// was typed is never seen here, only that Return was pressed.
     func observeInput(at date: Date) -> Bool {
-        session.lastInteractionAt = date
         if let last = lastInputReport, abs(date.timeIntervalSince(last)) < Self.inputReportInterval { return false }
         lastInputReport = date
+        session.lastInteractionAt = date
         return true
     }
 

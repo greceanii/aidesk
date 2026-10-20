@@ -244,7 +244,7 @@ final class TimelineAppTests {
         first.addNote("Проверить КЭШ ✳", about: start, in: agent)
         let note = try #require(timeline.currentNotes.first)
         #expect(note.taskSequence == start.sequence)
-        #expect(timeline.timeline.entries.contains { $0.note?.id == note.id })
+        #expect(await eventually { timeline.timeline.entries.contains { $0.note?.id == note.id } })
         #expect(await first.searchTitlesAndNotes("кэш").map(\.session) == [agent.id])
         #expect(await first.searchTitlesAndNotes("корзина").map(\.field) == [.title])
         first.editNote(note, text: "Проверить кэш и логи")
@@ -263,6 +263,7 @@ final class TimelineAppTests {
         let reopened = try await loadedTimeline(second, of: restored)
         #expect(reopened.timeline.entries.contains { $0.note?.text == "Проверить кэш и логи" })
         reopened.query = "логи"
+        #expect(await eventually { reopened.searchedQuery == "логи" })
         #expect(reopened.shownCount == 1)
         second.deleteNote(try #require(notes.first))
         await second.persistence.flush()
@@ -288,7 +289,7 @@ final class TimelineAppTests {
             refused.isFailedResume,
             "\(refused.lifecycle.state) code \(String(describing: refused.lifecycle.exitCode)), length \(String(describing: refused.runLength)), events \(refused.agentEvents.map(\.kind))"
         )
-        let problems = refused.resumeProblems(afterEndedRun: true)
+        let problems = refused.resumeProblems(afterEndedRun: true, folderIsGone: false)
         #expect(problems.first?.hasPrefix("The resume did not start: Claude Code exited with code 1") == true)
         #expect(problems.first?.contains(reference.value) == true)
         let timeline = try await loadedTimeline(model, of: refused)
@@ -308,7 +309,8 @@ final class TimelineAppTests {
         let codex = try fixture(model, "Codex", in: project, provider: .codex, script: "exit-with.sh", arguments: ["0"])
         #expect(await eventually { !codex.isLive })
         #expect(!model.canResume(codex))
-        #expect(codex.resumeProblems(afterEndedRun: true).last?.contains("through its hooks") == true)
+        #expect(
+            codex.resumeProblems(afterEndedRun: true, folderIsGone: false).last?.contains("through its hooks") == true)
 
         // The folder is gone: neither Resume nor New Run, and nothing recreated.
         refused.providerSessionRef = reference
@@ -323,7 +325,10 @@ final class TimelineAppTests {
         away.providerSessionRef = reference
         try FileManager.default.removeItem(at: gone)
         #expect(away.folderIsGone)
-        #expect(away.resumeProblems(afterEndedRun: false).contains { $0.contains("is gone") })
+        #expect(
+            away.resumeProblems(afterEndedRun: false, folderIsGone: away.folderIsGone).contains {
+                $0.contains("is gone")
+            })
         #expect(!FileManager.default.fileExists(atPath: gone.path))
     }
 
@@ -363,6 +368,106 @@ final class TimelineAppTests {
         #expect(change.metadata["providerSession"] == new)
         model.runtime.write(Array("bye\r".utf8), to: agent.run)
         #expect(await eventually { !agent.isLive })
+    }
+
+    // MARK: Found by the review of phase 08
+
+    /// A session record with no process, for `SessionItem` alone.
+    private func record(_ provider: SessionProvider) -> SessionItem {
+        let session = Session(
+            id: SessionID(UUID()), projectID: ProjectID(UUID()), workspaceID: WorkspaceID(UUID()), provider: provider,
+            title: provider.displayName, createdAt: .now)
+        return SessionItem(
+            record: session, run: RunIdentity(session: session.id, run: RunID(UUID())),
+            workingDirectory: folder.path)
+    }
+
+    /// Claude Code's terminal status ("working") was read after its
+    /// `UserPromptSubmit` hook was sent and before the hook arrived: the hook
+    /// is stale for the status, but the task it confirms starts.
+    @Test func aPromptHookStaleForTheStatusStillStartsTheTask() {
+        let item = record(.claude)
+        let sent = Date(timeIntervalSince1970: 1_792_494_192)
+        let received = Timestamp(
+            wall: sent.addingTimeInterval(0.2), monotonic: MonotonicInstant(nanoseconds: 1_000_000_000))
+        let status = AgentObservation(
+            kind: .agentStateReported, source: .terminalSignal, confidence: .confirmed, state: .working,
+            occurredAt: sent.addingTimeInterval(0.1))
+        _ = item.applyAgent(status, messageID: nil, received: received, eventID: SessionEventID(UUID()))
+        let prompt = AgentObservation(
+            kind: .taskStarted, source: .providerHook, confidence: .confirmed, state: .working, occurredAt: sent,
+            metadata: ["event": "UserPromptSubmit"])
+        let (outcome, event) = item.applyAgent(
+            prompt, messageID: UUID(), received: received, eventID: SessionEventID(UUID()))
+        #expect(outcome == .stale)
+        #expect(event?.metadata[TaskRules.Key.ignored] == "stale")
+        #expect(event?.metadata[TaskRules.Key.task] == "started")
+        #expect(item.task.open?.startedAt == sent)
+    }
+
+    /// The Mac's clock is set back an hour, then `/clear`: the new
+    /// conversation's hook is dated before the last reference, yet it is
+    /// the newest. A new run starts the order again.
+    @Test func theReferenceFollowsTheNewestAfterAClockSetBackAndInANewRun() {
+        let item = record(.claude)
+        let start = Date(timeIntervalSince1970: 1_792_494_192)
+        func ref(_ value: String) -> ProviderSessionRef { ProviderSessionRef(provider: .claude, value: value) }
+        #expect(item.adoptProviderSession(ref("a"), reportedAt: start, receivedAt: start).changed)
+        let back = start.addingTimeInterval(-3600)
+        #expect(item.adoptProviderSession(ref("b"), reportedAt: back, receivedAt: back).changed)
+        #expect(item.providerSessionRef == ref("b"))
+        // A genuinely late report of the old conversation (its arrival did
+        // not go back) does not take it back.
+        let late = item.adoptProviderSession(
+            ref("a"), reportedAt: back.addingTimeInterval(-1), receivedAt: back.addingTimeInterval(1))
+        #expect(!late.changed)
+        item.beginRun(RunIdentity(session: item.id, run: RunID(UUID())), at: back, resuming: ref("b"))
+        let next = item.adoptProviderSession(
+            ref("c"), reportedAt: back.addingTimeInterval(-1), receivedAt: back.addingTimeInterval(1))
+        #expect(next.changed)
+        #expect(next.previous == ref("b"))
+    }
+
+    /// Return pressed many times a second writes the session's row and
+    /// redraws its views at most once a second.
+    @Test func returnPressesSaveTheSessionAtMostOnceASecond() {
+        let item = record(.shell)
+        var saves = 0
+        item.onSessionChange = { _ in saves += 1 }
+        let start = Date(timeIntervalSince1970: 1_792_494_192)
+        let logged = (0..<10).filter { item.observeInput(at: start.addingTimeInterval(Double($0) * 0.1)) }
+        #expect(logged == [0])
+        #expect(saves == 1)
+        #expect(item.session.lastInteractionAt == start)
+        #expect(item.observeInput(at: start.addingTimeInterval(1.5)))
+        #expect(saves == 2)
+    }
+
+    /// A note added before the timeline read the saved ones (its write may
+    /// still wait in the queue) stays, beside the saved notes.
+    @Test func aNoteAddedWhileTheTimelineLoadsStays() async throws {
+        let store = InMemorySessionStore()
+        let project = Project(id: ProjectID(UUID()), name: "p", rootPath: folder.path, createdAt: .now)
+        let workspace = Workspace(
+            id: WorkspaceID(UUID()), projectID: project.id, kind: .shared, workingDirectory: folder.path)
+        let session = Session(
+            id: SessionID(UUID()), projectID: project.id, workspaceID: workspace.id, provider: .claude,
+            title: "Claude", createdAt: .now)
+        await store.save(project)
+        await store.save(workspace)
+        await store.save(session)
+        let saved = SessionNote(id: NoteID(UUID()), sessionID: session.id, text: "saved", createdAt: .now)
+        try await store.save(saved)
+        let model = SessionTimelineModel(session: session.id)
+        let added = SessionNote(
+            id: NoteID(UUID()), sessionID: session.id, text: "added", createdAt: .now.addingTimeInterval(1))
+        model.noteSaved(added)
+        await model.load(from: store)
+        #expect(model.currentNotes.map(\.text) == ["saved", "added"])
+        #expect(await eventually { model.timeline.entries.filter { $0.category == .note }.count == 2 })
+        // Changes after the read apply to what was read.
+        model.noteDeleted(saved.id)
+        #expect(model.currentNotes.map(\.text) == ["added"])
     }
 
     // MARK: The terminal is never touched

@@ -83,6 +83,10 @@ import Testing
         #expect(end.title == "Task finished")
         #expect(end.detail?.contains("3m 12s (measured)") == true)
         #expect(timeline.lastTaskEvent == end)
+        // The start row's details show the task as it ended, not as it was then.
+        let startRow = try #require(timeline.entries.first { $0.title == "Task started" })
+        #expect(timeline.task(containing: startRow)?.result == .completed)
+        #expect(timeline.task(containing: startRow)?.duration == .measured(.seconds(192)))
     }
 
     /// Hooks off: Claude Code's terminal status says it works and is done,
@@ -202,23 +206,34 @@ import Testing
         #expect(timeline.run(run)?.duration == .unknown("the app ended while it ran"))
     }
 
+    /// The runtime lost track of a live process: its end is unknown, and it
+    /// is not said to be a restart of the app.
+    @Test func aRunTheRuntimeLostIsNotSaidToBeARestart() throws {
+        let time = ManualTimeSource()
+        var log = writer(time)
+        log.add(.runStarted, source: .runtime)
+        log.add(.taskStarted, state: .working, metadata: ["event": "UserPromptSubmit"])
+        log.add(.runInterrupted, source: .runtime, metadata: ["reason": "lost"])
+        let timeline = SessionTimeline.build(events: log.events)
+        #expect(timeline.run(run)?.ending == "interrupted: the app lost track of the process while it ran")
+        #expect(timeline.tasks.first?.duration == .unknown("the app lost track of the process while the task ran"))
+    }
+
     // MARK: Stale and late events
 
-    /// A late Stop older than the status it would replace: logged, shown with
-    /// a warning, and it ends nothing.
+    /// A late Stop older than the task it would end: logged, shown with a
+    /// warning, and it ends nothing.
     @Test func aStaleEventIsShownButEndsNothing() throws {
         let time = ManualTimeSource()
         var log = writer(time)
         log.add(.taskStarted, state: .working, metadata: ["event": "UserPromptSubmit"])
         let sent = time.now().wall.addingTimeInterval(-30)
         time.advance(by: .seconds(1))
-        // What `SessionItem.applyAgent` writes for a `.stale` outcome; the
-        // tracker is not fed with it.
-        log.events.append(
-            SessionEvent(
-                id: SessionEventID(UUID()), sessionID: session, runID: run, sequence: 2, kind: .taskCompleted,
-                occurredAt: sent, receivedAt: time.now().wall, source: .providerHook, confidence: .confirmed,
-                metadata: ["event": "Stop", TaskRules.Key.ignored: "stale"]))
+        // What `SessionItem.applyAgent` writes for a `.stale` outcome.
+        log.add(
+            .taskCompleted, state: .taskCompleted, metadata: ["event": "Stop", TaskRules.Key.ignored: "stale"],
+            occurredAt: sent)
+        #expect(log.events.last?.metadata[TaskRules.Key.taskIgnored] == "stale")
         let timeline = SessionTimeline.build(events: log.events)
         #expect(timeline.tasks.first?.result == .open)
         let stale = try #require(timeline.entries.last)
@@ -226,6 +241,34 @@ import Testing
         #expect(stale.warnings.contains { $0.contains("Arrived late") })
         #expect(stale.receivedAt == time.now().wall)
         #expect(log.tracker.open != nil)
+    }
+
+    /// Claude Code's terminal status said "working" after its
+    /// `UserPromptSubmit` hook was sent and before it arrived: the hook is
+    /// stale for the status, but it is the newest task report, so the task
+    /// it confirms starts, live and in the timeline.
+    @Test func aHookStartStaleForTheStatusStillStartsTheTask() throws {
+        let time = ManualTimeSource()
+        var log = writer(time)
+        let sent = time.now().wall
+        time.advance(by: .milliseconds(300))
+        log.add(
+            .taskStarted, state: .working, metadata: ["event": "UserPromptSubmit", TaskRules.Key.ignored: "stale"],
+            occurredAt: sent)
+        #expect(log.tracker.open != nil)
+        time.advance(by: .seconds(10))
+        log.add(.taskCompleted, state: .taskCompleted, metadata: ["event": "Stop"])
+        let timeline = SessionTimeline.build(events: log.events)
+        #expect(timeline.tasks.map(\.result) == [.completed])
+        #expect(timeline.tasks.first?.duration == .measured(.seconds(10)))
+        #expect(timeline.entries.first?.warnings.contains { $0.contains("Arrived late") } == true)
+        // A log written before: the stale start kept no task.
+        var old = log.events
+        old[0] = SessionEvent(
+            id: old[0].id, sessionID: session, runID: run, sequence: 1, kind: .taskStarted, occurredAt: sent,
+            receivedAt: sent, source: .providerHook, confidence: .confirmed,
+            metadata: ["event": "UserPromptSubmit", TaskRules.Key.ignored: "stale"])
+        #expect(SessionTimeline.build(events: old).tasks.isEmpty)
     }
 
     // MARK: History, resume, reattach
@@ -302,6 +345,23 @@ import Testing
         #expect(timeline.lastOutput == time.now().wall)
         #expect(timeline.lastTaskEvent?.title == "Task started")
         #expect(timeline.entries[1].detail?.contains("never stored") == true)
+    }
+
+    /// The clock is set back while the run prints: the report joins the
+    /// output row, and the row keeps its warning.
+    @Test func anOutputGroupKeepsTheWarningOfALaterReport() {
+        let time = ManualTimeSource()
+        var log = writer(time)
+        log.add(.outputObserved, source: .runtime)
+        time.advance(by: .seconds(60))
+        log.add(.outputObserved, source: .runtime)
+        time.setWallClock(time.now().wall.addingTimeInterval(-3600))
+        time.advance(by: .seconds(60))
+        log.add(.outputObserved, source: .runtime)
+        let timeline = SessionTimeline.build(events: log.events)
+        #expect(timeline.entries.count == 1)
+        #expect(timeline.entries[0].count == 3)
+        #expect(timeline.entries[0].warnings.contains { $0.contains("clock was changed") })
     }
 
     @Test func notesSitAtTheirTimeAndAreSearchedWithoutCaseOrDiacritics() throws {

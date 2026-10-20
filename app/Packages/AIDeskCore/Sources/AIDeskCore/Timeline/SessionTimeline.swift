@@ -51,8 +51,9 @@ public struct TimelineEntry: Identifiable, Hashable, Sendable {
     /// nothing because it was older than the status, a date before the row
     /// above (the clock changed).
     public let warnings: [String]
-    /// The task this row starts or ends.
-    public let task: TaskInterval?
+    /// The task this row starts or ends, as the whole log tells it: a start
+    /// row's task has its end too.
+    public internal(set) var task: TaskInterval?
     /// The note of a note row.
     public let note: SessionNote?
 
@@ -197,12 +198,12 @@ extension SessionTimeline {
             }
             lastDate = max(lastDate ?? event.occurredAt, event.occurredAt)
             trackRun(event)
-            let task = event.metadata[TaskRules.Key.ignored] == "stale" ? nil : trackTask(event)
+            let task = TaskRules.wasApplied(event.metadata) ? trackTask(event) : nil
             switch event.kind {
             case .outputObserved:
                 lastOutput = max(lastOutput ?? event.occurredAt, event.occurredAt)
                 if let last = entries.last, case .output = last.id {
-                    entries[entries.count - 1] = Self.outputGroup(last, adding: event)
+                    entries[entries.count - 1] = Self.outputGroup(last, adding: event, warnings: warnings)
                     return
                 }
             case .inputSubmitted:
@@ -232,7 +233,7 @@ extension SessionTimeline {
             if event.kind == .runExited || event.kind == .runInterrupted {
                 guard let index = openTask[event.runID] else { return nil }
                 openTask[event.runID] = nil
-                return end(index, by: event, as: .ended, lost: TaskRules.isLostRunEnd(event))
+                return end(index, by: event, as: .ended)
             }
             let signal = TaskRules.signal(
                 kind: event.kind, source: event.source, confidence: event.confidence, state: nil, detail: nil,
@@ -257,20 +258,18 @@ extension SessionTimeline {
             case .end(let result):
                 guard let index = openTask[event.runID] else { return nil }
                 openTask[event.runID] = nil
-                return end(index, by: event, as: result, lost: false)
+                return end(index, by: event, as: result)
             }
         }
 
-        mutating func end(_ index: Int, by event: SessionEvent, as result: TaskInterval.Result, lost: Bool)
-            -> TaskInterval
-        {
+        mutating func end(_ index: Int, by event: SessionEvent, as result: TaskInterval.Result) -> TaskInterval {
             var task = tasks[index]
             task.result = result
             task.endSequence = event.sequence
             task.endedAt = event.occurredAt
             task.endSource = event.source
-            if lost {
-                task.duration = .unknown("the app ended while the task ran")
+            if let lost = TaskRules.lostRunEnd(event) {
+                task.duration = .unknown("\(lost) while the task ran")
             } else if event.metadata[TaskRules.Key.start] == "\(task.startSequence)",
                 let measured = MeasuredDuration.measured(milliseconds: event.metadata[TaskRules.Key.milliseconds])
             {
@@ -304,8 +303,8 @@ extension SessionTimeline {
                 span.ending = Self.ending(of: event)
                 span.exitCode = event.metadata["code"].flatMap { Int32($0) }
                 span.failedToStart = event.metadata["failed"] == "true"
-                if TaskRules.isLostRunEnd(event) {
-                    span.duration = .unknown("the app ended while it ran")
+                if let lost = TaskRules.lostRunEnd(event) {
+                    span.duration = .unknown("\(lost) while it ran")
                 } else if let measured = MeasuredDuration.measured(
                     milliseconds: event.metadata[TaskRules.Key.runMilliseconds])
                 {
@@ -329,6 +328,12 @@ extension SessionTimeline {
         }
 
         mutating func finish(notes: [SessionNote]) -> SessionTimeline {
+            // A row keeps its task as it was at that row: a start row's task
+            // was open then. Its details show the task as it ended.
+            let byStart = Dictionary(tasks.map { ($0.startSequence, $0) }, uniquingKeysWith: { _, last in last })
+            for index in entries.indices {
+                if let start = entries[index].task?.startSequence { entries[index].task = byStart[start] }
+            }
             var merged: [TimelineEntry] = []
             var pending = notes.sorted { $0.createdAt < $1.createdAt }[...]
             for entry in entries {
@@ -349,13 +354,18 @@ extension SessionTimeline {
 
         // MARK: Rows
 
-        static func outputGroup(_ group: TimelineEntry, adding event: SessionEvent) -> TimelineEntry {
+        /// The group with one more report; a warning of the report (the
+        /// clock changed while the run printed) is kept on the group.
+        static func outputGroup(_ group: TimelineEntry, adding event: SessionEvent, warnings: [String])
+            -> TimelineEntry
+        {
             let reports = group.count + 1
             return TimelineEntry(
                 id: group.id, category: .output, title: group.title,
                 detail: "\(reports) reports while the run printed, at most one a minute", date: group.date,
                 receivedAt: nil, endDate: event.occurredAt, count: reports, source: group.source,
-                confidence: group.confidence, runID: group.runID, warnings: group.warnings, task: nil, note: nil)
+                confidence: group.confidence, runID: group.runID,
+                warnings: group.warnings + warnings.filter { !group.warnings.contains($0) }, task: nil, note: nil)
         }
 
         static func noteEntry(_ note: SessionNote, tasks: [TaskInterval]) -> TimelineEntry {
@@ -372,7 +382,7 @@ extension SessionTimeline {
         static func ending(of event: SessionEvent) -> String {
             if event.metadata["failed"] == "true" { return "failed to start" }
             if let code = event.metadata["code"] { return "exit code \(code)" }
-            if TaskRules.isLostRunEnd(event) { return "interrupted: the app ended while it ran" }
+            if let lost = TaskRules.lostRunEnd(event) { return "interrupted: \(lost) while it ran" }
             if let signal = event.metadata["signal"] {
                 return event.metadata["stopRequested"] == "true" ? "stopped by you (\(signal))" : "ended by \(signal)"
             }

@@ -117,6 +117,20 @@ public enum TaskRules {
         public static let detail = "detail"
         /// Set on an event the status machine ignored: `stale`.
         public static let ignored = "ignored"
+        /// Set on a task event older than the run's last task event: `stale`.
+        public static let taskIgnored = "taskIgnored"
+    }
+
+    /// Whether a logged event's task signal was applied when it arrived, so
+    /// the timeline applies it too. A report stale for the status still
+    /// starts or ends a task when it is the newest task report: Claude Code's
+    /// terminal status can be read after its `UserPromptSubmit` hook was sent
+    /// and before it arrived (`task` metadata says it was applied). Logs
+    /// written before that kept no task for a stale report, and neither does
+    /// the timeline.
+    public static func wasApplied(_ metadata: [String: String]) -> Bool {
+        guard metadata[Key.taskIgnored] == nil else { return false }
+        return metadata[Key.ignored] != "stale" || metadata[Key.task] != nil
     }
 
     /// The task signal of an agent observation or a logged agent event.
@@ -150,12 +164,17 @@ public enum TaskRules {
         }
     }
 
-    /// Run-end events whose time is not when the run ended: the run was found
-    /// interrupted at the next launch (`AppModel.restoreSavedState`), or lost.
-    static func isLostRunEnd(_ event: SessionEvent) -> Bool {
-        guard event.kind == .runInterrupted else { return false }
-        let reason = event.metadata["reason"]
-        return reason == "lost" || reason == lostAtRestartReason
+    /// Why a run-end event's time is not when the run ended, in words, or
+    /// nil when it is: the run was found interrupted at the next launch
+    /// (`AppModel.restoreSavedState`), or the runtime lost track of its
+    /// process (`reason: lost`).
+    static func lostRunEnd(_ event: SessionEvent) -> String? {
+        guard event.kind == .runInterrupted else { return nil }
+        switch event.metadata["reason"] {
+        case lostAtRestartReason: return "the app ended"
+        case "lost": return "the app lost track of the process"
+        default: return nil
+        }
     }
 
     /// The reason a run of an earlier launch is logged as interrupted.
@@ -185,6 +204,9 @@ public struct TaskTracker: Hashable, Sendable {
 
     public private(set) var open: OpenTask?
     public private(set) var lastFinished: Finished?
+    /// The order of the task events: a start or an end older than the last
+    /// one applied changes nothing, whatever the status machine made of it.
+    private var order = ReportOrder()
 
     public init() {}
 
@@ -194,6 +216,10 @@ public struct TaskTracker: Hashable, Sendable {
         _ signal: TaskRules.Signal, run: RunID, sequence: Int64, occurredAt: Date, source: EventSource,
         at now: Timestamp
     ) -> [String: String] {
+        guard signal != .none else { return [:] }
+        guard order.acceptIfNewest(occurredAt: occurredAt, receivedAt: now.wall) else {
+            return [TaskRules.Key.taskIgnored: "stale"]
+        }
         switch signal {
         case .none:
             return [:]

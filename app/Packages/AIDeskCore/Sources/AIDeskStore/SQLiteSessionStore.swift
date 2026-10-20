@@ -299,14 +299,22 @@ public final class SQLiteSessionStore: SessionStore {
         return try await pool.read { db in
             let rows = try Row.fetchAll(
                 db,
+                // Each field has its own limit, and a session's first matching
+                // note stands for its others: the titles never crowd the notes
+                // out, nor the notes of one session those of another.
                 sql: """
-                    SELECT * FROM (
+                    WITH titles AS (
                         SELECT id AS sessionId, 'title' AS field, title AS text, 0 AS rank, createdAt
                         FROM session WHERE aidesk_matches(title, :query)
-                        UNION ALL
-                        SELECT sessionId, 'note' AS field, text, 1 AS rank, createdAt
-                        FROM sessionNote WHERE aidesk_matches(text, :query))
-                    ORDER BY rank, createdAt LIMIT :limit
+                        ORDER BY createdAt LIMIT :limit),
+                    notes AS (
+                        SELECT sessionId, 'note' AS field, text, 1 AS rank, createdAt FROM (
+                            SELECT sessionId, text, createdAt,
+                                ROW_NUMBER() OVER (PARTITION BY sessionId ORDER BY createdAt, id) AS position
+                            FROM sessionNote WHERE aidesk_matches(text, :query))
+                        WHERE position = 1 ORDER BY createdAt LIMIT :limit)
+                    SELECT * FROM titles UNION ALL SELECT * FROM notes
+                    ORDER BY rank, createdAt
                     """, arguments: ["query": query, "limit": limit])
             return rows.compactMap { row in
                 guard let session = SessionID(row["sessionId"] as String),

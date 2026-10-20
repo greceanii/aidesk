@@ -95,6 +95,9 @@ struct RunBanner: View {
     var history: HistoryTerminal?
     /// A run opened from the timeline (phase 08), maybe an earlier one.
     var focus: HistoryFocus?
+    /// The session's folder is gone, as last checked off the main thread
+    /// (`checkFolderIsGone`): when the banner appears and for each run.
+    @State private var folderIsGone = false
     private static let format = ActivityTimeFormat()
 
     /// The banner speaks of the session's own run, not an earlier one.
@@ -102,6 +105,7 @@ struct RunBanner: View {
     private var recording: RunRecording { focus?.run.recording ?? item.recording }
 
     var body: some View {
+        let problems = problems
         FeedbackBanner(kind: problems.isEmpty ? .info : .warning) {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: mode == .history ? "clock.arrow.circlepath" : "stop.circle")
@@ -131,6 +135,7 @@ struct RunBanner: View {
         .padding(8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("run-banner")
+        .task(id: item.run) { folderIsGone = await item.checkFolderIsGone() }
     }
 
     @ViewBuilder
@@ -194,7 +199,10 @@ struct RunBanner: View {
             let run = focus.run
             if run.leader != nil { parts.append("Started \(Self.format.full(run.startedAt))") }
             if let ended = run.endedAt { parts.append("ended \(Self.format.full(ended))") }
-            parts.append(SessionItem.describe(run.lifecycle, lostAtRestart: run.lifecycle.state == .unknown))
+            // Its recording says whether the app ended while it ran; an
+            // unknown end without that (the runtime lost the process) is not
+            // said to be a restart.
+            parts.append(SessionItem.describe(run.lifecycle, lostAtRestart: run.recording.state == .interrupted))
         } else {
             if let started = item.startedAt { parts.append("Started \(Self.format.full(started))") }
             if let ended = item.endedAt { parts.append("ended \(Self.format.full(ended))") }
@@ -241,8 +249,9 @@ struct RunBanner: View {
         return lines
     }
 
-    private var resumeProblems: [String] { item.resumeProblems(afterEndedRun: mode == .ended) }
-    private var folderIsGone: Bool { item.folderIsGone }
+    private var resumeProblems: [String] {
+        item.resumeProblems(afterEndedRun: mode == .ended, folderIsGone: folderIsGone)
+    }
 
     private var resumeHelp: String {
         let command = item.provider == .claude ? "claude --resume" : "codex resume"
