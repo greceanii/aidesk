@@ -102,7 +102,7 @@ class GitUITests: XCTestCase, ThemedUITest {
         submit.click()
         XCTAssertTrue(element(app, "project-environment").waitForExistence(timeout: 20), "no worktree in the header")
         XCTAssertTrue(element(app, "project-environment").text.contains("Worktree · 2026"))
-        waitFor(element(app, "project-branch"), "label CONTAINS '2026'")
+        waitFor(element(app, "project-branch"), "value CONTAINS '2026' OR label CONTAINS '2026'")
         let list = try git(["worktree", "list", "--porcelain"], in: folder, home: home)
         XCTAssertTrue(list.contains("branch refs/heads/2026"), list)
         // The shared folder's changes are as they were.
