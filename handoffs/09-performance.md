@@ -59,7 +59,27 @@ The user's decisions of 2026-10-20 (given with the phase assignment, not asked a
 
 ## Running and manual checks
 
-(filled in when the manual steps are reached)
+Commands (from `app/`): `Scripts/perf-scale.sh a|b|d|e` (P-A…P-E, about 3–8 minutes each, a data directory of its own in the temporary directory), `Scripts/perf-soak.sh [--duration 8h|15m] [--recording-limit-mb n]` (P-F), `python3 -I Scripts/perf-soak-analyze.py <soak folder>`, `python3 -I Scripts/process-tree-cost.py <app name or pid> [seconds] [--json file]` (read-only process-tree cost, 09.11), `python3 -I Scripts/trace-summary.py <time-profile.xml> [top] [app]` (09.5). Keep the window on the primary screen on a normal desktop (not a full-screen app) and the Mac quiet: a covered window does not draw (`visible [False, False]` in the result) and the numbers then say nothing about drawing.
+
+### 1. The night soak (09.9) — waits for the user
+
+Conditions: the Mac on its charger (caffeinate's system-sleep assertion holds only on power), the lid open, the primary screen showing a normal desktop (the AIDesk window comes to the front by itself; the display stays on — dim it if you like, it may not sleep), Wi-Fi does not matter (nothing uses the network). Quit what loads the Mac at night if you can (a VM, PhpStorm indexing, backups are fine to leave). Do not use the Mac during the run; a key press is harmless but a full-screen app covering the window stops the drawing part of the measurement. Do not quit the AIDesk window that opens: it is the measured Release build with fixture sessions in `validation/09-performance/raw/soak-<time>/data` (none of your projects, none of your data).
+
+Command (one line, from the repository):
+
+```sh
+cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 8h
+```
+
+It builds Release (about a minute), prints `app pid …; started …, ends about HH:MM` and the output folder, and returns about 8 h 3 min later with the analysis (also in `<folder>/analysis.txt`). The recordings' limit is lowered to 8 MB for this run so that their rotation happens within the night.
+
+How to see that it runs: `tail -f <output folder>/external.jsonl` prints one line a minute (`appRSSMB`, `children`, `lsofRows`, `dataMB`); `pmset -g assertions | grep caffeinate` shows the assertions held by caffeinate for the app's PID. To stop it early: quit the AIDesk window with ⌘Q and choose Stop and Quit (the analysis then covers what was recorded).
+
+In the morning tell me "soak done" (or what happened); I analyse RAM, disk and CPU drift and the rotation and continue.
+
+### 2. PhpStorm comparison (09.11) — read-only, waits for the user
+
+(the exact window set and timing follow when step 09.11 is reached)
 
 ## Next actions
 

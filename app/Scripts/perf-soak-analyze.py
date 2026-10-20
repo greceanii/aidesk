@@ -82,8 +82,8 @@ if len(foot) >= 4:
     quarter = max(1, len(foot) // 4)
     print(f"footprint: median of the first quarter {statistics.median(foot[:quarter]):.1f} MB, "
           f"of the last quarter {statistics.median(foot[-quarter:]):.1f} MB, max {max(foot):.1f} MB")
-cpu = [r["appCPUPercentOfCore"] for r in steady]
-desc = [r["descendantsCPUPercentOfCore"] for r in steady]
+cpu = [r["appCPUPercentOfCore"] for r in steady if "appCPUPercentOfCore" in r]
+desc = [r["descendantsCPUPercentOfCore"] for r in steady if "descendantsCPUPercentOfCore" in r]
 wake = [r["wakeupsPerSecond"] for r in steady if "wakeupsPerSecond" in r]
 disk = [r["diskWrittenKBPerSecond"] for r in steady if "diskWrittenKBPerSecond" in r]
 print(f"app CPU: mean {statistics.fmean(cpu):.2f}% of a core, p95 {quantile(cpu, 0.95)}%, max {max(cpu)}%")

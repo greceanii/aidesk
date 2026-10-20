@@ -12,14 +12,16 @@
 #
 # Usage: Scripts/perf-soak.sh [--duration 8h|15m|<seconds>] [--interval s]
 #                            [--recording-limit-mb n] [--out dir]
-#   defaults: 8h, 60 s, 64 MB, validation/09-performance/raw/soak-<time>/
+#   defaults: 8h, 60 s, 8 MB, validation/09-performance/raw/soak-<time>/
+# The recordings' limit is lowered from the 2 GB default so that their
+# rotation happens within the night (the workday records ~3–4 MB an hour).
 # Everything stays in the output folder (not in Git): result.json,
 # samples.jsonl, external.jsonl, analysis.txt and the data directory.
 # Watch it: tail -f <out>/external.jsonl (one line a minute).
 set -euo pipefail
 source "${0:A:h}/common.sh"
 repo=${app_dir:h}
-duration=8h; interval=60; limit=64; out=""
+duration=8h; interval=60; limit=8; out=""
 while (( $# )); do
   case $1 in
     --duration) duration=$2; shift 2 ;;

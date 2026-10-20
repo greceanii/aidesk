@@ -76,18 +76,13 @@ final class PerfWorkday {
             Schedule("changes", every: 30, first: 7), Schedule("agent", every: 30, first: 9),
             Schedule("short", every: 15, first: 11),
         ]
-        var nextSample = Duration.zero
-        var lastSample = Sample(scale: scale)
         let output = scale.options.samples.flatMap { try? FileHandle(forWritingTo: create($0)) }
         defer { try? output?.close() }
+        // The samples keep their pace beside the actions, some of which take
+        // minutes (the Changes tab is shown for three).
+        let sampler = Task { await sample(into: output) }
         while clock.now - start < scale.options.duration {
             let elapsed = clock.now - start
-            if elapsed >= nextSample {
-                let sample = Sample(scale: scale)
-                write(sample.line(since: lastSample, at: elapsed, extra: sampleExtra()), to: output)
-                lastSample = sample
-                nextSample += scale.options.interval
-            }
             for index in schedules.indices where elapsed >= schedules[index].next {
                 schedules[index].next += schedules[index].every
                 try await perform(schedules[index].name)
@@ -95,8 +90,8 @@ final class PerfWorkday {
             try await deleteShortLived()
             try await Task.sleep(for: .seconds(1))
         }
-        let sample = Sample(scale: scale)
-        write(sample.line(since: lastSample, at: clock.now - start, extra: sampleExtra()), to: output)
+        sampler.cancel()
+        await sampler.value
         result["seconds"] = scale.seconds(clock.now - start)
         result["samples"] = samplesWritten
         result["actions"] = counts
@@ -239,6 +234,20 @@ final class PerfWorkday {
 
     // MARK: Samples
 
+    /// One line every interval until cancelled, and a last one then.
+    private func sample(into output: FileHandle?) async {
+        var last = Sample(scale: scale)
+        write(last.line(since: last, at: .zero, extra: sampleExtra()), to: output)
+        var next = scale.options.interval
+        while !Task.isCancelled {
+            try? await Task.sleep(until: start + next, clock: clock)
+            let sample = Sample(scale: scale)
+            write(sample.line(since: last, at: clock.now - start, extra: sampleExtra()), to: output)
+            last = sample
+            next += scale.options.interval
+        }
+    }
+
     private func sampleExtra() -> [String: Any] {
         defer { actions.removeAll() }
         return [
@@ -290,21 +299,24 @@ private struct Sample {
 
     /// The line: this sample's snapshot and the rates since `previous`.
     func line(since previous: Sample, at elapsed: Duration, extra: [String: Any]) -> [String: Any] {
-        let seconds = max(0.001, Double((at - previous.at).components.seconds))
+        let interval = at - previous.at
+        let seconds = Double(interval.components.seconds) + Double(interval.components.attoseconds) / 1e18
+        var line = snapshot.merging(extra) { _, new in new }
+        line["t"] = elapsed.components.seconds
+        line["wall"] = ISO8601DateFormatter().string(from: Date())
+        if let usage { line["physFootprintMB"] = (Double(usage.footprint) / 1_048_576 * 10).rounded() / 10 }
+        // The first line has no interval behind it: no rates.
+        guard seconds >= 1 else { return line }
         func rate(_ used: Duration) -> Double {
             let value = Double(used.components.seconds) + Double(used.components.attoseconds) / 1e18
             return (value / seconds * 10_000).rounded() / 100
         }
-        var line = snapshot.merging(extra) { _, new in new }
-        line["t"] = elapsed.components.seconds
-        line["wall"] = ISO8601DateFormatter().string(from: Date())
         line["appCPUPercentOfCore"] = rate(ownCPU - previous.ownCPU)
         // Runs that ended between the samples take their CPU with them: not negative.
         line["descendantsCPUPercentOfCore"] = max(0, rate(descendantsCPU - previous.descendantsCPU))
         if let usage, let before = previous.usage {
             line["wakeupsPerSecond"] = (Double(usage.wakeups - before.wakeups) / seconds * 10).rounded() / 10
             line["diskWrittenKBPerSecond"] = (Double(usage.diskWritten - before.diskWritten) / 1024 / seconds).rounded()
-            line["physFootprintMB"] = (Double(usage.footprint) / 1_048_576 * 10).rounded() / 10
         }
         return line
     }

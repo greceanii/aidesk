@@ -9,7 +9,8 @@ import sys
 def snap(s):
     return (f"RSS {s['residentMB']} MB, footprint {s['footprintMB']} MB, {s['descriptors']} fds, "
             f"{s['threads']} threads, {s['liveRuns']} live, {s['descendants']} descendants "
-            f"({s['descendantsResidentMB']} MB), {s['renderers']} renderers, {s['zombies']} zombies")
+            f"({s['descendantsResidentMB']} MB), {s['renderers']} renderers, {s['zombies']} zombies, "
+            f"visible {s.get('windowVisible')}")
 
 
 def stage(name, s):
@@ -40,6 +41,7 @@ if p == "a":
     print(f"  {r['projects']} projects, {r['sessions']} sessions, {r['tabs']} tabs, runs started {r['runsStarted']}, "
           f"renderers {r['renderers']}")
     stage("idle", r["idle"])
+    print(f"  popup open: {r['popup'].get('openMs')} ms")
     times("popup key", r["popup"]["keys"])
     times("popup clear", r["popup"]["clear"])
     times("store search", r["storeSearch"]["times"])
@@ -51,6 +53,7 @@ elif p == "b":
     stage("visible output", r["visibleOutput"])
     times("near switch", r["nearSwitch"])
     times("far switch", r["farSwitch"])
+    print(f"  popup open ({r['popup']['sessions']} sessions): {r['popup'].get('openMs')} ms")
     times(f"popup key ({r['popup']['sessions']} sessions)", r["popup"]["keys"])
     stage("split, two streaming", r["split"])
     times("split pane focus", r["split"]["paneFocus"])

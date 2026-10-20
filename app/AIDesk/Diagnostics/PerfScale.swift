@@ -280,6 +280,7 @@ final class PerfScale {
                 tree.compactMap { ProcessInspector.residentBytes(of: $0.identity.pid) }.reduce(0, +)),
             "hubAccepted": model.hub.accepted, "hubRefused": model.hub.refused,
             "fileLimitSoft": ProcessCounters.fileLimits().soft,
+            "windowVisible": window?.occlusionState.contains(.visible) ?? false,
         ]
     }
 
@@ -344,15 +345,19 @@ final class PerfScale {
     /// the query cleared. Closes the popup.
     func popupSearch() async throws -> [String: Any] {
         model.shell.isSidebarVisible = true
-        model.shell.sessionList = .everything
+        try await Task.sleep(for: .milliseconds(300))
+        // Opening: until the popup's field is in a window and the popup was drawn.
         var field: NSSearchField?
         let start = clock.now
+        model.shell.sessionList = .everything
         while field?.window == nil {
             guard clock.now - start < .seconds(5) else { throw PerfScaleError.missing("popup search field") }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(1))
             field = Self.searchField()
         }
         guard let field, let popup = field.window else { throw PerfScaleError.missing("popup") }
+        popup.displayIfNeeded()
+        let opening = seconds(clock.now - start) * 1000
         popup.makeFirstResponder(field)
         try await Task.sleep(for: .milliseconds(300))
         var keys: [Double] = []
@@ -367,7 +372,10 @@ final class PerfScale {
         }
         model.shell.sessionList = nil
         try await Task.sleep(for: .milliseconds(300))
-        return ["sessions": model.sessions.count, "keys": summary(keys), "clear": summary(clears)]
+        return [
+            "sessions": model.sessions.count, "openMs": (opening * 10).rounded() / 10, "keys": summary(keys),
+            "clear": summary(clears),
+        ]
     }
 
     /// Types `text` (nil: selects all and deletes) and waits until the popup
