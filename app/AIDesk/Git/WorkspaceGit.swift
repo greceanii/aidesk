@@ -100,6 +100,22 @@ final class WorkspaceGit {
             state = .gitMissing
             return
         }
+        // Without a folder, or without `.git` above it, no process is needed:
+        // the answer is known at once.
+        var isDirectory: ObjCBool = false
+        if !FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory) || !isDirectory.boolValue {
+            location = nil
+            head = nil
+            status = nil
+            state = .folderMissing
+            onChange?(self)
+            return
+        }
+        if GitDotEntry.nearest(from: folder) == nil {
+            apply(nil)
+            onChange?(self)
+            return
+        }
         if state == .unknown { state = .checking }
         let folder = folder
         probing = Task {
