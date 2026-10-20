@@ -332,3 +332,34 @@ struct SettingRow: Codable, FetchableRecord, PersistableRecord {
     var key: String
     var value: String
 }
+
+struct NoteRow: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "sessionNote"
+    var id: String
+    var sessionId: String
+    var runId: String?
+    var taskSequence: Int64?
+    var eventSequence: Int64?
+    var text: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(_ note: SessionNote) {
+        id = note.id.description
+        sessionId = note.sessionID.description
+        runId = note.runID?.description
+        taskSequence = note.taskSequence
+        eventSequence = note.eventSequence
+        text = note.text
+        createdAt = note.createdAt
+        updatedAt = note.updatedAt
+    }
+
+    func note() throws -> SessionNote {
+        let table = Self.databaseTableName
+        return SessionNote(
+            id: try entityID(id, in: table), sessionID: try entityID(sessionId, in: table),
+            runID: try runId.map { try entityID($0, in: table) }, taskSequence: taskSequence,
+            eventSequence: eventSequence, text: text, createdAt: createdAt, updatedAt: updatedAt)
+    }
+}

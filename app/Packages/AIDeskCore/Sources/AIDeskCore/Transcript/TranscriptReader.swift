@@ -133,6 +133,25 @@ public enum TranscriptReader {
             totalOutputBytes: total, problems: problems)
     }
 
+    /// The output offset just after the last output recorded at or before
+    /// `date`: where a page that shows the run up to that moment ends (phase
+    /// 08, a timeline event opened in the history). 0 when the run printed
+    /// nothing by then. Only the segment that holds the moment is read: each
+    /// segment's start time narrows it down.
+    public static func offset(at date: Date, segments: [TranscriptSegment], in directory: URL) -> Int64 {
+        let ordered = segments.sorted { $0.index < $1.index }
+        guard let segment = ordered.last(where: { $0.startedAt <= date }) else { return 0 }
+        guard case .success(let decoded) = read(segment, in: directory) else { return segment.firstOffset }
+        var offset = decoded.firstOffset
+        var end = decoded.firstOffset
+        for record in decoded.records {
+            guard case .output(let data, let time) = record else { continue }
+            offset += Int64(data.count)
+            if time <= date { end = offset } else { break }
+        }
+        return end
+    }
+
     /// A record with the run's output offset where it happened.
     private struct Placed {
         let record: TranscriptFormat.Record

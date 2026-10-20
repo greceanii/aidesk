@@ -66,6 +66,14 @@ actor CountingStore: SessionStore {
     func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
         await saved.markRecordingRemoved(run, at: date)
     }
+
+    func notes(of session: SessionID) async throws -> [SessionNote] { await saved.notes(of: session) }
+    func save(_ note: SessionNote) async throws { try await saved.save(note) }
+    func deleteNote(_ id: NoteID) async throws { await saved.deleteNote(id) }
+
+    func searchSessions(matching query: String, limit: Int) async throws -> [SessionTextMatch] {
+        await saved.searchSessions(matching: query, limit: limit)
+    }
 }
 
 /// The store of a launch that crashes (phase 05 tests of a restart after a
@@ -118,5 +126,13 @@ actor CrashableStore: SessionStore {
 
     func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
         if !crashed { try await base.markRecordingRemoved(run, at: date) }
+    }
+
+    func notes(of session: SessionID) async throws -> [SessionNote] { try await base.notes(of: session) }
+    func save(_ note: SessionNote) async throws { if !crashed { try await base.save(note) } }
+    func deleteNote(_ id: NoteID) async throws { if !crashed { try await base.deleteNote(id) } }
+
+    func searchSessions(matching query: String, limit: Int) async throws -> [SessionTextMatch] {
+        try await base.searchSessions(matching: query, limit: limit)
     }
 }

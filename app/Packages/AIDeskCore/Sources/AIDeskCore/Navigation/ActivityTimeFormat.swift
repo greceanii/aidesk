@@ -34,6 +34,44 @@ public struct ActivityTimeFormat: Sendable {
         date.formatted(style.day().month(.wide).year().hour().minute().second().timeZone(.localizedGMT(.short)))
     }
 
+    /// "14:03:12": the time with seconds, for a row under its day.
+    public func time(_ date: Date) -> String {
+        date.formatted(style.hour().minute().second())
+    }
+
+    /// "GMT+3" (or "GMT" for UTC): the zone's offset on that date, so the
+    /// two hours a DST change repeats are told apart.
+    public func zone(_ date: Date) -> String {
+        date.formatted(style.timeZone(.localizedGMT(.short)))
+    }
+
+    /// "Tuesday, 20 October 2026": the heading of a day in the timeline.
+    public func day(_ date: Date) -> String {
+        date.formatted(style.weekday(.wide).day().month(.wide).year())
+    }
+
+    /// The start of the day that holds `date`, in the display zone.
+    public func startOfDay(_ date: Date) -> Date {
+        calendar.startOfDay(for: date)
+    }
+
+    /// "20 October 2026 at 14:03:12 GMT+3 · 11:03:12 UTC": the exact form
+    /// of a tooltip, with the stored UTC time beside the displayed one.
+    public func exact(_ date: Date) -> String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let utcTime = date.formatted(
+            Date.FormatStyle(locale: locale, calendar: utc, timeZone: utc.timeZone).hour().minute().second())
+        return "\(full(date)) · \(utcTime) UTC"
+    }
+
+    /// The short form with the exact one after it: "Today, 14:03 (20 October
+    /// 2026 at 14:03:12 GMT+3)". A short form never stands alone where it
+    /// cannot have a tooltip (`UX.md`, "Time and context").
+    public func shortAndFull(_ date: Date, now: Date) -> String {
+        "\(short(date, now: now)) (\(full(date)))"
+    }
+
     private var style: Date.FormatStyle {
         Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
     }
