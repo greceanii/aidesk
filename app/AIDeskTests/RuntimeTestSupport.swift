@@ -74,11 +74,12 @@ extension RunTerminal {
 /// A runtime for one test, with its runs stopped at the end whatever happened.
 @MainActor
 final class RuntimeHarness {
-    let runtime = PTYSessionRuntime()
+    let runtime: PTYSessionRuntime
     private(set) var events: [RunEvent] = []
     private var eventsTask: Task<Void, Never>?
 
-    init() {
+    init(runtime: PTYSessionRuntime = PTYSessionRuntime()) {
+        self.runtime = runtime
         let stream = runtime.events()
         eventsTask = Task { [weak self] in
             for await event in stream { self?.events.append(event) }

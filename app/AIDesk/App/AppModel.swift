@@ -150,7 +150,8 @@ final class AppModel {
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
-        agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate()
+        agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
+        runtime: PTYSessionRuntime? = nil
     ) {
         self.diagnostics = diagnostics
         self.appearance = appearance
@@ -172,7 +173,7 @@ final class AppModel {
             return CommandLineGit(tool: counted)
         }
         if let agentEventsRoot { hub.start(root: agentEventsRoot) }
-        runtime = PTYSessionRuntime(time: time)
+        self.runtime = runtime ?? PTYSessionRuntime(time: time)
         let writer = StoreWriter(store: store)
         projects = ProjectList(writer: writer, ids: ids, time: time)
         persistence = SessionPersistence(
@@ -187,9 +188,9 @@ final class AppModel {
         resolver = LoginShellLaunchProfileResolver(host: host, pathSource: pathProbe, ids: ids, agents: agents)
         let optionAsMeta = UserDefaults.standard.object(forKey: Self.optionAsMetaKey) as? Bool ?? true
         self.optionAsMeta = optionAsMeta
-        runtime.optionAsMeta = optionAsMeta
+        self.runtime.optionAsMeta = optionAsMeta
         appearance.onThemeChange = { [weak self] dark in self?.themeChanged(dark: dark) }
-        let events = runtime.events()
+        let events = self.runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {
                 self?.handle(event)
@@ -556,7 +557,9 @@ final class AppModel {
         case .exited, .terminated, .lost, .failedToStart: item.endedAt = event.at.wall
         case .launchRequested: break
         }
-        copyLifecycle(to: item)
+        if let lifecycle = runtime.lifecycle(of: item.run), Self.showsState(lifecycle, handling: event.change) {
+            item.lifecycle = lifecycle
+        }
         logRunEvent(event, of: item)
         if !item.lifecycle.state.isLive {
             followLeftovers(of: item)
@@ -564,6 +567,19 @@ final class AppModel {
             finishRecording(of: item)
         }
         persistRun(item)
+    }
+
+    /// Whether handling `change` shows the runtime's `current` state. The
+    /// events come a moment after the state, so while a late start is
+    /// handled the run may have ended already: the session shows the end
+    /// only with the end's own event, which brings its time and length
+    /// (phase 09: a refused resume was not told as one in between).
+    static func showsState(_ current: RunLifecycle, handling change: RunLifecycleEvent) -> Bool {
+        guard current.state.isFinal else { return true }
+        switch change {
+        case .exited, .terminated, .lost, .failedToStart: return true
+        case .launchRequested, .started: return false
+        }
     }
 
     func copyLifecycle(to item: SessionItem) {

@@ -14,7 +14,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 09.0 | DONE | this handoff | Branch, handoff, STATUS |
-| 09.Q | TODO | | Carry-over from 08: RISKS Q37 / Q40 (timing tests in the full unit run), decided and confirmed by several full runs in a row |
+| 09.Q | DONE | see `git log`; report T01 | Q37 / Q40 relaxed to what the user sees (5 of 5 full runs after); Q41 found and fixed (a run ending right after its start shown without its facts) |
 | 09.1 | TODO | | perf-smoke log analysis |
 | 09.2 | TODO | | Dataset 50 projects / 1000 sessions, fixture profiles P-A…P-F |
 | 09.3 | TODO | | Release build, Mac, output rate, scrollback, renderers, method, process tree |
@@ -63,7 +63,7 @@ The user's decisions of 2026-10-20 (given with the phase assignment, not asked a
 
 ## Next actions
 
-09.Q: decide Q37 / Q40 and confirm with several full unit runs.
+09.1–09.4: the perf-scale profiles (`Scripts/perf-scale.sh a|b|d|e`) on the target Mac.
 
 ## Completion criteria
 

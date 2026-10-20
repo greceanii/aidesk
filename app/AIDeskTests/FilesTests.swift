@@ -342,10 +342,12 @@ struct FilesTests {
         let reports = model.fileChangeReports - reportsBefore
         let listings = tree.listingsStarted - listingsBefore
         print("WATCHER-STORM 3000 files: \(reports) reports, \(listings) listings")
-        // Coalesced: a handful of reports, and only `storage` is listed again
-        // (the burst folder itself is not expanded).
+        // Coalesced: a handful of reports and listings for 3000 files, never
+        // one each, and the burst folder itself is not expanded. How the
+        // kernel splits the storm into reports depends on the Mac's load, so
+        // the listings are not tied to the number of reports (RISKS Q40).
         #expect(reports < 30)
-        #expect(listings <= reports)
+        #expect(listings < 10)
         #expect(!tree.rows.contains { $0.id.hasPrefix(expected + "/") })
     }
 
@@ -715,7 +717,9 @@ struct FilesTests {
         document.viewDisappeared()
         try await Task.sleep(for: .milliseconds(800))
         #expect(await !document.highlighterHasTree())
-        #expect(document.lines.count == lines + 1, "the edit's line numbers are still counted")
+        // The line numbers follow the edit after the pause, later on a busy Mac (RISKS Q40).
+        #expect(
+            await eventually { document.lines.count == lines + 1 }, "the edit's line numbers are still counted")
         #expect(await document.save() == .saved)
         await document.load()
         try await Task.sleep(for: .milliseconds(300))

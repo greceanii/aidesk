@@ -42,6 +42,9 @@ final class PTYSessionRuntime: SessionRuntime {
     private var runsByPID: [Int32: RunIdentity] = [:]
     private var eventStreams: [UUID: AsyncStream<RunEvent>.Continuation] = [:]
     private let processTree: any ProcessTreeController
+    /// Reads a started process's facts (`ProcessInspector.identity`); a test
+    /// gives one that comes late, as a busy main thread does.
+    private let identity: (Int32) -> ProcessIdentity?
     private let time: any TimeSource
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "runtime")
     private var exitWatcher: ProcessExitWatcher?
@@ -64,9 +67,11 @@ final class PTYSessionRuntime: SessionRuntime {
 
     init(
         processTree: any ProcessTreeController = DarwinProcessTreeController(),
-        time: any TimeSource = SystemTimeSource()
+        time: any TimeSource = SystemTimeSource(),
+        identity: @escaping (Int32) -> ProcessIdentity? = ProcessInspector.identity(of:)
     ) {
         self.processTree = processTree
+        self.identity = identity
         self.time = time
         exitWatcher = ProcessExitWatcher { [weak self] pid, status in
             Task { @MainActor in self?.processExited(pid: pid, status: status) }
@@ -134,9 +139,15 @@ final class PTYSessionRuntime: SessionRuntime {
             logger.error("run \(run.run, privacy: .public): the exit of pid \(pid, privacy: .public) is not watched")
         }
         terminal.onTerminated = { [weak self] exitCode in self?.engineFinished(run, exitCode: exitCode) }
-        if let identity = ProcessInspector.identity(of: pid) {
-            apply(.started(identity), to: run)
-        }
+        // A program that already exited (a zombie until the engine reaps it)
+        // gives no facts: the kernel refuses them. It still started (phase 09,
+        // a busy main thread): its identity carries this moment as the start,
+        // which no process can match, as the PID is not reused before the
+        // reap. So it is never signalled and its tree is empty.
+        let identity =
+            identity(pid)
+            ?? ProcessIdentity(pid: pid, startTimeMicroseconds: Int64(time.now().wall.timeIntervalSince1970 * 1_000_000))
+        apply(.started(identity), to: run)
         logger.notice("run \(run.run, privacy: .public) started, pid \(pid, privacy: .public)")
     }
 
@@ -236,6 +247,13 @@ final class PTYSessionRuntime: SessionRuntime {
     /// Runs whose terminal is in a window: the renderers (`PERFORMANCE.md`).
     var renderingTerminalCount: Int {
         entries.values.filter { $0.terminal.view.window != nil }.count
+    }
+
+    /// What the runtime holds, for the phase 09 leak checks: the runs it
+    /// keeps (live and finished, not discarded) and the processes whose
+    /// exit it still waits for.
+    var heldCounts: (runs: Int, pids: Int) {
+        (entries.count, runsByPID.count)
     }
 
     /// Whether `discard` would release the run: it is known, finished and
