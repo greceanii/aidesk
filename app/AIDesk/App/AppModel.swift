@@ -54,6 +54,18 @@ final class AppModel {
     @ObservationIgnored var fileWatcher: FileWatcher?
     /// Reports of the watcher handled, for the side panel and the measurements.
     var fileChangeReports = 0
+    /// Every workspace: each project's shared folder and the worktrees
+    /// attached to it (phase 07), saved with the sessions.
+    var workspaces: [WorkspaceID: Workspace] = [:]
+    /// The Git state of each workspace shown so far (`AppModel+Git.swift`);
+    /// only the shown one ever runs Git.
+    var gitStates: [WorkspaceID: WorkspaceGit] = [:]
+    /// Git through its command line, or nil when this Mac has no `git`.
+    @ObservationIgnored let git: (any GitService)?
+    /// The `git` executable, for the side panel.
+    let gitExecutable: String?
+    /// Every Git command run since launch, for the side panel and the measurements.
+    @ObservationIgnored let gitCommands = GitCommandCounter()
     @ObservationIgnored let notifier: any AttentionNotifier
     /// Notices waiting a moment before they are posted (`scheduleNotice`).
     @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
@@ -106,7 +118,7 @@ final class AppModel {
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     /// Runs whose leftovers are being followed (`followLeftovers`).
     @ObservationIgnored private var followedLeftovers: Set<RunIdentity> = []
-    /// One shared-folder workspace per project; worktrees come in phase 07.
+    /// The shared-folder workspace of each project (worktrees are in `workspaces`).
     @ObservationIgnored var workspaceIDs: [ProjectID: WorkspaceID] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "sessions")
 
@@ -132,7 +144,7 @@ final class AppModel {
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
-        agents: AgentAdapters = AgentAdapters()
+        agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate()
     ) {
         self.diagnostics = diagnostics
         self.appearance = appearance
@@ -142,6 +154,17 @@ final class AppModel {
         self.ids = ids
         self.time = time
         hub = AgentHub(adapters: agents)
+        gitExecutable = gitTool?.executable
+        let counter = gitCommands
+        git = gitTool.map { tool in
+            var counted = tool
+            let previous = tool.observer
+            counted.observer = { arguments, directory in
+                counter.count(arguments)
+                previous?(arguments, directory)
+            }
+            return CommandLineGit(tool: counted)
+        }
         if let agentEventsRoot { hub.start(root: agentEventsRoot) }
         runtime = PTYSessionRuntime(time: time)
         let writer = StoreWriter(store: store)
@@ -176,6 +199,7 @@ final class AppModel {
         }
         persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
+        documents.onDiffVisibilityChange = { [weak self] in self?.updateGitInterest() }
         fileWatcher = FileWatcher { [weak self] report in self?.filesChanged(report) }
     }
 
@@ -212,17 +236,25 @@ final class AppModel {
 
     /// Starts a new session with one run in the project's directory and
     /// shows it in the given pane. Nil when there is no such project.
+    ///
+    /// `workspace` is a worktree attached to the project (phase 07); the
+    /// session then starts in its folder. Without one it starts in the
+    /// project's shared folder. Nil for a worktree whose folder is gone.
     @discardableResult
     func newSession(
-        _ provider: SessionProvider, in projectID: ProjectID? = nil, pane: TerminalPaneRole = .primary,
-        arguments: [String] = []
+        _ provider: SessionProvider, in projectID: ProjectID? = nil, workspace: WorkspaceID? = nil,
+        pane: TerminalPaneRole = .primary, arguments: [String] = []
     ) -> SessionItem? {
         defer { navigationChanged() }
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
-        let session = makeSession(provider, title: Self.defaultTitle(provider), in: project.id)
+        let environment = workspace.flatMap { workspaces[$0] }.flatMap { $0.projectID == project.id ? $0 : nil }
+        if isMissingWorktree(environment?.id) { return nil }
+        let session = makeSession(
+            provider, title: Self.defaultTitle(provider), in: project.id, workspace: environment?.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let item = SessionItem(
-            session: session, run: run, workingDirectory: project.rootPath, requestedAt: time.now().wall)
+            session: session, run: run, workingDirectory: environment?.workingDirectory ?? project.rootPath,
+            requestedAt: time.now().wall)
         add(item)
         if pane == .secondary { showInSecondPane(item) } else { activate(item) }
         Task { await launch(item, request(for: item, arguments: arguments)) }
@@ -301,11 +333,11 @@ final class AppModel {
     /// environment. The session gets a tab but does not become active.
     @discardableResult
     func addResolvedSession(
-        title: String, in projectID: ProjectID, provider: SessionProvider = .shell,
+        title: String, in projectID: ProjectID, provider: SessionProvider = .shell, workspace: WorkspaceID? = nil,
         launch: (RunIdentity) -> ResolvedLaunch
     ) throws(LaunchProblem) -> SessionItem {
         defer { navigationChanged() }
-        let session = makeSession(provider, title: title, in: projectID)
+        let session = makeSession(provider, title: title, in: projectID, workspace: workspace)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
         let item = SessionItem(
@@ -346,13 +378,11 @@ final class AppModel {
         return item
     }
 
-    private func makeSession(_ provider: SessionProvider, title: String, in projectID: ProjectID) -> Session {
-        let workspace = workspaceIDs[projectID] ?? ids.makeID()
-        if workspaceIDs[projectID] == nil, let project = projects.project(projectID) {
-            workspaceIDs[projectID] = workspace
-            persistence.save(
-                Workspace(id: workspace, projectID: projectID, kind: .shared, workingDirectory: project.rootPath))
-        }
+    /// A new session of a project, in its shared folder or in `workspace`.
+    private func makeSession(
+        _ provider: SessionProvider, title: String, in projectID: ProjectID, workspace: WorkspaceID? = nil
+    ) -> Session {
+        let workspace = workspace ?? projects.project(projectID).map(sharedWorkspace) ?? ids.makeID()
         return Session(
             id: ids.makeID(), projectID: projectID, workspaceID: workspace, provider: provider, title: title,
             createdAt: time.now().wall)
@@ -471,6 +501,11 @@ final class AppModel {
         secondarySessionByProject[id] = nil
         splitProjects.remove(id)
         workspaceIDs[id] = nil
+        for workspace in workspaces.values where workspace.projectID == id {
+            gitStates[workspace.id]?.hidden()
+            gitStates[workspace.id] = nil
+            workspaces[workspace.id] = nil
+        }
         // Its view and every write waiting go to the queue before its delete.
         persistence.projectRemoved(id)
         projects.remove(id)

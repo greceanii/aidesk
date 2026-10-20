@@ -11,6 +11,8 @@ public struct ProcessRunResult: Sendable {
     public let timedOut: Bool
     /// The program's own process group; it equals the program's PID.
     public let processGroup: Int32
+    /// The output was longer than the caller's `outputLimit`; `output` is its start.
+    public var outputTruncated = false
 }
 
 public struct ProcessLaunchError: Error, CustomStringConvertible {
@@ -54,7 +56,8 @@ public struct ProcessWaitError: Error, CustomStringConvertible {
 public enum ProcessRunner {
     public static func run(
         _ executable: String, _ arguments: [String] = [], workingDirectory: String? = nil,
-        environment: [String: String], timeout: Duration = .seconds(10), input: ProcessInput? = nil
+        environment: [String: String], timeout: Duration = .seconds(10), input: ProcessInput? = nil,
+        outputLimit: Int? = nil
     ) async throws -> ProcessRunResult {
         let outputDirectory = FileManager.default.temporaryDirectory
             .appending(path: "aidesk-run-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -82,7 +85,7 @@ public enum ProcessRunner {
             // so the input stays open until the answer is there.
             watcher = Task {
                 while !Task.isCancelled {
-                    if input.isComplete(readText(outputPath)) {
+                    if input.isComplete(readText(outputPath, limit: nil).text) {
                         stdin.close()
                         return
                     }
@@ -93,12 +96,15 @@ public enum ProcessRunner {
         defer { watcher?.cancel() }
         let status = try await waitForExit(pid, state)
 
-        return ProcessRunResult(
+        let output = readText(outputPath, limit: outputLimit)
+        var result = ProcessRunResult(
             termination: ProcessExitStatus(waitStatus: status),
-            output: readText(outputPath),
-            errorOutput: readText(errorPath),
+            output: output.text,
+            errorOutput: readText(errorPath, limit: 64 * 1024).text,
             timedOut: state.timedOut,
             processGroup: pid)
+        result.outputTruncated = output.truncated
+        return result
     }
 
     private static func spawn(
@@ -177,9 +183,17 @@ public enum ProcessRunner {
         }
     }
 
-    private static func readText(_ path: String) -> String {
-        let data = FileManager.default.contents(atPath: path) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+    /// The file's text, or only its first `limit` bytes: a caller with a
+    /// limit (a large Git diff) never holds more than that in memory.
+    private static func readText(_ path: String, limit: Int?) -> (text: String, truncated: Bool) {
+        guard let limit else {
+            let data = FileManager.default.contents(atPath: path) ?? Data()
+            return (String(decoding: data, as: UTF8.self), false)
+        }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return ("", false) }
+        defer { try? handle.close() }
+        let data = (try? handle.read(upToCount: limit + 1)) ?? Data()
+        return (String(decoding: data.prefix(limit), as: UTF8.self), data.count > limit)
     }
 }
 

@@ -59,7 +59,7 @@ A mobile / Windows / Linux version, a server, accounts, cloud sync, an own IDE w
 
 - Build our own app, fork an open-source product (cmux) or take a ready-made one (Conductor, Superset)? Decided in phase 00 from the comparison results (ADR-008).
 - Keep running processes after a full Quit or a UI crash? Proposal: a personal MVP with explicit termination on Quit; after a crash — provider resume (`claude --resume` with a preset `--session-id`, `codex resume`), which keeps the agent context; keeping live processes after Quit is a separate agreed mode (ADR-002). Do not end anything without a warning about live processes.
-- Is a commit from the interface needed? In PhpStorm the Commit panel is open in every window. Proposal for the MVP: diff viewing only; ask before phase 07.
+- ~~Is a commit from the interface needed?~~ **Decided 2026-10-20 (user, before phase 07): no.** AIDesk only shows the changes and their diff; the agents or the user commit in the terminal. The app never changes the Git state (no stage, commit, push, checkout, reset, stash, fetch, gc) except creating or attaching a worktree by an explicit user action (07.4). A commit from the UI would be a separate change of scope with an ADR.
 - How detailed should search inside the terminal history be? MVP: metadata + limited search of the current terminal; a full index of archives is a separate extension.
 - What is the minimum macOS and is an Intel build needed? Check the target Mac.
 - Is a separate shell profile / different project environments needed? Start with the installed shell and an explicitly chosen cwd; do not invent automatic Docker management.

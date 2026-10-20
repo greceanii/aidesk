@@ -7,7 +7,7 @@ This is the logical model. Since phase 05 it is stored in `metadata.sqlite` (the
 | Entity | Main fields |
 |---|---|
 | Project | id, name, rootPath, group, favorite, sortOrder, createdAt, lastOpenedAt |
-| Workspace | id, projectId, type(shared/worktree), cwd, gitCommonDir?, worktreeBranch?, availability |
+| Workspace | id, projectId, type(shared/worktree), cwd, gitCommonDir?, worktreeBranch?, availability. Phase 07: one shared workspace per project (its folder) and one per worktree the user attached or created (its top folder, the repository's common directory, the branch it had; `availability` is `unavailable` while the folder is gone). Saved in the `workspace` table of v2 (no new migration); a session keeps its workspace for life, even when the folder is gone |
 | Session | id, projectId, workspaceId, title, titleSource(user/terminal/default), terminalTitle?, provider(claude/codex/shell), visibility, isUnread, createdAt, archivedAt?, providerSessionRef? (the newest the agent reported), lastOutputAt?, lastInteractionAt?, lastActivityAt (stored since phase 05); attentionSince? / attentionReadAt? are not stored yet: the queue starts empty after a restart |
 | Run | id, sessionId, startedAt, endedAt?, state, exitCode?, terminationSignal?, stopRequested, failureReason?, leader (pid + start time)?, workingDirectory, cols, rows, cliVersion?, providerSessionRef? (the conversation the run worked in), resumed? (the reference it continued), recording (state, recordedBytes, lostBytes, problem?, changedAt?) |
 | SessionEvent | id, sessionId, runId?, sequence, type, occurredAt, receivedAt, source, confidence, taskId?, metadata |

@@ -375,6 +375,52 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 07: the Changes tab and a PHP diff in a worktree of a fixture repository.
+    @Test(arguments: [false, true])
+    func gitChangesAndDiff(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let repo = try await GitRepoFixture(name: "AI Radar")
+        defer {
+            NSApp.appearance = nil
+            repo.remove()
+        }
+        for (path, text) in FileFixtures.files where !path.hasPrefix("vendor") && !path.hasPrefix("node_modules") {
+            try repo.write(path, text)
+        }
+        try await repo.commitAll()
+        let worktree = repo.sibling("AI Radar.worktrees/fix-billing")
+        try await repo.run("worktree", "add", "-q", "-b", "fix/billing", worktree)
+        let controller = (FileFixtures.files[FileFixtures.controller] ?? "")
+            .replacingOccurrences(of: "->latest()", with: "->latest('paid_at')")
+            .replacingOccurrences(
+                of: "    public const PAGE_SIZE = 20;\n",
+                with: "    public const PAGE_SIZE = 50;\n    public const MAX = 200;\n")
+        try repo.write(FileFixtures.controller, controller, in: worktree)
+        try repo.write("routes/api.php", "<?php\n", in: worktree)
+        try await repo.run("add", "routes/api.php", in: worktree)
+        try repo.write("docs/billing.md", "# Billing\n", in: worktree)
+        let model = AppModel(gitTool: repo.tool)
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        model.projects.rename(project.id, to: "AI Radar")
+        let workspace = try await model.attachWorktree(at: worktree, to: project).get()
+        let shell = try model.addResolvedSession(title: "Billing fix", in: project.id, workspace: workspace.id) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: worktree, run: $0)
+        }
+        model.activate(shell)
+        model.showChanges()
+        let git = try #require(model.shownGit)
+        #expect(await eventually { git.status != nil })
+        let change = try #require(git.status?.changes(in: .unstaged).first)
+        model.openDiff(change, in: .unstaged)
+        let diff = try #require(model.documents.selectedDiff(of: workspace.id))
+        #expect(await eventually { !diff.spans.isEmpty })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "git-diff-\(theme)")
+        await stop(model)
+    }
+
     @Test(arguments: [false, true])
     func emptyStatesAndTheProblemBanner(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"

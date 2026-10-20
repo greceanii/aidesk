@@ -27,8 +27,9 @@ extension AppModel {
         }
         persistence.remember(saved)
         projects.restore(saved.projects)
-        for workspace in saved.workspaces where workspace.kind == .shared {
-            workspaceIDs[workspace.projectID] = workspace.id
+        for workspace in saved.workspaces {
+            workspaces[workspace.id] = workspace
+            if workspace.kind == .shared { workspaceIDs[workspace.projectID] = workspace.id }
         }
         let folders = Dictionary(
             saved.workspaces.map { ($0.id, $0.workingDirectory) }, uniquingKeysWith: { first, _ in first })

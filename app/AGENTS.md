@@ -24,6 +24,7 @@ Scripts/test.sh cli-attention    # real Claude / Codex permission and finish thr
 Scripts/test.sh cli-resume       # real Claude / Codex saved, restored and resumed (phase 05): opt-in, paid
 Scripts/perf-store.sh            # launch with 1000 saved sessions, in a temporary directory (phase 05)
 Scripts/perf-files.sh            # tree, Find File, large files with highlighting, a watcher storm (phase 06)
+Scripts/perf-git.sh              # a 40 000-file repository's status and diffs, an agent writing, closed projects (phase 07)
 Scripts/perf-smoke.sh --phase NN # P-S row for validation/perf-smoke.md (--record appends it)
 Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 ```
@@ -33,4 +34,5 @@ Scripts/verify-dependencies.sh   # clean resolve against the pins (network)
 - `app/build/` — derived data, cloned packages, build and test logs. Summarize results in `validation/NN-name.md`; large raw output goes to `validation/NN-name/raw/` (ignored).
 - The app's launch diagnostics are allow-listed, but build and test logs contain local paths: quote only the lines needed.
 - Never read, print or commit the user's app data (`~/Library/Application Support/dev.aidesk.AIDesk`: `metadata.sqlite`, the terminal recordings in `transcripts/`, the imported `projects.json`); tests and UI tests use their own data directory (`--data-root`, temporary directories), CLI histories and configs (`~/.claude`, `~/.claude.json`, `~/.codex`) or shell startup files. Terminal recordings can contain secrets a program printed: never attach them to a report.
-- Tests create their own temporary directories and processes (`AIDeskTestSupport`) and clean them up; real CLIs run only in fixture directories from a phase assignment. The file tests (phase 06) write their projects into temporary folders (`FileFixtures`, `UITestData.write`); no test opens, lists or saves a folder of the user's.
+- Tests create their own temporary directories and processes (`AIDeskTestSupport`) and clean them up; real CLIs run only in fixture directories from a phase assignment. The file tests (phase 06) write their projects into temporary folders (`FileFixtures`, `UITestData.write`); no test opens, lists or saves a folder of the user's. The Git tests (phase 07) make their repositories in temporary folders (`GitFixture`, `GitRepoFixture`, `GitUITests`) with a Git home of their own; no test runs Git in a repository of the user's.
+- Git (phase 07): the app only reads, except `git worktree add` when the user creates a worktree. Run Git only through `GitTool` (absolute path, built environment, `--no-optional-locks`, literal pathspecs); never add a command that stages, commits, pushes, checks out, resets, stashes, fetches, cleans, prunes or removes, or a `--force` (`GitReadOnlyTests` checks the commands).

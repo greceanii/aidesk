@@ -15,10 +15,14 @@ struct EditorIsland: View {
 
     var body: some View {
         let tabs = model.documents.tabs(of: workspace)
-        let document = model.documents.selectedDocument(of: workspace)
+        let diff = model.documents.diffs[workspace]
+        let showsDiff = model.documents.selectedDiff(of: workspace) != nil
+        let document = showsDiff ? nil : model.documents.selectedDocument(of: workspace)
         VStack(spacing: 0) {
-            FileTabRow(model: model, tabs: tabs, selected: document)
-            if let document {
+            FileTabRow(model: model, tabs: tabs, selected: document, diff: diff, isDiffSelected: showsDiff)
+            if showsDiff, let diff {
+                DiffPane(model: model, diff: diff)
+            } else if let document {
                 EditorToolbar(model: model, document: document)
                 EditorBanners(model: model, document: document)
                 EditorContent(model: model, document: document)
@@ -36,6 +40,9 @@ private struct FileTabRow: View {
     let model: AppModel
     let tabs: [TextDocument]
     let selected: TextDocument?
+    /// The workspace's diff tab (phase 07), after the files.
+    let diff: DiffDocument?
+    let isDiffSelected: Bool
 
     var body: some View {
         HStack(spacing: 2) {
@@ -43,6 +50,9 @@ private struct FileTabRow: View {
                 HStack(spacing: 0) {
                     ForEach(tabs) { document in
                         FileTab(model: model, document: document, isSelected: document === selected)
+                    }
+                    if let diff {
+                        DiffTab(model: model, diff: diff, isSelected: isDiffSelected)
                     }
                 }
             }

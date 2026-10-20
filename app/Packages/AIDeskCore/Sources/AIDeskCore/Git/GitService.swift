@@ -1,52 +1,210 @@
-/// A change of one path, as `git status` reports it.
-public struct GitChange: Hashable, Sendable {
-    public enum Kind: String, Hashable, Sendable {
-        case added, modified, deleted, renamed, copied, typeChanged, untracked, conflicted
-    }
+import Foundation
 
-    public let path: String
-    /// The old path of a rename or copy.
-    public let originalPath: String?
-    public let staged: Kind?
-    public let unstaged: Kind?
-
-    public init(path: String, originalPath: String?, staged: Kind?, unstaged: Kind?) {
-        self.path = path
-        self.originalPath = originalPath
-        self.staged = staged
-        self.unstaged = unstaged
-    }
-}
-
-public struct GitStatus: Hashable, Sendable {
-    public let branch: String?
-    public let changes: [GitChange]
-
-    public init(branch: String?, changes: [GitChange]) {
-        self.branch = branch
-        self.changes = changes
-    }
-}
-
-public struct GitWorktree: Hashable, Sendable {
-    public let path: String
-    public let branch: String?
-    public let head: String?
-
-    public init(path: String, branch: String?, head: String?) {
-        self.path = path
-        self.branch = branch
-        self.head = head
-    }
-}
-
-/// Git for one workspace, run as a subprocess with separate arguments
-/// (phase 07). It never force-removes, resets or cleans user work.
+/// Git for the workspaces of AIDesk (phase 07), run as a subprocess with
+/// separate arguments (`GitTool`).
+///
+/// Reading only, plus one write the user asks for explicitly: creating a
+/// worktree. The service never stages, commits, pushes, checks out, resets,
+/// stashes, fetches, cleans, prunes or removes anything (user decision
+/// 2026-10-20, `PRODUCT.md`), and never passes `--force`.
 public protocol GitService: Sendable {
-    func status(of workspace: Workspace) async throws -> GitStatus
+    /// Where `folder` is in Git, or nil when it is in no repository.
+    func location(of folder: String) async throws(GitProblem) -> GitLocation?
 
-    /// The unified diff of `path`, or of the whole workspace when nil.
-    func diff(of path: String?, in workspace: Workspace, staged: Bool) async throws -> String
+    func status(of location: GitLocation, limit: Int) async throws(GitProblem) -> GitStatus
 
-    func worktrees(of workspace: Workspace) async throws -> [GitWorktree]
+    /// The diff of one change as one group shows it (07.6), within `limits`.
+    func diff(
+        of change: GitChange, in group: GitChangeGroup, at location: GitLocation, limits: GitDiffLimits
+    ) async throws(GitProblem) -> GitDiffResult
+
+    func worktrees(of location: GitLocation) async throws(GitProblem) -> [GitWorktree]
+
+    func localBranches(of location: GitLocation) async throws(GitProblem) -> [String]
+
+    /// What the checks of `creation` need (`WorktreeChecks`).
+    func facts(for creation: WorktreeCreation, in location: GitLocation) async throws(GitProblem) -> WorktreeFacts
+
+    /// Checks `creation` again and runs `git worktree add`; returns the new
+    /// worktree's location. Refusals are thrown as `.refused`.
+    func createWorktree(_ creation: WorktreeCreation, in location: GitLocation) async throws(WorktreeCreationError)
+        -> GitLocation
+}
+
+public enum WorktreeCreationError: Error, Hashable, Sendable, CustomStringConvertible {
+    case refused([WorktreeRefusal])
+    case git(GitProblem)
+
+    public var description: String {
+        switch self {
+        case .refused(let refusals): refusals.map(\.description).joined(separator: " ")
+        case .git(let problem): problem.description
+        }
+    }
+}
+
+/// `GitService` through the `git` command line.
+public struct CommandLineGit: GitService {
+    public let tool: GitTool
+
+    public init(tool: GitTool) {
+        self.tool = tool
+    }
+
+    public func location(of folder: String) async throws(GitProblem) -> GitLocation? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw .folderMissing(folder)
+        }
+        // No `.git` above the folder: no repository, and no process.
+        guard GitDotEntry.nearest(from: folder) != nil else { return nil }
+        let output = try await tool.run(
+            ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel"],
+            in: folder, timeout: .seconds(15))
+        guard output.exitCode == 0 else {
+            // Not a work tree: no repository, a bare one, or inside `.git`.
+            let message = output.errorOutput
+            if message.contains("not a git repository") || message.contains("must be run in a work tree") {
+                return nil
+            }
+            throw .failed(command: "rev-parse", message: output.firstErrorLine)
+        }
+        return GitLocation.parse(revParse: output.output)
+    }
+
+    public func status(of location: GitLocation, limit: Int = 10_000) async throws(GitProblem) -> GitStatus {
+        let output = try await tool.checked(
+            ["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all", "--ignore-submodules=dirty"],
+            in: location.topLevel, timeout: .seconds(60))
+        return GitStatus.parse(porcelainV2: output.output, limit: limit)
+    }
+
+    public func diff(
+        of change: GitChange, in group: GitChangeGroup, at location: GitLocation, limits: GitDiffLimits
+    ) async throws(GitProblem) -> GitDiffResult {
+        let top = location.topLevel
+        // The sizes first: a large file is never read through a diff.
+        let size = try await largestSide(of: change, in: group, top: top)
+        if size > limits.maxFileBytes { return .tooLarge(bytes: size) }
+        let common = [
+            "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3",
+        ]
+        // The whole file is new: an untracked one, or a conflict whose our
+        // side deleted it (`git diff --ours` has no stage 2 to compare with).
+        let againstNothing =
+            group == .untracked || (group == .conflicts && change.indexObject == nil && !change.isSubmodule)
+        if againstNothing, !FileManager.default.fileExists(atPath: LocalFileWorkspace.join(top, change.path)) {
+            // Deleted on both sides: nothing on either.
+            return .noDifference
+        }
+        let newFile = ["diff", "--no-index"] + common + ["--", "/dev/null", change.path]
+        let arguments: [String]
+        switch group {
+        case .staged:
+            arguments =
+                ["diff", "--cached", "-M", "--no-relative"] + common + ["--"]
+                + [change.originalPath, change.path].compactMap { $0 }
+        case .unstaged:
+            arguments = ["diff", "--no-relative"] + common + ["--", change.path]
+        case .conflicts:
+            // The work tree, conflict markers included, against our side.
+            arguments =
+                againstNothing ? newFile : ["diff", "--ours", "--no-relative"] + common + ["--", change.path]
+        case .untracked:
+            arguments = newFile
+        }
+        let output = try await tool.run(arguments, in: top, timeout: .seconds(60), outputLimit: limits.maxOutputBytes)
+        // `--no-index` exits 1 when the files differ; any other command 0.
+        let succeeded = output.exitCode == 0 || (againstNothing && output.exitCode == 1)
+        guard succeeded else { throw .failed(command: "diff", message: output.firstErrorLine) }
+        let parsed = GitDiffParser.parse(output.output, maxLines: limits.maxLines)
+        if parsed.files.isEmpty { return .noDifference }
+        return .files(parsed.files, truncated: parsed.truncated || output.truncated)
+    }
+
+    /// The larger side of the diff in bytes: the work tree file by its size
+    /// on disk, `HEAD` and index objects by `git cat-file -s`.
+    private func largestSide(of change: GitChange, in group: GitChangeGroup, top: String) async throws(GitProblem)
+        -> Int64
+    {
+        var objects: [String] = []
+        var readsWorkTree = false
+        switch group {
+        case .staged: objects = [change.headObject, change.indexObject].compactMap { $0 }
+        case .unstaged, .conflicts:
+            // A conflict's index object is our side, the diff's old side.
+            objects = [change.indexObject].compactMap { $0 }
+            readsWorkTree = true
+        case .untracked: readsWorkTree = true
+        }
+        var largest: Int64 = 0
+        if readsWorkTree {
+            let path = LocalFileWorkspace.join(top, change.path)
+            let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+            largest = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        }
+        if change.isSubmodule { return largest }
+        for object in objects {
+            let output = try await tool.run(["cat-file", "-s", object], in: top, timeout: .seconds(15))
+            let size = Int64(output.output.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+            largest = max(largest, size)
+        }
+        return largest
+    }
+
+    public func worktrees(of location: GitLocation) async throws(GitProblem) -> [GitWorktree] {
+        let output = try await tool.checked(["worktree", "list", "--porcelain", "-z"], in: location.topLevel)
+        return GitWorktree.parse(porcelainZ: output.output)
+    }
+
+    public func localBranches(of location: GitLocation) async throws(GitProblem) -> [String] {
+        let output = try await tool.checked(
+            ["for-each-ref", "--format=%(refname)", "refs/heads"], in: location.topLevel)
+        return output.output.split(separator: "\n").compactMap { line in
+            line.hasPrefix("refs/heads/") ? String(line.dropFirst(11)) : nil
+        }
+    }
+
+    public func facts(for creation: WorktreeCreation, in location: GitLocation) async throws(GitProblem)
+        -> WorktreeFacts
+    {
+        let top = location.topLevel
+        let branches = Set(try await localBranches(of: location))
+        let worktrees = try await worktrees(of: location)
+        var nameIsValid = true
+        var baseResolves = true
+        if case .new(let name, let base) = creation.branch {
+            let check = try await tool.run(["check-ref-format", "--branch", name], in: top)
+            nameIsValid = check.exitCode == 0 && !name.hasPrefix("-")
+            let resolved = try await tool.run(
+                ["rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}"], in: top)
+            baseResolves = resolved.exitCode == 0 && !base.isEmpty
+        }
+        return WorktreeFacts(
+            localBranches: branches, worktrees: worktrees, branchNameIsValid: nameIsValid, baseResolves: baseResolves)
+    }
+
+    public func createWorktree(_ creation: WorktreeCreation, in location: GitLocation)
+        async throws(WorktreeCreationError) -> GitLocation
+    {
+        do {
+            let facts = try await facts(for: creation, in: location)
+            let refusals = WorktreeChecks.refusals(creation, facts: facts)
+            guard refusals.isEmpty else { throw WorktreeCreationError.refused(refusals) }
+            let output = try await tool.run(creation.arguments, in: location.topLevel, timeout: .seconds(300))
+            guard output.exitCode == 0 else {
+                throw WorktreeCreationError.git(.failed(command: "worktree", message: output.firstErrorLine))
+            }
+            guard let created = try await self.location(of: creation.path) else {
+                throw WorktreeCreationError.git(.notARepository)
+            }
+            return created
+        } catch let error as WorktreeCreationError {
+            throw error
+        } catch let problem as GitProblem {
+            throw .git(problem)
+        } catch {
+            throw .git(.launchFailed("\(error)"))
+        }
+    }
 }
