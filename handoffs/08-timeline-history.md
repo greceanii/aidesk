@@ -1,7 +1,7 @@
 # Phase 08 handoff — task timeline, dates and provider resume
 
 Updated: 2026-10-20
-Status: IN_PROGRESS — waits for the user (paid `cli-resume`, UI tests, manual checks)
+Status: IN_PROGRESS — waits for the user (UI tests, manual checks)
 Phase file: [phases/08-timeline-history.md](../phases/08-timeline-history.md)
 Phase start commit: 73ccf94 (branch `phase-08`, created from `main` fast-forwarded to `origin/main` 73ccf94, the merge of PR #10 with phase 07)
 Last commit: see `git log`
@@ -19,20 +19,20 @@ Source of truth for resuming: the next session continues from the first step tha
 | 08.3 | DONE | `TaskRules`, `TaskTracker`, `AgentStateText`; core and app tests; perf-timeline | Start only from a confirmed hook; monotonic; saved `taskMs`; "working · 3m 12s" in the pane header and status bar, visible session only, 1 s (1 min after an hour) |
 | 08.4 | DONE | `timelineEventsNeverWriteIntoTheTerminal`; `ReturnKeyObserver` never consumes a key | Alternate screen byte for byte the same |
 | 08.5 | DONE | d696905 (`v4-notes`, `aidesk_matches`), 72cf171 (UI, popup); `NotesStoreTests`, `notesAreSavedSearchedAndRestored` | Upgrade of a phase 05 database tested |
-| 08.6 | IN_PROGRESS | `resumeProblems`, `isFailedResume`, `RunSpan.isFailedResume`; `aRefusedResumeAndAnUnavailableOneSayWhy`; `cli-resume` extended | Real CLIs (T11) wait for the user's go: one short paid turn per provider |
+| 08.6 | DONE | 537065a; `resumeProblems`, `isFailedResume`, `RunSpan.isFailedResume`; `aRefusedResumeAndAnUnavailableOneSayWhy`; `cli-resume` T11 | Real Claude Code 2.1.304 / Codex 0.163.0: two Claude findings fixed (the reference after `/clear`, `SessionEnd` before a refusal), the request-free Claude test passed |
 | 08.7 | DONE | `HistoryFocus`, `TranscriptReader.offset(at:)`, `HistoryPane(focus:)`; app tests, snapshots | History / resume / reattach three row kinds; a click on an ended run's row opens its recording at that moment, a live run's row only selects |
 | 08.8 | DONE | `TimelineTests`, `AgentStatusMachineTests.aClockSetBackDoesNotMakeEveryReportStale`, `TestClock` | Zone change, DST, clock jump, stale events, resume unavailable — injected clocks and zones only |
-| 08.9 | IN_PROGRESS | lint, core 278, app 217, Debug / Release, snapshots, build-for-testing — `validation/08-timeline-history.md` T01–T08 | `cli-resume` (T11) and the UI tests (T12) wait for the user |
+| 08.9 | IN_PROGRESS | lint, core 278, app 218, Debug / Release, snapshots, build-for-testing, `cli-resume` — `validation/08-timeline-history.md` T01–T11 | The UI tests (T12) wait for the user |
 | 08.10 | DONE | perf-smoke row 05f6b6b (interleaved A/B with 73ccf94); perf-timeline 5000 and 20 000 events | Two fixes from the measurements (row window, output reports) |
 | 08.11 | TODO | "Running and manual checks" below | The user's checks |
-| 08.12 | IN_PROGRESS | UX, DATA-MODEL, CLI-INTEGRATION, DESIGN-SYSTEM, ARCHITECTURE, report | ACCEPTANCE, STATUS, BUILD, app/AGENTS, RISKS at the closing |
+| 08.12 | IN_PROGRESS | UX, DATA-MODEL, CLI-INTEGRATION, DESIGN-SYSTEM, ARCHITECTURE, RISKS (Q38–Q40), BUILD, app/AGENTS, report | ACCEPTANCE and STATUS DONE at the closing |
 
 ## Environment
 
 - Dirty files / changes by other authors: none (clean tree at 73ccf94).
 - macOS / CPU / RAM: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB; busy with other work during the measurements (load 5–18).
 - Xcode / Swift / SDK / scheme: Xcode 26.3 (17C529), Swift 6.2.4, SDK 26.2, swift-format 6.2.3; project `app/AIDesk.xcodeproj`, scheme `AIDesk`.
-- Engine / library / CLI versions: SwiftTerm 1.99.0 (2dad6a1), GRDB.swift 7.11.1 (b83108d), ADR-011 pins unchanged; Claude Code and Codex not run yet in this phase.
+- Engine / library / CLI versions: SwiftTerm 1.99.0 (2dad6a1), GRDB.swift 7.11.1 (b83108d), ADR-011 pins unchanged; Claude Code 2.1.304, Codex CLI 0.163.0 (T11).
 
 ## Implemented
 
@@ -65,7 +65,7 @@ Routine decisions: task intervals are derived from the log, not stored (one sour
 
 ## Checks
 
-`validation/08-timeline-history.md`: T01, T03–T10 PASS; T02 NOT_RUN (no dependency change); T11 (`cli-resume`), T12 (UI tests), T13 (manual) waiting. perf-smoke row 05f6b6b: RSS 82 MB, descendants 32 MB, CPU 7.05%, switch p95 22.0 ms, 1 renderer — against 47c65c5 RSS +4%, CPU −17%, p95 −29%; against the phase 07 code 73ccf94 run in between p95 +2…+12%. perf-timeline: 5000 events open in ~160 ms, scroll p95 20 ms, search 17–30 ms; 20 000 events see the report; the task time costs 0.6–0.9% of a core while shown, 0 for hidden sessions. Commands:
+`validation/08-timeline-history.md`: T01, T03–T11 PASS (T11 after two fixes); T02 NOT_RUN (no dependency change); T12 (UI tests), T13 (manual) waiting. perf-smoke row 05f6b6b: RSS 82 MB, descendants 32 MB, CPU 7.05%, switch p95 22.0 ms, 1 renderer — against 47c65c5 RSS +4%, CPU −17%, p95 −29%; against the phase 07 code 73ccf94 run in between p95 +2…+12%. perf-timeline: 5000 events open in ~160 ms, scroll p95 20 ms, search 17–30 ms; 20 000 events see the report; the task time costs 0.6–0.9% of a core while shown, 0 for hidden sessions. Commands:
 
 ```sh
 cd app
@@ -95,13 +95,12 @@ Tell me "ok" for each step, or what differed.
 
 ## Next actions
 
-1. The user's go for `Scripts/test.sh cli-resume` (one short paid turn per provider; the refused resume sends none), then T11 in the report.
-2. The user's checks 1–5 above (T12, T13).
-3. At the closing: ACCEPTANCE (A11, A17, A18, A20), STATUS DONE, BUILD.md / app/AGENTS.md command lines, RISKS (the DB upgrade and older builds), `git worktree remove` of the scratchpad worktree `base-73ccf94` (the phase 07 code for the A/B), the final commit.
+1. The user's checks 1–5 above (T12, T13).
+2. At the closing: ACCEPTANCE (A11, A17, A18, A20), STATUS DONE, `git worktree remove` of the scratchpad worktree `base-73ccf94` (the phase 07 code for the A/B), the final commit.
 
 ## Completion criteria
 
 - [ ] Full dates and context are available; example dates are replaced by real events. — Implemented and tested (T03, T05, T07); the user's check 2 pending.
 - [ ] A task duration is shown only with a reliable source, otherwise explicitly unknown. — Implemented and tested (T03, T05, perf-timeline); live CLIs in check 2 pending.
-- [ ] Resume creates a new Run in the original cwd and is not presented as reattach. — Fixtures (T05); real CLIs (T11) pending.
+- [x] Resume creates a new Run in the original cwd and is not presented as reattach. — Fixtures (T05); real Claude Code and Codex (T11): the resume a new run in the fixture folder, a history row and a resume row, no reattach; a refused resume said as such.
 - [ ] The native timeline does not break the TUI. — T05 `timelineEventsNeverWriteIntoTheTerminal`; met.
