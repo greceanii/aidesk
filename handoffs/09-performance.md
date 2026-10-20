@@ -15,18 +15,18 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 09.0 | DONE | this handoff | Branch, handoff, STATUS |
 | 09.Q | DONE | see `git log`; report T01 | Q37 / Q40 relaxed to what the user sees (5 of 5 full runs after); Q41 found and fixed (a run ending right after its start shown without its facts) |
-| 09.1 | TODO | | perf-smoke log analysis |
-| 09.2 | TODO | | Dataset 50 projects / 1000 sessions, fixture profiles P-A…P-F |
-| 09.3 | TODO | | Release build, Mac, output rate, scrollback, renderers, method, process tree |
-| 09.4 | TODO | | Cold / warm start, popup search, far-tab switch, idle CPU, base RAM, per-session headless cost |
-| 09.5 | TODO | | Profiles: MainActor, SwiftUI invalidation, render surfaces, watcher / Git, I/O, attention flow |
-| 09.6 | TODO | | Fixes of measured bottlenecks only |
-| 09.7 | TODO | | 30 PTYs and split; 60 PTYs; hidden PTYs keep draining |
-| 09.8 | TODO | | 100 create / run / close cycles |
-| 09.9 | TODO | | Soak: script, short run analysed; the 8-hour night run by the user |
-| 09.10 | TODO | | Budgets and the perf-smoke threshold / profile revised |
-| 09.11 | TODO | | PhpStorm comparison (read-only, the user's windows) |
-| 09.12 | TODO | | Report, summary, smoke tests repeated after optimizations; Q36 measured in the workday profile |
+| 09.1 | DONE | report 09.1 | Trends of 02–08: footprint flat ~100 MB since 14, CPU = the visible streaming terminal, the switch's 20% is less than a frame; RSS unreliable on a busy Mac |
+| 09.2 | DONE | c107b89; `PerfScale*.swift`, `PerfWorkday.swift`, `Fixtures/workday-agent.sh`, `Scripts/perf-scale.sh`, `perf-soak.sh` | 50 × 20 seeded store; profiles a, b (+C), d, e, workday |
+| 09.3 | DONE | report 09.3 | Release like Finder, 1280 × 760 on the primary Retina screen, scrollback 5000, footprint / RSS / CPU / wakeups / disk / main-thread method, process tree |
+| 09.4 | DONE | report 09.4 | Start 282–303 ms with 1000 sessions; idle 0.04%; popup key p95 32–51 ms, opening 79–101 ms; far / near switch p95 82 / 46 ms (visible); 0.47 MB, 6 fds, 2 threads per hidden run |
+| 09.5 | DONE | report 09.5; traces in `validation/09-performance/raw/traces/` | O(all sessions) work in view bodies (tab row, popup) found; hooks, titles, I/O cheap |
+| 09.6 | DONE | 87ff86d | Sessions indexed by project and ID, the popup's one-text search, the open-file limit; far switch p95 201–457 → 65–82 ms; tests and perf-scale repeated |
+| 09.7 | DONE | report 09.4 (P-B, P-C), 09.7 (P-D) | 30 PTYs + split and 60 PTYs; hidden runs drain at the fixture's own pace |
+| 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
+| 09.9 | IN_PROGRESS — waits for the night soak | script e52e7af; short runs `soak-short-1`, `soak-short-2` | Two 15-minute runs passed and their analysis works; the 8-hour run is the user's (below) |
+| 09.10 | IN_PROGRESS | `PERFORMANCE.md` budgets, perf-smoke profile v2 and threshold | Budgets written from the measurements; the soak's drift bound waits for the night run; the phase 09 perf-smoke rows (v1 A/B against 05f6b6b / 7de2839, and the first v2 row) wait for a window of ~45 min with the Mac unused |
+| 09.11 | TODO — waits for the user | `Scripts/process-tree-cost.py` | Read-only comparison with PhpStorm (below) |
+| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Summary written for 09.1–09.9; the soak, perf-smoke and the PhpStorm comparison follow |
 
 ## Environment
 
@@ -37,11 +37,20 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Implemented
 
-(filled in as the steps finish)
+- **Measurement harness** (`app/AIDesk/Diagnostics/`): `PerfScale` (`--perf-scale <result> --scale-profile a|b|d|e|workday`, with `--data-root`): P-A (1000 saved sessions: idle, the popup typed key by key and its opening, the store search, switches to saved sessions), P-B / P-C (30 fixture PTYs: the per-run ramp, hidden / visible output, near / far switches, the popup over 1030 sessions, the split), P-D (60 PTYs with a recorded stream: descriptors, hooks, disk, drain, a hidden million-line burst), P-E (create / run / close cycles with weak references to the deleted objects); `PerfWorkday` (the 8-hour working profile, samples as JSON lines); `PerfProbe` (the popup's filtered query, only while measuring), `ProcessCounters` (footprint, wakeups, disk writes, threads, descriptors, the file limit), `Heartbeat` (main-thread lateness). `PerfSmoke` profile v2 (`--saved n`: 1000 saved sessions in 50 projects beside the fixtures).
+- **Scripts:** `perf-scale.sh` + `perf-report.py`, `perf-soak.sh` (caffeinate bound to the app, outside sampler, watchdog) + `perf-soak-analyze.py`, `process-tree-cost.py` (read-only app / CLI split of a process tree), `trace-summary.py` (Time Profiler exports), `perf-smoke.sh --profile v1|v2`. Fixture `workday-agent.sh`.
+- **Fixes:** RISKS Q41 (a run ending right after its start kept no start / end facts: the runtime's start for an already exited process, `AppModel.showsState`), Q33 (`FileLimit`: soft limit 10240 at launch, inherited by runs), the switch and popup cost with 1000 sessions (`SessionIndex`, the one-text search, the status bar's own count view).
+- **Tests:** Q37 / Q40 timing tests relaxed (burst, watcher storm, Git watcher, hidden document); new `aProgramThatExitsAtOnceStillStarted`, `aLateStartEventDoesNotShowTheEndBeforeItsFacts`, `aRunInheritsTheAppsOpenFileLimit`, `FileLimitTests`, `aWordNeverMatchesAcrossTwoFields`.
+- **Documents:** `PERFORMANCE.md` (budgets, perf-smoke threshold and profile v2), RISKS (Q02, Q05, Q06, Q27, Q28 closed, Q33 closed, Q36, Q37 closed, Q40 closed, Q41 new), ACCEPTANCE (A14 met, A21, A22 met, A23, A27 partial), `START-HERE.md` (the threshold reference), `validation/perf-smoke.md` header.
+- **Contract changes (as `app/AGENTS.md` asks):** `PTYSessionRuntime.init(…, identity:)` (the process facts reader, for tests), `heldCounts`; `AppModel.init(…, runtime:)`, `sessionIndex`, `static showsState(_:handling:)`; `SessionSearchFields.text` replaces the private `texts`.
 
 ## Not implemented
 
-(filled in as the steps finish)
+- The 8-hour soak (09.9), the PhpStorm comparison (09.11), the phase 09 perf-smoke rows, the UI tests and the Finder launch wait for the user (below).
+- No cold start with purged file caches (needs `sudo purge`); the start is measured after a fresh build.
+- The popup still reads every session's fields per key (it searches all of them): 32–51 ms p95, within budget.
+- Threads grow by two per live run (SwiftTerm's process I/O); 128 threads at 60 runs — measured, not changed.
+- Q9's open item (Git's CPU on a much larger repository while the Changes tab stays open) was not re-measured beyond phase 07.
 
 ## Decisions
 
@@ -53,9 +62,20 @@ The user's decisions of 2026-10-20 (given with the phase assignment, not asked a
 4. **Carry-over.** Close RISKS Q37 and Q40 (timing tests failing in the full unit run): isolate them from the other suites or relax them to what the user sees, with the reason in `RISKS.md`, confirmed by several full runs in a row. Measure Q36 (syntax tree memory) in the workday profile.
 5. **Constraints.** P-A…P-F only on fixture projects, fixture PTYs and a separate data directory; the user's data in `~/Library/Application Support/dev.aidesk.AIDesk/` is never touched; hidden agents are never stopped (SIGSTOP) for CPU numbers. Optimizations only for measured bottlenecks, each followed by the affected tests and perf-smoke. perf-smoke on the same primary screen as the phase 08 row (05f6b6b), compared with it (20%); interleaved A/B when the Mac is busy. Manual checks (night soak, PhpStorm comparison, the UI tests' Automation Mode approval, the Finder launch) are not marked done without the user's confirmation. `ACCEPTANCE.md` (A14, A21–A23, A27, A33) only from actual measurements with links to `validation/`.
 
+Routine decisions of this phase (reversible, with their reasons): timing tests relaxed to what the user sees instead of isolated (RISKS Q37 / Q40); the soft open-file limit set to 10240 at launch and inherited by runs, as in a JetBrains terminal (Q33); perf-smoke profile v2 with 1000 saved sessions and the threshold on the footprint, the CPU and the switch p95 with two frames (`PERFORMANCE.md`); the soak's recordings limit lowered to 8 MB so the rotation happens within the night, the display kept on by caffeinate so drawing is part of the soak; the main-thread heartbeat runs only outside the CPU windows (it adds ~100 wakeups/s); P-A / P-B runs with the window covered by the user's own windows are reported but not used for the budgets.
+
 ## Checks
 
-(filled in as the steps finish)
+`validation/09-performance.md`: T01 PASS (5 of 5 full unit runs after the fixes). Lint clean; core tests of the new code; unit 226 passed (after 87ff86d). Measurements: perf-scale a × 4, b × 3 full (+ 4 short A/B with c107b89 and 2 profiled), d × 3, e × 3 (one of 300 cycles), perf-store × 1, soak 15 min × 2, Time Profiler × 4. Commands:
+
+```sh
+cd app
+Scripts/test.sh core unit
+Scripts/perf-scale.sh a|b|d|e
+Scripts/perf-store.sh
+Scripts/perf-soak.sh --duration 15m --recording-limit-mb 1    # the short soak
+Scripts/perf-smoke.sh --phase 09 [--profile v1] [--record]
+```
 
 ## Running and manual checks
 
@@ -77,17 +97,35 @@ How to see that it runs: `tail -f <output folder>/external.jsonl` prints one lin
 
 In the morning tell me "soak done" (or what happened); I analyse RAM, disk and CPU drift and the rotation and continue.
 
-### 2. PhpStorm comparison (09.11) — read-only, waits for the user
+### 2. perf-smoke rows of phase 09 (09.10) — ~45 minutes with the Mac unused
 
-(the exact window set and timing follow when step 09.11 is reached)
+Not a manual check, a condition: the window must stay visible and the Mac quiet. Tell me "можно мерить" when you can leave the Mac for about 45 minutes (now or in the morning); I run the interleaved A/B with the phase 08 code (profile v1, comparable with 05f6b6b) and record the first v2 row.
+
+### 3. PhpStorm comparison (09.11) — read-only, waits for the user
+
+Nothing is attached to PhpStorm, nothing in it is closed or changed by me: I only read the process table (`ps`) for two minutes. No new paid request: the sessions stay idle at their prompt.
+
+1. **The set** (the same in both apps): two of your projects that you already use in PhpStorm — call them P1 and P2. In each, one Claude Code session and one Codex session = 4 CLI sessions. Start them fresh (`claude`, `codex`) and leave them at their prompt without typing anything; if you prefer "with the same history", resume the same conversation in each CLI in both apps (`claude --resume <id>`, `codex resume <id>`) — only the resume, no prompt.
+2. **PhpStorm:** open P1 and P2 (one window each, as you usually work), the 4 sessions in PhpStorm's terminal, wait 3 minutes without touching the Mac (the CLIs start their MCP servers, PhpStorm finishes indexing). Tell me "PhpStorm готов": I run `python3 -I Scripts/process-tree-cost.py PhpStorm.app 120 --json …` (2 minutes; do not use the Mac meanwhile).
+3. Then end the 4 CLI sessions in PhpStorm yourself (exit them as you normally do) so the processes are not doubled; PhpStorm itself may stay open or be quit — say which.
+4. **AIDesk:** start the Release app from Finder (`open -R /Users/macbook/Sites/aidesk/app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click), add P1 and P2 if they are not there, start Claude Code and Codex in each (or Resume the same conversations), wait 3 minutes, tell me "AIDesk готов": I run the same command on `AIDesk.app`.
+5. I report the app side (PhpStorm with its JCEF helpers and fsnotifier / AIDesk) and the command-line side (claude, codex, node, MCP servers, shells) apart, and the IDE features AIDesk does not have.
+
+### 4. UI tests with Automation Mode
+
+Phase 09 changed views (the status bar's count, the popup's probe, the index behind the tab row): `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui`, approve the system prompt, do not use the Mac (about 11 minutes). Expected: "Executed 34 tests, with 0 failures".
+
+### 5. Release from Finder with your data
+
+Start the Release app from Finder as in step 3.4 with your usual projects: switch between projects and tabs, open Cmd+K and type, check that the status bar's "N sessions running" follows starting and stopping a session. Tell me "ok" or what differed.
 
 ## Next actions
 
-09.1–09.4: the perf-scale profiles (`Scripts/perf-scale.sh a|b|d|e`) on the target Mac.
+**Checkpoint: waits for the night soak.** The user runs `Scripts/perf-soak.sh --duration 8h` tonight (step 1 above). In the morning: `python3 -I app/Scripts/perf-soak-analyze.py validation/09-performance/raw/soak-<time>` — RAM / descriptors / threads drift after the warm-up, CPU and wakeups, disk and the recordings' rotation (8 MB limit), Q36's 24 editor cycles — then the soak row of the budgets in `PERFORMANCE.md`, A23, the report's 09.9. Also waiting: the perf-smoke rows (step 2), the PhpStorm comparison (step 3), the UI tests (step 4), the Finder check (step 5). Then the closing checks (`Scripts/check.sh`), the phase diff review, STATUS DONE if everything holds.
 
 ## Completion criteria
 
-- [ ] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac.
-- [ ] There is a long soak, not only a one-minute snapshot.
-- [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size.
-- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect.
+- [x] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac. — P-A, P-B, P-C (report 09.4, 09.6).
+- [ ] There is a long soak, not only a one-minute snapshot. — the script and two 15-minute runs; the 8-hour run waits for the user.
+- [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split (PhpStorm comparison) waits for the user.
+- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted); the soak bound and the perf-smoke rows follow.

@@ -7,6 +7,19 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | ID | Check | Result | Evidence |
 |---|---|---|---|
 | T01 | RISKS Q37 / Q40 / Q41: timing tests in the full unit run | PASS — 5 of 5 full runs in a row (225 tests) | below |
+| T02 | P-A: 50 projects / 1000 saved sessions | PASS (budgets met with the window visible) | 09.4 |
+| T03 | P-B / P-C: + 30 PTYs, split | PASS after 09.6 (far switch p95 201–457 → 65–82 ms) | 09.4, 09.6 |
+| T04 | P-D: 60 PTYs, drain, burst | PASS | 09.7 |
+| T05 | P-E: 100 / 300 cycles | PASS | 09.8 |
+| T06 | Start with 1000 sessions (`perf-store.sh`) | PASS (282–303 ms) | 09.4 |
+| T07 | Profiles (Time Profiler) | DONE | 09.5 |
+| T08 | Soak: script and 15-minute runs | PASS (2 runs) | 09.9 |
+| T09 | Soak: 8 hours | NOT_RUN — the user's night run | handoff |
+| T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | NOT_RUN — needs ~45 minutes with the Mac unused (three attempts today ran with the window covered) | handoff |
+| T11 | PhpStorm comparison | NOT_RUN — the user's windows | handoff |
+| T12 | UI tests | NOT_RUN — needs the user's Automation Mode approval | handoff |
+| T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
+| T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
 
 ## 09.1 — the perf-smoke log, phases 02–08
 
@@ -75,3 +88,103 @@ Found on the way (RISKS Q41, a real defect, not a timing test): a run that ended
 - **Latency:** a switch from the selection change until the terminal is in the window and the window drew it (perf-smoke's definition); a switch to a saved session or a pane focus change until the next turn of the run loop and the drawn window; a popup key from the insert into the field editor until the popup filtered for that query (a probe the popup sets only during the measurement, `PerfProbe`) and its window drew. Nearest-rank p50 / p95; counts are stated.
 - **Process tree:** the app, the fixture programs (zsh, Python), `aidesk-hook` for hook events; no CLI, no helper.
 - **Repetitions:** short measurements were repeated (below); the Mac was busy with the user's work (load 9–31), and in some runs the window was covered (`visible [False, False]`): those runs say nothing about drawing.
+
+## 09.4 — start, popup, switches, idle, base memory, cost per session
+
+Results in `app/build/perf-scale/` and `app/build/perf-store/` (local). "Covered" = the window was behind the user's own windows during the run (`visible [False, False]`): no drawing, the latencies then mostly measure the loaded Mac; those runs are listed but not used for the budgets.
+
+**Start with 1000 saved sessions** (`Scripts/perf-store.sh`, three launches each, after a fresh build; not a cold start with purged file caches, which needs `sudo purge`):
+
+| Data | Restore | Process start → window drawn | Footprint | Runs started / renderers |
+|---|---|---|---|---|
+| 50 projects, 1000 sessions | 34–43 ms | 282–303 ms | 45–47 MB | 0 / 0 |
+| empty | 1–5 ms | 262–292 ms | 31 MB | 0 / 0 |
+
+**P-A — 1000 saved sessions, no process** (`perf-scale.sh a`, four runs, load 11–14):
+
+| Run | Window | Idle CPU 60 s | Wakeups | Footprint | Popup open | Popup key p50 / p95 (33 keys) | Store search p50 / p95 | Switch to a saved session p50 / p95 (20) |
+|---|---|---|---|---|---|---|---|---|
+| 18:59 | covered | 0.02% | 0.1/s | 71.5 MB | — | 42.7 / 234.8 ms | 4.2 / 22.1 ms | 121.8 / 143.2 ms |
+| 19:02 | covered | 0.47% | 0.3/s | 70.9 MB | — | 17.0 / 46.5 ms | 3.9 / 22.4 ms | 57.4 / 74.2 ms |
+| 19:14 | visible | 0.04% | 0.2/s | 53.6 MB | — | 17.3 / 32.0 ms | 4.1 / 10.1 ms | 36.3 / 49.3 ms |
+| 19:59 | visible | 0.04% | 0.1/s | 62.4 MB | 79.2 ms | 16.0 / 44.2 ms | 5.1 / 15.2 ms | 33.9 / 50.3 ms |
+
+Idle: 19 descriptors, 4 threads, no renderer, no run started, no disk writes; the 50 projects are not watched or listed while closed (A14 at scale).
+
+**P-B — 1000 saved + 30 fixture PTYs** (`perf-scale.sh b`, the clean run 20:20 at load 6.6 with the window visible; earlier runs below in 09.6):
+
+- **Cost of a hidden waiting run** (the ramp 5 → 25 runs): footprint +0.47 MB, 6 descriptors and 2 threads per run in the app; the descendant (`zsh` running `silent.sh`) about 1 MB RSS each. The first five runs with the first renderer: +23 MB.
+- **CPU:** hidden output (5 tickers hidden, a waiting session shown) app 1.50%, descendants 0.45%, 2.2 wakeups/s; visible output (a ticker shown) app 9.03%, 124 wakeups/s — the visible streaming terminal of RISKS Q27, as in perf-smoke (7.05–8.47%).
+- **Switches:** near (first ↔ last tab of a 10-tab project) p50 36.9 / p95 45.5 / max 72.1 ms; far (across projects) p50 71.7 / p95 82.1 / max 82.5 ms.
+- **Popup over 1030 sessions with the tickers running:** opening 100.6 ms; a key p50 19.0 / p95 50.5 ms.
+- **Memory:** footprint 83.6 MB with the output hidden, 109.8 MB with one streaming terminal shown, 172.1 MB with two (P-C): a visible terminal's drawing (layers, glyph caches) costs 25–60 MB on the Retina screen; hidden terminals cost what the ramp shows.
+- **Main thread:** worst lateness 2.0 ms (hidden output), 17.4 ms (visible), no tick later than 100 ms.
+
+**P-C — the split with two streaming terminals shown:** app CPU 15.91% (two visible streams), descendants 0.54%, 2 renderers; pane focus p50 16.7 / p95 23.7 ms; a tab switch in the main pane p50 32.3 / p95 38.4 ms; main thread worst 8.6 ms.
+
+## 09.7 — 60 PTYs, hidden runs keep draining (P-D)
+
+`perf-scale.sh d` after the Q33 fix (20:56, load 15.5, window visible): all 60 started (0 failures); 386 descriptors (soft limit 10240), 128 threads, footprint 127.4 MB (37.6 MB before), descendants 63 processes / 74.9 MB; over 120 s app CPU 6.51%, descendants 3.58%, 5.5 wakeups/s, app disk writes 201 KB/s (recordings grew 27 KB/s, the rest is the database and the segments' index), 768 hook messages, 0 refused; main thread worst 13.7 ms, p99 1.0 ms.
+
+**Draining:** the newest line of each hidden ticker against the lines its interval allows since the start: 0.971–0.972 for the 0.1 s tickers and 0.844 for the 0.01 s ones — exactly what the same fixture reaches with its output going to `/dev/null` outside the app (0.970 and 0.843 over 20 s): the gap is zsh's own time per line, not the terminal. Hidden runs are never stopped or frozen; they read at full pace.
+
+**Backpressure:** a hidden `burst.sh 1000000` beside the 60: 4.39 s, main thread worst 11.5 ms, footprint peak 135.7 MB and back; the other tickers kept their pace during it (same ratios after). Recordings of the 60 runs plus the burst: 7.6 MB on disk.
+
+The run before the Q33 fix (19:04, load 28.5) also passed — the limit had been raised to 2560 by a framework by then — with 386 descriptors at a soft limit read as 256 at launch; that dependency on what ran first is what the fix removed.
+
+## 09.5 — profiles
+
+Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`) on the Release app during the perf-scale runs; summaries by `app/Scripts/trace-summary.py` (traces in `validation/09-performance/raw/traces/`, local).
+
+| Trace | Window | Main thread | What took it |
+|---|---|---|---|
+| `popup.trace`, P-A popup and switches, 45 s, before 09.6 | visible | 2.0 s sampled | SwiftUI graph updates; of the app's own code: `SessionListPopup.body` 357 ms, of it the filter over 1000 sessions 383 ms incl. `SessionSearch.matches` (six localized searches per session per word) 237 ms and `SessionItem.access` (Observation registering every field read of every session) 142 ms |
+| `switch.trace`, P-B switches and popup, 40 s, before 09.6 | covered | 11.6 s sampled | `TabStrip.body` 683 ms → `AppModel.tabs(of:)` 614 ms: every tab row, scroll arrow and menu asked for a project's tabs by filtering all 1030 sessions; `AppModel.session(_:)` (a linear search) 112 ms; `SessionListPopup.body` 624 ms; terminal drawing 204 ms |
+| `switch2.trace`, the same after 09.6, 15 s | covered | 4.3 s sampled | the app's own frames are small: terminal drawing 111 ms, `TabStrip.body` 26–41 ms, the rest is SwiftUI and AppKit |
+| `wide.trace`, P-D 60 runs, 60 s | visible | 3.2 s sampled (5.3% of a core) | SwiftUI updates of the tab buttons and sidebar rows (title spinners of the three agents: `TabButton.body` 95 ms, `ProjectRow.body` 40 ms), titles 40 ms, hooks (`AgentHub.receive` → `AppModel.receiveHook`) 34 ms for ~400 messages. Off the main thread (2.5 s): SwiftTerm's I/O worker parsing the 60 PTYs (1.2 s), the recordings' flush (215 ms), the database batches (126 ms) |
+
+Findings by the areas the phase names:
+
+- **MainActor:** the switch and the popup were dominated by O(all sessions) work in view bodies (fixed in 09.6). Hooks and titles are cheap (≈0.1 ms a message). No long main-thread stall in any stage after the fix (worst 17 ms in P-B, 14 ms in P-D, 11.5 ms during the burst).
+- **SwiftUI invalidation:** reading every session's fields in a body made SwiftUI and Observation track 1000 objects per view (the `Hasher` / `AnyKeyPath.hash` / `__RawDictionaryStorage.find` self time of `popup.trace`). After 09.6 a view reads only its project's sessions; the popup still reads all of them (it searches all of them) — accepted, within its target.
+- **Terminal render surfaces:** renderers = visible panes (1, 2 with the split, 0 in P-A with 1000 sessions); a hidden terminal draws nothing. A visible streaming terminal costs 8–9% of a core on the Retina screen (Q27) and 25–60 MB of drawing memory.
+- **Watcher / Git churn:** nothing for closed projects (P-A idle: 0.1 wakeups/s, no disk writes with 50 projects); Git follows only the shown workspace (phase 07 `perf-git.sh`; the workday shows the Changes tab of its repository every 30 minutes).
+- **I/O queues:** the PTYs are read and parsed off the main thread by the engine; recordings flush on their own queue (27 KB/s for 60 runs); the database is written in batches through the one writer.
+- **AttentionCenter event flow:** 768 hook messages in 120 s from three busy agents beside 57 other runs, 0 refused, ~34 ms of main thread a minute.
+
+## 09.6 — fixes of the measured bottlenecks
+
+1. **Sessions indexed by project and ID** (`AppModel.sessionIndex`, `SessionIndex`; 87ff86d). `tabs(of:)`, `sessions(of:)`, `session(_:)` and `liveSessionCount(of:)` read the index; they still read `sessions` so views follow changes of the list, but a view now reads only its project's sessions. The status bar's "N sessions running" is a view of its own, so a switch does not count all sessions again.
+2. **The popup searches one text per session** (`SessionSearchFields.text`): the fields joined one a line, one localized search per word instead of six (a query word has no whitespace, so it never matches across fields; `aWordNeverMatchesAcrossTwoFields`).
+3. **Open-file limit raised at launch** (`FileLimit`, Q33).
+
+Effect (perf-scale b; the A/B with the harness commit c107b89 built separately, both covered by the user's windows, load 6.4–9.1; and the clean run after the fix):
+
+| Build | Window | Near switch p50 / p95 | Far switch p50 / p95 | Popup key p50 / p95 | Split tab switch p50 / p95 |
+|---|---|---|---|---|---|
+| before (c107b89), 4 runs, load 7–15 | covered | 72.2–77.6 / 96.1–265.8 ms | 138.1–180.6 / 200.9–457.2 ms | 45.3–54.7 / 117.2–158.5 ms | 61.6–102.4 / 78.5–205.3 ms |
+| after (87ff86d…e52e7af), 4 runs, load 7–16 | covered | 37.3–49.2 / 55.7–62.1 ms | 103.3–132.8 / 119.8–180.8 ms | 41.3–48.1 / 94.2–155 ms | 36.3–49 / 64.6–87.1 ms |
+| after, 2 runs, load 6.3–6.6 | **visible** | 32.1–36.9 / 41.5–45.5 ms | **51.5–71.7 / 65.1–82.1 ms** | 18.0–19.0 / 41.9–50.5 ms | 32.3–42.3 / 38.4–182.8 ms |
+
+Repeated after the fixes: the unit tests (226, all passed), the core tests of search and the file limit, perf-scale a / b / d / e, the short soak; perf-smoke — see 09.10.
+
+## 09.8 — 100 create / run / close cycles (P-E)
+
+`perf-scale.sh e` twice with 100 cycles and once with 300 (each cycle: a session printing 10 lines/s, shown, waited for, stopped gracefully, deleted):
+
+| Run | Descriptors (start → every sample) | Threads | Runtime entries after delete | Objects of deleted cycles alive | Footprint, MB (every 10 cycles) | Settled |
+|---|---|---|---|---|---|---|
+| 100 cycles, 19:09 | 23 → 26, flat | 7 | 0 / 0 | ≤ 1 (the latest), 0 settled | 36 → 69…87 (no trend) | 50.9 MB, 0 recording folders |
+| 100 cycles, 21:00 | 23 → 26, flat | 7–8 | 0 / 0 | ≤ 1, 0 settled | 38 → 53…90 | 67.5 MB, 0 folders |
+| **300 cycles, 21:08** | 23 → 26, flat | 7–9 | 0 / 0 | ≤ 1, 0 settled | 37 → 71 at 10, then 69–77 from cycle 80 to 300 | 71.3 MB, 0 folders |
+
+No steady growth of retained objects, descriptors, threads or runtime entries; zombies 0; every deleted session's recordings removed. The footprint jumps at the first cycles (the first renderer, fonts, the allocator's pools) and then stays on a plateau with ±8 MB of allocator noise (A22).
+
+## 09.9 — soak: the script and the short runs
+
+`Scripts/perf-soak.sh` (P-F) and `Scripts/perf-soak-analyze.py`. Two 15-minute runs with the recordings' limit at 1 MB (`validation/09-performance/raw/soak-short-*`):
+
+- run 1 found two problems of the script, fixed: the samples waited for actions of up to three minutes (gaps of 182 s), and the default 64 MB limit would never rotate in a night (the workday records 3–4 MB an hour; now 8 MB);
+- run 2: 17 samples exactly 60 s apart, every action done (7 switches, 2 popups, timeline, editor, Changes, an agent replaced, a short shell), 10 live runs throughout, 180 hook messages, 0 refused, 0 zombies inside the app, 28 descriptors after the stop; app CPU mean 2.0% (p95 7.1%), descendants 0.2%, wakeups 28/s (10/s of them the soak's own heartbeat), disk writes 17 KB/s; the 1 MB PHP file: footprint 110 → 180 MB while shown highlighted, 120 MB after it was closed (Q36); 15 minutes cannot tell the warm-up from a drift: the night run does.
+
+The 8-hour run waits for the user (handoff, "Running and manual checks").

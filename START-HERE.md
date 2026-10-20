@@ -38,7 +38,7 @@ Do not reconstruct decisions from conversation memory. Sources of truth: user re
 ## End of a phase or of a session
 
 1. Check the completion criteria in the phase file and the related rows of `ACCEPTANCE.md`.
-2. Starting with phase 02, run perf-smoke (`PERFORMANCE.md`, P-S) and add a row to `validation/perf-smoke.md`. Analyse a regression of more than 20% against the previous row before DONE.
+2. Starting with phase 02, run perf-smoke (`PERFORMANCE.md`, P-S) and add a row to `validation/perf-smoke.md`. Analyse a regression beyond the threshold of `PERFORMANCE.md` (20%; since phase 09 on the footprint, the CPU and the switch p95 with at least two frames) against the previous row of the same profile before DONE.
 3. Run `swift format lint`, the build and the phase tests. Review your own diff of the whole phase (`git diff <phase start>..HEAD`) for unneeded changes, secrets and debug code.
 4. Save the exact commands, versions and results in `validation/NN-name.md`; large traces go to `validation/NN-name/raw/` (not in Git, see `.gitignore`), a summary goes to Git.
 5. Update `handoffs/NN-name.md`: step table, commit, launch commands, known issues, actual effort (sessions / days) and the next concrete step.

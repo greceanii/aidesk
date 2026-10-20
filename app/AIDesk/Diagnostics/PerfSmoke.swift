@@ -48,13 +48,17 @@ final class PerfSmoke {
         var agentSample: Duration = .seconds(30)
         /// Lines of 80 bytes the large-output stage prints (phase 05).
         var largeOutputLines = 1_000_000
+        /// Saved sessions in projects of their own beside the fixtures (profile
+        /// v2, phase 09): 50 projects of 20 records, no process. 0 is the
+        /// phase 02–08 profile (v1).
+        var savedSessions = 1000
         var producing = 5
         var waiting = 25
         /// The session shown during the sample: 0 is a ticker (the profile),
         /// a number from `producing` on is a waiting one (for analysis only).
         var visible = 0
 
-        /// `--perf-smoke <result.json> --fixtures <dir> [--warmup s] [--sample s] [--visible n]`;
+        /// `--perf-smoke <result.json> --fixtures <dir> [--warmup s] [--sample s] [--visible n] [--saved n]`;
         /// nil without `--perf-smoke`.
         init?(arguments: [String]) {
             func value(_ name: String) -> String? {
@@ -66,6 +70,7 @@ final class PerfSmoke {
             self.fixtures = URL(filePath: fixtures, directoryHint: .isDirectory)
             if let seconds = value("--warmup").flatMap(Int.init) { warmup = .seconds(seconds) }
             if let seconds = value("--sample").flatMap(Int.init) { sample = .seconds(seconds) }
+            if let count = value("--saved").flatMap(Int.init) { savedSessions = max(0, count) }
             if let index = value("--visible").flatMap(Int.init), (0..<(producing + waiting)).contains(index) {
                 visible = index
             }
@@ -114,7 +119,8 @@ final class PerfSmoke {
             "scrollbackLines": RunTerminal.scrollbackLines, "visibleSession": options.visible,
             "themeSwitches": options.themeSwitches, "themeSampleSeconds": seconds(options.themeSample),
             "agents": options.agents, "agentSampleSeconds": seconds(options.agentSample),
-            "largeOutputLines": options.largeOutputLines,
+            "largeOutputLines": options.largeOutputLines, "savedSessions": options.savedSessions,
+            "version": options.savedSessions > 0 ? "v2" : "v1",
         ]
     }
 
@@ -353,8 +359,30 @@ final class PerfSmoke {
         return projectFolder.path
     }
 
+    /// Profile v2: saved sessions in 50 projects of their own, made before
+    /// the fixtures' project, as records without a run (`StoreSeed`'s shape:
+    /// four tabs a project, every third of the rest archived). A switch and
+    /// the views then work over the metadata of a real archive, which is
+    /// where phase 09 found a switch growing with the number of sessions.
+    private func addSavedSessions() {
+        guard options.savedSessions > 0 else { return }
+        let projects = 50
+        let perProject = max(1, options.savedSessions / projects)
+        let root = projectFolder.appending(path: "saved")
+        for number in 1...projects {
+            let project = model.addProject(directory: root.appending(path: String(format: "project-%02d", number)).path)
+            for index in 1...perProject {
+                let provider: SessionProvider = [.claude, .codex, .shell][index % 3]
+                model.addRecord(
+                    title: "Task \(number)-\(index) work", provider: provider, in: project.id,
+                    visibility: index <= 4 ? .visible : index.isMultiple(of: 3) ? .archived : .hidden)
+            }
+        }
+    }
+
     private func startFixtures() throws -> [SessionItem] {
         let environment = ProcessInfo.processInfo.environment
+        addSavedSessions()
         let folder = try makeProjectFolder()
         let project = model.addProject(directory: folder).id
         var items: [SessionItem] = []
