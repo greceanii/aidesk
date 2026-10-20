@@ -25,7 +25,8 @@ class TimelineUITests: XCTestCase, ThemedUITest {
     @MainActor
     private func row(_ app: XCUIApplication, _ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "timeline-row")
-            .matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            // A row combines its texts: SwiftUI gives them as its value.
+            .matching(NSPredicate(format: "value BEGINSWITH %@", title)).firstMatch
     }
 
     @MainActor
@@ -52,7 +53,7 @@ class TimelineUITests: XCTestCase, ThemedUITest {
 
         let started = row(app, "Task started")
         XCTAssertTrue(started.waitForExistence(timeout: 10), "no task row in the timeline")
-        XCTAssertTrue(started.label.contains("hook · confirmed"), started.label)
+        XCTAssertTrue(started.text.contains("hook · confirmed"), started.text)
         let day = app.staticTexts.matching(identifier: "timeline-day").firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 5))
         XCTAssertTrue(day.text.contains("GMT"), day.text)
@@ -94,7 +95,7 @@ class TimelineUITests: XCTestCase, ThemedUITest {
         XCTAssertTrue(app.groups["terminal-host"].waitForExistence(timeout: 10))
         let back = app.buttons["close-history"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
-        XCTAssertEqual(back.title, "Back to Terminal")
+        XCTAssertEqual(back.label, "Back to Terminal")
         back.click()
         waitForValue(app.staticTexts["run-banner-title"], "value BEGINSWITH 'Run ended'")
         app.terminate()
