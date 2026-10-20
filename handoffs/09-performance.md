@@ -99,16 +99,16 @@ In the morning tell me "soak done" (or what happened); I analyse RAM, disk and C
 
 ### 2. perf-smoke rows of phase 09 (09.10) — ~45 minutes with the Mac unused
 
-Not a manual check, a condition: the window must stay visible and the Mac quiet. Tell me "можно мерить" when you can leave the Mac for about 45 minutes (now or in the morning); I run the interleaved A/B with the phase 08 code (profile v1, comparable with 05f6b6b) and record the first v2 row.
+Not a manual check, a condition: the window must stay visible and the Mac quiet. Tell me "ready to measure" when you can leave the Mac for about 45 minutes (now or in the morning); I run the interleaved A/B with the phase 08 code (profile v1, comparable with 05f6b6b) and record the first v2 row.
 
 ### 3. PhpStorm comparison (09.11) — read-only, waits for the user
 
 Nothing is attached to PhpStorm, nothing in it is closed or changed by me: I only read the process table (`ps`) for two minutes. No new paid request: the sessions stay idle at their prompt.
 
 1. **The set** (the same in both apps): two of your projects that you already use in PhpStorm — call them P1 and P2. In each, one Claude Code session and one Codex session = 4 CLI sessions. Start them fresh (`claude`, `codex`) and leave them at their prompt without typing anything; if you prefer "with the same history", resume the same conversation in each CLI in both apps (`claude --resume <id>`, `codex resume <id>`) — only the resume, no prompt.
-2. **PhpStorm:** open P1 and P2 (one window each, as you usually work), the 4 sessions in PhpStorm's terminal, wait 3 minutes without touching the Mac (the CLIs start their MCP servers, PhpStorm finishes indexing). Tell me "PhpStorm готов": I run `python3 -I Scripts/process-tree-cost.py PhpStorm.app 120 --json …` (2 minutes; do not use the Mac meanwhile).
+2. **PhpStorm:** open P1 and P2 (one window each, as you usually work), the 4 sessions in PhpStorm's terminal, wait 3 minutes without touching the Mac (the CLIs start their MCP servers, PhpStorm finishes indexing). Tell me "PhpStorm ready": I run `python3 -I Scripts/process-tree-cost.py PhpStorm.app 120 --json …` (2 minutes; do not use the Mac meanwhile).
 3. Then end the 4 CLI sessions in PhpStorm yourself (exit them as you normally do) so the processes are not doubled; PhpStorm itself may stay open or be quit — say which.
-4. **AIDesk:** start the Release app from Finder (`open -R /Users/macbook/Sites/aidesk/app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click), add P1 and P2 if they are not there, start Claude Code and Codex in each (or Resume the same conversations), wait 3 minutes, tell me "AIDesk готов": I run the same command on `AIDesk.app`.
+4. **AIDesk:** start the Release app from Finder (`open -R /Users/macbook/Sites/aidesk/app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click), add P1 and P2 if they are not there, start Claude Code and Codex in each (or Resume the same conversations), wait 3 minutes, tell me "AIDesk ready": I run the same command on `AIDesk.app`.
 5. I report the app side (PhpStorm with its JCEF helpers and fsnotifier / AIDesk) and the command-line side (claude, codex, node, MCP servers, shells) apart, and the IDE features AIDesk does not have.
 
 ### 4. UI tests with Automation Mode
