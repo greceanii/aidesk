@@ -62,8 +62,8 @@ public struct TextFileFormat: Hashable, Sendable {
 ///
 /// The text keeps the file's line breaks as they are (`\r\n` included): the
 /// text view shows each of them as one line break, so an unedited document
-/// saves to the same bytes. A line break the user types is `\n`; saving
-/// writes it as the file's own line ending (`encode`).
+/// saves to the same bytes. A line break the user types is `\n` (`\r` in a
+/// CR file); saving writes it as the file's own line ending (`encode`).
 public enum TextFileCoding {
     public enum Decoded: Sendable, Equatable {
         case text(String, TextFileFormat)
@@ -150,6 +150,10 @@ public enum TextFileCoding {
 
     /// `\n` not preceded by `\r` becomes the file's line ending; for LF,
     /// mixed and single-line files the text stays as it is.
+    ///
+    /// A CR file had no `\r\n`, so a `\n` after a `\r` was typed or pasted
+    /// there; the text view shows the pair as one line break, and it is
+    /// saved as one `\r`.
     static func convertTypedLineBreaks(_ text: String, to ending: TextFileFormat.LineEnding) -> String {
         let replacement: String.UnicodeScalarView
         switch ending {
@@ -160,12 +164,16 @@ public enum TextFileCoding {
         var result = String.UnicodeScalarView()
         var previous: Unicode.Scalar?
         for scalar in text.unicodeScalars {
-            if scalar == "\n" && previous != "\r" {
+            defer { previous = scalar }
+            guard scalar == "\n" else {
+                result.append(scalar)
+                continue
+            }
+            if previous != "\r" {
                 result.append(contentsOf: replacement)
-            } else {
+            } else if ending == .crlf {
                 result.append(scalar)
             }
-            previous = scalar
         }
         return String(result)
     }

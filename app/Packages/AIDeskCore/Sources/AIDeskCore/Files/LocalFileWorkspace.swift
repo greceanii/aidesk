@@ -97,7 +97,10 @@ public struct LocalFileWorkspace: FileWorkspace {
     // MARK: Reading
 
     public func read(_ path: String, limit: Int) throws(FileProblem) -> FileSnapshot {
-        let descriptor = open(path, O_RDONLY | O_CLOEXEC)
+        // Non-blocking: a named pipe opens at once and is refused below,
+        // instead of waiting for a program to write into it. A regular
+        // file reads the same.
+        let descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
         guard descriptor >= 0 else { throw FileProblem.from(errno: errno, path: path) }
         defer { close(descriptor) }
         var info = stat()

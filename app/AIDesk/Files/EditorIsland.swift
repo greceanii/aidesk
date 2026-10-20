@@ -251,7 +251,8 @@ private struct EditorBanners: View {
                     Button("Save to Recreate") { Task { await document.saveRecreating() } }
                         .disabled(document.content != .text)
                         .accessibilityIdentifier("deleted-recreate")
-                    Button("Close") { model.closeDiscarding(document) }
+                    // Unsaved changes are asked about, as every other close.
+                    Button("Close") { model.requestClose(document) }
                 }
             case .inSync:
                 EmptyView()

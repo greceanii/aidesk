@@ -8,13 +8,16 @@ import Synchronization
 /// The system coalesces events for `latency` seconds, but a burst of file
 /// events still comes in many callbacks; the watcher gathers them for
 /// `coalescing` seconds more and reports them together, once, on the main
-/// actor: the changed paths (canonical, as the system gives them) and
-/// whether events were dropped. A burst of more than `pathLimit` paths
+/// actor: the changed paths (canonical, as the system gives them), which of
+/// them were created, removed or renamed, and whether events were dropped. A burst of more than `pathLimit` paths
 /// becomes one "check everything shown". A change of the watched folders
 /// replaces the stream.
 final class FileWatcher: Sendable {
     struct Report: Sendable {
         let paths: [String]
+        /// The paths among them that were created, removed or renamed; a
+        /// change of content alone keeps a file's name (`FileChangeBatch`).
+        let namesChanged: Set<String>
         /// The system dropped events or a watched folder changed as a whole:
         /// everything shown must be checked.
         let mustRescan: Bool
@@ -40,6 +43,7 @@ final class FileWatcher: Sendable {
         var counters = Counters()
         /// What the next report gathers, and whether its delivery is scheduled.
         var pending: [String] = []
+        var pendingNames: Set<String> = []
         var pendingRescan = false
         var isScheduled = false
     }
@@ -104,9 +108,22 @@ final class FileWatcher: Sendable {
         let watcher = Unmanaged<FileWatcher>.fromOpaque(info).takeUnretainedValue()
         let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []
         let rescan = UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
+        let named = UInt32(
+            kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed
+        )
+        let contentOnly = UInt32(
+            kFSEventStreamEventFlagItemModified | kFSEventStreamEventFlagItemInodeMetaMod
+                | kFSEventStreamEventFlagItemXattrMod | kFSEventStreamEventFlagItemChangeOwner
+                | kFSEventStreamEventFlagItemFinderInfoMod)
         var mustRescan = false
-        for index in 0..<count where flags[index] & rescan != 0 { mustRescan = true }
-        watcher.deliver(Report(paths: list, mustRescan: mustRescan))
+        var namesChanged: Set<String> = []
+        for index in 0..<min(count, list.count) {
+            if flags[index] & rescan != 0 { mustRescan = true }
+            // A name created, removed or renamed, or an event that does not
+            // say what changed.
+            if flags[index] & named != 0 || flags[index] & contentOnly == 0 { namesChanged.insert(list[index]) }
+        }
+        watcher.deliver(Report(paths: list, namesChanged: namesChanged, mustRescan: mustRescan))
     }
 
     /// Gathers a callback's events; the first one of a burst schedules the report.
@@ -116,8 +133,10 @@ final class FileWatcher: Sendable {
             state.pendingRescan = state.pendingRescan || report.mustRescan
             if !state.pendingRescan {
                 state.pending += report.paths
+                state.pendingNames.formUnion(report.namesChanged)
                 if state.pending.count > Self.pathLimit {
                     state.pending = []
+                    state.pendingNames = []
                     state.pendingRescan = true
                 }
             }
@@ -132,11 +151,15 @@ final class FileWatcher: Sendable {
         let report = state.withLock { state -> Report in
             defer {
                 state.pending = []
+                state.pendingNames = []
                 state.pendingRescan = false
                 state.isScheduled = false
                 state.counters.reports += 1
             }
-            return Report(paths: state.pendingRescan ? [] : state.pending, mustRescan: state.pendingRescan)
+            return Report(
+                paths: state.pendingRescan ? [] : state.pending,
+                namesChanged: state.pendingRescan ? [] : state.pendingNames,
+                mustRescan: state.pendingRescan)
         }
         let onReport = onReport
         Task { @MainActor in onReport(report) }

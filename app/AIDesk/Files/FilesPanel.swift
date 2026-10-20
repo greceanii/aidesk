@@ -65,9 +65,10 @@ private struct FileSearchBox: View {
     @Bindable var search: FileSearch
 
     var body: some View {
+        @Bindable var shell = model.shell
         FileSearchField(
-            text: $search.query, focusRequest: model.shell.fileSearchFocusRequest,
-            onMove: { model.shell.fileSearchHighlight = max(0, model.shell.fileSearchHighlight + $0) },
+            text: $search.query, focusRequest: shell.fileSearchFocusRequest, focusTaken: $shell.fileSearchFocusTaken,
+            onMove: { model.moveFileSearchHighlight(by: $0) },
             onSubmit: {
                 let results = search.results
                 guard !results.isEmpty else { return }
@@ -90,6 +91,8 @@ private struct FileSearchBox: View {
 private struct FileSearchField: NSViewRepresentable {
     @Binding var text: String
     let focusRequest: Int
+    /// The last request a field took (`ShellState.fileSearchFocusTaken`).
+    @Binding var focusTaken: Int
     let onMove: (Int) -> Void
     let onSubmit: () -> Void
     let onCancel: () -> Void
@@ -103,26 +106,30 @@ private struct FileSearchField: NSViewRepresentable {
         field.sendsSearchStringImmediately = true
         field.controlSize = .small
         field.setAccessibilityIdentifier("file-search")
-        context.coordinator.focusRequest = focusRequest
+        takeFocusIfRequested(field)
         return field
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
-        if context.coordinator.focusRequest != focusRequest {
-            context.coordinator.focusRequest = focusRequest
-            DispatchQueue.main.async {
-                field.window?.makeFirstResponder(field)
-                field.currentEditor()?.selectAll(nil)
-            }
+        takeFocusIfRequested(field)
+    }
+
+    /// Takes the keyboard focus for a request no field took yet; deferred,
+    /// because a new field is put into the window after this update.
+    private func takeFocusIfRequested(_ field: NSSearchField) {
+        guard focusTaken != focusRequest else { return }
+        focusTaken = focusRequest
+        DispatchQueue.main.async {
+            field.window?.makeFirstResponder(field)
+            field.currentEditor()?.selectAll(nil)
         }
     }
 
     @MainActor
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         var parent: FileSearchField
-        var focusRequest = 0
 
         init(_ parent: FileSearchField) { self.parent = parent }
 

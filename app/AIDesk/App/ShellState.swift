@@ -70,6 +70,10 @@ final class ShellState {
     var editorFraction: CGFloat = 0.55
     /// Increased when "Find File" (Cmd+P) should focus the search field.
     var fileSearchFocusRequest = 0
+    /// The last request a search field took. Kept here, not in the field: a
+    /// field that the request itself brings up (the Files tab was not shown)
+    /// takes it too.
+    @ObservationIgnored var fileSearchFocusTaken = 0
     /// The highlighted row of the file search's results.
     var fileSearchHighlight = 0
     /// The editor's text view has the keyboard focus: Cmd+S saves only then.

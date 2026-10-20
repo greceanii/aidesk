@@ -81,6 +81,13 @@ final class TextDocument: Identifiable {
     @ObservationIgnored private var editTask: Task<Void, Never>?
     @ObservationIgnored private let observer = StorageObserver()
     @ObservationIgnored private var isReplacingText = false
+    /// Edits the user made: a read that ends after one keeps the text.
+    @ObservationIgnored private var edits = 0
+    /// Its view went away and no other shows it: it is not parsed until
+    /// one does (`viewAppeared`), so it holds no syntax tree (RISKS Q36).
+    @ObservationIgnored private var isHidden = false
+    /// The save running now; the next one waits for it.
+    @ObservationIgnored private var writing: Task<SaveOutcome, Never>?
 
     init(key: DocumentKey, openedPath: String, files: LocalFileWorkspace) {
         self.key = key
@@ -119,6 +126,7 @@ final class TextDocument: Identifiable {
     func load() async {
         let files = files
         let path = key.canonicalPath
+        let editsBefore = edits
         let result = await Task.detached(priority: .userInitiated) { () -> Result<Loaded, FileProblem> in
             do throws(FileProblem) {
                 return .success(try Loaded.read(path, in: files))
@@ -126,10 +134,22 @@ final class TextDocument: Identifiable {
                 return .failure(error)
             }
         }.value
+        // The user typed while the file was read: the text stays, and the
+        // file read is only compared with the version the text is based on.
+        guard edits == editsBefore else {
+            switch result {
+            case .success(let loaded):
+                if !syncIfUnchanged(loaded.snapshot.version, loaded.snapshot.digest) { diskState = .changed }
+            case .failure(.missing):
+                diskState = .deleted
+            case .failure:
+                break
+            }
+            return
+        }
         switch result {
         case .failure(let problem):
-            content = .failed(problem.description)
-            highlight = .plain(nil)
+            readFailed(problem)
         case .success(let loaded):
             fileSize = loaded.snapshot.version.size
             isTruncated = loaded.snapshot.isTruncated
@@ -149,6 +169,21 @@ final class TextDocument: Identifiable {
             undoManager.removeAllActions()
             content = .text
             startHighlighting()
+        }
+    }
+
+    /// A read that failed never takes the shown text away: a file deleted
+    /// on disk is marked so, and unsaved changes stay with a note. Else the
+    /// problem is shown instead of the text, until a change of the file
+    /// reads it again (`checkDisk`).
+    private func readFailed(_ problem: FileProblem) {
+        if case .missing = problem, content == .text || content == .binary {
+            diskState = .deleted
+        } else if content == .text && isDirty {
+            self.problem = "Not read again: \(problem.description) Your text is kept."
+        } else {
+            content = .failed(problem.description)
+            highlight = .plain(nil)
         }
     }
 
@@ -218,6 +253,7 @@ final class TextDocument: Identifiable {
     private func textEdited() {
         guard !isReplacingText else { return }
         textGeneration += 1
+        edits += 1
         isDirty = true
         problem = nil
         editTask?.cancel()
@@ -250,28 +286,46 @@ final class TextDocument: Identifiable {
     /// user chooses (`overwrite`, `saveRecreating`, `load`).
     @discardableResult
     func save() async -> SaveOutcome {
-        guard isDirty || diskState != .inSync else { return .notSaved }
-        guard let baseline, diskState != .deleted else {
-            if diskState == .deleted { return .conflict }
-            return .notSaved
+        await oneWriteAtATime { [self] in
+            guard isDirty || diskState != .inSync else { return .notSaved }
+            guard let baseline, diskState != .deleted else {
+                if diskState == .deleted { return .conflict }
+                return .notSaved
+            }
+            return await write(expected: baseline.version, digest: baseline.digest)
         }
-        return await write(expected: baseline.version, digest: baseline.digest)
     }
 
     /// Saves over a file another program changed, after the user chose to.
     @discardableResult
     func overwrite() async -> SaveOutcome {
-        let files = files
-        let path = key.canonicalPath
-        let current = await Task.detached { try? files.version(of: path) }.value
-        guard let current else { return await saveRecreating() }
-        return await write(expected: current, digest: nil)
+        await oneWriteAtATime { [self] in
+            let files = files
+            let path = key.canonicalPath
+            let current = await Task.detached { try? files.version(of: path) }.value
+            return await write(expected: current, digest: nil)
+        }
     }
 
     /// Writes a file that was deleted on disk, after the user chose to.
     @discardableResult
     func saveRecreating() async -> SaveOutcome {
-        await write(expected: nil, digest: nil)
+        await oneWriteAtATime { [self] in await write(expected: nil, digest: nil) }
+    }
+
+    /// Runs a save once the one before it has finished. Two at once (Cmd+S
+    /// twice) would compare the second write with the version the first
+    /// one replaced and report the user's own save as another program's.
+    private func oneWriteAtATime(
+        _ save: @escaping @Sendable @MainActor () async -> SaveOutcome
+    ) async -> SaveOutcome {
+        let previous = writing
+        let next = Task { @MainActor in
+            _ = await previous?.value
+            return await save()
+        }
+        writing = next
+        return await next.value
     }
 
     private func write(expected: FileVersion?, digest: ContentDigest?) async -> SaveOutcome {
@@ -320,6 +374,11 @@ final class TextDocument: Identifiable {
     /// watcher reported a change: an unchanged buffer follows the file; a
     /// changed one keeps the user's text and says the file changed.
     func checkDisk() async {
+        // Not read before: the file may be back, or readable now.
+        if case .failed = content {
+            await load()
+            return
+        }
         guard let baseline, content == .text || content == .binary else { return }
         let files = files
         let path = key.canonicalPath
@@ -334,16 +393,23 @@ final class TextDocument: Identifiable {
             diskState = .deleted
             return
         }
-        if version == baseline.version || digest == baseline.digest {
-            self.baseline = (version, baseline.digest)
-            if diskState != .inSync && !isDirty { diskState = .inSync }
-            return
-        }
+        if syncIfUnchanged(version, digest) { return }
         if isDirty {
             diskState = .changed
         } else {
             await load()
         }
+    }
+
+    /// Whether the file on disk is the version the buffer is based on, or
+    /// has its bytes under a new date or inode. Then the buffer is in sync
+    /// with it again, unsaved changes or not: a deleted or changed file put
+    /// back as it was (`git stash pop`) no longer stands in the way of a save.
+    private func syncIfUnchanged(_ version: FileVersion, _ digest: ContentDigest?) -> Bool {
+        guard let baseline, version == baseline.version || digest == baseline.digest else { return false }
+        self.baseline = (version, baseline.digest)
+        if diskState != .inSync { diskState = .inSync }
+        return true
     }
 
     // MARK: Highlighting (06.11)
@@ -380,6 +446,12 @@ final class TextDocument: Identifiable {
             highlight = .plain(Self.tooLargeReason((text as NSString).length))
             return
         }
+        // Parsed once a view shows it again: an edit's pause that ends
+        // after the view went away, or a reload, builds no tree.
+        guard !isHidden else {
+            if highlight != .parsing { highlight = .parsing }
+            return
+        }
         parseTask?.cancel()
         let generation = textGeneration
         if highlight != .ready { highlight = .parsing }
@@ -400,6 +472,7 @@ final class TextDocument: Identifiable {
     /// hidden): the highlighter drops its tree, which costs memory; the next
     /// view parses again (`viewAppeared`).
     func viewDisappeared() {
+        isHidden = true
         guard let highlighter, highlight == .ready || highlight == .parsing else { return }
         parseTask?.cancel()
         parsedGeneration = -1
@@ -410,6 +483,7 @@ final class TextDocument: Identifiable {
 
     /// A view shows the document: it is parsed if it is not.
     func viewAppeared() {
+        isHidden = false
         guard content == .text, language != nil, highlight != .ready else { return }
         if highlighter == nil {
             startHighlighting()

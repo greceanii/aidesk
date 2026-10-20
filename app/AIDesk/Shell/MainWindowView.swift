@@ -87,11 +87,15 @@ struct WorkspaceView: View {
     var body: some View {
         if let project = model.selectedProject {
             let workspace = model.files?.workspace
-            if let workspace, model.documents.isEditorShown(for: workspace) {
-                GeometryReader { proxy in
-                    let heights = IslandLayout.editorHeights(
-                        height: proxy.size.height, fraction: model.shell.editorFraction)
-                    VStack(spacing: 0) {
+            let editorShown = model.documents.isEditorShown(for: workspace)
+            // The terminals keep one place in the view tree whether or not
+            // the editor is shown: in another branch they would be new views,
+            // and a new terminal view takes the keyboard focus.
+            GeometryReader { proxy in
+                let heights = IslandLayout.editorHeights(
+                    height: proxy.size.height, fraction: model.shell.editorFraction)
+                VStack(spacing: 0) {
+                    if let workspace, editorShown {
                         EditorIsland(model: model, workspace: workspace)
                             .frame(height: heights.editor)
                             .island()
@@ -101,12 +105,10 @@ struct WorkspaceView: View {
                             model.shell.editorFraction = IslandLayout.editorFraction(
                                 height: proxy.size.height, from: editorDragStart, by: delta)
                         }
-                        terminals(project)
-                            .frame(height: heights.terminal)
                     }
+                    terminals(project)
+                        .frame(height: editorShown ? heights.terminal : proxy.size.height)
                 }
-            } else {
-                terminals(project)
             }
         } else {
             NoProjectView(model: model)

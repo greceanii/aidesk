@@ -2,6 +2,7 @@ import AIDeskCore
 import AIDeskTestSupport
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 
 /// A temporary workspace folder for one test, removed afterwards.
@@ -219,6 +220,32 @@ struct FileReadWriteTests {
         #expect(try folder.contents("alias.txt") == Data("two".utf8))
     }
 
+    /// PR 9 review: opening a named pipe waited for a program to write into
+    /// it, holding a thread for good.
+    @Test func aPipeIsRefusedWithoutWaitingForAWriter() throws {
+        let folder = try Folder()
+        let path = LocalFileWorkspace.join(folder.path, "queue.pipe")
+        #expect(mkfifo(path, 0o644) == 0)
+        let workspace = folder.workspace()
+        let outcome = Mutex<FileProblem?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            do throws(FileProblem) {
+                _ = try workspace.read(path, limit: 1024)
+            } catch {
+                outcome.withLock { $0 = error }
+            }
+            done.signal()
+        }
+        if done.wait(timeout: .now() + 2) == .timedOut {
+            Issue.record("the read waited for a writer")
+            // A writer opens and closes the pipe: the blocked read goes on.
+            close(open(path, O_WRONLY | O_NONBLOCK))
+            done.wait()
+        }
+        #expect(outcome.withLock { $0 } == .notAFile(path: path))
+    }
+
     @Test func pathsAreCanonicalAndRelativeToTheRoot() throws {
         let folder = try Folder()
         // `/var` is a link to `/private/var` on macOS: the root is canonical.
@@ -285,6 +312,23 @@ struct TextFileCodingTests {
         let utf16 = try TextFileCoding.encode(
             "x\ny", as: TextFileFormat(encoding: .utf16LittleEndian, lineEnding: .crlf))
         #expect(utf16 == Data([0xFF, 0xFE]) + "x\r\ny".data(using: .utf16LittleEndian)!)
+    }
+
+    /// PR 9 review: in a CR file a `\n` typed or pasted right after a `\r`
+    /// was kept as a CRLF pair (the text view shows one line break there),
+    /// and the file was saved with mixed line endings.
+    @Test func aCRFileSavesEveryLineBreakAsCR() throws {
+        let format = TextFileFormat(encoding: .utf8, lineEnding: .cr)
+        // "one\rtwo\r" was in the file; "\n" came after its first "\r", and
+        // a pasted "x\r\ny" with it.
+        #expect(try TextFileCoding.encode("one\r\ntwo\rx\r\ny\r", as: format) == Data("one\rtwo\rx\ry\r".utf8))
+        #expect(try TextFileCoding.encode("a\r\n\nb", as: format) == Data("a\r\rb".utf8))
+        let saved = try TextFileCoding.encode("one\r\rtwo\n", as: format)
+        guard case .text(_, let reopened) = TextFileCoding.decode(saved) else {
+            Issue.record("not text")
+            return
+        }
+        #expect(reopened.lineEnding == .cr)
     }
 
     @Test func aNulByteMeansBinaryAndOddUTF16IsNotText() {
@@ -388,6 +432,43 @@ struct FileChangeBatchTests {
         let batch = FileChangeBatch.make(
             changedPaths: ["/p/docs"], mustRescan: false, listed: [], documents: ["/p/docs/b.md", "/p/c.md"])
         #expect(batch.documents == ["/p/docs/b.md"])
+    }
+
+    /// PR 9 review: a renamed folder checked only the documents right in it.
+    @Test func aRenamedFolderChecksEveryDocumentBelowIt() {
+        let batch = FileChangeBatch.make(
+            changedPaths: ["/p/src", "/p/src-old"], mustRescan: false, listed: [],
+            documents: ["/p/src/Billing/Invoice.php", "/p/src/a.php", "/p/srcx/b.php", "/p/c.php"])
+        #expect(batch.documents == ["/p/src/Billing/Invoice.php", "/p/src/a.php"])
+    }
+
+    /// PR 9 review: every report dropped the search's index, so an agent
+    /// writing a log or running `git status` rebuilt it again and again.
+    @Test func onlyANameChangeTheSearchCanSeeDropsItsIndex() {
+        func stale(_ paths: [String], namesChanged: Set<String>) -> Bool {
+            FileChangeBatch.make(
+                changedPaths: paths, namesChanged: namesChanged, mustRescan: false, listed: ["/p"], documents: [],
+                searchRoot: "/p"
+            ).searchIndexIsStale
+        }
+        // The content of a file changed: its name is still in the index.
+        #expect(!stale(["/p/storage/logs/app.log"], namesChanged: []))
+        // Created, removed or renamed inside generated folders: not indexed.
+        #expect(
+            !stale(["/p/.git/index", "/p/.git/index.lock"], namesChanged: ["/p/.git/index", "/p/.git/index.lock"]))
+        #expect(!stale(["/p/node_modules/x/a.js"], namesChanged: ["/p/node_modules/x/a.js"]))
+        // Outside the searched folder.
+        #expect(!stale(["/other/a.php"], namesChanged: ["/other/a.php"]))
+        #expect(!stale(["/p-old/a.php"], namesChanged: ["/p-old/a.php"]))
+        // A file the search lists was created, removed or renamed.
+        #expect(stale(["/p/src/a.php"], namesChanged: ["/p/src/a.php"]))
+        #expect(stale(["/p/build.gradle"], namesChanged: ["/p/build.gradle"]))
+        #expect(stale(["/p"], namesChanged: ["/p"]))
+        // Dropped events: anything may have changed.
+        #expect(
+            FileChangeBatch.make(
+                changedPaths: [], namesChanged: [], mustRescan: true, listed: [], documents: [], searchRoot: "/p"
+            ).searchIndexIsStale)
     }
 
     @Test func droppedEventsCheckEverything() {

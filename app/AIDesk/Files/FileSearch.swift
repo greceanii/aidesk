@@ -51,10 +51,13 @@ final class FileSearch {
         }
     }
 
-    /// Stops what runs (the workspace is no longer shown).
+    /// Stops what runs (the workspace is no longer shown). An index that was
+    /// not built yet is built again by the next search.
     func cancel() {
         building?.cancel()
+        building = nil
         searching?.cancel()
+        if indexState == .building { indexState = .none }
     }
 
     private func search() {
@@ -100,11 +103,14 @@ final class FileSearch {
         }
         self.building = building
         let built = await building.value
-        if self.building == building, let built {
-            index = built
+        // A failed build is forgotten too: the next search tries again.
+        if self.building == building {
             self.building = nil
-            indexState = .ready(
-                files: built.paths.count, isComplete: built.isComplete, unreadable: built.unreadableDirectories)
+            if let built {
+                index = built
+                indexState = .ready(
+                    files: built.paths.count, isComplete: built.isComplete, unreadable: built.unreadableDirectories)
+            }
         }
         return built
     }

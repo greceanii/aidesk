@@ -30,8 +30,15 @@ extension AppModel {
     func updateFiles() {
         let context = currentFilesContext()
         if context != files {
+            let shownAgain = context.flatMap { $0.workspace != files?.workspace ? fileTrees[$0.workspace] : nil }
             if let old = files, old.workspace != context?.workspace { fileSearches[old.workspace]?.cancel() }
             files = context
+            // Not watched while another workspace was shown: its listed
+            // folders are read again and its search's index is dropped.
+            if let shownAgain {
+                shownAgain.refreshAll()
+                fileSearches[shownAgain.workspace]?.markStale()
+            }
         }
         if let context {
             if fileTrees[context.workspace] == nil {
@@ -87,13 +94,14 @@ extension AppModel {
     }
 
     /// One report of the watcher: only listed folders are read again, only
-    /// open documents are checked, the search's index is dropped (06.8).
+    /// open documents are checked, the search's index is dropped when a
+    /// file it lists was created, removed or renamed (06.8).
     func filesChanged(_ report: FileWatcher.Report) {
         fileChangeReports += 1
         let tree = fileTree
         let batch = FileChangeBatch.make(
-            changedPaths: report.paths, mustRescan: report.mustRescan, listed: tree?.listedCanonicalFolders ?? [],
-            documents: documents.openPaths)
+            changedPaths: report.paths, namesChanged: report.namesChanged, mustRescan: report.mustRescan,
+            listed: tree?.listedCanonicalFolders ?? [], documents: documents.openPaths, searchRoot: files?.root)
         if report.mustRescan {
             tree?.refreshAll()
         } else if !batch.directories.isEmpty {
@@ -102,11 +110,7 @@ extension AppModel {
         for document in documents.documents(atCanonicalPaths: batch.documents) {
             Task { await document.checkDisk() }
         }
-        if batch.searchIndexIsStale, let root = files?.root,
-            report.mustRescan || report.paths.contains(where: { $0.hasPrefix(root + "/") || $0 == root })
-        {
-            fileSearch?.markStale()
-        }
+        if batch.searchIndexIsStale { fileSearch?.markStale() }
     }
 
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.
@@ -114,6 +118,12 @@ extension AppModel {
         shell.sidePanelTab = .files
         if !shell.isSidePanelShown(split: isSplitOpen) { shell.toggleSidePanel(split: isSplitOpen) }
         shell.fileSearchFocusRequest += 1
+    }
+
+    /// ↑ / ↓ in the search field: the previous or next result.
+    func moveFileSearchHighlight(by delta: Int) {
+        let last = max(0, (fileSearch?.results.count ?? 0) - 1)
+        shell.fileSearchHighlight = min(max(0, shell.fileSearchHighlight + delta), last)
     }
 
     /// Shows or hides the editor island; the files stay open.

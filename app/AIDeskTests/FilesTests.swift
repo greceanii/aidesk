@@ -500,6 +500,275 @@ struct FilesTests {
         #expect(await document.parseCount() == 0)
     }
 
+    // MARK: Review of PR 9
+
+    @Test func aCancelledSearchBuildsItsIndexAgain() async throws {
+        let parent = FileManager.default.temporaryDirectory.appending(
+            path: "aidesk-files-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        // Enough folders that the index is still being built when it is cancelled.
+        try await Task.detached {
+            for number in 0..<3000 {
+                try FileManager.default.createDirectory(
+                    at: parent.appending(path: "d\(number)"), withIntermediateDirectories: true)
+            }
+            try Data("readme".utf8).write(to: parent.appending(path: "README.txt"))
+        }.value
+        let search = FileSearch(root: LocalFileWorkspace.canonicalPath(parent.path) ?? parent.path)
+        search.query = "read"
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while search.indexState != .building && ContinuousClock.now < deadline { await Task.yield() }
+        try #require(search.indexState == .building)
+        // The workspace is no longer shown.
+        search.cancel()
+        #expect(search.indexState == .none)
+        try await Task.sleep(for: .milliseconds(300))
+        search.query = "readme"
+        #expect(await eventually { search.results.first?.path == "README.txt" })
+        #expect(search.indexesBuilt == 2)
+    }
+
+    /// A workspace is not watched while another one is shown: shown again,
+    /// its tree and its search show what changed meanwhile.
+    @Test func aWorkspaceShownAgainShowsWhatChangedMeanwhile() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha", "Beta"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        model.showFileTree()
+        let alpha = try #require(model.fileTree)
+        let search = try #require(model.fileSearch)
+        #expect(await eventually { !alpha.rows.isEmpty })
+        // The fixture was just written: let the watcher's first events pass.
+        try await Task.sleep(for: .seconds(1))
+        search.query = "late"
+        #expect(await eventually { if case .ready = search.indexState { true } else { false } })
+        #expect(search.results.isEmpty)
+        model.activate(sessions[1])
+        model.showFileTree()
+        try Data("x".utf8).write(to: folders[0].appending(path: "late.txt"))
+        try await Task.sleep(for: .seconds(1))
+        model.activate(sessions[0])
+        model.showFileTree()
+        let late = LocalFileWorkspace.join(alpha.root, "late.txt")
+        #expect(await eventually { alpha.rows.contains { $0.id == late } })
+        #expect(await eventually { search.results.first?.path == "late.txt" })
+    }
+
+    /// Cmd+P while the side panel shows the session details: the Files tab
+    /// it shows has its search field focused.
+    @Test func findFileFocusesTheSearchFieldItShows() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        model.shell.sidePanelTab = .session
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 600), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: SidePanel(model: model))
+        window.makeKeyAndOrderFront(nil)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(firstView(NSSearchField.self, in: window.contentView) == nil)
+        model.findFile()
+        #expect(await eventually { firstView(NSSearchField.self, in: window.contentView)?.currentEditor() != nil })
+    }
+
+    /// Showing or hiding the editor keeps the terminal's view: a new one
+    /// would take the keyboard focus from the tree or the editor.
+    @Test func showingTheEditorKeepsTheTerminalView() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: WorkspaceView(model: model, width: 900))
+        window.makeKeyAndOrderFront(nil)
+        // The window's next update, as its display cycle would run it.
+        func shown<Found: NSView>(_ type: Found.Type) -> Found? {
+            window.contentView?.layoutSubtreeIfNeeded()
+            return firstView(type, in: window.contentView)
+        }
+        #expect(await eventually { shown(TerminalContainerView.self) != nil })
+        let terminal = try #require(shown(TerminalContainerView.self))
+        let document = try #require(model.openFile(folders[0].appending(path: "README.md").path))
+        #expect(await eventually { document.content == .text && shown(EditorTextView.self) != nil })
+        #expect(shown(TerminalContainerView.self) === terminal)
+        model.toggleEditor()
+        #expect(await eventually { shown(EditorTextView.self) == nil })
+        #expect(shown(TerminalContainerView.self) === terminal)
+    }
+
+    /// Text typed while the file is read again stays: the read does not
+    /// replace it, clear the dirty mark or the undo history.
+    @Test func aReloadKeepsWhatIsTypedWhileTheFileIsRead() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let file = folders[0].appending(path: "README.md")
+        let document = try #require(model.openFile(file.path))
+        #expect(await eventually { document.content == .text })
+        document.startEditing()
+        // The reload reads off the main actor; it can apply what it read
+        // only after this test waits for it, so the typing comes first.
+        let reload = Task { await document.load() }
+        await Task.yield()
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "typed\n")
+        await reload.value
+        #expect(document.storage.string.hasPrefix("typed\n"))
+        #expect(document.isDirty)
+        #expect(document.diskState == .inSync)
+        #expect(await document.save() == .saved)
+        #expect(try Data(contentsOf: file).prefix(6) == Data("typed\n".utf8))
+    }
+
+    /// Cmd+S twice, or Save and Cmd+S: the second save waits for the first
+    /// instead of taking the first one's file for another program's change.
+    @Test func twoSavesAtOnceAreNoConflict() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let document = try #require(model.openFile(folders[0].appending(path: "composer.json").path))
+        #expect(await eventually { document.content == .text })
+        document.startEditing()
+        for round in 0..<5 {
+            document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "\(round)")
+            async let first = document.save()
+            async let second = document.save()
+            let outcomes = await [first, second]
+            #expect(outcomes.contains(.saved) && outcomes.contains(.notSaved), "round \(round): \(outcomes)")
+            #expect(document.diskState == .inSync)
+        }
+    }
+
+    /// A buffer with unsaved changes whose file was deleted, then put back
+    /// with the bytes it was based on, saves normally again.
+    @Test func aDirtyBufferIsInSyncAgainWhenItsFileComesBack() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let file = folders[0].appending(path: "README.md")
+        let original = try Data(contentsOf: file)
+        let document = try #require(model.openFile(file.path))
+        #expect(await eventually { document.content == .text })
+        document.startEditing()
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "mine ")
+        try FileManager.default.removeItem(at: file)
+        #expect(await eventually { document.diskState == .deleted })
+        // As `git stash pop` would put it back.
+        try original.write(to: file)
+        #expect(await eventually { document.diskState == .inSync })
+        #expect(await document.save() == .saved)
+        #expect(try Data(contentsOf: file) == Data("mine ".utf8) + original)
+    }
+
+    /// A read that fails never takes a buffer's text away, and a file that
+    /// could not be read is read again when it changes.
+    @Test func aFailedReadKeepsTheTextAndIsTriedAgain() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let root = folders[0]
+        // Deleted with unsaved changes, then "Discard Changes": there is
+        // nothing to read, so the text stays and can be saved again.
+        let deleted = try #require(model.openFile(root.appending(path: "deploy.sh").path))
+        #expect(await eventually { deleted.content == .text })
+        deleted.startEditing()
+        deleted.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "# kept\n")
+        try FileManager.default.removeItem(at: root.appending(path: "deploy.sh"))
+        await deleted.load()
+        #expect(deleted.content == .text)
+        #expect(deleted.diskState == .deleted)
+        #expect(deleted.isDirty)
+        #expect(deleted.storage.string.hasPrefix("# kept\n"))
+        #expect(await deleted.saveRecreating() == .saved)
+
+        // Not readable, then readable again: the watcher's report reads it.
+        let notes = root.appending(path: "notes.txt")
+        try Data("first".utf8).write(to: notes)
+        let document = try #require(model.openFile(notes.path))
+        #expect(await eventually { document.content == .text })
+        chmod(notes.path, 0)
+        defer { chmod(notes.path, 0o644) }
+        await document.load()
+        #expect(document.content == .failed(FileProblem.denied(path: document.key.canonicalPath).description))
+        chmod(notes.path, 0o644)
+        #expect(await eventually { document.content == .text })
+        #expect(document.storage.string == "first")
+    }
+
+    /// A document no view shows is not parsed: neither by the pause after
+    /// an edit made just before it was hidden nor by a reload.
+    @Test func aHiddenDocumentIsNotParsedByALateEditOrAReload() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let document = try #require(model.openFile(folders[0].appending(path: FileFixtures.controller).path))
+        #expect(await eventually { document.highlight == .ready })
+        document.viewAppeared()
+        document.startEditing()
+        let lines = document.lines.count
+        document.storage.replaceCharacters(in: NSRange(location: document.storage.length, length: 0), with: "// a\n")
+        document.viewDisappeared()
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(await !document.highlighterHasTree())
+        #expect(document.lines.count == lines + 1, "the edit's line numbers are still counted")
+        #expect(await document.save() == .saved)
+        await document.load()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await !document.highlighterHasTree())
+        document.viewAppeared()
+        #expect(await eventually { document.highlight == .ready })
+        #expect(await document.highlighterHasTree())
+    }
+
+    /// Text with LF or CRLF line breaks pasted into a file with CR line
+    /// endings at the start of a line: the `\n` after the line's `\r` joins
+    /// it into one line break, as the text view shows it, and the file keeps
+    /// CR line endings (they were saved mixed).
+    @Test func textPastedIntoACRFileKeepsItsLineEndings() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let file = folders[0].appending(path: "classic.txt")
+        try Data("one\rtwo\r".utf8).write(to: file)
+        let document = try #require(model.openFile(file.path))
+        #expect(await eventually { document.content == .text })
+        #expect(document.format?.lineEnding == .cr)
+        document.startEditing()
+        // Right after the first "\r".
+        document.storage.replaceCharacters(in: NSRange(location: 4, length: 0), with: "\nthree\r\nfour ")
+        // Three lines and the empty one after the last break, as shown.
+        #expect(await eventually { document.lines.count == 4 })
+        #expect(await document.save() == .saved)
+        #expect(try Data(contentsOf: file) == Data("one\rthree\rfour two\r".utf8))
+    }
+
+    @Test func theSearchHighlightStaysOnTheResults() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let search = try #require(model.fileSearch)
+        search.query = "php"
+        #expect(await eventually { search.results.count >= 2 })
+        let count = search.results.count
+        for _ in 0..<(count + 5) { model.moveFileSearchHighlight(by: 1) }
+        #expect(model.shell.fileSearchHighlight == count - 1)
+        model.moveFileSearchHighlight(by: -1)
+        #expect(model.shell.fileSearchHighlight == count - 2)
+        for _ in 0..<(count + 5) { model.moveFileSearchHighlight(by: -1) }
+        #expect(model.shell.fileSearchHighlight == 0)
+    }
+
+    private func firstView<Found: NSView>(_ type: Found.Type, in view: NSView?) -> Found? {
+        guard let view else { return nil }
+        if let found = view as? Found { return found }
+        return view.subviews.lazy.compactMap { self.firstView(type, in: $0) }.first
+    }
+
     private func findTextView(in view: NSView?) -> EditorTextView? {
         guard let view else { return nil }
         if let textView = view as? EditorTextView { return textView }
