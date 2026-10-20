@@ -81,7 +81,7 @@ public struct RunSpan: Identifiable, Hashable, Sendable {
     public var duration: MeasuredDuration?
     /// "exit code 1", "stopped (SIGHUP)".
     public var ending: String?
-    /// Hook events the run's agent sent.
+    /// Hook events the run's agent sent, `SessionEnd` not counted.
     public var hookEvents = 0
     /// A resume that ended at once with an error, before the agent reported
     /// anything: the CLI refused it (`isFailedResume`).
@@ -91,7 +91,7 @@ public struct RunSpan: Identifiable, Hashable, Sendable {
     public var id: RunID { runID }
 
     /// A resumed run that ended with an error within `failedResumeWindow`,
-    /// before the agent sent any hook event: the CLI did not take the
+    /// before the agent sent any hook event but `SessionEnd`: the CLI did not take the
     /// conversation (it was deleted, or belongs to another folder). Said from
     /// runtime facts only (the exit code, the time, no hook), never from the
     /// words the CLI printed; the CLI's own message is in the run's output.
@@ -286,7 +286,7 @@ extension SessionTimeline {
             guard let run = event.runID else { return }
             if runs[run] == nil {
                 guard [.runStarted, .providerResumed, .runExited, .runInterrupted].contains(event.kind) else {
-                    if event.source == .providerHook { runs[run]?.hookEvents += 1 }
+                    if Self.startsAgentSession(event) { runs[run]?.hookEvents += 1 }
                     return
                 }
                 runs[run] = RunSpan(runID: run)
@@ -317,8 +317,15 @@ extension SessionTimeline {
                 }
                 runs[run] = span
             default:
-                if event.source == .providerHook { runs[run]?.hookEvents += 1 }
+                if Self.startsAgentSession(event) { runs[run]?.hookEvents += 1 }
             }
+        }
+
+        /// A hook of the run's agent other than `SessionEnd`: Claude Code
+        /// 2.1.304 sends `SessionEnd` when it refuses a conversation, so only
+        /// another hook says the agent took it.
+        static func startsAgentSession(_ event: SessionEvent) -> Bool {
+            event.source == .providerHook && event.metadata["event"] != "SessionEnd"
         }
 
         mutating func finish(notes: [SessionNote]) -> SessionTimeline {

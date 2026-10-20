@@ -46,8 +46,9 @@ final class SessionTimelineModel {
     @ObservationIgnored private var events: [SessionEvent] = []
     @ObservationIgnored private var notes: [SessionNote] = []
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
-    /// Increased by every build; an older build's result is dropped.
+    /// Increased by every build; a build older than the one shown is dropped.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var shownGeneration = 0
     @ObservationIgnored private let format: ActivityTimeFormat
 
     /// The most events one timeline keeps, the newest: about a week of a busy agent.
@@ -135,6 +136,7 @@ final class SessionTimelineModel {
         rebuildTask?.cancel()
         rebuildTask = nil
         generation &+= 1
+        shownGeneration = generation
         let start = ContinuousClock.now
         timeline = SessionTimeline.build(events: events, notes: notes)
         lastBuild = ContinuousClock.now - start
@@ -142,8 +144,9 @@ final class SessionTimelineModel {
     }
 
     /// Builds the rows on another thread (tens of thousands of events take
-    /// tens of milliseconds), then shows them; a build that a newer one
-    /// replaced meanwhile is dropped.
+    /// tens of milliseconds), then shows them, unless a newer build is
+    /// already shown. A newer build that has not finished does not drop this
+    /// one: the rows never stay empty while it runs.
     func rebuildOffMain() async {
         generation &+= 1
         let current = generation
@@ -152,7 +155,8 @@ final class SessionTimelineModel {
         let built = await Task.detached(priority: .userInitiated) {
             SessionTimeline.build(events: events, notes: notes)
         }.value
-        guard current == generation else { return }
+        guard current > shownGeneration else { return }
+        shownGeneration = current
         lastBuild = ContinuousClock.now - start
         timeline = built
         applyQuery()

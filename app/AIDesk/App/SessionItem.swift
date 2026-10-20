@@ -93,6 +93,8 @@ final class SessionItem: Identifiable {
     @ObservationIgnored private var lastOutputReport: (date: Date, recordedBytes: Int64)?
     /// The last input report logged (`inputSubmitted`).
     @ObservationIgnored private var lastInputReport: Date?
+    /// When the agent named the reference it has now (its hook's clock).
+    @ObservationIgnored private var referenceReportedAt: Date?
     static let outputReportInterval: TimeInterval = 60
     static let inputReportInterval: TimeInterval = 1
 
@@ -342,8 +344,21 @@ final class SessionItem: Identifiable {
     /// The agent reported its own session reference (phase 05: Claude after
     /// `/clear`, Codex after `/new`). Returns whether it changed and the
     /// reference it replaced.
-    func adoptProviderSession(_ reference: ProviderSessionRef) -> (changed: Bool, previous: ProviderSessionRef?) {
+    ///
+    /// The newest is the one the agent named last by its own clock
+    /// (`occurredAt`), whether or not the report changed the status: Claude
+    /// Code's terminal status after `/clear` can be read after the new
+    /// session's hook was sent and before it arrived, which makes the hook
+    /// stale for the status but not for the reference (found in phase 08 with
+    /// Claude Code 2.1.304).
+    func adoptProviderSession(_ reference: ProviderSessionRef, reportedAt occurredAt: Date? = nil) -> (
+        changed: Bool, previous: ProviderSessionRef?
+    ) {
         let previous = providerSessionRef
+        if let occurredAt {
+            if let last = referenceReportedAt, occurredAt < last { return (false, previous) }
+            referenceReportedAt = occurredAt
+        }
         guard previous != reference else { return (false, previous) }
         providerSessionRef = reference
         return (true, previous)
@@ -372,9 +387,11 @@ final class SessionItem: Identifiable {
     /// event: the CLI did not take the conversation (08.6). The same rule
     /// as the timeline's (`RunSpan.isFailedResume`), on this launch's facts.
     var isFailedResume: Bool {
-        guard resumed != nil, !isLive, !agentEvents.contains(where: { $0.source == .providerHook }) else {
-            return false
-        }
+        // Claude Code 2.1.304 sends `SessionEnd` when it refuses the
+        // conversation: only another hook says the agent started its session.
+        guard resumed != nil, !isLive,
+            !agentEvents.contains(where: { $0.source == .providerHook && $0.metadata["event"] != "SessionEnd" })
+        else { return false }
         if lifecycle.state == .failed { return true }
         guard lifecycle.state == .exited, let code = lifecycle.exitCode, code != 0, let runLength else { return false }
         return runLength <= RunSpan.failedResumeWindow

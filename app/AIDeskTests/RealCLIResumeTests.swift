@@ -31,6 +31,13 @@ struct RealCLIResumeTests {
         try await RealCLIResume.saveRestartAndResume(.claude, kittyFlags: 5, arguments: [])
     }
 
+    /// Phase 08, no request to the model: Claude Code started without a
+    /// prompt, `/clear` (the reference follows the new session), then a
+    /// resume of a conversation that does not exist (refused, said so).
+    @Test func claudeFollowsClearAndARefusedResumeIsSaidWithoutARequest() async throws {
+        try await RealCLIResume.clearAndRefusedResumeWithoutARequest()
+    }
+
     @Test func codexIsResumedAfterARestart() async throws {
         try await RealCLIResume.saveRestartAndResume(
             .codex, kittyFlags: 7, arguments: ["-c", "projects={\"\(RealCLI.fixture)\"={trust_level=\"trusted\"}}"])
@@ -201,8 +208,15 @@ enum RealCLIResume {
             .write(to: raw08.appending(path: "\(provider.rawValue)-timeline.txt"), atomically: true, encoding: .utf8)
 
         // Phase 08: a conversation that does not exist. No request is sent.
+        try await refusedResume(provider, in: second, project: project.id)
+        await second.stopAll(mode: .forced(.standard))
+    }
+
+    /// A resume of a random conversation ID: the CLI refuses it (no request
+    /// to the model) and the app says it is a failed resume.
+    static func refusedResume(_ provider: SessionProvider, in second: AppModel, project: ProjectID) async throws {
         let missing = try #require(
-            second.addRecord(title: "Missing conversation", provider: provider, in: project.id, visibility: .visible))
+            second.addRecord(title: "Missing conversation", provider: provider, in: project, visibility: .visible))
         let bogus = ProviderSessionRef(provider: provider, value: UUID().uuidString.lowercased())
         missing.providerSessionRef = bogus
         second.startNewRun(missing, resuming: true)
@@ -227,7 +241,47 @@ enum RealCLIResume {
         let refusedRun = SessionTimeline.build(events: missingLog).runs.last
         #expect(refusedRun?.isFailedResume == true)
         note(provider, "timeline: \(SessionTimeline.build(events: missingLog).entries.map(\.title))")
-        await second.stopAll(mode: .forced(.standard))
+    }
+
+    static func clearAndRefusedResumeWithoutARequest() async throws {
+        let root = URL(filePath: "/tmp/aidesk-clear-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try launch(root)
+        defer { model.hub.stop() }
+        await model.loadProjects()
+        let project = model.addProject(directory: RealCLI.fixture)
+        let item = try #require(model.newSession(.claude, in: project.id))
+        #expect(await eventually(.seconds(30)) { model.runtime.terminal(for: item.run) != nil })
+        let terminal = try #require(model.runtime.terminal(for: item.run))
+        let window = TestWindow(size: NSSize(width: 1100, height: 700))
+        defer { window.close() }
+        window.show(terminal)
+        #expect(await eventually(.seconds(40)) { item.agentStatus.state == .idle }, "Claude did not report it is ready")
+        let before = try #require(item.providerSessionRef)
+        try await Task.sleep(for: .seconds(1))
+        model.runtime.write(Array("/clear".utf8), to: item.run)
+        try await Task.sleep(for: .milliseconds(700))
+        model.runtime.write([13], to: item.run)
+        let changed = await eventually(.seconds(30)) { item.providerSessionRef != before }
+        save(terminal, .claude, "08-after-clear")
+        for event in item.agentEvents where event.source == .providerHook {
+            note(
+                .claude,
+                "08 hook \(event.metadata["event"] ?? "?") source=\(event.metadata["source"] ?? "-") "
+                    + "session=\(event.metadata["providerSession"] ?? "-") ignored=\(event.metadata["ignored"] ?? "-")")
+        }
+        note(
+            .claude, "08 reference \(before.value) → \(item.providerSessionRef?.value ?? "none") (changed: \(changed))")
+        #expect(changed, "the reference did not follow /clear")
+        let stopped = await model.runtime.stop(item.run, mode: .graceful(timeout: .seconds(8), then: .standard))
+        #expect(stopped.lifecycle.exitCode == 0)
+        #expect(await eventually { !item.isLive })
+        await model.persistence.flush()
+        let events = try await model.persistence.store.events(of: item.id, after: nil, limit: 200)
+        #expect(events.contains { $0.kind == .providerSessionChanged && $0.metadata["previous"] == before.value })
+        try await refusedResume(.claude, in: model, project: project.id)
+        await model.stopAll(mode: .forced(.standard))
     }
 
     static var raw08: URL {

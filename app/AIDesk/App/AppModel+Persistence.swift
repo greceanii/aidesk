@@ -314,8 +314,10 @@ extension AppModel {
     /// The agent named its session (a hook): the reference resume uses
     /// follows the newest, by the user's decision (phase 05), and the change
     /// is logged with the reference it replaced.
-    func adoptProviderSession(_ reference: ProviderSessionRef, for item: SessionItem, at date: Date) {
-        let (changed, previous) = item.adoptProviderSession(reference)
+    func adoptProviderSession(
+        _ reference: ProviderSessionRef, for item: SessionItem, reportedAt: Date? = nil, at date: Date
+    ) {
+        let (changed, previous) = item.adoptProviderSession(reference, reportedAt: reportedAt)
         guard changed else { return }
         var metadata = ["providerSession": reference.value]
         if let previous { metadata["previous"] = previous.value }

@@ -60,6 +60,20 @@ extension AppModel {
             {
                 log(event)
             }
+            // The agent names its session in its hooks (ADR-005): the
+            // reference for its resume. Codex has no other; Claude's is preset
+            // and changes with `/clear`. The newest by the hook's own time
+            // wins (the user's decision, phase 05), even from a report that is
+            // stale for the status (phase 08). `SessionEnd` names the session
+            // that ends (after `/clear`, the old one): never the reference.
+            if outcome != .duplicate, outcome != .otherRun, observation.source == .providerHook,
+                item.provider != .shell, observation.metadata["event"] != "SessionEnd",
+                let reference = observation.metadata["providerSession"], !reference.isEmpty
+            {
+                adoptProviderSession(
+                    ProviderSessionRef(provider: item.provider, value: reference), for: item,
+                    reportedAt: observation.occurredAt ?? now, at: now)
+            }
             switch outcome {
             case .duplicate, .otherRun, .stale: continue
             case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
@@ -68,19 +82,6 @@ extension AppModel {
             if observation.kind == .attentionSignal {
                 attentionChanged(
                     attention.signal(item.id, confidence: observation.confidence, at: observation.occurredAt ?? now))
-            }
-            // The agent names its session in its hooks (ADR-005): the
-            // reference for its resume. Codex has no other; Claude's is preset
-            // and changes with `/clear`. The newest wins (the user's decision,
-            // phase 05).
-            // `SessionEnd` names the session that ends (after `/clear`, the old
-            // one): it never becomes the reference, even if it arrives last.
-            if observation.source == .providerHook, item.provider != .shell,
-                observation.metadata["event"] != "SessionEnd",
-                let reference = observation.metadata["providerSession"], !reference.isEmpty
-            {
-                adoptProviderSession(
-                    ProviderSessionRef(provider: item.provider, value: reference), for: item, at: now)
             }
         }
     }

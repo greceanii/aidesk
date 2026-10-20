@@ -257,6 +257,16 @@ import Testing
             return SessionTimeline.build(events: log.events).run(run)
         }
         #expect(span(code: 1, milliseconds: 1200, hook: false)?.isFailedResume == true)
+        // Claude Code 2.1.304 sends SessionEnd when it refuses the conversation.
+        var refused = writer()
+        refused.add(.providerResumed, source: .user, metadata: ["providerSession": "gone"])
+        refused.add(.runStarted, source: .runtime, metadata: ["pid": "7", "resumed": "gone"])
+        refused.add(.agentStateReported, state: .unknown, detail: .ended, metadata: ["event": "SessionEnd"])
+        refused.add(.agentStateReported, state: .unknown, detail: .ended, metadata: ["event": "SessionEnd"])
+        refused.runExited(code: 1, runMilliseconds: 900)
+        let refusedTimeline = SessionTimeline.build(events: refused.events)
+        #expect(refusedTimeline.run(run)?.isFailedResume == true)
+        #expect(refusedTimeline.entries.last?.title == "Resume failed · exit code 1")
         #expect(span(code: 1, milliseconds: 1200, hook: true)?.isFailedResume == false)
         #expect(span(code: 0, milliseconds: 1200, hook: false)?.isFailedResume == false)
         #expect(span(code: 1, milliseconds: 120_000, hook: false)?.isFailedResume == false)

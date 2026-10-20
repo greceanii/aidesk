@@ -82,7 +82,9 @@ final class TimelineAppTests {
         let agent = try fixture(model, "Claude", in: project, provider: .claude)
         #expect(await eventually { agent.lifecycle.state == .running })
         #expect(!agent.hasOpenTask)
-        hook(model, agent, "SessionStart")
+        // Every hook on the test's clock: a real time would be newer or older
+        // than it depending on the time of day.
+        hook(model, agent, "SessionStart", at: clock.now().wall)
         #expect(agent.agentDescription(withTaskTimeAt: clock.now().monotonic) == "ready")
 
         hook(model, agent, "UserPromptSubmit", at: clock.now().wall)
@@ -282,7 +284,10 @@ final class TimelineAppTests {
             resuming: reference)
         #expect(await eventually { !refused.isLive && refused.lifecycle.state == .exited })
         #expect(refused.resumed == reference)
-        #expect(refused.isFailedResume)
+        #expect(
+            refused.isFailedResume,
+            "\(refused.lifecycle.state) code \(String(describing: refused.lifecycle.exitCode)), length \(String(describing: refused.runLength)), events \(refused.agentEvents.map(\.kind))"
+        )
         let problems = refused.resumeProblems(afterEndedRun: true)
         #expect(problems.first?.hasPrefix("The resume did not start: Claude Code exited with code 1") == true)
         #expect(problems.first?.contains(reference.value) == true)
@@ -320,6 +325,44 @@ final class TimelineAppTests {
         #expect(away.folderIsGone)
         #expect(away.resumeProblems(afterEndedRun: false).contains { $0.contains("is gone") })
         #expect(!FileManager.default.fileExists(atPath: gone.path))
+    }
+
+    /// Found with Claude Code 2.1.304 (`cli-resume`): after `/clear` its
+    /// terminal status was read after the new session's hook was sent and
+    /// before the hook arrived; the hook was stale for the status and the
+    /// reference stayed the old one. The reference follows the newest hook by
+    /// its own time; an older one never replaces it; SessionEnd never does.
+    @Test func theReferenceFollowsClearEvenWhenItsHookIsStaleForTheStatus() async throws {
+        let model = try launch()
+        let project = model.addProject(directory: folder.path).id
+        let agent = try fixture(model, "Claude", in: project, provider: .claude)
+        #expect(await eventually { agent.lifecycle.state == .running })
+        let old = "aaaaaaaa-0000-4000-8000-000000000001"
+        let new = "bbbbbbbb-0000-4000-8000-000000000002"
+        let start = Date()
+        func hook(_ event: String, at seconds: Double, _ fields: [String: String]) {
+            model.receiveHook(
+                HookMessage(
+                    id: UUID(), run: agent.run, provider: .claude, event: event,
+                    sentAt: start.addingTimeInterval(seconds), fields: fields))
+        }
+        hook("SessionStart", at: 0, ["session_id": old, "source": "resume"])
+        #expect(agent.providerSessionRef?.value == old)
+        hook("SessionEnd", at: 4.0, ["session_id": old, "reason": "clear"])
+        // Claude's status, read 6 ms after the new session's hook was sent.
+        model.receiveTerminalSignal(.programStatus("state=idle"), at: start.addingTimeInterval(4.232), for: agent)
+        hook("SessionStart", at: 4.226, ["session_id": new, "source": "clear"])
+        #expect(agent.providerSessionRef?.value == new)
+        // A late report of the old session does not take it back.
+        hook("PostToolUse", at: 3.9, ["session_id": old, "tool_name": "Bash"])
+        #expect(agent.providerSessionRef?.value == new)
+        await model.persistence.flush()
+        let events = try await model.persistence.store.events(of: agent.id, after: nil, limit: 50)
+        let change = try #require(events.last { $0.kind == .providerSessionChanged })
+        #expect(change.metadata["previous"] == old)
+        #expect(change.metadata["providerSession"] == new)
+        model.runtime.write(Array("bye\r".utf8), to: agent.run)
+        #expect(await eventually { !agent.isLive })
     }
 
     // MARK: The terminal is never touched
