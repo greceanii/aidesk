@@ -143,7 +143,7 @@ private struct TimelineContent: View {
                 }
             }
             if timeline.isTruncated {
-                Text("Only the first \(SessionTimelineModel.eventLimit) events of this session are shown.")
+                Text("Only the newest \(SessionTimelineModel.eventLimit) events of this session are shown.")
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textWarning)
                     .padding(8)

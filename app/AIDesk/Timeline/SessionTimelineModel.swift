@@ -30,7 +30,8 @@ final class SessionTimelineModel {
     private(set) var isLoading = true
     /// The log could not be read: what the panel says.
     private(set) var problem: String?
-    /// The log has more events than the timeline reads (`eventLimit`).
+    /// The log has more events than the timeline keeps (`eventLimit`): the
+    /// oldest are left out.
     private(set) var isTruncated = false
     var query = "" {
         didSet {
@@ -45,9 +46,11 @@ final class SessionTimelineModel {
     @ObservationIgnored private var events: [SessionEvent] = []
     @ObservationIgnored private var notes: [SessionNote] = []
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
+    /// Increased by every build; an older build's result is dropped.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private let format: ActivityTimeFormat
 
-    /// The most events one timeline reads: about a week of a busy agent.
+    /// The most events one timeline keeps, the newest: about a week of a busy agent.
     static let eventLimit = 50_000
     static let pageSize = 5000
     static let rebuildDelay = Duration.milliseconds(500)
@@ -69,19 +72,25 @@ final class SessionTimelineModel {
         var loaded: [SessionEvent] = []
         do {
             var after: Int64?
-            while loaded.count < Self.eventLimit {
+            var dropped = 0
+            while true {
                 let page = try await store.events(of: session, after: after, limit: Self.pageSize)
                 loaded += page
+                // The newest are kept: an older part goes once the limit is passed.
+                if loaded.count > Self.eventLimit {
+                    dropped += loaded.count - Self.eventLimit
+                    loaded.removeFirst(loaded.count - Self.eventLimit)
+                }
                 guard page.count == Self.pageSize, let last = page.last else { break }
                 after = last.sequence
             }
-            isTruncated = loaded.count >= Self.eventLimit
+            isTruncated = dropped > 0
             notes = try await store.notes(of: session)
         } catch {
             problem = "The session's log could not be read: \(error)."
         }
         merge(loaded)
-        rebuild()
+        await rebuildOffMain()
     }
 
     /// An event the app just logged for this session.
@@ -110,12 +119,14 @@ final class SessionTimelineModel {
     }
 
     private func scheduleRebuild() {
-        guard rebuildTask == nil, !isLoading else { return }
+        // Also while the log is read: an event that arrives after the read's
+        // build took its copy is then shown too.
+        guard rebuildTask == nil else { return }
         rebuildTask = Task { [weak self] in
             try? await Task.sleep(for: Self.rebuildDelay)
             guard !Task.isCancelled else { return }
             self?.rebuildTask = nil
-            self?.rebuild()
+            await self?.rebuildOffMain()
         }
     }
 
@@ -123,9 +134,27 @@ final class SessionTimelineModel {
     func rebuild() {
         rebuildTask?.cancel()
         rebuildTask = nil
+        generation &+= 1
         let start = ContinuousClock.now
         timeline = SessionTimeline.build(events: events, notes: notes)
         lastBuild = ContinuousClock.now - start
+        applyQuery()
+    }
+
+    /// Builds the rows on another thread (tens of thousands of events take
+    /// tens of milliseconds), then shows them; a build that a newer one
+    /// replaced meanwhile is dropped.
+    func rebuildOffMain() async {
+        generation &+= 1
+        let current = generation
+        let (events, notes) = (events, notes)
+        let start = ContinuousClock.now
+        let built = await Task.detached(priority: .userInitiated) {
+            SessionTimeline.build(events: events, notes: notes)
+        }.value
+        guard current == generation else { return }
+        lastBuild = ContinuousClock.now - start
+        timeline = built
         applyQuery()
     }
 
