@@ -331,11 +331,11 @@ final class AppModel {
     /// environment. The session gets a tab but does not become active.
     @discardableResult
     func addResolvedSession(
-        title: String, in projectID: ProjectID, provider: SessionProvider = .shell,
+        title: String, in projectID: ProjectID, provider: SessionProvider = .shell, workspace: WorkspaceID? = nil,
         launch: (RunIdentity) -> ResolvedLaunch
     ) throws(LaunchProblem) -> SessionItem {
         defer { navigationChanged() }
-        let session = makeSession(provider, title: title, in: projectID)
+        let session = makeSession(provider, title: title, in: projectID, workspace: workspace)
         let run = RunIdentity(session: session.id, run: ids.makeID())
         let resolved = launch(run)
         let item = SessionItem(

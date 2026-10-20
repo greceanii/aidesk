@@ -1,0 +1,376 @@
+import AIDeskCore
+import Foundation
+import Testing
+
+@testable import AIDesk
+
+/// Phase 07 through the app's model, on temporary repositories only: a
+/// shared folder and two worktrees are three environments the header, the
+/// tree, the editor, the session's folder and the diff agree on; worktrees
+/// are attached and created safely; a worktree deleted outside the app is
+/// unavailable and nothing moves elsewhere; Git runs only for the shown
+/// workspace and only while its changes are looked at.
+@MainActor
+@Suite(.serialized)
+struct GitWorkspaceTests {
+    /// A repository with one commit, two linked worktrees and a project on
+    /// its main work tree with one shell session in the shared folder.
+    private struct Setup {
+        let model: AppModel
+        let repo: GitRepoFixture
+        let project: Project
+        let shared: SessionItem
+        let first: String
+        let second: String
+    }
+
+    private func setUp() async throws -> Setup {
+        let repo = try await GitRepoFixture(name: "shop é")
+        try repo.write("src/a.php", "<?php\necho 'a';\n")
+        try repo.write("src/b.php", "<?php\necho 'b';\n")
+        try repo.write("README.md", "# Shop\n")
+        try await repo.commitAll()
+        let first = repo.sibling("shop.worktrees/fix cart ü")
+        let second = repo.sibling("shop.worktrees/review")
+        try await repo.run("worktree", "add", "-q", "-b", "fix/cart", first)
+        try await repo.run("worktree", "add", "-q", "-b", "review", second)
+        let model = AppModel(gitTool: repo.tool)
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        let shared = try model.addResolvedSession(title: "shared", in: project.id) {
+            FixtureLaunch.zsh("silent.sh", in: repo.root, run: $0)
+        }
+        return Setup(model: model, repo: repo, project: project, shared: shared, first: first, second: second)
+    }
+
+    private func cleanUp(_ setup: Setup) async {
+        setup.model.fileWatcher?.stop()
+        await setup.model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        setup.repo.remove()
+    }
+
+    private func session(in workspace: Workspace, _ setup: Setup) throws -> SessionItem {
+        try setup.model.addResolvedSession(title: "in \(workspace.workingDirectory)", in: setup.project.id,
+            workspace: workspace.id) { FixtureLaunch.zsh("silent.sh", in: workspace.workingDirectory, run: $0) }
+    }
+
+    private func attach(_ path: String, _ setup: Setup) async throws -> Workspace {
+        try await setup.model.attachWorktree(at: path, to: setup.project).get()
+    }
+
+    /// The status of the shown workspace, once read.
+    private func shownStatus(_ model: AppModel) async -> GitStatus? {
+        _ = await eventually { model.shownGit?.status != nil && model.shownGit?.isRefreshing == false }
+        await model.shownGit?.settled()
+        return model.shownGit?.status
+    }
+
+    // MARK: 07.3, 07.8 One environment everywhere
+
+    @Test func aSharedFolderAndTwoWorktreesAreThreeEnvironments() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let first = try await attach(setup.first, setup)
+        let second = try await attach(setup.second, setup)
+        #expect(first.kind == .worktree && second.kind == .worktree)
+        #expect(first.worktreeBranch == "fix/cart" && second.worktreeBranch == "review")
+        #expect(first.gitCommonDirectory == GitPaths.canonical(setup.repo.root + "/.git"))
+        #expect(Set(model.worktrees(of: setup.project.id).map(\.id)) == [first.id, second.id])
+        // Attaching again is the same workspace.
+        #expect(try await attach(setup.first, setup).id == first.id)
+
+        try setup.repo.write("src/a.php", "<?php\necho 'shared';\n")
+        try setup.repo.write("src/a.php", "<?php\necho 'first';\n", in: setup.first)
+        try setup.repo.write("notes ü.txt", "second\n", in: setup.second)
+        let inFirst = try session(in: first, setup)
+        let inSecond = try session(in: second, setup)
+        model.showChanges()
+
+        let expectations: [(SessionItem, String, Workspace.Kind, String, String)] = [
+            (setup.shared, setup.repo.root, .shared, "src/a.php", "main"),
+            (inFirst, setup.first, .worktree, "src/a.php", "fix/cart"),
+            (inSecond, setup.second, .worktree, "notes ü.txt", "review"),
+        ]
+        for (item, folder, kind, changed, branch) in expectations {
+            model.activate(item)
+            let canonical = LocalFileWorkspace.canonicalPath(folder)
+            // The header, the tree and the terminal's folder are the session's environment.
+            #expect(model.files?.workspace == item.session.workspaceID)
+            #expect(model.files?.root == canonical)
+            #expect(model.files?.kind == kind)
+            #expect(model.fileTree?.root == canonical)
+            #expect(LocalFileWorkspace.canonicalPath(item.workingDirectory) == canonical)
+            let status = try #require(await shownStatus(model))
+            #expect(status.head == .branch(branch))
+            #expect(model.shownGit?.head == .branch(branch))
+            #expect(status.changes.map(\.path) == [changed], "\(folder): \(status.changes.map(\.path))")
+            // The diff is this environment's.
+            let change = try #require(status.changes.first)
+            let group: GitChangeGroup = change.isUntracked ? .untracked : .unstaged
+            model.openDiff(change, in: group)
+            let diff = try #require(model.documents.selectedDiff(of: item.session.workspaceID))
+            #expect(diff.location.topLevel == GitPaths.canonical(folder))
+            #expect(await eventually { if case .rows = diff.content { true } else { false } })
+            if case .rows(let rows) = diff.content {
+                let added = rows.rows.filter { $0.kind == .added }.map(\.text)
+                #expect(added.count == 1)
+                #expect(added.first.map { $0.contains(folder == setup.second ? "second" : folder == setup.first ? "first" : "shared") } == true)
+            }
+        }
+        #expect(model.environmentName(of: first.id) == "Worktree · fix cart ü")
+        #expect(model.worktreeName(of: second.id) == "review review")
+    }
+
+    /// An unsaved buffer stays with its workspace and file: another
+    /// environment with the same relative path has its own (07.8).
+    @Test func dirtyBuffersStayWithTheirWorkspace() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let first = try await attach(setup.first, setup)
+        let inFirst = try session(in: first, setup)
+        model.activate(inFirst)
+        let document = try #require(model.openFile(LocalFileWorkspace.join(setup.first, "src/a.php")))
+        #expect(await eventually { document.content == .text })
+        document.startEditing()
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "// mine\n")
+        #expect(await eventually { document.isDirty })
+        model.activate(setup.shared)
+        #expect(model.files?.workspace == setup.shared.session.workspaceID)
+        let sharedTabs = model.documents.tabs(of: model.files?.workspace)
+        #expect(sharedTabs.isEmpty)
+        let shared = try #require(model.openFile(LocalFileWorkspace.join(setup.repo.root, "src/a.php")))
+        #expect(shared !== document)
+        #expect(await eventually { shared.content == .text })
+        #expect(!shared.storage.string.contains("// mine"))
+        #expect(document.isDirty && document.key.workspace == first.id)
+        let unsaved = model.unsavedDocuments(of: setup.project.id).map(\.key)
+        #expect(unsaved == [document.key])
+    }
+
+    // MARK: 07.4, 07.5 Create and attach
+
+    @Test func aWorktreeIsCreatedAtAPathWithSpacesAndUnicode() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let path = setup.repo.sibling("shop.worktrees/neu ünï 名")
+        let refusals = try #require(
+            await model.worktreeRefusals(
+                WorktreeCreation(path: path, branch: .new(name: "neu/ünï", base: "main")), for: setup.project))
+        #expect(refusals.isEmpty)
+        let workspace = try await model.createWorktree(
+            WorktreeCreation(path: path, branch: .new(name: "neu/ünï", base: "main")), for: setup.project
+        ).get()
+        #expect(workspace.kind == .worktree)
+        #expect(workspace.workingDirectory == GitPaths.canonical(path))
+        #expect(workspace.worktreeBranch == "neu/ünï")
+        #expect(FileManager.default.fileExists(atPath: path + "/src/a.php"))
+        let item = try session(in: workspace, setup)
+        model.activate(item)
+        #expect(model.files?.root == LocalFileWorkspace.canonicalPath(path))
+        // Saved with the sessions.
+        await model.persistence.flush()
+        let saved = try await model.persistence.store.workspaces(of: setup.project.id)
+        #expect(saved.contains { $0.id == workspace.id && $0.kind == .worktree && $0.worktreeBranch == "neu/ünï" })
+    }
+
+    @Test func refusedRequestsCreateNothingAndForceNothing() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let before = setup.repo.gitDirectoryDigest()
+        let occupied = WorktreeCreation(path: setup.repo.sibling("n1"), branch: .existing("fix/cart"))
+        let result = await model.createWorktree(occupied, for: setup.project)
+        #expect(
+            result.failure
+                == .refused([.branchCheckedOut(branch: "fix/cart", path: GitPaths.canonical(setup.first))]))
+        let collision = WorktreeCreation(path: setup.second, branch: .new(name: "x", base: "main"))
+        guard case .failure(.refused(let refusals)) = await model.createWorktree(collision, for: setup.project) else {
+            Issue.record("a collision was not refused")
+            return
+        }
+        #expect(refusals.contains(.pathNotEmpty(setup.second)))
+        #expect(refusals.contains(.pathRegistered(setup.second)))
+        #expect(model.worktrees(of: setup.project.id).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: setup.repo.sibling("n1")))
+        #expect(setup.repo.gitDirectoryDigest() == before)
+    }
+
+    @Test func attachingRefusesAnotherRepositoryAFolderInsideAndTheProjectFolder() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let other = try await GitRepoFixture(name: "other")
+        defer { other.remove() }
+        let model = setup.model
+        #expect(
+            await model.attachWorktree(at: other.root, to: setup.project).failure
+                == .message(WorktreeAttachRefusal.otherRepository.description))
+        #expect(
+            await model.attachWorktree(at: setup.first + "/src", to: setup.project).failure
+                == .message(WorktreeAttachRefusal.notTheWorktreeRoot(GitPaths.canonical(setup.first)).description))
+        #expect(
+            await model.attachWorktree(at: setup.repo.root, to: setup.project).failure
+                == .message(WorktreeAttachRefusal.isTheProjectFolder.description))
+        let plain = setup.repo.sibling("plain")
+        try FileManager.default.createDirectory(atPath: plain, withIntermediateDirectories: true)
+        #expect(
+            await model.attachWorktree(at: plain, to: setup.project).failure
+                == .message(WorktreeAttachRefusal.notInGit.description))
+        #expect(model.worktrees(of: setup.project.id).isEmpty)
+    }
+
+    // MARK: Deleted outside the app
+
+    /// The folder of an open worktree is deleted by another program: the
+    /// workspace is unavailable, the session, its folder and its open file
+    /// stay where they were, and nothing is recreated.
+    @Test func aWorktreeDeletedOutsideIsUnavailableAndNothingIsRebound() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let first = try await attach(setup.first, setup)
+        let item = try session(in: first, setup)
+        model.activate(item)
+        let document = try #require(model.openFile(LocalFileWorkspace.join(setup.first, "README.md")))
+        #expect(await eventually { document.content == .text })
+        model.showChanges()
+        _ = await shownStatus(model)
+
+        try FileManager.default.removeItem(atPath: setup.first)
+        model.shownGit?.refreshNow()
+        #expect(await eventually { model.shownGit?.state == .folderMissing })
+        #expect(await eventually { model.workspaces[first.id]?.availability == .unavailable })
+        #expect(model.files?.workspace == first.id, "the window still shows the worktree's session")
+        #expect(model.files?.root == GitPaths.canonical(setup.first) || model.files?.root == setup.first)
+        #expect(item.session.workspaceID == first.id)
+        #expect(item.workingDirectory == setup.first || GitPaths.canonical(item.workingDirectory) == setup.first)
+        #expect(model.documents.document(document.key) === document)
+        #expect(!FileManager.default.fileExists(atPath: setup.first), "nothing recreated the folder")
+        #expect(model.shownGit?.status == nil)
+
+        // The folder comes back (the user restored it): the workspace is available again.
+        try FileManager.default.createDirectory(atPath: setup.first, withIntermediateDirectories: true)
+        model.shownGit?.probe()
+        #expect(await eventually { model.shownGit?.state != .folderMissing && model.shownGit?.state != .checking })
+        #expect(await eventually { model.workspaces[first.id]?.availability == .available })
+    }
+
+    // MARK: 07.9 Refresh
+
+    /// Changes keep coming (an agent writing): the status is debounced and
+    /// throttled; without the Changes tab or a diff no status runs at all;
+    /// a workspace that is not shown runs no Git.
+    @Test func refreshesAreThrottledAndOnlyForTheShownWorkspaceThatIsLookedAt() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        model.activate(setup.shared)
+        model.shell.sidePanelTab = .files
+        model.updateGitInterest()
+        await model.shownGit?.settled()
+        let git = try #require(model.shownGit)
+        #expect(git.statusRuns == 0, "no status while nobody looks at the changes")
+        let path = LocalFileWorkspace.join(GitPaths.canonical(setup.repo.root), "src/a.php")
+        for index in 0..<10 {
+            try setup.repo.write("src/a.php", "<?php\necho \(index);\n")
+            model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(git.statusRuns == 0)
+        #expect(git.isStale)
+
+        model.showChanges()
+        #expect(await eventually { git.statusRuns == 1 && git.status != nil })
+        await git.settled()
+        let start = ContinuousClock.now
+        // Twenty reports over about two seconds.
+        for index in 0..<20 {
+            try setup.repo.write("src/a.php", "<?php\necho 'x\(index)';\n")
+            model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        await git.settled()
+        let elapsed = ContinuousClock.now - start
+        let runs = git.statusRuns - 1
+        // At most one per second (plus the trailing one), never one per report.
+        let allowed = Int(elapsed / .seconds(1)) + 2
+        #expect(runs >= 1 && runs <= allowed, "\(runs) statuses in \(elapsed) for 20 reports")
+
+        // Another project: the first one's Git runs no more.
+        let other = try await GitRepoFixture(name: "other")
+        defer { other.remove() }
+        let otherProject = model.addProject(directory: other.root)
+        model.selectProject(otherProject.id)
+        await model.shownGit?.settled()
+        let commandsBefore = model.gitCommands.total
+        let firstRuns = git.statusRuns
+        for _ in 0..<5 {
+            model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        }
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(git.statusRuns == firstRuns, "a workspace that is not shown ran a status")
+        #expect(model.gitCommands.total - commandsBefore <= 1, "only the shown project's own status may run")
+    }
+
+    // MARK: 07.6 The diff follows its change; reading changes nothing
+
+    @Test func theDiffFollowsTheChangeAndReadingNeverWritesTheRepository() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        model.activate(setup.shared)
+        try setup.repo.write("src/a.php", "<?php\necho 'one';\n")
+        try setup.repo.write("staged.txt", "s\n")
+        try await setup.repo.run("add", "staged.txt")
+        let before = setup.repo.gitDirectoryDigest()
+        model.showChanges()
+        let status = try #require(await shownStatus(model))
+        #expect(status.changes(in: .staged).map(\.path) == ["staged.txt"])
+        #expect(status.changes(in: .unstaged).map(\.path) == ["src/a.php"])
+        let change = try #require(status.changes(in: .unstaged).first)
+        model.openDiff(change, in: .unstaged)
+        let diff = try #require(model.documents.selectedDiff(of: setup.shared.session.workspaceID))
+        #expect(await eventually { if case .rows = diff.content { true } else { false } })
+        #expect(model.documents.isEditorShown(for: setup.shared.session.workspaceID))
+        #expect(await eventually { !diff.spans.isEmpty }, "the PHP diff is highlighted")
+
+        // The agent edits the file again: the diff shows the new text.
+        try setup.repo.write("src/a.php", "<?php\necho 'two';\n")
+        let path = LocalFileWorkspace.join(GitPaths.canonical(setup.repo.root), "src/a.php")
+        model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        #expect(
+            await eventually {
+                if case .rows(let rows) = diff.content { rows.rows.contains { $0.text.contains("two") } } else { false }
+            })
+        // The change is undone: the diff says so.
+        try setup.repo.write("src/a.php", "<?php\necho 'a';\n")
+        model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        #expect(await eventually { diff.content == .noDifference })
+        await model.shownGit?.settled()
+        #expect(setup.repo.gitDirectoryDigest() == before, "viewing changes wrote into .git")
+        model.closeDiff()
+        #expect(model.documents.diffs[setup.shared.session.workspaceID] == nil)
+    }
+
+    @Test func aFolderWithoutGitHasNoChangesAndRunsNoGit() async throws {
+        let folder = try FileFixtures.project(named: "No Git")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: folder.path)
+        model.selectProject(project.id)
+        model.showChanges()
+        #expect(await eventually { model.shownGit?.state == .noRepository })
+        #expect(model.gitCommands.total == 0)
+        model.fileWatcher?.stop()
+    }
+}
+
+extension Result {
+    var failure: Failure? {
+        if case .failure(let error) = self { return error }
+        return nil
+    }
+}
