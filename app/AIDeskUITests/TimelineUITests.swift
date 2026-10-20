@@ -93,7 +93,9 @@ class TimelineUITests: XCTestCase, ThemedUITest {
 
         started.click()
         waitForValue(app.staticTexts["run-banner-title"], "value == 'History · read-only output of this run'")
-        XCTAssertTrue(app.groups["terminal-host"].waitForExistence(timeout: 10))
+        // The recording replayed read-only, and the opening in the log.
+        XCTAssertTrue(app.groups["history-terminal"].waitForExistence(timeout: 10))
+        XCTAssertTrue(row(app, "History opened").waitForExistence(timeout: 10))
         let back = app.buttons["close-history"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         XCTAssertEqual(back.label, "Back to Terminal")
