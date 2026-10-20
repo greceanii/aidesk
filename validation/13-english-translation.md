@@ -147,6 +147,7 @@ Only test data that checks Cyrillic / Unicode input, and lines that quote it:
 | `app/Packages/AIDeskCore/Tests/AIDeskStoreTests/` (`StoreMigrationTests`, `SQLiteSessionStoreTests`, `ProjectListImportTests`) | Cyrillic database directory, project paths, names, groups, titles and event metadata | Unicode round trip of the SQLite store and the import (phase 05) |
 | `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/FilesTests.swift` | A Cyrillic word in a UTF-8 file and in a UTF-16 LE file | The text coding saves an unedited file to the same bytes (phase 06) |
 | `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/TranscriptTests.swift` (3 lines) | A Cyrillic directory and recorded output | Unicode in recording files and paths (phase 05) |
+| `app/AIDeskTests/TimelineAppTests.swift`, `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/TimelineTests.swift`, `app/Packages/AIDeskCore/Tests/AIDeskStoreTests/NotesStoreTests.swift` | Cyrillic notes, titles, a project folder and search queries in different case | The search of titles and notes ignores case and diacritics in Cyrillic, in SQLite and in the timeline; Unicode round trip of notes (phase 08) |
 | `app/AIDeskTests/PersistenceTests.swift` (3 lines) | A Cyrillic project folder and session title | Unicode restored after a restart (phase 05) |
 
 The same list is encoded in `KEEP` of `validation/check_translation.py`, so T01 can be repeated by any later phase.

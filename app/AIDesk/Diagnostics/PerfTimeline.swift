@@ -152,7 +152,7 @@ final class PerfTimeline {
         guard let timeline = model.timeline else { throw PerfError.missing("timeline") }
         var searches: [Double] = []
         _ = stalls.take()
-        for query in ["task", "hook", "Stop", "note", "permission", "Output", "кэш", "nothing-matches", "run", ""] {
+        for query in ["task", "hook", "Stop", "note", "permission", "Output", "café", "nothing-matches", "run", ""] {
             let begin = clock.now
             timeline.query = query
             window?.displayIfNeeded()
@@ -281,7 +281,7 @@ final class PerfTimeline {
             if index.isMultiple(of: count / 50 + 1), notes < 50 {
                 notes += 1
                 let note = SessionNote(
-                    id: model.ids.makeID(), sessionID: item.id, runID: run, text: "Note \(notes): кэш and the webhook",
+                    id: model.ids.makeID(), sessionID: item.id, runID: run, text: "Note \(notes): café and the webhook",
                     createdAt: date)
                 model.persistence.flushNow()
                 model.persistence.writer.enqueue("a note") { store in try await store.save(note) }
