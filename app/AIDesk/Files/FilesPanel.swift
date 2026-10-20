@@ -226,10 +226,12 @@ private struct SearchRow: View {
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .help(path)
+        // A button, as the tree's rows: VoiceOver and the UI tests read its
+        // label (a plain combined group exposes none).
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("file-search-row")
         .accessibilityLabel(path)
-        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+        .accessibilityAddTraits(isHighlighted ? [.isButton, .isSelected] : .isButton)
     }
 }
 
