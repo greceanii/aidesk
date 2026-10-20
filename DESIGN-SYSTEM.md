@@ -149,6 +149,30 @@ The attention reasons use the feedback colours, for the banner in the top bar an
 
 Phase 05 adds no token. The banner above a history or an ended run (`RunBanner`) is a feedback banner: `info` when the recording is whole, `warning` when it lacks something; its icon uses the text colour of the kind, its title `textPrimary` semibold at the secondary size, its facts `textMuted`, its problems `textWarning`. Its actions are native buttons at the small control size; Resume is the prominent one (the accent). The "History" and "Resumed" labels of a pane header (`FeedbackChip`) are a word on the `info` feedback background with its 1 pt border and `controlRadius`, in `textLink` at the secondary size. The replayed terminal uses the terminal palette like a live one and changes with the theme.
 
+## Timeline
+
+Phase 08 adds no colour token: the side panel's Timeline tab and the task time use the existing ones. Each kind of row has an SF Symbol and a colour from this table (`TimelineStyle.swift`; `TimelineStyleTests` compares the two and checks that each symbol's colour keeps at least 3:1 against `islandBackground` in both themes, as a non-text element). The row's title always names the event, so the colour never carries the meaning alone (principle 5).
+
+| Category | Symbol | Token |
+|---|---|---|
+| `session` | `plus.square` | `textMuted` |
+| `run` | `play.circle` | `textMuted` |
+| `input` | `return` | `textLink` |
+| `output` | `text.alignleft` | `textMuted` |
+| `task` | `flag` | `statusBrand` |
+| `agent` | `bubble.left` | `statusNeutral` |
+| `attention` | `bell` | `statusWarning` |
+| `history` | `clock.arrow.circlepath` | `textLink` |
+| `resume` | `arrow.uturn.forward.circle` | `textLink` |
+| `reattach` | `link` | `textLink` |
+| `note` | `note.text` | `textPrimary` |
+| `other` | `info.circle` | `textMuted` |
+
+- A row: the symbol, the title in `textPrimary`, the detail in `textMuted`, "source · reliability" in `textSecondary`, all at the secondary size; a warning (a late report, a date before the row above) with `exclamationmark.triangle` in `textWarning`; the time with seconds at the right in `textMuted` with monospaced digits, and the zone after it on a day whose zone changed (DST).
+- A day's heading: its full date and zone ("Tuesday, 20 October 2026 · GMT+3") in `textMuted` semibold at the secondary size. The list is the native sidebar list, so its selection is the system's (with the app's accent).
+- The summary above the list (last output, last input, last task event) and the details of the selected row use the side panel's fact style (`textMuted` names, `factFont` values in `textPrimary`). Notes are written in native text fields; Save Note is the prominent button.
+- The task time in the pane header and the status bar ("working · 3m 12s") is the same text as the agent's state, in its colour; it has no colour or badge of its own.
+
 ## Files and editor
 
 Phase 06 adds no UI token besides the editor and syntax colours below. The side panel's tabs are a native segmented control (Files, Session). The tree's rows are `rowHeight` high with the `RowBackground` selection and hover, 14 pt of indent per level, a `disclosureFont` chevron in `textMuted`, an SF Symbol in `textLink` for a folder and `textMuted` for a file; a generated folder's name and icon are `textMuted`, a link has a small arrow (a U-turn when it leads back). A folder that cannot be read and the highlighting note use `textWarning` at the secondary size. The search field is a native search field; its results are rows with the name in `textPrimary` and the folder in `textMuted`.

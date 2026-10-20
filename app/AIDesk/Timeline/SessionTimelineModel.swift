@@ -1,0 +1,155 @@
+import AIDeskCore
+import Foundation
+import Observation
+
+/// The timeline of the session the side panel's Timeline tab shows (phase
+/// 08, 08.1): its saved event log and notes, read once when the tab shows
+/// it, then followed as the log grows. It exists only while the tab shows
+/// it (`AppModel.showTimeline`): hidden sessions and closed projects have
+/// none, so they cost nothing.
+///
+/// New events are applied together at most every `rebuildDelay`: a busy
+/// agent's reports do not rebuild a timeline of thousands of rows each time.
+@MainActor
+@Observable
+final class SessionTimelineModel {
+    let session: SessionID
+    private(set) var timeline: SessionTimeline = .empty
+    /// The rows the search keeps, grouped by day in the display zone.
+    private(set) var days: [TimelineDay] = []
+    private(set) var shownCount = 0
+    private(set) var isLoading = true
+    /// The log could not be read: what the panel says.
+    private(set) var problem: String?
+    /// The log has more events than the timeline reads (`eventLimit`).
+    private(set) var isTruncated = false
+    var query = "" {
+        didSet { if oldValue != query { applyQuery() } }
+    }
+    /// The selected row; its details show under the list.
+    var selection: TimelineEntry.ID?
+
+    @ObservationIgnored private var events: [SessionEvent] = []
+    @ObservationIgnored private var notes: [SessionNote] = []
+    @ObservationIgnored private var rebuildTask: Task<Void, Never>?
+    @ObservationIgnored private let format: ActivityTimeFormat
+
+    /// The most events one timeline reads: about a week of a busy agent.
+    static let eventLimit = 50_000
+    static let pageSize = 5000
+    static let rebuildDelay = Duration.milliseconds(500)
+
+    init(session: SessionID, format: ActivityTimeFormat = ActivityTimeFormat()) {
+        self.session = session
+        self.format = format
+    }
+
+    // MARK: Loading
+
+    /// Reads the saved log and the notes, in pages, off the main actor
+    /// (the store's own queue). Events logged meanwhile arrive through
+    /// `received` and are merged by their sequence.
+    func load(from store: any SessionStore) async {
+        isLoading = true
+        defer { isLoading = false }
+        var loaded: [SessionEvent] = []
+        do {
+            var after: Int64?
+            while loaded.count < Self.eventLimit {
+                let page = try await store.events(of: session, after: after, limit: Self.pageSize)
+                loaded += page
+                guard page.count == Self.pageSize, let last = page.last else { break }
+                after = last.sequence
+            }
+            isTruncated = loaded.count >= Self.eventLimit
+            notes = try await store.notes(of: session)
+        } catch {
+            problem = "The session's log could not be read: \(error)."
+        }
+        merge(loaded)
+        rebuild()
+    }
+
+    /// An event the app just logged for this session.
+    func received(_ event: SessionEvent) {
+        merge([event])
+        scheduleRebuild()
+    }
+
+    /// The notes changed (added, edited, deleted).
+    func notesChanged(_ notes: [SessionNote]) {
+        self.notes = notes
+        rebuild()
+    }
+
+    var currentNotes: [SessionNote] { notes }
+
+    private func merge(_ new: [SessionEvent]) {
+        guard !new.isEmpty else { return }
+        if let last = events.last, new.allSatisfy({ $0.sequence > last.sequence }) {
+            events += new.sorted { $0.sequence < $1.sequence }
+            return
+        }
+        var bySequence = Dictionary(events.map { ($0.sequence, $0) }, uniquingKeysWith: { first, _ in first })
+        for event in new { bySequence[event.sequence] = event }
+        events = bySequence.values.sorted { $0.sequence < $1.sequence }
+    }
+
+    private func scheduleRebuild() {
+        guard rebuildTask == nil, !isLoading else { return }
+        rebuildTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.rebuildDelay)
+            guard !Task.isCancelled else { return }
+            self?.rebuildTask = nil
+            self?.rebuild()
+        }
+    }
+
+    /// Builds the rows again from the log (`SessionTimeline.build`).
+    func rebuild() {
+        rebuildTask?.cancel()
+        rebuildTask = nil
+        timeline = SessionTimeline.build(events: events, notes: notes)
+        applyQuery()
+    }
+
+    private func applyQuery() {
+        let entries = timeline.entries(matching: query)
+        shownCount = entries.count
+        var grouped: [TimelineDay] = []
+        for entry in entries {
+            let day = format.startOfDay(entry.date)
+            if grouped.last?.day == day {
+                grouped[grouped.count - 1].entries.append(entry)
+            } else {
+                grouped.append(TimelineDay(day: day, entries: [entry]))
+            }
+        }
+        days = grouped
+        if let selection, timeline.entry(selection) == nil { self.selection = nil }
+    }
+
+    var selectedEntry: TimelineEntry? {
+        selection.flatMap(timeline.entry)
+    }
+}
+
+/// The rows of one day of the timeline, in the display time zone. A clock
+/// set back can make a day appear twice: the rows keep the log's order.
+struct TimelineDay: Identifiable, Hashable {
+    let day: Date
+    var entries: [TimelineEntry]
+
+    var id: String { "\(day.timeIntervalSince1970)-\(entries.first.map { "\($0.id)" } ?? "")" }
+}
+
+/// A session's history opened at a moment of its timeline (phase 08, 08.7):
+/// the read-only recording of an ended run, which may be an earlier run
+/// than the session's newest, at the page that ends with that moment.
+struct HistoryFocus: Equatable {
+    let run: Run
+    /// The selected event's time; nil shows the newest page.
+    let moment: Date?
+    /// The row that asked for it.
+    let entry: TimelineEntry.ID?
+}

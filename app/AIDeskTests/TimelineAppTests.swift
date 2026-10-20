@@ -1,0 +1,383 @@
+import AIDeskCore
+import AIDeskStore
+import AppKit
+import Foundation
+import Synchronization
+import Testing
+
+@testable import AIDesk
+
+/// The session timeline in the app (phase 08): the log it is built from,
+/// the task time on the monotonic clock, input and output reports, notes in
+/// SQLite, a history opened at a moment, a refused resume, and nothing ever
+/// written into a terminal. Fixture runs only, a database and recordings in
+/// a temporary directory, an injected clock; no real CLI, no login shell.
+@MainActor
+@Suite(.serialized)
+final class TimelineAppTests {
+    private let root: URL
+    private let paths: AppPaths
+    private let folder: URL
+
+    init() throws {
+        root = FileManager.default.temporaryDirectory.appending(
+            path: "aidesk-timeline-\(UUID().uuidString)", directoryHint: .isDirectory)
+        paths = AppPaths(root: root.appending(path: "data"), caches: root.appending(path: "caches"))
+        folder = root.appending(path: "Проект ✳", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func launch(time: any TimeSource = SystemTimeSource()) throws -> AppModel {
+        let model = AppModel(
+            host: LoginShellLaunchProfileResolver.Host(
+                loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
+            store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths, time: time)
+        model.shell.isWindowOpen = true
+        return model
+    }
+
+    @discardableResult
+    private func fixture(
+        _ model: AppModel, _ title: String, in project: ProjectID, provider: SessionProvider = .shell,
+        script: String = "silent.sh", arguments: [String] = [], resuming: ProviderSessionRef? = nil
+    ) throws -> SessionItem {
+        let folder = folder.path
+        return try model.addResolvedSession(title: title, in: project, provider: provider, resuming: resuming) {
+            run in
+            ResolvedLaunch(
+                executable: "/bin/zsh", arguments: ["-f", FixturePaths.fixture(script)] + arguments,
+                workingDirectory: folder, environment: FixtureLaunch.environment(for: run))
+        }
+    }
+
+    private func hook(_ model: AppModel, _ item: SessionItem, _ event: String, at date: Date = .now) {
+        model.receiveHook(HookMessage(id: UUID(), run: item.run, provider: item.provider, event: event, sentAt: date))
+    }
+
+    private func loadedTimeline(_ model: AppModel, of item: SessionItem) async throws -> SessionTimelineModel {
+        model.showTimeline(of: item)
+        let timeline = try #require(model.timeline)
+        #expect(await eventually { !timeline.isLoading })
+        return timeline
+    }
+
+    private func returnKey(in window: NSWindow? = nil) -> NSEvent {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window?.windowNumber ?? 0,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+    }
+
+    // MARK: Task time
+
+    /// 08.3: a confirmed start counts on the monotonic clock; setting the
+    /// wall clock back changes nothing; the end saves the measured length.
+    @Test func theTaskTimeCountsFromAConfirmedStartOnTheMonotonicClock() async throws {
+        let clock = TestClock()
+        let model = try launch(time: clock)
+        let project = model.addProject(directory: folder.path).id
+        let agent = try fixture(model, "Claude", in: project, provider: .claude)
+        #expect(await eventually { agent.lifecycle.state == .running })
+        #expect(!agent.hasOpenTask)
+        hook(model, agent, "SessionStart")
+        #expect(agent.agentDescription(withTaskTimeAt: clock.now().monotonic) == "ready")
+
+        hook(model, agent, "UserPromptSubmit", at: clock.now().wall)
+        #expect(agent.hasOpenTask)
+        clock.advance(by: .seconds(100))
+        clock.setWallClock(clock.now().wall.addingTimeInterval(-3600))
+        clock.advance(by: .seconds(92))
+        #expect(agent.agentDescription(withTaskTimeAt: clock.now().monotonic) == "working · 3m 12s")
+        #expect(agent.taskTimeHelp(format: ActivityTimeFormat()).contains("monotonic clock"))
+
+        hook(model, agent, "Stop", at: clock.now().wall)
+        #expect(!agent.hasOpenTask)
+        #expect(agent.agentDescription(withTaskTimeAt: clock.now().monotonic) == "task finished · took 3m 12s")
+        let timeline = try await loadedTimeline(model, of: agent)
+        let task = try #require(timeline.timeline.tasks.first)
+        #expect(task.duration == .measured(.seconds(192)))
+        #expect(task.reliability == .confirmed)
+        model.runtime.write(Array("bye\r".utf8), to: agent.run)
+        #expect(await eventually { !agent.isLive })
+    }
+
+    /// 08.3: Claude's terminal status alone (hooks off) says "working", but
+    /// no hook confirmed a start: there is no time, not a zero, and the
+    /// tooltip says why.
+    @Test func withoutAConfirmedStartThereIsNoTaskTime() async throws {
+        let clock = TestClock()
+        let model = try launch(time: clock)
+        let project = model.addProject(directory: folder.path).id
+        let agent = try fixture(model, "Claude", in: project, provider: .claude)
+        #expect(await eventually { agent.lifecycle.state == .running })
+        model.receiveTerminalSignal(.programStatus("state=working"), at: clock.now().wall, for: agent)
+        #expect(agent.agentStatus.state == .working)
+        clock.advance(by: .seconds(60))
+        #expect(!agent.hasOpenTask)
+        #expect(agent.agentDescription(withTaskTimeAt: clock.now().monotonic) == "working")
+        #expect(agent.taskTimeHelp(format: ActivityTimeFormat()).hasPrefix("No task time"))
+        // The run ends while a task runs: the task ends with it, measured.
+        hook(model, agent, "UserPromptSubmit", at: clock.now().wall)
+        clock.advance(by: .seconds(7))
+        model.runtime.write(Array("bye\r".utf8), to: agent.run)
+        #expect(await eventually { !agent.isLive })
+        let timeline = try await loadedTimeline(model, of: agent)
+        #expect(timeline.timeline.tasks.map(\.result) == [.ended])
+        #expect(timeline.timeline.tasks.first?.duration == .measured(.seconds(7)))
+        #expect(!agent.hasOpenTask)
+    }
+
+    // MARK: The log, input and output
+
+    /// 08.1, 08.2: the timeline follows the log as it grows: Return pressed
+    /// in the terminal (never what was typed), the run's output reports, the
+    /// run's end with its measured length. Last output, last input and the
+    /// last task event are three facts.
+    @Test func theTimelineFollowsInputOutputAndTheRunsEnd() async throws {
+        let model = try launch()
+        let project = model.addProject(directory: folder.path).id
+        let shell = try fixture(model, "Ticker", in: project, script: "ticker.sh", arguments: ["0.1"])
+        let timeline = try await loadedTimeline(model, of: shell)
+        let surface = try #require(model.surface(for: shell))
+        #expect(!surface.handleKeyDown(returnKey()), "the key is not consumed")
+        #expect(shell.session.lastInteractionAt != nil)
+        // Shift+Return is a line break in the CLIs, not an input.
+        let lineBreak = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        #expect(!surface.handleKeyDown(lineBreak))
+        #expect(await eventually { shell.liveLastOutputAt != nil })
+        #expect(
+            await eventually {
+                timeline.timeline.entries.contains { $0.category == .output }
+                    && timeline.timeline.entries.contains { $0.category == .input }
+            })
+        await model.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !shell.isLive })
+        #expect(await eventually(.seconds(3)) { timeline.timeline.run(shell.run.run)?.endedAt != nil })
+        let entries = timeline.timeline.entries
+        #expect(entries.filter { $0.category == .input }.count == 1, "one Return, the Shift+Return is not one")
+        #expect(entries.first { $0.category == .input }?.detail?.contains("never stored") == true)
+        guard case .measured(let length)? = timeline.timeline.run(shell.run.run)?.duration else {
+            Issue.record("the run's length is not measured")
+            return
+        }
+        #expect(length > .zero)
+        #expect(entries.map(\.category).first == .session)
+        #expect(timeline.timeline.lastInput != nil)
+        #expect(timeline.timeline.lastOutput != nil)
+        #expect(timeline.timeline.lastTaskEvent == nil, "a shell has no task")
+        // Every row says its source and reliability.
+        #expect(entries.allSatisfy { !$0.source.displayName.isEmpty && !$0.confidence.displayName.isEmpty })
+    }
+
+    // MARK: History at a moment
+
+    /// 08.7: a row of an ended run opens that run's recording at the page
+    /// that ends with the row's moment; a row of a live run is only selected,
+    /// and its terminal is not touched.
+    @Test func aRowOfAnEndedRunOpensItsHistoryAtThatMomentALiveOneOnlySelects() async throws {
+        let model = try launch()
+        let project = model.addProject(directory: folder.path).id
+        let ticker = try fixture(model, "Ticker", in: project, script: "ticker.sh", arguments: ["0.05"])
+        let terminal = try #require(model.runtime.terminal(for: ticker.run))
+        #expect(await eventually { terminal.text.contains("tick 10 ") })
+        let timeline = try await loadedTimeline(model, of: ticker)
+        // A moment in the middle of the run: Return pressed.
+        try await Task.sleep(for: .milliseconds(1500))
+        model.inputSubmitted(ticker)
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(await eventually { timeline.timeline.entries.contains { $0.category == .input } })
+        let input = try #require(timeline.timeline.entries.first { $0.category == .input })
+
+        // Live: selected, no history, the terminal goes on as it was.
+        model.select(input, in: ticker)
+        #expect(timeline.selection == input.id)
+        #expect(!model.canOpenHistory(at: input, of: ticker))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.historyFocus[ticker.id] == nil)
+        #expect(model.surface(for: ticker) != nil)
+
+        await model.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !ticker.isLive && ticker.recorder == nil })
+        #expect(model.canOpenHistory(at: input, of: ticker))
+        model.select(input, in: ticker)
+        #expect(await eventually { model.historyFocus[ticker.id] != nil })
+        let focus = try #require(model.historyFocus[ticker.id])
+        #expect(focus.moment == input.date)
+        #expect(focus.run.id == ticker.run.run)
+        let history = model.history(for: ticker, run: focus.run.identity)
+        await model.loadHistory(history, of: ticker, page: .moment(input.date))
+        let page = try #require(history.page)
+        #expect(history.moment == input.date)
+        #expect(page.endOffset > 0)
+        #expect(page.hasLaterOutput, "the run printed after the moment")
+        #expect(page.endOffset < page.totalOutputBytes)
+        #expect(!history.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        model.closeHistory(of: ticker)
+        #expect(model.historyFocus[ticker.id] == nil)
+        // The opening is in the log, labelled as from the timeline.
+        await model.persistence.flush()
+        let events = try await model.persistence.store.events(of: ticker.id, after: nil, limit: 500)
+        #expect(events.contains { $0.kind == .historyOpened && $0.metadata["from"] == "timeline" })
+    }
+
+    // MARK: Notes and search
+
+    /// 08.5: notes are saved in SQLite with their times, follow the
+    /// timeline, survive a restart and are found with the titles.
+    @Test func notesAreSavedSearchedAndRestored() async throws {
+        let first = try launch()
+        await first.loadProjects()
+        let project = first.addProject(directory: folder.path).id
+        let agent = try fixture(first, "Корзина", in: project, provider: .claude)
+        #expect(await eventually { agent.lifecycle.state == .running })
+        hook(first, agent, "UserPromptSubmit")
+        let timeline = try await loadedTimeline(first, of: agent)
+        #expect(await eventually(.seconds(3)) { timeline.timeline.tasks.count == 1 })
+        let start = try #require(timeline.timeline.entries.first { $0.title == "Task started" })
+        first.addNote("Проверить КЭШ ✳", about: start, in: agent)
+        let note = try #require(timeline.currentNotes.first)
+        #expect(note.taskSequence == start.sequence)
+        #expect(timeline.timeline.entries.contains { $0.note?.id == note.id })
+        #expect(await first.searchTitlesAndNotes("кэш").map(\.session) == [agent.id])
+        #expect(await first.searchTitlesAndNotes("корзина").map(\.field) == [.title])
+        first.editNote(note, text: "Проверить кэш и логи")
+        let other = SessionNote(id: NoteID(UUID()), sessionID: agent.id, text: "x", createdAt: .now)
+        first.deleteNote(other)
+        first.runtime.write(Array("bye\r".utf8), to: agent.run)
+        #expect(await eventually { !agent.isLive })
+        await first.finishSavingForQuit()
+
+        let second = try launch()
+        await second.loadProjects()
+        let restored = try #require(second.session(agent.id))
+        let notes = try await second.persistence.store.notes(of: restored.id)
+        #expect(notes.map(\.text) == ["Проверить кэш и логи"])
+        #expect(notes.first?.updatedAt ?? .distantPast > notes.first?.createdAt ?? .distantFuture)
+        let reopened = try await loadedTimeline(second, of: restored)
+        #expect(reopened.timeline.entries.contains { $0.note?.text == "Проверить кэш и логи" })
+        reopened.query = "логи"
+        #expect(reopened.shownCount == 1)
+        second.deleteNote(try #require(notes.first))
+        await second.persistence.flush()
+        #expect(try await second.persistence.store.notes(of: restored.id).isEmpty)
+    }
+
+    // MARK: Resume
+
+    /// 08.6: a resume the CLI refuses (it exits with an error at once,
+    /// before its agent reports anything) is said as a failed resume; the
+    /// timeline names it; a session without a reference or without its
+    /// folder says why it cannot resume. Never presented as a reattach.
+    @Test func aRefusedResumeAndAnUnavailableOneSayWhy() async throws {
+        let model = try launch()
+        let project = model.addProject(directory: folder.path).id
+        let reference = ProviderSessionRef(provider: .claude, value: "0badc0de-0000-4000-8000-000000000001")
+        let refused = try fixture(
+            model, "Refused", in: project, provider: .claude, script: "exit-with.sh", arguments: ["1"],
+            resuming: reference)
+        #expect(await eventually { !refused.isLive && refused.lifecycle.state == .exited })
+        #expect(refused.resumed == reference)
+        #expect(refused.isFailedResume)
+        let problems = refused.resumeProblems(afterEndedRun: true)
+        #expect(problems.first?.hasPrefix("The resume did not start: Claude Code exited with code 1") == true)
+        #expect(problems.first?.contains(reference.value) == true)
+        let timeline = try await loadedTimeline(model, of: refused)
+        #expect(await eventually(.seconds(3)) { timeline.timeline.run(refused.run.run)?.isFailedResume == true })
+        #expect(timeline.timeline.entries.contains { $0.title == "Resume failed · exit code 1" })
+        #expect(!timeline.timeline.entries.contains { $0.category == .reattach })
+
+        // A run that resumed and worked is not a failed resume.
+        let fine = try fixture(model, "Fine", in: project, provider: .claude, resuming: reference)
+        #expect(await eventually { fine.lifecycle.state == .running })
+        hook(model, fine, "SessionStart")
+        model.runtime.write(Array("bye\r".utf8), to: fine.run)
+        #expect(await eventually { !fine.isLive })
+        #expect(!fine.isFailedResume)
+
+        // No reference: Resume is not offered, and the banner says why.
+        let codex = try fixture(model, "Codex", in: project, provider: .codex, script: "exit-with.sh", arguments: ["0"])
+        #expect(await eventually { !codex.isLive })
+        #expect(!model.canResume(codex))
+        #expect(codex.resumeProblems(afterEndedRun: true).last?.contains("through its hooks") == true)
+
+        // The folder is gone: neither Resume nor New Run, and nothing recreated.
+        refused.providerSessionRef = reference
+        let gone = folder.appending(path: "gone")
+        try FileManager.default.createDirectory(at: gone, withIntermediateDirectories: true)
+        let away = try model.addResolvedSession(title: "Away", in: project, provider: .claude) { run in
+            ResolvedLaunch(
+                executable: "/bin/zsh", arguments: ["-f", FixturePaths.fixture("exit-with.sh"), "0"],
+                workingDirectory: gone.path, environment: FixtureLaunch.environment(for: run))
+        }
+        #expect(await eventually { !away.isLive })
+        away.providerSessionRef = reference
+        try FileManager.default.removeItem(at: gone)
+        #expect(away.folderIsGone)
+        #expect(away.resumeProblems(afterEndedRun: false).contains { $0.contains("is gone") })
+        #expect(!FileManager.default.fileExists(atPath: gone.path))
+    }
+
+    // MARK: The terminal is never touched
+
+    /// 08.4, A20: a full-screen program keeps its alternate screen byte for
+    /// byte while its timeline grows: task events, Return reports, a note,
+    /// the timeline shown and searched, a live row selected. The app writes
+    /// nothing into the PTY for any of it.
+    @Test func timelineEventsNeverWriteIntoTheTerminal() async throws {
+        let model = try launch()
+        let project = model.addProject(directory: folder.path).id
+        let item = try model.addResolvedSession(title: "Full screen", in: project, provider: .claude) {
+            FixtureLaunch.python("altscreen.py", run: $0)
+        }
+        let terminal = try #require(model.runtime.terminal(for: item.run))
+        #expect(await eventually { terminal.bufferText(.alt).contains("press x to exit") })
+        let before = terminal.bufferText(.alt)
+        let timeline = try await loadedTimeline(model, of: item)
+        for event in ["SessionStart", "UserPromptSubmit", "PermissionRequest", "PostToolUse", "Stop"] {
+            hook(model, item, event)
+        }
+        model.receiveTerminalSignal(.programStatus("state=done"), for: item)
+        model.inputSubmitted(item)
+        #expect(await eventually(.seconds(3)) { timeline.timeline.tasks.count == 1 })
+        let start = try #require(timeline.timeline.entries.first { $0.title == "Task started" })
+        model.addNote("about the box", about: start, in: item)
+        model.select(start, in: item)
+        timeline.query = "task"
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.historyFocus[item.id] == nil)
+        #expect(terminal.bufferText(.alt) == before)
+        #expect(terminal.text == before, "the alternate screen is still the active one")
+        model.runtime.write(Array("x".utf8), to: item.run)
+        #expect(await eventually { terminal.text.contains("ALT-EXIT") })
+        await model.stopAll(mode: .forced(.standard))
+    }
+}
+
+/// A clock that moves only when a test moves it (the app tests do not link
+/// `AIDeskTestSupport`, see `docs/BUILD.md`).
+final class TestClock: TimeSource {
+    private let current = Mutex(
+        Timestamp(
+            wall: Date(timeIntervalSince1970: 1_792_494_192), monotonic: MonotonicInstant(nanoseconds: 1_000_000_000)))
+
+    func now() -> Timestamp { current.withLock { $0 } }
+
+    /// Both clocks move forward together.
+    func advance(by duration: Duration) {
+        current.withLock { time in
+            let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+            time = Timestamp(
+                wall: time.wall.addingTimeInterval(seconds), monotonic: time.monotonic.advanced(by: duration))
+        }
+    }
+
+    /// Only the wall clock jumps, as when the user changes the time.
+    func setWallClock(_ wall: Date) {
+        current.withLock { time in time = Timestamp(wall: wall, monotonic: time.monotonic) }
+    }
+}

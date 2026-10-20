@@ -9,6 +9,8 @@ enum SidePanelTab: String, CaseIterable {
     case files
     case changes
     case session
+    /// The shown session's timeline (phase 08).
+    case timeline
 }
 
 /// Which pane of the split has the keyboard focus.

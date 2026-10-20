@@ -32,6 +32,12 @@ final class AppModel {
     /// Read-only replays of saved runs, by session (phase 05): only those the
     /// panes show are kept (`keepShownHistories`).
     var histories: [SessionID: HistoryTerminal] = [:]
+    /// The timeline the side panel's Timeline tab shows, of the shown
+    /// session (phase 08); nil while the tab is not shown.
+    var timeline: SessionTimelineModel?
+    /// A session's history opened at a moment of its timeline (phase 08):
+    /// the pane shows that run's recording until the user closes it.
+    var historyFocus: [SessionID: HistoryFocus] = [:]
     /// Window state that commands change too: panels, the popup, dialogs.
     let shell = ShellState()
     /// System / Light / Dark (14.4); a theme change recolours every terminal.
@@ -326,15 +332,24 @@ final class AppModel {
         }
         // Counted once it started: a launch that failed is not a run.
         runsStarted += 1
+        // Return pressed in its terminal is the timeline's input (phase 08).
+        runtime.terminal(for: item.run)?.surface.keyInterceptors.append(
+            ReturnKeyObserver { [weak self, weak item] in
+                guard let self, let item else { return }
+                inputSubmitted(item)
+            })
     }
 
     /// A session whose launch needs no launch profile, such as the fixtures
     /// of perf-smoke and the tests. `launch` gets the run's identity for the
     /// environment. The session gets a tab but does not become active.
+    ///
+    /// `resuming` makes the run a provider resume of that conversation, as
+    /// `startNewRun(resuming:)` would (phase 08 tests of a refused resume).
     @discardableResult
     func addResolvedSession(
         title: String, in projectID: ProjectID, provider: SessionProvider = .shell, workspace: WorkspaceID? = nil,
-        launch: (RunIdentity) -> ResolvedLaunch
+        resuming: ProviderSessionRef? = nil, launch: (RunIdentity) -> ResolvedLaunch
     ) throws(LaunchProblem) -> SessionItem {
         defer { navigationChanged() }
         let session = makeSession(provider, title: title, in: projectID, workspace: workspace)
@@ -342,6 +357,7 @@ final class AppModel {
         let resolved = launch(run)
         let item = SessionItem(
             session: session, run: run, workingDirectory: resolved.workingDirectory, requestedAt: time.now().wall)
+        if let resuming { item.beginRun(run, at: time.now().wall, resuming: resuming) }
         add(item)
         persistRun(item)
         if activeSessionByProject[projectID] == nil { activeSessionByProject[projectID] = item.id }
@@ -467,6 +483,8 @@ final class AppModel {
         leaveNavigation(item)
         sessions.removeAll { $0 === item }
         histories[item.id] = nil
+        historyFocus[item.id] = nil
+        if timeline?.session == item.id { timeline = nil }
         attentionChanged(attention.remove(item.id))
         // Its rows and its recordings: deleting the history is what the user asked.
         persistence.deleteSession(item.id)

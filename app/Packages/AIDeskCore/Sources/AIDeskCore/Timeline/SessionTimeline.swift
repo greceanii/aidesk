@@ -16,7 +16,7 @@ public struct TimelineEntry: Identifiable, Hashable, Sendable {
     }
 
     /// What the row is about: its icon and colour in the window.
-    public enum Category: String, Hashable, Sendable {
+    public enum Category: String, Hashable, Sendable, CaseIterable {
         case session
         case run
         case input
@@ -210,7 +210,14 @@ extension SessionTimeline {
             default:
                 break
             }
-            let (category, title, detail) = Self.describe(event, task: task)
+            var (category, title, detail) = Self.describe(event, task: task)
+            if event.kind == .runExited || event.kind == .runInterrupted, let run = event.runID,
+                runs[run]?.isFailedResume == true
+            {
+                category = .resume
+                title = "Resume failed · \(Self.ending(of: event))"
+                detail = "the agent ended before it reported the conversation; its message is in the run's output"
+            }
             let late = event.receivedAt.timeIntervalSince(event.occurredAt) > SessionTimeline.clockTolerance
             entries.append(
                 TimelineEntry(

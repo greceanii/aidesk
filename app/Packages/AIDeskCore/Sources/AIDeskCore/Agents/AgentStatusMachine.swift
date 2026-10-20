@@ -11,7 +11,11 @@ import Foundation
 /// - An observation older than the newest accepted report is stale, even
 ///   when that report only repeated the status: events are ordered by when
 ///   they happened (the hook command's clock, or the time the terminal engine
-///   read a terminal signal), not by when they arrived.
+///   read a terminal signal), not by when they arrived. When the Mac's clock
+///   was set back (an observation arrives at an earlier wall time than the
+///   last one did), the earlier times say nothing about the order any more:
+///   the order starts again from the new clock (phase 08), so the agent's
+///   reports are not all taken for stale until the clock catches up.
 /// - Once the run ended, nothing changes the status any more: whatever still
 ///   arrives describes an agent that is gone.
 /// - `idle` does not erase a finished or failed turn: the user has not seen
@@ -25,6 +29,10 @@ public struct AgentStatusMachine: Sendable {
     /// When the newest accepted report happened. Separate from `status.since`,
     /// the start of the state, which a report of the same state keeps.
     private var latestReport: Date?
+    /// When the app received the newest accepted report, on the wall clock.
+    private var latestReceived: Date?
+    /// A receive time this much before the last one says the clock was set back.
+    static let clockSetBackTolerance: TimeInterval = 2
     /// The tool calls the agent waits to be allowed, oldest first; empty when
     /// the wait does not name them.
     private var waitingTools: [String] = []
@@ -63,7 +71,12 @@ public struct AgentStatusMachine: Sendable {
         guard !hasEnded else { return .stale }
         guard let state = observation.state else { return .unchanged }
         let time = observation.occurredAt ?? receivedAt
+        if let latestReceived, receivedAt < latestReceived.addingTimeInterval(-Self.clockSetBackTolerance) {
+            latestReport = nil
+            self.latestReceived = nil
+        }
         if let latestReport, time < latestReport { return .stale }
+        latestReceived = max(latestReceived ?? receivedAt, receivedAt)
         if state == .working, let tool = observation.tool, status.state == .waitingForInput, !waitingTools.isEmpty {
             // A tool finished during a wait for permissions: only one of the
             // calls waiting ends it.

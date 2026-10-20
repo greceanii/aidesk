@@ -142,6 +142,30 @@ struct AgentStatusMachineTests {
         #expect(machine.status.state == .taskCompleted)
     }
 
+    /// Phase 08, a clock jump: the user sets the Mac's clock back an hour
+    /// while the agent works. The hook command's clock went back too, so its
+    /// reports look an hour older than the last one; they arrive at an
+    /// earlier wall time than the last one did, which says the clock moved,
+    /// and they are taken in order from there. A genuinely late report (its
+    /// arrival time did not go back) is still stale.
+    @Test func aClockSetBackDoesNotMakeEveryReportStale() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: 10), of: run, receivedAt: start.addingTimeInterval(10))
+        let back = -3600.0
+        let working = machine.status
+        #expect(
+            machine.apply(hook(.taskCompleted, at: 20 + back), of: run, receivedAt: start.addingTimeInterval(20 + back))
+                == .changed(from: working))
+        #expect(machine.status.state == .taskCompleted)
+        #expect(
+            machine.apply(hook(.working, at: 15 + back), of: run, receivedAt: start.addingTimeInterval(21 + back))
+                == .stale)
+        #expect(
+            machine.apply(hook(.working, at: 25 + back), of: run, receivedAt: start.addingTimeInterval(25 + back))
+                != .stale)
+        #expect(machine.status.state == .working)
+    }
+
     /// Delivered as working@10, working@30, waiting@20: the wait is older
     /// than the newest report, although the status started at 10.
     @Test func aRepeatedReportIsNewerEvidenceThanTheStateStart() {

@@ -45,11 +45,12 @@ extension AppModel {
     }
 
     private func receive(_ input: AgentInput, for item: SessionItem, messageID: UUID?) {
-        let now = time.now().wall
+        let received = time.now()
+        let now = received.wall
         let observations = hub.adapters.adapter(for: item.provider).interpret(input, for: item.run)
         for (index, observation) in observations.enumerated() {
             let (outcome, event) = item.applyAgent(
-                observation, messageID: index == 0 ? messageID : nil, receivedAt: now, eventID: ids.makeID())
+                observation, messageID: index == 0 ? messageID : nil, received: received, eventID: ids.makeID())
             // The log keeps every hook event and the terminal signals that
             // changed something; a busy agent's repeated status is not stored
             // again (phase 05).
