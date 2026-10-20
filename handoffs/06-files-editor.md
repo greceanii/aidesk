@@ -1,11 +1,11 @@
 # Phase 06 handoff — tree, file search, viewing and a simple editor
 
-Updated: 2026-10-16
-Status: IN_PROGRESS
+Updated: 2026-10-20
+Status: DONE
 Phase file: [phases/06-files-editor.md](../phases/06-files-editor.md)
 Phase start commit: 6f84c4d (branch `phase-06`, created from `main` = `origin/main` 6f84c4d, the merge of PR #8 with the phase 05 closing; `main` needed no fast-forward)
 Last commit: see `git log`
-Actual effort: sessions — 1, days — 1
+Actual effort: sessions — 1, days — 2 (2026-10-16, 2026-10-20)
 
 ## Phase steps
 
@@ -15,7 +15,7 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 06.1 | DONE | 3f1bc41; `FilesContext`, `FileTree`, `FilesPanel`; app `FilesTests.theTreeIsTheShownSessionsFolder…` | The main pane session's folder (the project's when none); listed when shown; header = pane header's folder |
 | 06.2 | DONE | 21c2f41, 3f1bc41, 272b7cf; `FileSearchIndex`, `GeneratedFolders`, `SymlinkCycle`; core / app `FilesTests` | Find File (names, generated skipped), generated folders dimmed and openable, links back not opened, keyboard |
-| 06.3 | DONE | 3f1bc41; `TextDocument.startEditing`, `CodeTextView`; app `FilesTests`, `FilesUITests` (pending the user) | Read-only by default; Edit / Done |
+| 06.3 | DONE | 3f1bc41; `TextDocument.startEditing`, `CodeTextView`; app `FilesTests`, `FilesUITests` (T13) | Read-only by default; Edit / Done |
 | 06.4 | DONE | 21c2f41; `DocumentKey`, `TextFileCoding`, `FileVersion` + `ContentDigest`; core `TextFileCodingTests`, app `FilesTests.aFileOpensReadOnly…` | Byte-identical round trip; a typed line break takes the file's ending |
 | 06.5 | DONE | 21c2f41, 3f1bc41; `LocalFileWorkspace.write`, conflict banner; core and app `FilesTests` | Temporary file + rename, version checked before and after; Reload / Overwrite explicit |
 | 06.6 | DONE | 3f1bc41, 272b7cf; `DocumentStore`, `DocumentDialogs`, Quit / remove guards; app `FilesTests.theSameRelativePath…`, `closingADirtyDocumentAsksFirst`, `aProjectWithUnsavedFiles…` | No recovery after a crash (phase 10) |
@@ -23,11 +23,11 @@ Source of truth for resuming: the next session continues from the first step tha
 | 06.8 | DONE | 3f1bc41, 272b7cf; `FileWatcher`, `FileChangeBatch`; app `FilesTests.aWatcherStorm…`; perf-files storm | One stream, 0.3 + 0.25 s gathering; only listed folders and open documents |
 | 06.9 | DONE | 3f1bc41; `AppCommands` (⌘P, ⌘S), `AppModel.insertPath`; `HotkeyTests`, app `FilesTests.aPathGoesIntoTheTerminal…`, `saveActsOnlyFromTheEditor` | ⌘J as before |
 | 06.10 | DONE | 21c2f41, 3f1bc41; `FileProblem`, banners; core `FilesTests` (denied, deleted), app `FilesTests` | A failed save leaves the file and no temporary file |
-| 06.11 | DONE | 21c2f41, 3f1bc41, b8f5a42; ADR-011, `AIDeskSyntax`, `verify-dependencies.sh`, `DESIGN-SYSTEM.md` "Editor and syntax", `DesignTokensTests`; `AIDeskSyntaxTests`, app theme / limit / hidden tests; perf-files | The user's visual check pending (06.14) |
-| 06.12 | IN_PROGRESS | lint, core 222, app 178 (163 + 15 opt-in), Debug / Release, snapshots, verify-dependencies — see `validation/06-files-editor.md` T01–T09; UI tests by the user: 24 of 26 passed in the full run; the 2 files UI tests failed first in the test (fixed), then at the search row's missing accessibility label (fixed: the button trait), then passed (2026-10-20, 3855df2) — T13 PASS | DONE apart from the closing re-run of `check.sh` |
+| 06.11 | DONE | 21c2f41, 3f1bc41, b8f5a42; ADR-011, `AIDeskSyntax`, `verify-dependencies.sh`, `DESIGN-SYSTEM.md` "Editor and syntax", `DesignTokensTests`; `AIDeskSyntaxTests`, app theme / limit / hidden tests; perf-files; the user's visual check in both themes (T14) | |
+| 06.12 | DONE | lint, core 222, app 178 (163 + 15 opt-in), Debug / Release, snapshots, verify-dependencies — see `validation/06-files-editor.md` T01–T09; UI tests by the user: 24 of 26 passed in the full run; the 2 files UI tests failed first in the test (fixed), then at the search row's missing accessibility label (fixed: the button trait), then passed (2026-10-20, 3855df2) — T13 PASS; the closing `check.sh` on 8c4a144 passed | |
 | 06.13 | DONE | row b8f5a42 in `validation/perf-smoke.md`; `Scripts/perf-files.sh`; T10, T11 | Better than de1eb16; analysed |
-| 06.14 | TODO |  | Waits for the user: steps 1–3 of "Running and manual checks" |
-| 06.15 | IN_PROGRESS | ADR-011, INDEX, DESIGN-SYSTEM, UX, ARCHITECTURE, DATA-MODEL, RISKS (Q09, Q10, Q35, Q36), BUILD, app/AGENTS, SOURCES, Fixtures README, report, STATUS, ACCEPTANCE | The closing after the user's checks |
+| 06.14 | DONE | T13, T14; the user's "ok" (2026-10-20) | Steps 1–3 of "Running and manual checks" |
+| 06.15 | DONE | ADR-011, INDEX, DESIGN-SYSTEM, UX, ARCHITECTURE, DATA-MODEL, RISKS (Q09, Q10, Q35, Q36), BUILD, app/AGENTS, SOURCES, Fixtures README, report, STATUS, ACCEPTANCE | |
 
 ## Environment
 
@@ -62,7 +62,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Checks
 
-`validation/06-files-editor.md`: T01–T12 PASS (T10 analysed), T13 (UI tests) and T14 (the user's manual checks) NOT_RUN — they wait for the user. perf-smoke row b8f5a42: RSS 81.7 MB, descendants 32 MB, CPU 8.21%, switch p95 21.6 ms, 1 renderer (against de1eb16: −4%, −1%, −20%, −42%; analysed). perf-files (Release, 58 000 files): tree root 34 ms, `node_modules` 41 ms; Find File 3005 files, first search 152 ms; a 1 MB PHP file shown in 74 ms and coloured in 238 ms (+60 MB while shown); a 6 MB JSON plain in 87 ms; a 12.5 MB dump's first 1 MB in 40 ms; a 25 000-file storm: 10 reports, 4 listings, 6.6% CPU, main thread ≤ 29 ms. Commands:
+`validation/06-files-editor.md`: T01–T14 PASS (T10 analysed): the UI tests (26 of 26 over the user's runs) and the user's manual checks (2026-10-20) included. perf-smoke row b8f5a42: RSS 81.7 MB, descendants 32 MB, CPU 8.21%, switch p95 21.6 ms, 1 renderer (against de1eb16: −4%, −1%, −20%, −42%; analysed). perf-files (Release, 58 000 files): tree root 34 ms, `node_modules` 41 ms; Find File 3005 files, first search 152 ms; a 1 MB PHP file shown in 74 ms and coloured in 238 ms (+60 MB while shown); a 6 MB JSON plain in 87 ms; a 12.5 MB dump's first 1 MB in 40 ms; a 25 000-file storm: 10 reports, 4 listings, 6.6% CPU, main thread ≤ 29 ms. Commands:
 
 ```sh
 cd app
@@ -79,21 +79,21 @@ Scripts/perf-files.sh
 
 Build: `cd app && Scripts/build.sh Release`; the app: `app/build/DerivedData/Build/Products/Release/AIDesk.app`. Fixture for editing and the visual check: `app/Fixtures/highlight-samples/` copied to `/private/tmp/aidesk-fixtures/phase-06/samples` (never edited in place).
 
-Manual checks 06.14 (the user; not marked done until confirmed):
+Manual checks 06.14 (the user; all confirmed 2026-10-20):
 
 1. **UI tests with Automation Mode — done (T13 PASS, 2026-10-20).** First run by the user (2026-10-16 09:38): 24 passed, the two files UI tests failed in the test itself (a format string with a line break), fixed. Second run of the two (12:18): every step passed up to the search row's accessibility label, which was empty (the row lacked the button trait), fixed. Rerun only them: `cd /Users/macbook/Sites/aidesk/app && xcodebuild test -project AIDesk.xcodeproj -scheme AIDesk -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData -skipPackagePluginValidation -only-testing:AIDeskUITests/FilesUITests -only-testing:AIDeskUITests/FilesUITestsDark 2>&1 | grep -E 'Executed|error:' | tail -4`, approve the prompt, do not use the Mac for about a minute; expected "Executed 2 tests, with 0 failures". The full run: `Scripts/test.sh ui`, "Executed 26 tests, with 0 failures" (the 24 of phases 02–05 and 14, plus `FilesUITests` and `FilesUITestsDark`: a file opened from the tree is read-only and takes no typing; Edit, typing and File → Save write it; an external change is followed; a second change while editing shows the conflict banner and Save writes nothing; Reload from Disk; Find File finds `routes/api2026.php` and not the one in `vendor`).
-2. **The Release app from Finder, a real project read-only.** Quit any running AIDesk. `open -R app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. Choose one of your projects (read-only check: do not press Edit or Save there). Expected: the side panel's Files tab shows the project name, "Shared folder" and the same folder as the pane header; folders open on click and with the arrow keys; `vendor` / `node_modules` (if any) are dimmed and open on click; ⌘P (File → Find File…) finds files of this project by a part of their name, not those in `vendor` / `node_modules`; Return or a click opens the file read-only (typing changes nothing); another project shows its own tree and back again keeps what was open; ⌘J returns to the terminal; the chevron of the editor hides it (View → Show Editor brings it back). Optional: in a Claude Code session, Insert @Path from a file's ⋯ menu writes `@path ` into its input without sending it (delete it with Ctrl+U).
-3. **Highlighting in both themes and editing on the fixture.** `mkdir -p /private/tmp/aidesk-fixtures/phase-06 && cp -R /Users/macbook/Sites/aidesk/app/Fixtures/highlight-samples /private/tmp/aidesk-fixtures/phase-06/samples`, then in AIDesk "Add Project…" → that `samples` folder. Open each file (PHP, JS, TS, TSX, JSON, YAML, Markdown, shell, Swift, CSS, HTML; `notes.txt` stays plain). Switch View → Appearance → Light / Dark with a file open: the colours change at once, the text and the scroll position stay. Compare with PhpStorm Islands Light / Dark (keywords blue / orange, strings green, numbers blue / teal, comments grey, doc comments grey / green, declared function names, constants and properties purple, Swift attributes yellow). Then Edit `src/BillingController.php`, type, ⌘S; in a shell session of that project run `echo '// other' >> src/BillingController.php` while you have unsaved changes: the conflict banner appears and Save writes nothing; Reload from Disk or Overwrite. With an unsaved change, ⌘Q lists the file and offers Cancel / Discard Changes and Quit (choose Cancel).
+2. **The Release app from Finder, a real project read-only — done (T14, "ok" 2026-10-20).** Quit any running AIDesk. `open -R app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. Choose one of your projects (read-only check: do not press Edit or Save there). Expected: the side panel's Files tab shows the project name, "Shared folder" and the same folder as the pane header; folders open on click and with the arrow keys; `vendor` / `node_modules` (if any) are dimmed and open on click; ⌘P (File → Find File…) finds files of this project by a part of their name, not those in `vendor` / `node_modules`; Return or a click opens the file read-only (typing changes nothing); another project shows its own tree and back again keeps what was open; ⌘J returns to the terminal; the chevron of the editor hides it (View → Show Editor brings it back). Optional: in a Claude Code session, Insert @Path from a file's ⋯ menu writes `@path ` into its input without sending it (delete it with Ctrl+U).
+3. **Highlighting in both themes and editing on the fixture — done (T14, "ok" 2026-10-20).** `mkdir -p /private/tmp/aidesk-fixtures/phase-06 && cp -R /Users/macbook/Sites/aidesk/app/Fixtures/highlight-samples /private/tmp/aidesk-fixtures/phase-06/samples`, then in AIDesk "Add Project…" → that `samples` folder. Open each file (PHP, JS, TS, TSX, JSON, YAML, Markdown, shell, Swift, CSS, HTML; `notes.txt` stays plain). Switch View → Appearance → Light / Dark with a file open: the colours change at once, the text and the scroll position stay. Compare with PhpStorm Islands Light / Dark (keywords blue / orange, strings green, numbers blue / teal, comments grey, doc comments grey / green, declared function names, constants and properties purple, Swift attributes yellow). Then Edit `src/BillingController.php`, type, ⌘S; in a shell session of that project run `echo '// other' >> src/BillingController.php` while you have unsaved changes: the conflict banner appears and Save writes nothing; Reload from Disk or Overwrite. With an unsaved change, ⌘Q lists the file and offers Cancel / Discard Changes and Quit (choose Cancel).
 4. Reply "ok" per step, or what differed.
 
 ## Next actions
 
-Waiting for the user: steps 1–3 of "Running and manual checks" (the UI tests with Automation Mode, a real project's tree and Find File read-only from the Release app launched from Finder, the highlighting in both themes and the editing / conflict on the fixture). After "ok": mark T13 / T14 and 06.12 / 06.14 / 06.15 DONE, A12–A14 as checked, the phase DONE in `STATUS.md`, the final commit "Phase 06: DONE …". If a check differs: the unified log (`/usr/bin/log show --last 10m --info --predicate 'subsystem == "dev.aidesk.AIDesk"'`), the side panel's Session tab ("open files", "watched folders"). Then the next ready phases: 07 (Git, worktrees, diff; needs 06 — ask the user the commit question first) and 08.
+Phase 06 is DONE. Next ready phases: 07 (Git, worktrees, diff; needs 06 — ask the user the commit question from its phase file first) and 08 (task timeline; needs 04, 05). Left open for later: a clean A/B perf-smoke of the Session tab against the phase 05 code with the Mac idle (T10; phase 09, RISKS Q28); the limitations in "Not implemented" (crash recovery — 10; worktrees and `.gitignore` — 07) and RISKS Q09 (07, 09), Q10 (10), Q35 (grammar updates), Q36 (09). The branch `phase-06` is local, not pushed: the user pushes it and opens the PR.
 
 ## Completion criteria
 
-- [ ] The tree / file match the selected environment — automated: app `FilesTests` (T07), snapshots (T09); the user's check on a real project pending (T14 step 2).
-- [ ] Editing is enabled explicitly; save and conflict are checked — automated: core and app `FilesTests` (T03, T07); `FilesUITests` pending the user (T13).
+- [x] The tree / file match the selected environment — app `FilesTests` (T07), snapshots (T09), `FilesUITests` (T13); the user's check on a real project read-only (T14 step 2).
+- [x] Editing is enabled explicitly; save and conflict are checked — core and app `FilesTests` (T03, T07), `FilesUITests` in both themes (T13); the user's edit, save and conflict on the fixture (T14 step 3).
 - [x] No loss of dirty data on switching — app `FilesTests.theSameRelativePathInTwoWorkspacesIsTwoDocuments`, `closingADirtyDocumentAsksFirst`, `aProjectWithUnsavedFilesStaysInTheList`; Quit lists unsaved files (T07).
 - [x] Search / tree are lazy; no IDE-like background indexing — app `FilesTests` (T07), perf-files (T11).
-- [ ] Basic syntax highlighting of the listed languages in both themes, off the main thread, with a size limit; the library pinned (ADR-011) and its colours checked against `DESIGN-SYSTEM.md` — automated: T02, T06, T07, T08, T11; the user's visual check in both themes pending (T14 step 3).
+- [x] Basic syntax highlighting of the listed languages in both themes, off the main thread, with a size limit; the library pinned (ADR-011) and its colours checked against `DESIGN-SYSTEM.md` — T02, T06, T07, T08, T11; the user's visual check in both themes against PhpStorm Islands (T14 step 3).
