@@ -146,7 +146,8 @@ final class PTYSessionRuntime: SessionRuntime {
         // reap. So it is never signalled and its tree is empty.
         let identity =
             identity(pid)
-            ?? ProcessIdentity(pid: pid, startTimeMicroseconds: Int64(time.now().wall.timeIntervalSince1970 * 1_000_000))
+            ?? ProcessIdentity(
+                pid: pid, startTimeMicroseconds: Int64(time.now().wall.timeIntervalSince1970 * 1_000_000))
         apply(.started(identity), to: run)
         logger.notice("run \(run.run, privacy: .public) started, pid \(pid, privacy: .public)")
     }

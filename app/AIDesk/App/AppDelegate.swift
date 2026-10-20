@@ -54,6 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// the other theme first. The notification delegate is set before the
     /// launch ends, so a click that launched the app is not lost.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before any run: 256 open files last about 40 runs (RISKS Q33).
+        FileLimit.raise()
         model.appearance.start()
         model.runtime.palette = TerminalPalette.current()
         if options.usesSystemNotifications { UNUserNotificationCenter.current().delegate = self }

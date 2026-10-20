@@ -48,11 +48,14 @@ public struct SessionSearchFields: Hashable, Sendable {
         self.worktreeName = worktreeName
     }
 
-    fileprivate var texts: [String] {
-        [title, provider.displayName, provider.rawValue, workingDirectory, projectName]
-            + [worktreeName].compactMap {
-                $0
-            }
+    /// Every field in one text, one field a line. A query word has no
+    /// whitespace, so it never matches across two fields: one search of
+    /// this text per word finds what a search of each field would, with a
+    /// sixth of the work (phase 09: 1000 sessions searched per key).
+    fileprivate var text: String {
+        ([title, provider.displayName, provider.rawValue, workingDirectory, projectName]
+            + [worktreeName].compactMap { $0 })
+            .joined(separator: "\n")
     }
 }
 
@@ -64,8 +67,8 @@ public enum SessionSearch {
     public static func matches(_ fields: SessionSearchFields, query: String) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
-        let texts = fields.texts
-        return words.allSatisfy { word in texts.contains { $0.localizedStandardContains(word) } }
+        let text = fields.text
+        return words.allSatisfy { text.localizedStandardContains($0) }
     }
 }
 

@@ -237,7 +237,6 @@ struct StatusBar: View {
     let model: AppModel
 
     var body: some View {
-        let live = model.sessions.filter(\.isLive).count
         HStack(spacing: 12) {
             if let item = model.currentSession {
                 Text(verbatim: "\(item.provider.displayName) · \(item.workingDirectory.abbreviatingHome)")
@@ -250,13 +249,24 @@ struct StatusBar: View {
                     .accessibilityIdentifier("status-line")
             }
             Spacer(minLength: 12)
-            Text(verbatim: live == 0 ? "Nothing running" : live == 1 ? "1 session running" : "\(live) sessions running")
-                .lineLimit(1)
-                .accessibilityIdentifier("running-summary")
+            RunningSummary(model: model)
         }
         .font(DesignTokens.secondaryFont)
         .foregroundStyle(DesignTokens.textMuted)
         .padding(.horizontal, 12)
         .frame(height: DesignTokens.statusBarHeight)
+    }
+}
+
+/// "N sessions running": a view of its own, so a switch of the shown
+/// session does not count every session again (phase 09: 1000 saved ones).
+private struct RunningSummary: View {
+    let model: AppModel
+
+    var body: some View {
+        let live = model.sessions.filter(\.isLive).count
+        Text(verbatim: live == 0 ? "Nothing running" : live == 1 ? "1 session running" : "\(live) sessions running")
+            .lineLimit(1)
+            .accessibilityIdentifier("running-summary")
     }
 }

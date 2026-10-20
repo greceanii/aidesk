@@ -23,13 +23,16 @@ def stage(name, s):
 
 def times(name, t):
     print(f"  {name}: n={t['count']} p50 {t['p50']} / p95 {t['p95']} / max {t['max']} ms")
+    if t.get("values"):
+        print(f"    {t['values']}")
 
 
 r = json.load(open(sys.argv[1]))
 env = r.get("environment", {})
 print(f"profile {r['profile']}: {env.get('screen')} {env.get('screenFPS')} Hz x{env.get('backingScale')}, "
       f"load {env.get('loadAverage1m', 0):.2f}, files {env.get('fileLimitSoft')}/{env.get('fileLimitHard')}, "
-      f"{env.get('app')}")
+      f"{env.get('app')}, screen locked {env.get('screenLocked')}, app active {env.get('appActive')}, "
+      f"window key {env.get('windowKey')}")
 if "error" in r:
     print(f"  ERROR: {r['error']}")
 p = r["profile"]

@@ -83,7 +83,12 @@ final class AppModel {
     /// `openWindow` (`MainWindow`).
     @ObservationIgnored var openMainWindow: (() -> Void)?
     /// Every session, restored ones first, in creation order (saved since phase 05).
-    var sessions: [SessionItem] = []
+    var sessions: [SessionItem] = [] {
+        didSet { sessionIndex.update(from: oldValue, to: sessions) }
+    }
+    /// `sessions` by ID and by project; read through `sessions`, so views
+    /// still follow changes of the list (`AppModel+Navigation`).
+    @ObservationIgnored private(set) var sessionIndex = SessionIndex()
     /// Runs started in this launch: a switch must never add one (03.7).
     private(set) var runsStarted = 0
     var optionAsMeta: Bool {

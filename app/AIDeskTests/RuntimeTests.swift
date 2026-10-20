@@ -71,6 +71,21 @@ struct RuntimeTests {
         await harness.finish()
     }
 
+    /// 09 (RISKS Q33): the app raises its open-file limit at launch, and a
+    /// run's program inherits it, as in an IDE's terminal.
+    @Test func aRunInheritsTheAppsOpenFileLimit() async throws {
+        let harness = RuntimeHarness()
+        let (run, terminal) = try harness.start {
+            FixtureLaunch.program("/bin/zsh", ["-f", "-c", "echo LIMIT $(ulimit -n)"], run: $0)
+        }
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+        var limit = rlimit()
+        getrlimit(RLIMIT_NOFILE, &limit)
+        #expect(UInt64(limit.rlim_cur) >= FileLimit.standard)
+        #expect(terminal.text.contains("LIMIT \(limit.rlim_cur)"))
+        await harness.finish()
+    }
+
     @Test func unicodeArrivesIntact() async throws {
         let harness = RuntimeHarness()
         let (run, terminal) = try harness.start {

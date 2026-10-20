@@ -279,6 +279,7 @@ final class PerfScale {
             "descendantsResidentMB": megabytes(
                 tree.compactMap { ProcessInspector.residentBytes(of: $0.identity.pid) }.reduce(0, +)),
             "hubAccepted": model.hub.accepted, "hubRefused": model.hub.refused,
+            "fileLimitSoft": ProcessCounters.fileLimits().soft,
         ]
     }
 
@@ -473,6 +474,8 @@ final class PerfScale {
         let loads = getloadavg(&load, 3)
         let screen = window?.screen ?? NSScreen.screens.first
         let limits = ProcessCounters.fileLimits()
+        // Whether the screen was locked or the window covered: drawing then stops.
+        let session = (CGSessionCopyCurrentDictionary() as? [String: Any]) ?? [:]
         return [
             "macOS": ProcessInfo.processInfo.operatingSystemVersionString,
             "app": AppModel.buildFacts.map { "\($0.name) \($0.value)" }.joined(separator: ", "),
@@ -483,6 +486,9 @@ final class PerfScale {
             "backingScale": screen?.backingScaleFactor ?? 0, "loadAverage1m": loads > 0 ? load[0] : -1,
             "scrollbackLines": RunTerminal.scrollbackLines, "fileLimitSoft": limits.soft,
             "fileLimitHard": limits.hard, "recordingLimitMB": model.persistence.policy.totalLimitBytes >> 20,
+            "screenLocked": session["CGSSessionScreenIsLocked"] as? Bool ?? false,
+            "onConsole": session[kCGSessionOnConsoleKey] as? Bool ?? false, "appActive": NSApp.isActive,
+            "windowKey": window?.isKeyWindow ?? false,
         ]
     }
 
@@ -505,7 +511,9 @@ final class PerfScale {
             let position = Int((quantile * Double(sorted.count)).rounded(.up)) - 1
             return (sorted[min(max(position, 0), sorted.count - 1)] * 10).rounded() / 10
         }
-        return ["count": sorted.count, "p50": rank(0.5), "p95": rank(0.95), "max": rank(1)]
+        var summary: [String: Any] = ["count": sorted.count, "p50": rank(0.5), "p95": rank(0.95), "max": rank(1)]
+        if values.count <= 60 { summary["values"] = values.map { ($0 * 10).rounded() / 10 } }
+        return summary
     }
 
     func percent(_ used: Duration, of elapsed: Duration) -> Double {
