@@ -49,4 +49,16 @@ public protocol SessionStore: ProjectStore {
     /// The recording was deleted to keep the total limit: the run says so,
     /// its segment index is gone.
     func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws
+
+    // Notes and the text search (phase 08, 08.5).
+
+    /// The notes of a session, oldest first.
+    func notes(of session: SessionID) async throws -> [SessionNote]
+    /// Adds or replaces a note; its session must exist.
+    func save(_ note: SessionNote) async throws
+    func deleteNote(_ id: NoteID) async throws
+    /// Sessions whose title or one of whose notes has every word of `query`
+    /// (`TextSearch`): titles first, then notes, at most `limit` sessions of
+    /// each, a session's first matching note only, oldest first.
+    func searchSessions(matching query: String, limit: Int) async throws -> [SessionTextMatch]
 }

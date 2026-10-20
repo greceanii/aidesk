@@ -13,12 +13,13 @@ import GRDB
 enum StoreMigrations {
     /// The names in order; a database with a name not in this list was
     /// written by a newer AIDesk.
-    static let names = ["v1-projects", "v2-sessions-runs-events", "v3-recordings-view"]
+    static let names = ["v1-projects", "v2-sessions-runs-events", "v3-recordings-view", "v4-notes"]
 
     static func migrator(upTo last: String? = nil) -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         let all: [(String, @Sendable (Database) throws -> Void)] = [
             (names[0], v1Projects), (names[1], v2SessionsRunsEvents), (names[2], v3RecordingsView),
+            (names[3], v4Notes),
         ]
         for (name, migrate) in all {
             migrator.registerMigration(name, migrate: migrate)
@@ -146,5 +147,24 @@ enum StoreMigrations {
             table.primaryKey("key", .text)
             table.column("value", .text).notNull()
         }
+    }
+
+    /// The user's notes on a session's tasks (phase 08). Only a new table:
+    /// the rows of phases 05–07 stay as they are.
+    private static func v4Notes(_ db: Database) throws {
+        try db.create(table: "sessionNote") { table in
+            table.primaryKey("id", .text)
+            table.column("sessionId", .text).notNull().references("session", onDelete: .cascade)
+            // No foreign key, as for events: the session owns the note.
+            table.column("runId", .text)
+            // The start event of the task the note is about, and the event it
+            // was written at (sequences of the session's log).
+            table.column("taskSequence", .integer)
+            table.column("eventSequence", .integer)
+            table.column("text", .text).notNull()
+            table.column("createdAt", .datetime).notNull()
+            table.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "sessionNote_session", on: "sessionNote", columns: ["sessionId", "createdAt"])
     }
 }

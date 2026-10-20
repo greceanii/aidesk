@@ -119,6 +119,8 @@ struct AppCommands: Commands {
                         && model.files.flatMap { model.documents.diffs[$0.workspace] } == nil)
             Button("Show Changes") { model.showChanges() }
                 .disabled(model.selectedProject == nil || !windowIsOpen)
+            Button("Show Timeline") { model.showTimelineTab() }
+                .disabled(model.selectedProject == nil || !windowIsOpen)
             Divider()
             // A submenu with a check mark at the current choice (14.4).
             Picker("Appearance", selection: appearanceMode) {

@@ -325,6 +325,33 @@ import Testing
         #expect(late.records.first == .size(TerminalSize(columns: 72, rows: 20), at: time.now().wall))
     }
 
+    /// A moment of the timeline opens the page that ends with the output
+    /// recorded by then (phase 08): only the segment holding the moment is read.
+    @Test func aMomentFindsTheOutputRecordedByThen() async throws {
+        let recorder = recorder(TranscriptPolicy(segmentBytes: 20, flushInterval: .seconds(60)))
+        let start = time.now().wall
+        var moments: [Date] = []
+        for line in 1...10 {
+            recorder.record(Array(String(format: "line-%02d\n", line).utf8)[...])
+            moments.append(time.now().wall)
+            time.advance(by: .seconds(10))
+        }
+        recorder.finish()
+        let closed = closedSegments()
+        let segments = await compressed(closed.count)
+        #expect(segments.count > 2)
+        #expect(TranscriptReader.offset(at: start.addingTimeInterval(-1), segments: segments, in: directory) == 0)
+        #expect(TranscriptReader.offset(at: moments[0], segments: segments, in: directory) == 8)
+        #expect(TranscriptReader.offset(at: moments[4].addingTimeInterval(5), segments: segments, in: directory) == 40)
+        #expect(TranscriptReader.offset(at: .distantFuture, segments: segments, in: directory) == 80)
+        let limit = TranscriptReader.PageLimit(lines: 2500, bytes: 4 << 20)
+        let page = TranscriptReader.page(
+            segments: segments, in: directory,
+            endingAt: TranscriptReader.offset(at: moments[4], segments: segments, in: directory), limit: limit)
+        #expect(String(decoding: output(page.records), as: UTF8.self).hasSuffix("line-05\n"))
+        #expect(page.hasLaterOutput)
+    }
+
     /// Output without line feeds (a program redrawing its screen) is paged
     /// by bytes.
     @Test func aPageOfOutputWithoutLinesStopsAtTheByteLimit() async throws {

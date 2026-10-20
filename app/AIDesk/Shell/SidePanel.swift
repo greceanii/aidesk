@@ -13,6 +13,7 @@ struct SidePanel: View {
                 Text("Files").tag(SidePanelTab.files)
                 Text("Changes").tag(SidePanelTab.changes)
                 Text("Session").tag(SidePanelTab.session)
+                Text("Timeline").tag(SidePanelTab.timeline)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -24,6 +25,7 @@ struct SidePanel: View {
             case .files: FilesPanel(model: model)
             case .changes: ChangesPanel(model: model)
             case .session: SessionDetailsPanel(model: model)
+            case .timeline: TimelinePanel(model: model)
             }
         }
     }

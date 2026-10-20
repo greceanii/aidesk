@@ -56,6 +56,10 @@ public final class SQLiteSessionStore: SessionStore {
             var configuration = Configuration()
             configuration.foreignKeysEnabled = true
             configuration.label = "AIDesk metadata"
+            // The text search of titles and notes (phase 08) runs inside
+            // SQLite with the app's own matching, so it ignores case and
+            // diacritics in every script, as the popup does.
+            configuration.prepareDatabase { db in db.add(function: Self.matchesFunction) }
             pool = try DatabasePool(path: url.path, configuration: configuration)
         } catch let problem as Problem {
             throw problem
@@ -271,6 +275,63 @@ public final class SQLiteSessionStore: SessionStore {
                     """,
                 arguments: [RunRecording.removedByLimitProblem, date, run.run.description])
         }
+    }
+
+    // MARK: Notes and search
+
+    public func notes(of session: SessionID) async throws -> [SessionNote] {
+        try await pool.read { db in
+            try NoteRow.filter(Column("sessionId") == session.description).order(Column("createdAt"), Column("id"))
+                .fetchAll(db).map { try $0.note() }
+        }
+    }
+
+    public func save(_ note: SessionNote) async throws {
+        try await pool.write { db in try NoteRow(note).save(db) }
+    }
+
+    public func deleteNote(_ id: NoteID) async throws {
+        _ = try await pool.write { db in try NoteRow.deleteOne(db, key: id.description) }
+    }
+
+    public func searchSessions(matching query: String, limit: Int) async throws -> [SessionTextMatch] {
+        guard query.contains(where: { !$0.isWhitespace }) else { return [] }
+        return try await pool.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                // Each field has its own limit, and a session's first matching
+                // note stands for its others: the titles never crowd the notes
+                // out, nor the notes of one session those of another.
+                sql: """
+                    WITH titles AS (
+                        SELECT id AS sessionId, 'title' AS field, title AS text, 0 AS rank, createdAt
+                        FROM session WHERE aidesk_matches(title, :query)
+                        ORDER BY createdAt LIMIT :limit),
+                    notes AS (
+                        SELECT sessionId, 'note' AS field, text, 1 AS rank, createdAt FROM (
+                            SELECT sessionId, text, createdAt,
+                                ROW_NUMBER() OVER (PARTITION BY sessionId ORDER BY createdAt, id) AS position
+                            FROM sessionNote WHERE aidesk_matches(text, :query))
+                        WHERE position = 1 ORDER BY createdAt LIMIT :limit)
+                    SELECT * FROM titles UNION ALL SELECT * FROM notes
+                    ORDER BY rank, createdAt
+                    """, arguments: ["query": query, "limit": limit])
+            return rows.compactMap { row in
+                guard let session = SessionID(row["sessionId"] as String),
+                    let field = SessionTextMatch.Field(rawValue: row["field"])
+                else { return nil }
+                return SessionTextMatch(session: session, field: field, text: TextSearch.snippet(row["text"]))
+            }
+        }
+    }
+
+    /// `aidesk_matches(text, query)`: every word of the query in the text
+    /// (`TextSearch`).
+    static let matchesFunction = DatabaseFunction("aidesk_matches", argumentCount: 2, pure: true) { values in
+        guard let text = String.fromDatabaseValue(values[0]), let query = String.fromDatabaseValue(values[1]) else {
+            return false
+        }
+        return TextSearch.matches(text, query: query)
     }
 
     // MARK: Settings

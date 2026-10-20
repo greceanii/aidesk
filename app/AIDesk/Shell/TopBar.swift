@@ -244,8 +244,10 @@ struct StatusBar: View {
                     .lineLimit(1)
                     .truncationMode(.head)
                     .help(item.workingDirectory)
-                Text(item.statusLine)
+                // The agent's state with its task time (phase 08), then the process's.
+                AgentStateText(model: model, item: item, withProcess: true)
                     .lineLimit(1)
+                    .accessibilityIdentifier("status-line")
             }
             Spacer(minLength: 12)
             Text(verbatim: live == 0 ? "Nothing running" : live == 1 ? "1 session running" : "\(live) sessions running")

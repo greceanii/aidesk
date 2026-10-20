@@ -25,7 +25,11 @@ struct TerminalPane: View {
                 }
                 .separatorBelow()
             if let item {
-                if let surface = model.surface(for: item) {
+                if let focus = model.historyFocus[item.id] {
+                    // A run's recording opened from the timeline (phase 08);
+                    // a live terminal keeps running behind it.
+                    HistoryPane(model: model, item: item, role: role, focus: focus)
+                } else if let surface = model.surface(for: item) {
                     // A run of this launch; once it ended, its output is read-only.
                     if item.hasEndedRun { RunBanner(model: model, item: item, mode: .ended) }
                     TerminalHostView(
@@ -93,12 +97,12 @@ struct PaneHeader: View {
                     .help(item.workingDirectory)
                 Spacer(minLength: 4)
                 StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
-                if let agent = item.agentDescription {
-                    Text(agent)
+                if item.agentDescription != nil {
+                    // With the task's time while a confirmed task runs (phase 08).
+                    AgentStateText(model: model, item: item)
                         .font(DesignTokens.secondaryFont)
                         .foregroundStyle(DesignTokens.textPrimary)
                         .lineLimit(1)
-                        .help(agentHelp(item))
                         .accessibilityIdentifier(role == .primary ? "agent-state" : "agent-state.secondary")
                 }
                 Text(item.stateDescription)
@@ -142,14 +146,6 @@ struct PaneHeader: View {
         .frame(minHeight: 30)
     }
 
-    /// Where the agent status came from and since when.
-    private func agentHelp(_ item: SessionItem) -> String {
-        let status = item.agentStatus
-        guard let source = item.agentSourceDescription, let since = status.since else {
-            return "No agent event yet"
-        }
-        return "From the \(source) at \(since.formatted(date: .omitted, time: .standard))"
-    }
 }
 
 /// The second pane's session: any session of the project except the one in

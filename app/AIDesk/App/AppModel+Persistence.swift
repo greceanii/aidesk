@@ -48,7 +48,7 @@ extension AppModel {
                 log(
                     item.makeEvent(
                         .runInterrupted, id: ids.makeID(), at: time.now().wall,
-                        metadata: ["reason": "the app ended while the run was live"], runID: latest.id))
+                        metadata: ["reason": TaskRules.lostAtRestartReason], runID: latest.id))
                 persistRun(item)
             }
             if latest.recording.state == .recording {
@@ -91,6 +91,8 @@ extension AppModel {
 
     func log(_ event: SessionEvent) {
         persistence.append(event)
+        // The timeline the side panel shows follows the log as it grows (phase 08).
+        if let timeline, timeline.session == event.sessionID { timeline.received(event) }
     }
 
     /// Saves the session's current run. A record without a run (test data)
@@ -117,27 +119,60 @@ extension AppModel {
     }
 
     /// The runtime's report of a run's process, in the log.
+    ///
+    /// A run's end carries the process's length and the end of an open task,
+    /// both measured on the monotonic clock (phase 08).
     func logRunEvent(_ event: RunEvent, of item: SessionItem) {
         let now = event.at.wall
+        switch event.change {
+        case .exited, .failedToStart, .terminated, .lost: item.endedMonotonic = event.at.monotonic
+        default: break
+        }
         switch event.change {
         case .launchRequested:
             return
         case .started(let identity):
+            item.startedMonotonic = event.at.monotonic
             var metadata = ["pid": "\(identity.pid)"]
             if let resumed = item.resumed { metadata["resumed"] = resumed.value }
             log(item.makeEvent(.runStarted, id: ids.makeID(), at: now, metadata: metadata, runID: event.run.run))
         case .exited(let code):
-            log(item.makeEvent(.runExited, id: ids.makeID(), at: now, metadata: ["code": "\(code)"]))
+            log(
+                item.makeEvent(
+                    .runExited, id: ids.makeID(), at: now,
+                    metadata: item.runEndMetadata(at: event.at).merging(["code": "\(code)"]) { _, new in new }))
         case .failedToStart:
-            log(item.makeEvent(.runExited, id: ids.makeID(), at: now, metadata: ["failed": "true"]))
+            log(
+                item.makeEvent(
+                    .runExited, id: ids.makeID(), at: now,
+                    metadata: item.runEndMetadata(at: event.at).merging(["failed": "true"]) { _, new in new }))
         case .terminated(let signal, let requested):
+            let metadata = ["signal": SessionItem.signalName(signal), "stopRequested": "\(requested)"]
             log(
                 item.makeEvent(
                     .runInterrupted, id: ids.makeID(), at: now,
-                    metadata: ["signal": SessionItem.signalName(signal), "stopRequested": "\(requested)"]))
+                    metadata: item.runEndMetadata(at: event.at).merging(metadata) { _, new in new }))
         case .lost:
+            // The app lost track of the process: when it ended is unknown.
             log(item.makeEvent(.runInterrupted, id: ids.makeID(), at: now, metadata: ["reason": "lost"]))
         }
+    }
+
+    /// Output and input of a run as timeline reports (phase 08): the
+    /// recorder reported output up to `date`; at most one report a minute
+    /// is logged.
+    func outputObserved(_ item: SessionItem, at date: Date, recordedBytes: Int64) {
+        guard let printed = item.observeOutput(at: date, recordedBytes: recordedBytes) else { return }
+        log(
+            item.makeEvent(
+                .outputObserved, id: ids.makeID(), at: date, source: .runtime, metadata: ["bytes": "\(printed)"]))
+    }
+
+    /// The user pressed Return in the run's terminal (`ReturnKeyObserver`).
+    func inputSubmitted(_ item: SessionItem) {
+        let now = time.now().wall
+        guard item.observeInput(at: now) else { return }
+        log(item.makeEvent(.inputSubmitted, id: ids.makeID(), at: now, source: .user, metadata: ["key": "Return"]))
     }
 
     // MARK: Recordings
@@ -155,10 +190,11 @@ extension AppModel {
     /// `finish` set the final state, the reports still on their way are older.
     /// A size alone is not written: the run's next save carries it.
     func recordingChanged(of run: RunIdentity, to recording: RunRecording) {
-        guard let item = sessions.first(where: { $0.run == run }), item.recorder != nil else { return }
+        guard let item = sessions.first(where: { $0.run == run }), let recorder = item.recorder else { return }
         let stateChanged = item.recording.state != recording.state
         item.recording = recording
         if stateChanged { persistRun(item) }
+        if let last = recorder.lastOutputAt { outputObserved(item, at: last, recordedBytes: recording.recordedBytes) }
     }
 
     func recordingRemoved(_ run: RunIdentity, at date: Date) {
@@ -172,10 +208,12 @@ extension AppModel {
 
     // MARK: History, resume, new run
 
-    /// The read-only replay of the session's current run, made once.
-    func history(for item: SessionItem) -> HistoryTerminal {
-        if let existing = histories[item.id], existing.run == item.run { return existing }
-        let history = HistoryTerminal(run: item.run, palette: runtime.palette)
+    /// The read-only replay of the session's current run, or of `run` (an
+    /// earlier run opened from the timeline, phase 08), made once.
+    func history(for item: SessionItem, run: RunIdentity? = nil) -> HistoryTerminal {
+        let run = run ?? item.run
+        if let existing = histories[item.id], existing.run == run { return existing }
+        let history = HistoryTerminal(run: run, palette: runtime.palette)
         histories[item.id] = history
         return history
     }
@@ -196,6 +234,9 @@ extension AppModel {
         case earlier
         /// The page after the one shown.
         case later
+        /// The page that ends with what the run printed by this moment (a
+        /// timeline event, phase 08); the first page when it printed nothing yet.
+        case moment(Date)
     }
 
     /// Reads a page of the recording off the main actor and replays it. One
@@ -210,20 +251,30 @@ extension AppModel {
         let limit = HistoryTerminal.pageLimit
         let loaded = await Task.detached(priority: .userInitiated) {
             switch (page, shown) {
+            case (.moment(let date), _):
+                let end = TranscriptReader.offset(at: date, segments: segments, in: directory)
+                return end == 0
+                    ? TranscriptReader.page(segments: segments, in: directory, startingAt: 0, limit: limit)
+                    : TranscriptReader.page(segments: segments, in: directory, endingAt: end, limit: limit)
             case (.earlier, let shown?):
-                TranscriptReader.page(segments: segments, in: directory, endingAt: shown.startOffset, limit: limit)
+                return TranscriptReader.page(
+                    segments: segments, in: directory, endingAt: shown.startOffset, limit: limit)
             case (.later, let shown?):
-                TranscriptReader.page(segments: segments, in: directory, startingAt: shown.endOffset, limit: limit)
+                return TranscriptReader.page(
+                    segments: segments, in: directory, startingAt: shown.endOffset, limit: limit)
             default:
-                TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
+                return TranscriptReader.page(segments: segments, in: directory, endingAt: nil, limit: limit)
             }
         }.value
         await history.replay(loaded)
+        if case .moment(let date) = page { history.moment = date } else { history.moment = nil }
         if shown == nil {
+            var metadata = ["loadedBytes": "\(loaded.loadedOutputBytes)"]
+            if case .moment = page { metadata["from"] = "timeline" }
             log(
                 item.makeEvent(
-                    .historyOpened, id: ids.makeID(), at: time.now().wall, source: .user,
-                    metadata: ["loadedBytes": "\(loaded.loadedOutputBytes)"], runID: history.run.run))
+                    .historyOpened, id: ids.makeID(), at: time.now().wall, source: .user, metadata: metadata,
+                    runID: history.run.run))
         }
     }
 
@@ -247,6 +298,7 @@ extension AppModel {
         guard !resuming || reference != nil else { return }
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
         histories[item.id] = nil
+        historyFocus[item.id] = nil
         let now = time.now().wall
         item.beginRun(RunIdentity(session: item.id, run: ids.makeID()), at: now, resuming: reference)
         if let reference {
@@ -262,8 +314,10 @@ extension AppModel {
     /// The agent named its session (a hook): the reference resume uses
     /// follows the newest, by the user's decision (phase 05), and the change
     /// is logged with the reference it replaced.
-    func adoptProviderSession(_ reference: ProviderSessionRef, for item: SessionItem, at date: Date) {
-        let (changed, previous) = item.adoptProviderSession(reference)
+    func adoptProviderSession(
+        _ reference: ProviderSessionRef, for item: SessionItem, reportedAt: Date? = nil, at date: Date
+    ) {
+        let (changed, previous) = item.adoptProviderSession(reference, reportedAt: reportedAt, receivedAt: date)
         guard changed else { return }
         var metadata = ["providerSession": reference.value]
         if let previous { metadata["previous"] = previous.value }

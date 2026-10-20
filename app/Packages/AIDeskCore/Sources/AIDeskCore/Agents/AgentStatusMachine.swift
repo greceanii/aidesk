@@ -10,8 +10,8 @@ import Foundation
 /// - A hook message delivered twice (the same message ID) counts once.
 /// - An observation older than the newest accepted report is stale, even
 ///   when that report only repeated the status: events are ordered by when
-///   they happened (the hook command's clock, or the time the terminal engine
-///   read a terminal signal), not by when they arrived.
+///   they happened, not by when they arrived (`ReportOrder`, which also
+///   copes with a clock set back, phase 08).
 /// - Once the run ended, nothing changes the status any more: whatever still
 ///   arrives describes an agent that is gone.
 /// - `idle` does not erase a finished or failed turn: the user has not seen
@@ -24,11 +24,12 @@ public struct AgentStatusMachine: Sendable {
     public private(set) var status: AgentStatus = .unknown
     /// When the newest accepted report happened. Separate from `status.since`,
     /// the start of the state, which a report of the same state keeps.
-    private var latestReport: Date?
+    private var order = ReportOrder()
     /// The tool calls the agent waits to be allowed, oldest first; empty when
     /// the wait does not name them.
     private var waitingTools: [String] = []
-    private var hasEnded = false
+    /// The run ended: nothing changes the status any more.
+    public private(set) var hasEnded = false
     /// IDs of the last hook messages, to drop repeats; bounded.
     private var recentMessages: [UUID] = []
     private static let rememberedMessages = 256
@@ -62,14 +63,15 @@ public struct AgentStatusMachine: Sendable {
         }
         guard !hasEnded else { return .stale }
         guard let state = observation.state else { return .unchanged }
-        let time = observation.occurredAt ?? receivedAt
-        if let latestReport, time < latestReport { return .stale }
+        guard let time = order.admit(occurredAt: observation.occurredAt, receivedAt: receivedAt) else {
+            return .stale
+        }
         if state == .working, let tool = observation.tool, status.state == .waitingForInput, !waitingTools.isEmpty {
             // A tool finished during a wait for permissions: only one of the
             // calls waiting ends it.
             guard let index = waitingTools.firstIndex(of: tool) else { return .unchanged }
             waitingTools.remove(at: index)
-            latestReport = time
+            order.accept(time)
             if !waitingTools.isEmpty { return .unchanged }
         } else if state == .waitingForInput {
             // The hook and the terminal report the same wait: each adds what it knows.
@@ -78,7 +80,7 @@ public struct AgentStatusMachine: Sendable {
         } else {
             waitingTools = []
         }
-        latestReport = time
+        order.accept(time)
         if state == status.state && observation.detail == status.detail { return .unchanged }
         if state == .idle && (status.state == .taskCompleted || status.state == .error) { return .unchanged }
         // The adapters only report states with evidence, so this never throws;

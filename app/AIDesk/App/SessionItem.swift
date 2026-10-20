@@ -75,6 +75,29 @@ final class SessionItem: Identifiable {
     /// it: a busy agent repeats its state several times a second, and every
     /// view that shows this would be redrawn for each repeat.
     private(set) var lastAgentEvent: SessionEvent?
+    /// The current run's open task and the last one it finished, on the
+    /// monotonic clock (phase 08): "working · 3m 12s". A task opens only with
+    /// a confirmed hook start (`TaskRules`).
+    private(set) var task = TaskTracker()
+    /// When the current run's process started, on the monotonic clock: its
+    /// measured length is logged with its end (phase 08).
+    @ObservationIgnored var startedMonotonic: MonotonicInstant?
+    /// When it ended, on the same clock.
+    @ObservationIgnored var endedMonotonic: MonotonicInstant?
+    /// The newest output of the current run as its recorder reported it
+    /// (about once a second while it prints); not saved. The saved
+    /// `lastOutputAt` follows the logged output reports (phase 08).
+    private(set) var liveLastOutputAt: Date?
+    /// The last output report logged for the current run, and the recorded
+    /// bytes then: reports are at most `outputReportInterval` apart.
+    @ObservationIgnored private var lastOutputReport: (date: Date, recordedBytes: Int64)?
+    /// The last input report logged (`inputSubmitted`).
+    @ObservationIgnored private var lastInputReport: Date?
+    /// The order of the references the current run's agent named (its
+    /// hooks' clock): the newest wins.
+    @ObservationIgnored private var referenceOrder = ReportOrder()
+    static let outputReportInterval: TimeInterval = 60
+    static let inputReportInterval: TimeInterval = 1
 
     /// The agent status of the run, from its hooks and terminal signals.
     @ObservationIgnored private var agentMachine: AgentStatusMachine
@@ -179,6 +202,12 @@ final class SessionItem: Identifiable {
         agentMachine = AgentStatusMachine(run: next)
         agentEvents = []
         lastAgentEvent = nil
+        task = TaskTracker()
+        referenceOrder = ReportOrder()
+        startedMonotonic = nil
+        endedMonotonic = nil
+        liveLastOutputAt = nil
+        lastOutputReport = nil
         session.agentStatus = .unknown
     }
 
@@ -268,19 +297,46 @@ final class SessionItem: Identifiable {
     /// observation belongs to this run is checked before: a hook message by
     /// its run (`AppModel.receiveHook`), a terminal signal by its terminal.
     /// Returns the event too (nil for a duplicate or another run's).
+    ///
+    /// The event also carries the state it reported and, since phase 08,
+    /// what it means for the run's task (`TaskRules`): a stale report is
+    /// marked; a start and an end of a task get the task metadata, the end
+    /// with its length on the monotonic clock. Tasks have their own order
+    /// (`TaskTracker`): a hook's start that is stale for the status, because
+    /// the terminal's status was read after the hook was sent and before it
+    /// arrived, still starts the task the hook confirmed.
     func applyAgent(
-        _ observation: AgentObservation, messageID: UUID?, receivedAt: Date, eventID: SessionEventID
+        _ observation: AgentObservation, messageID: UUID?, received: Timestamp, eventID: SessionEventID
     ) -> (outcome: AgentStatusMachine.Outcome, event: SessionEvent?) {
+        let receivedAt = received.wall
         let outcome = agentMachine.apply(observation, of: run, messageID: messageID, receivedAt: receivedAt)
         switch outcome {
         case .otherRun, .duplicate: return (outcome, nil)
         case .changed: session.agentStatus = agentMachine.status
         case .unchanged, .stale: break
         }
+        var metadata = observation.metadata
+        if let state = observation.state { metadata[TaskRules.Key.state] = state.rawValue }
+        if let detail = observation.detail { metadata[TaskRules.Key.detail] = detail.rawValue }
+        let occurredAt = observation.occurredAt ?? receivedAt
+        if case .stale = outcome { metadata[TaskRules.Key.ignored] = "stale" }
+        let signal = TaskRules.signal(
+            kind: observation.kind, source: observation.source, confidence: observation.confidence,
+            state: observation.state, detail: observation.detail, metadata: observation.metadata)
+        // Only a task signal touches the tracker: views that show the task
+        // are not redrawn for every report of a busy agent. Once the run
+        // ended, the status machine says stale and the run's end ended the task.
+        if signal != .none, !agentMachine.hasEnded {
+            metadata.merge(
+                task.apply(
+                    signal, run: run.run, sequence: nextSequence, occurredAt: occurredAt,
+                    source: observation.source, at: received)
+            ) { _, task in task }
+        }
         let event = SessionEvent(
             id: eventID, sessionID: session.id, runID: run.run, sequence: nextSequence, kind: observation.kind,
-            occurredAt: observation.occurredAt ?? receivedAt, receivedAt: receivedAt, source: observation.source,
-            confidence: observation.confidence, metadata: observation.metadata)
+            occurredAt: occurredAt, receivedAt: receivedAt, source: observation.source,
+            confidence: observation.confidence, metadata: metadata)
         nextSequence += 1
         agentEvents.append(event)
         if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
@@ -291,11 +347,57 @@ final class SessionItem: Identifiable {
     /// The agent reported its own session reference (phase 05: Claude after
     /// `/clear`, Codex after `/new`). Returns whether it changed and the
     /// reference it replaced.
-    func adoptProviderSession(_ reference: ProviderSessionRef) -> (changed: Bool, previous: ProviderSessionRef?) {
+    ///
+    /// The newest is the one the agent named last by its own clock
+    /// (`occurredAt`), whether or not the report changed the status: Claude
+    /// Code's terminal status after `/clear` can be read after the new
+    /// session's hook was sent and before it arrived, which makes the hook
+    /// stale for the status but not for the reference (found in phase 08 with
+    /// Claude Code 2.1.304). The order is the run's own and copes with a
+    /// clock set back (`ReportOrder`); a new run starts it again.
+    func adoptProviderSession(
+        _ reference: ProviderSessionRef, reportedAt occurredAt: Date? = nil, receivedAt: Date
+    ) -> (changed: Bool, previous: ProviderSessionRef?) {
         let previous = providerSessionRef
+        if occurredAt != nil, !referenceOrder.acceptIfNewest(occurredAt: occurredAt, receivedAt: receivedAt) {
+            return (false, previous)
+        }
         guard previous != reference else { return (false, previous) }
         providerSessionRef = reference
         return (true, previous)
+    }
+
+    /// The run's process ended at `time`: the metadata of its end event,
+    /// the process's length and an open task's end, both on the monotonic
+    /// clock (phase 08). An open task ends with the run.
+    func runEndMetadata(at time: Timestamp) -> [String: String] {
+        var metadata = task.runEnded(at: time)
+        if let startedMonotonic {
+            metadata[TaskRules.Key.runMilliseconds] =
+                "\(time.monotonic.duration(since: startedMonotonic).wholeMilliseconds)"
+        }
+        return metadata
+    }
+
+    /// How long the current run's process ran, measured in this launch.
+    var runLength: Duration? {
+        guard let startedMonotonic, let endedMonotonic else { return nil }
+        return endedMonotonic.duration(since: startedMonotonic)
+    }
+
+    /// The current run resumed a conversation and ended with an error
+    /// within `RunSpan.failedResumeWindow`, before its agent sent a hook
+    /// event: the CLI did not take the conversation (08.6). The same rule
+    /// as the timeline's (`RunSpan.isFailedResume`), on this launch's facts.
+    var isFailedResume: Bool {
+        // Claude Code 2.1.304 sends `SessionEnd` when it refuses the
+        // conversation: only another hook says the agent started its session.
+        guard resumed != nil, !isLive,
+            !agentEvents.contains(where: { $0.source == .providerHook && $0.metadata["event"] != "SessionEnd" })
+        else { return false }
+        if lifecycle.state == .failed { return true }
+        guard lifecycle.state == .exited, let code = lifecycle.exitCode, code != 0, let runLength else { return false }
+        return runLength <= RunSpan.failedResumeWindow
     }
 
     /// The run ended: the agent is gone, its status is unknown.
@@ -334,6 +436,51 @@ final class SessionItem: Identifiable {
     /// permission · running · pid 123".
     var statusLine: String {
         [agentDescription, stateDescription].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // MARK: Task time (phase 08)
+
+    /// Whether the run has a task open that the header and the status bar
+    /// count: its start was confirmed by a hook and the run is alive.
+    var hasOpenTask: Bool {
+        guard lifecycle.state.isLive, let open = task.open else { return false }
+        return open.runID == run.run
+    }
+
+    /// The agent's state with the task's time: "working · 3m 12s" while a
+    /// confirmed task is open (counted on the monotonic clock at `now`),
+    /// "task finished · took 3m 12s" after it ended. Without a confirmed
+    /// start there is no time at all, never a zero.
+    func agentDescription(withTaskTimeAt now: MonotonicInstant) -> String? {
+        guard let agent = agentDescription else { return nil }
+        if hasOpenTask, let elapsed = task.elapsed(at: now) {
+            return "\(agent) · \(DurationText.text(elapsed))"
+        }
+        if let finished = task.lastFinished, lifecycle.state.isLive,
+            [.taskCompleted, .error, .idle].contains(agentStatus.state)
+        {
+            return "\(agent) · took \(DurationText.text(finished.duration))"
+        }
+        return agent
+    }
+
+    /// Where the task time comes from, or why there is none.
+    func taskTimeHelp(format: ActivityTimeFormat) -> String {
+        if hasOpenTask, let open = task.open {
+            return "Task started \(format.exact(open.startedAt)) (\(open.source.displayName), confirmed). "
+                + "The time is counted on the Mac's monotonic clock, so a change of the clock does not move it."
+        }
+        if let finished = task.lastFinished, lifecycle.state.isLive {
+            return "The last task took \(DurationText.text(finished.duration)), measured on the monotonic clock; "
+                + "it ended \(format.exact(finished.endedAt))."
+        }
+        switch agentStatus.state {
+        case .working, .waitingForInput:
+            return "No task time: no hook confirmed the start of this work"
+                + (hooks == .attached ? "." : " (the run has no hooks; terminal signals do not start a task).")
+        default:
+            return agentStatus.source.map { "From the \(Self.sourceDescription($0))" } ?? "No agent event yet"
+        }
     }
 
     /// The agent's state in at most two short words, for narrow columns:
@@ -389,6 +536,39 @@ final class SessionItem: Identifiable {
     /// The run printed its last output at `date` (from its recorder).
     func noteOutput(at date: Date) {
         session.lastOutputAt = date
+        liveLastOutputAt = date
+    }
+
+    /// The recorder reported output up to `date` (phase 08). Returns the
+    /// bytes printed since the last report when an output report is due:
+    /// the run's first output, then at most one a minute, so a busy agent
+    /// adds about 60 rows an hour.
+    func observeOutput(at date: Date, recordedBytes: Int64) -> Int64? {
+        guard liveLastOutputAt != date else { return nil }
+        liveLastOutputAt = date
+        if let last = lastOutputReport, date.timeIntervalSince(last.date) < Self.outputReportInterval,
+            date >= last.date
+        {
+            return nil
+        }
+        let printed = recordedBytes - (lastOutputReport?.recordedBytes ?? 0)
+        lastOutputReport = (date, recordedBytes)
+        // The saved `lastOutputAt` is not touched here: a change of `session`
+        // redraws every view of the session (its tab included) and writes
+        // its row. The log has the report; the run's end saves the exact time.
+        return max(printed, 0)
+    }
+
+    /// The user pressed Return in the run's terminal at `date` (phase 08).
+    /// It is logged and saved at most once a second: a change of `session`
+    /// redraws every view of the session and writes its row, so the saved
+    /// last input can be up to a second older than the last Return. What
+    /// was typed is never seen here, only that Return was pressed.
+    func observeInput(at date: Date) -> Bool {
+        if let last = lastInputReport, abs(date.timeIntervalSince(last)) < Self.inputReportInterval { return false }
+        lastInputReport = date
+        session.lastInteractionAt = date
+        return true
     }
 
     /// A manual name; terminal titles no longer replace it. A blank name is ignored.
@@ -420,6 +600,11 @@ final class SessionItem: Identifiable {
     }
 
     private var processDescription: String {
+        Self.describe(lifecycle, lostAtRestart: wasLostAtRestart)
+    }
+
+    /// A run's process in words, for this session's run or a saved one.
+    static func describe(_ lifecycle: RunLifecycle, lostAtRestart: Bool) -> String {
         switch lifecycle.state {
         case .notStarted:
             return "not started"
@@ -430,12 +615,12 @@ final class SessionItem: Identifiable {
         case .exited:
             return "exited with code \(lifecycle.exitCode ?? -1)"
         case .interrupted:
-            let signal = lifecycle.terminationSignal.map(Self.signalName) ?? "a signal"
+            let signal = lifecycle.terminationSignal.map(signalName) ?? "a signal"
             return lifecycle.stopWasRequested ? "stopped (\(signal))" : "ended by \(signal)"
         case .failed:
             return "failed to start: \(lifecycle.failureReason ?? "unknown reason")"
         case .unknown:
-            return wasLostAtRestart ? "interrupted: the app ended while it ran" : "ended, how is unknown"
+            return lostAtRestart ? "interrupted: the app ended while it ran" : "ended, how is unknown"
         }
     }
 

@@ -78,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let perfFiles = options.dataRoot == nil ? nil : PerfFiles.Options(arguments: CommandLine.arguments)
             // The Git measurements of phase 07, likewise.
             let perfGit = options.dataRoot == nil ? nil : PerfGit.Options(arguments: CommandLine.arguments)
+            // The timeline measurements of phase 08, likewise.
+            let perfTimeline = options.dataRoot == nil ? nil : PerfTimeline.Options(arguments: CommandLine.arguments)
             Task {
                 await prepareStore()
                 let clock = ContinuousClock()
@@ -93,6 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
                 if let perfGit {
                     await PerfGit(model: model, options: perfGit).run()
+                    return
+                }
+                if let perfTimeline {
+                    await PerfTimeline(model: model, options: perfTimeline).run()
                     return
                 }
                 options.seed(model)

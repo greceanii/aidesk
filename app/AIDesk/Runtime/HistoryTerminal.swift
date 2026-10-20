@@ -34,6 +34,9 @@ final class HistoryTerminal {
     private(set) var page: TranscriptReader.Loaded?
     /// A page is being read or replayed.
     private(set) var isLoading = false
+    /// The timeline moment the page ends at, when it was opened at one
+    /// (phase 08); nil for a page chosen by Earlier / Later or the newest.
+    var moment: Date?
     var palette: TerminalPalette {
         didSet { palette.install(in: view, notify: false) }
     }

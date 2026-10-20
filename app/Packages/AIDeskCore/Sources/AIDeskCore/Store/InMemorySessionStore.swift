@@ -13,6 +13,7 @@ public actor InMemorySessionStore: SessionStore {
     private var layout: WindowLayout?
     private var views: [ProjectID: ProjectView] = [:]
     private var segmentIndex: [RunIdentity: [Int: TranscriptSegment]] = [:]
+    private var notesByID: [NoteID: SessionNote] = [:]
 
     public enum Problem: Error, Hashable, Sendable {
         case duplicateSequence(SessionID, Int64)
@@ -93,6 +94,7 @@ public actor InMemorySessionStore: SessionStore {
         }
         runOrder.removeAll { runsByID[$0] == nil }
         eventLog[id] = nil
+        notesByID = notesByID.filter { $0.value.sessionID != id }
     }
 
     public func append(_ events: [SessionEvent]) throws(Problem) {
@@ -139,6 +141,31 @@ public actor InMemorySessionStore: SessionStore {
 
     public func recordingsStoredBytes() -> Int64 {
         segmentIndex.values.flatMap(\.values).reduce(0) { $0 + $1.storedBytes }
+    }
+
+    public func notes(of session: SessionID) -> [SessionNote] {
+        notesByID.values.filter { $0.sessionID == session }.sorted {
+            ($0.createdAt, $0.id.description) < ($1.createdAt, $1.id.description)
+        }
+    }
+
+    public func save(_ note: SessionNote) throws(Problem) {
+        guard sessionsByID[note.sessionID] != nil else { throw .unknownSession(note.sessionID) }
+        notesByID[note.id] = note
+    }
+
+    public func deleteNote(_ id: NoteID) {
+        notesByID[id] = nil
+    }
+
+    public func searchSessions(matching query: String, limit: Int) -> [SessionTextMatch] {
+        let titles = sessionOrder.compactMap { sessionsByID[$0] }.filter { TextSearch.matches($0.title, query: query) }
+            .map { SessionTextMatch(session: $0.id, field: .title, text: TextSearch.snippet($0.title)) }
+        var noted = Set<SessionID>()
+        let notes = notesByID.values.sorted { ($0.createdAt, $0.id.description) < ($1.createdAt, $1.id.description) }
+            .filter { TextSearch.matches($0.text, query: query) && noted.insert($0.sessionID).inserted }
+            .map { SessionTextMatch(session: $0.sessionID, field: .note, text: TextSearch.snippet($0.text)) }
+        return Array(titles.prefix(limit)) + Array(notes.prefix(limit))
     }
 
     public func markRecordingRemoved(_ run: RunIdentity, at date: Date) {

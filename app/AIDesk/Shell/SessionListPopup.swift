@@ -6,7 +6,9 @@ import SwiftUI
 ///
 /// "All N" (Cmd+E) lists the sessions of one project; Cmd+K lists matching
 /// projects and the sessions of every project. Search covers metadata only:
-/// the title, the agent, the folder, the worktree and the project. The rows
+/// the title, the agent, the folder, the worktree and the project, and since
+/// phase 08 the notes, searched in the store (`searchTitlesAndNotes`); never
+/// the terminal text. The rows
 /// are created lazily as they scroll into view, so 1000 records are 1000
 /// small rows at most and never a terminal.
 ///
@@ -21,6 +23,9 @@ struct SessionListPopup: View {
     @State private var query = ""
     @State private var filter: SessionScope = .all
     @State private var highlighted: Row.ID?
+    /// Sessions whose notes match the query, from the store, with the
+    /// query they answer (a newer query ignores them until its own arrive).
+    @State private var noteMatches: (query: String, notes: [SessionID: String]) = ("", [:])
 
     enum Row: Identifiable {
         case project(Project)
@@ -41,9 +46,11 @@ struct SessionListPopup: View {
         let inScope = sessionsInScope
         let projectNames = Dictionary(
             model.projects.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let notes = noteMatches.query == query ? noteMatches.notes : [:]
         let matching = inScope.filter {
             filter.includes($0.visibility)
-                && SessionSearch.matches(fields($0, projectName: projectNames[$0.projectID]), query: query)
+                && (SessionSearch.matches(fields($0, projectName: projectNames[$0.projectID]), query: query)
+                    || notes[$0.id] != nil)
         }
         let rows = projectRows + matching.map(Row.session)
         VStack(alignment: .leading, spacing: 0) {
@@ -89,7 +96,7 @@ struct SessionListPopup: View {
             ColumnHeader()
                 .separatorBelow()
             SessionRows(
-                model: model, rows: rows, showsProject: scope == .everything, query: query,
+                model: model, rows: rows, showsProject: scope == .everything, query: query, notes: notes,
                 highlighted: $highlighted, choose: choose)
             HStack {
                 Text(verbatim: "\(matching.count) of \(inScope.count) sessions")
@@ -108,6 +115,16 @@ struct SessionListPopup: View {
         }
         .frame(width: 620, height: 470)
         .onChange(of: query, initial: true) { highlightFirst(in: rows) }
+        // The notes are searched in the store after a short pause in typing.
+        .task(id: query) {
+            guard query.contains(where: { !$0.isWhitespace }) else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let found = await model.searchTitlesAndNotes(query)
+            guard !Task.isCancelled else { return }
+            let byNote = found.filter { $0.field == .note }.map { ($0.session, $0.text) }
+            noteMatches = (query, Dictionary(byNote, uniquingKeysWith: { first, _ in first }))
+        }
         .onChange(of: filter) { highlightFirst(in: rows) }
         // A container: an identifier on a plain stack would be given to
         // every child that has none, hiding theirs from UI tests.
@@ -196,6 +213,8 @@ private struct SessionRows: View {
     let rows: [Row]
     let showsProject: Bool
     let query: String
+    /// The note each session matched by, shown under its title.
+    let notes: [SessionID: String]
     @Binding var highlighted: Row.ID?
     let choose: (Row?) -> Void
 
@@ -254,7 +273,7 @@ private struct SessionRows: View {
             Button {
                 choose(row)
             } label: {
-                SessionRowContent(model: model, item: item, showsProject: showsProject)
+                SessionRowContent(model: model, item: item, showsProject: showsProject, note: notes[item.id])
                     .modifier(PopupRowStyle(highlighted: isHighlighted))
             }
             .buttonStyle(.plain)
@@ -275,6 +294,8 @@ struct SessionRowContent: View {
     let model: AppModel
     let item: SessionItem
     let showsProject: Bool
+    /// The note the search found the session by (phase 08).
+    var note: String?
     private static let format = ActivityTimeFormat()
 
     var body: some View {
@@ -287,11 +308,12 @@ struct SessionRowContent: View {
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(environment)
+                Text(note.map { "Note · \($0)" } ?? environment)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .accessibilityIdentifier(note == nil ? "session-row-environment" : "session-row-note")
             }
             .help("\(item.title)\n\(item.workingDirectory)")
             Spacer(minLength: 8)
