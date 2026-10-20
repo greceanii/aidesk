@@ -108,6 +108,98 @@ class GitUITests: XCTestCase, ThemedUITest {
         // The shared folder's changes are as they were.
         XCTAssertEqual(try git(["status", "--porcelain=v1"], in: folder, home: home), before)
     }
+
+    /// Step 3 of the handoff's manual checks: attaching a linked worktree
+    /// (spaces and Unicode in its path), the header, Files and Changes
+    /// following the current tab, the refusals of a checked-out branch and
+    /// of a folder that is not empty, and a worktree whose folder is deleted.
+    @MainActor
+    func testAttachRefusalsAndADeletedWorktree() throws {
+        let data = try UITestData(projects: ["ui-wt"])
+        let folder = data.projectFolders[0]
+        let home = data.root.appending(path: "home")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try git(["init", "-q", "-b", "main"], in: folder, home: home)
+        try data.write("<?php\necho 1;\n", to: "src/Cart.php")
+        try data.write("ci: old\n", to: "config/ci.yml")
+        try git(["add", "-A"], in: folder, home: home)
+        try git(["commit", "-q", "-m", "init"], in: folder, home: home)
+        try git(["branch", "fix/cart"], in: folder, home: home)
+        let worktree = folder.deletingLastPathComponent().appending(path: "ui-wt.worktrees/fix cart ü")
+        try git(["worktree", "add", "-q", worktree.path, "fix/cart"], in: folder, home: home)
+        try Data("ci: new\n".utf8).write(to: worktree.appending(path: "config/ci.yml"))
+        try data.write("<?php\necho 2;\n", to: "src/Cart.php")
+        try data.write("new\n", to: "docs/notes ü.md")
+        // A folder that is not empty where a new worktree "2027" would go.
+        let occupied = folder.deletingLastPathComponent().appending(path: "ui-wt.worktrees/2027")
+        try FileManager.default.createDirectory(at: occupied, withIntermediateDirectories: true)
+        try Data("keep\n".utf8).write(to: occupied.appending(path: "readme.txt"))
+        let before = try git(["status", "--porcelain=v1"], in: folder, home: home)
+
+        let app = data.app(sessions: 1, appearance: Self.appearance, sidePanel: "changes")
+        app.launch()
+        XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
+        let rows = app.descendants(matching: .any).matching(identifier: "change-row")
+        waitFor(rows, "count == 2")
+        XCTAssertTrue(element(app, "changes-group-untracked").exists)
+
+        // Attach the existing worktree: a shell starts in its folder.
+        app.choose("New Session in Worktree…", inMenu: "File")
+        XCTAssertTrue(element(app, "worktree-sheet").waitForExistence(timeout: 10))
+        let candidate = element(app, "worktree-candidate")
+        XCTAssertTrue(candidate.waitForExistence(timeout: 10), "no candidate")
+        let submit = app.buttons["worktree-submit"]
+        waitFor(submit, "isEnabled == true")
+        submit.click()
+        let environment = element(app, "project-environment")
+        XCTAssertTrue(environment.waitForExistence(timeout: 20), "no worktree in the header")
+        XCTAssertTrue(environment.text.contains("Worktree · fix cart ü"), environment.text)
+        waitFor(element(app, "project-branch"), "value CONTAINS 'fix/cart' OR label CONTAINS 'fix/cart'")
+        waitFor(rows, "count == 1")
+        XCTAssertTrue(rows.matching(NSPredicate(format: "label == 'config/ci.yml'")).firstMatch.exists)
+
+        // The shared folder's tab switches everything back.
+        let tabs = app.buttons.matching(identifier: "tab")
+        waitFor(tabs, "count == 2")
+        tabs.element(boundBy: 0).click()
+        waitFor(environment, "exists == false")
+        waitFor(rows, "count == 2")
+        tabs.element(boundBy: 1).click()
+        waitFor(environment, "exists == true")
+        waitFor(rows, "count == 1")
+
+        // A branch checked out elsewhere and a folder that is not empty are refused.
+        app.choose("New Session in Worktree…", inMenu: "File")
+        let sheet = element(app, "worktree-sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        element(app, "worktree-mode").radioButtons["New worktree"].click()
+        let name = app.textFields["worktree-branch-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("2027")
+        let refusals = element(app, "worktree-refusals")
+        waitFor(refusals, "label CONTAINS 'is not empty' OR value CONTAINS 'is not empty'")
+        XCTAssertFalse(submit.isEnabled)
+        element(app, "worktree-branch-kind").radioButtons["Existing branch"].click()
+        let existing = element(app, "worktree-existing-branch")
+        XCTAssertTrue(existing.waitForExistence(timeout: 5))
+        existing.click()
+        app.menuItems["fix/cart"].click()
+        waitFor(refusals, "label CONTAINS 'is checked out in' OR value CONTAINS 'is checked out in'")
+        XCTAssertFalse(submit.isEnabled)
+        app.buttons["Cancel"].click()
+        waitFor(sheet, "exists == false")
+
+        // The worktree's folder is deleted outside AIDesk: said so, nothing recreated.
+        try FileManager.default.removeItem(at: worktree)
+        XCTAssertTrue(element(app, "changes-missing").waitForExistence(timeout: 20), "no missing-folder banner")
+        XCTAssertEqual(tabs.count, 2, "the session went away")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: worktree.path), "the folder was recreated")
+        let list = try git(["worktree", "list", "--porcelain"], in: folder, home: home)
+        XCTAssertFalse(list.contains("branch refs/heads/2027"), list)
+        XCTAssertEqual(try git(["status", "--porcelain=v1"], in: folder, home: home), before)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: occupied.path), ["readme.txt"])
+    }
 }
 
 /// The same in the dark theme (14.13).
