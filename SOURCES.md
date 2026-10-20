@@ -51,6 +51,7 @@ Do not copy other people's documents into this bundle in full; keep links and ou
 - [git-worktree](https://git-scm.com/docs/git-worktree): create, attach and a machine-readable list.
 - [git-status](https://git-scm.com/docs/git-status): format reference; check the concrete parser with the phase 07 fixtures.
 - [git-diff](https://git-scm.com/docs/git-diff): staged/unstaged, paths and diff limitations.
+- [git (options)](https://git-scm.com/docs/git): `--no-optional-locks` / `GIT_OPTIONAL_LOCKS`, `--literal-pathspecs` and the environment variables AIDesk leaves out (phase 07); [git-status](https://git-scm.com/docs/git-status) porcelain v2 with `-z` and [git-worktree](https://git-scm.com/docs/git-worktree) `list --porcelain -z` were checked against Git 2.52.0 (Homebrew) and 2.50.1 (Apple) in the phase 07 fixtures.
 - [SQLite WAL](https://sqlite.org/wal.html): concurrency and checkpoint; WAL does not mean several concurrent writers.
 - [SQLite backup API](https://sqlite.org/backup.html): a reference for a consistent backup; choose the implementation according to the wrapper.
 
