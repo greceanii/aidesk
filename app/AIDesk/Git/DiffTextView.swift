@@ -213,11 +213,13 @@ final class DiffGutter: NSRulerView {
                 background.nsColor.setFill()
                 line.fill()
             }
+            // A changed row's numbers stand out from its background, as the caret line's do.
+            let changed = row.kind == .added || row.kind == .removed
+            let colour = changed ? DesignTokens.editorLineNumberCurrent : DesignTokens.editorLineNumber
             func number(_ value: Int?, right: CGFloat) {
                 guard let value else { return }
                 let label = NSAttributedString(
-                    string: String(value),
-                    attributes: [.font: font, .foregroundColor: DesignTokens.editorLineNumber.nsColor])
+                    string: String(value), attributes: [.font: font, .foregroundColor: colour.nsColor])
                 let size = label.size()
                 label.draw(at: NSPoint(x: right - size.width, y: top + (fragment.height - size.height) / 2))
             }

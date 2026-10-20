@@ -1,4 +1,5 @@
 import AIDeskCore
+import AIDeskSyntax
 import Foundation
 import Testing
 
@@ -50,8 +51,10 @@ struct GitWorkspaceTests {
     }
 
     private func session(in workspace: Workspace, _ setup: Setup) throws -> SessionItem {
-        try setup.model.addResolvedSession(title: "in \(workspace.workingDirectory)", in: setup.project.id,
-            workspace: workspace.id) { FixtureLaunch.zsh("silent.sh", in: workspace.workingDirectory, run: $0) }
+        try setup.model.addResolvedSession(
+            title: "in \(workspace.workingDirectory)", in: setup.project.id,
+            workspace: workspace.id
+        ) { FixtureLaunch.zsh("silent.sh", in: workspace.workingDirectory, run: $0) }
     }
 
     private func attach(_ path: String, _ setup: Setup) async throws -> Workspace {
@@ -115,7 +118,10 @@ struct GitWorkspaceTests {
             if case .rows(let rows) = diff.content {
                 let added = rows.rows.filter { $0.kind == .added }.map(\.text)
                 #expect(added.count == 1)
-                #expect(added.first.map { $0.contains(folder == setup.second ? "second" : folder == setup.first ? "first" : "shared") } == true)
+                #expect(
+                    added.first.map {
+                        $0.contains(folder == setup.second ? "second" : folder == setup.first ? "first" : "shared")
+                    } == true)
             }
         }
         #expect(model.environmentName(of: first.id) == "Worktree · fix cart ü")
@@ -372,5 +378,55 @@ extension Result {
     var failure: Failure? {
         if case .failure(let error) = self { return error }
         return nil
+    }
+}
+
+/// The rows of a diff and the colours of its two sides (07.6, ADR-011).
+struct DiffRowsTests {
+    private let diff = """
+        diff --git a/x.php b/x.php
+        --- a/x.php
+        +++ b/x.php
+        @@ -10,4 +10,5 @@ final class Billing
+             public const PAGE = 20;
+        -    $old = 'gone';
+        +    $new = 'here';
+        +    $more = 42;
+             // done
+        """
+
+    @Test func rowsKnowTheirKindsNumbersAndModificationBlocks() {
+        let rows = DiffRows(GitDiffParser.parse(diff).files)
+        #expect(rows.rows.map(\.kind) == [.hunk, .context, .removed, .added, .added, .context])
+        #expect(rows.rows.map(\.isModification) == [false, false, true, true, true, false])
+        #expect(rows.rows[2].oldNumber == 11 && rows.rows[3].newNumber == 11)
+        #expect(rows.text.components(separatedBy: "\n").count == rows.rows.count)
+        #expect(rows.row(at: rows.starts[3] + 2) == 3)
+        let old = rows.side(old: true)
+        #expect(old.text == "    public const PAGE = 20;\n    $old = 'gone';\n    // done")
+        let new = rows.side(old: false)
+        #expect(new.text.contains("$more = 42;") && !new.text.contains("gone"))
+    }
+
+    /// A hunk from the middle of a PHP file is coloured as PHP on both
+    /// sides, each span on its own row.
+    @Test func bothSidesAreHighlightedAsCodeOfTheirOwnVersion() async {
+        let rows = DiffRows(GitDiffParser.parse(diff).files)
+        let spans = await DiffDocument.highlight(rows, language: .php)
+        func tokens(onRow index: Int) -> Set<SyntaxToken> {
+            let start = rows.starts[index]
+            let end = start + (rows.rows[index].text as NSString).length
+            return Set(spans.filter { $0.range.location >= start && NSMaxRange($0.range) <= end }.map(\.token))
+        }
+        #expect(tokens(onRow: 2).contains(.string), "the removed line's string")
+        #expect(tokens(onRow: 3).contains(.string), "the added line's string")
+        #expect(tokens(onRow: 4).contains(.number))
+        #expect(tokens(onRow: 5).contains(.comment))
+        #expect(tokens(onRow: 0).isEmpty, "the @@ row is not code")
+        for span in spans {
+            let row = rows.row(at: span.range.location)
+            let end = rows.starts[row] + (rows.rows[row].text as NSString).length
+            #expect(NSMaxRange(span.range) <= end, "a span crosses a row")
+        }
     }
 }

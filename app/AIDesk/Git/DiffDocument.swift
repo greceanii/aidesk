@@ -299,10 +299,23 @@ final class DiffDocument: Identifiable {
     nonisolated static func highlight(_ rows: DiffRows, language: SyntaxLanguage) async -> [SyntaxSpan] {
         let old = rows.side(old: true)
         let new = rows.side(old: false)
-        let oldSpans = await SyntaxHighlighter.spans(of: old.text, language: language)
-        let newSpans = await SyntaxHighlighter.spans(of: new.text, language: language)
+        let oldSpans = await sideSpans(old.text, language: language)
+        let newSpans = await sideSpans(new.text, language: language)
         return rows.viewSpans(newSpans, map: new.map, skipContext: false)
             + rows.viewSpans(oldSpans, map: old.map, skipContext: true)
+    }
+
+    /// A hunk in the middle of a PHP file has no `<?php`: the grammar would
+    /// read it as HTML around PHP. The side is parsed after an opening tag,
+    /// and the spans are moved back.
+    nonisolated static func sideSpans(_ text: String, language: SyntaxLanguage) async -> [SyntaxSpan] {
+        let prefix = language == .php && !text.hasPrefix("<?php") ? "<?php\n" : ""
+        let shift = (prefix as NSString).length
+        return await SyntaxHighlighter.spans(of: prefix + text, language: language).compactMap { span in
+            guard span.range.location >= shift else { return nil }
+            return SyntaxSpan(
+                range: NSRange(location: span.range.location - shift, length: span.range.length), token: span.token)
+        }
     }
 
     private static func notes(_ files: [GitFileDiff], truncated: Bool) -> [Note] {
