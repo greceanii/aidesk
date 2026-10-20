@@ -80,6 +80,8 @@ final class WorkspaceGit {
     @ObservationIgnored private var runAgain = false
     @ObservationIgnored private var lastStart: ContinuousClock.Instant?
     @ObservationIgnored private var probing: Task<Void, Never>?
+    /// Probes started, for the tests: a folder's ordinary changes start none.
+    @ObservationIgnored private(set) var probes = 0
 
     init(
         workspace: WorkspaceID, folder: String, git: (any GitService)?, expectedCommonDirectory: String?,
@@ -96,6 +98,7 @@ final class WorkspaceGit {
     /// and when the window comes back to it.
     func probe() {
         guard probing == nil else { return }
+        probes += 1
         guard let git else {
             state = .gitMissing
             return
@@ -104,16 +107,14 @@ final class WorkspaceGit {
         // the answer is known at once.
         var isDirectory: ObjCBool = false
         if !FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory) || !isDirectory.boolValue {
-            location = nil
-            head = nil
-            status = nil
-            state = .folderMissing
-            onChange?(self)
+            markMissing()
             return
         }
         if GitDotEntry.nearest(from: folder) == nil {
-            apply(nil)
-            onChange?(self)
+            if state != .noRepository || location != nil {
+                apply(nil)
+                onChange?(self)
+            }
             return
         }
         if state == .unknown { state = .checking }
@@ -126,10 +127,8 @@ final class WorkspaceGit {
             } catch {
                 switch error {
                 case .folderMissing:
-                    location = nil
-                    head = nil
-                    status = nil
-                    state = .folderMissing
+                    markMissing()
+                    return
                 default:
                     state = .failed(error.description)
                 }
@@ -139,21 +138,33 @@ final class WorkspaceGit {
         }
     }
 
+    /// Every property is set only when it changes: a set of an observed
+    /// property redraws the views that read it, even with the same value.
     private func apply(_ found: GitLocation?) {
-        location = found
+        if location != found { location = found }
         guard let found else {
-            head = nil
-            status = nil
-            state = .noRepository
+            if head != nil { head = nil }
+            if status != nil { status = nil }
+            if state != .noRepository { state = .noRepository }
             return
         }
-        state = .repository
-        head = found.readHead() ?? head
+        if state != .repository { state = .repository }
+        let newHead = found.readHead() ?? head
+        if newHead != head { head = newHead }
+        var other: String?
         if let expected = expectedCommonDirectory, !GitPaths.same(expected, found.commonDirectory) {
-            otherRepository = found.commonDirectory
-        } else {
-            otherRepository = nil
+            other = found.commonDirectory
         }
+        if otherRepository != other { otherRepository = other }
+    }
+
+    private func markMissing() {
+        guard state != .folderMissing else { return }
+        location = nil
+        head = nil
+        status = nil
+        state = .folderMissing
+        onChange?(self)
     }
 
     /// Folders the watcher should follow besides the workspace's own: the
@@ -167,8 +178,11 @@ final class WorkspaceGit {
     /// makes the status stale; `HEAD` is read again at once (no process).
     func filesChanged(_ paths: [String], rescan: Bool) {
         guard let location else {
-            // A folder that comes back, or a repository made in it.
-            if state == .folderMissing || state == .noRepository, rescan || !paths.isEmpty { probe() }
+            // A repository made in the folder (`git init`, a clone), or a
+            // folder that comes back; other changes need no new probe.
+            let gitAppeared = paths.contains { $0.hasSuffix("/.git") || $0.contains("/.git/") }
+            if state == .noRepository, rescan || gitAppeared { probe() }
+            if state == .folderMissing, rescan || FileManager.default.fileExists(atPath: folder) { probe() }
             return
         }
         let relevant =

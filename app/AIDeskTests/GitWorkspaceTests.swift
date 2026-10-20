@@ -369,6 +369,13 @@ struct GitWorkspaceTests {
         model.selectProject(project.id)
         model.showChanges()
         #expect(await eventually { model.shownGit?.state == .noRepository })
+        // Ordinary changes in a folder without Git start no new probe (perf-smoke).
+        let probes = model.shownGit?.probes ?? -1
+        let path = LocalFileWorkspace.join(model.files?.root ?? "", "README.md")
+        for _ in 0..<20 {
+            model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        }
+        #expect(model.shownGit?.probes == probes)
         #expect(model.gitCommands.total == 0)
         model.fileWatcher?.stop()
     }
