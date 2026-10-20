@@ -14,7 +14,7 @@ import Observation
 /// The status refresh is debounced and throttled: the first change waits
 /// `debounce`, and while an agent keeps writing, a new status starts at most
 /// once per `minimumInterval` (longer when a status of this repository is
-/// slow: three times its last duration). Only one runs at a time. A status
+/// slow: ten times its last duration). Only one runs at a time. A status
 /// takes no lock (`GitTool`), so it never gets in the agents' way.
 @MainActor
 @Observable
@@ -35,9 +35,11 @@ final class WorkspaceGit {
 
     struct Policy {
         var debounce: Duration = .milliseconds(400)
-        var minimumInterval: Duration = .seconds(1)
+        /// perf-git (40 000 files, an agent writing): one status a second cost
+        /// Git 42% of a core; one every two seconds about half that.
+        var minimumInterval: Duration = .seconds(2)
         /// A slow status spaces the next one by this many times its duration.
-        var durationFactor = 3.0
+        var durationFactor = 10.0
     }
 
     let workspace: WorkspaceID

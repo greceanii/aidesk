@@ -300,8 +300,8 @@ struct GitWorkspaceTests {
         await git.settled()
         let elapsed = ContinuousClock.now - start
         let runs = git.statusRuns - 1
-        // At most one per second (plus the trailing one), never one per report.
-        let allowed = Int(elapsed / .seconds(1)) + 2
+        // At most one per two seconds (plus the trailing one), never one per report.
+        let allowed = Int(elapsed / .seconds(2)) + 2
         #expect(runs >= 1 && runs <= allowed, "\(runs) statuses in \(elapsed) for 20 reports")
 
         // Another project: the first one's Git runs no more.
@@ -428,5 +428,52 @@ struct DiffRowsTests {
             let end = rows.starts[row] + (rows.rows[row].text as NSString).length
             #expect(NSMaxRange(span.range) <= end, "a span crosses a row")
         }
+    }
+}
+
+/// The real watcher drives the refresh (07.9): files written by another
+/// program while the Changes tab is shown bring new statuses, throttled.
+@MainActor
+@Suite(.serialized)
+struct GitWatcherTests {
+    @Test func filesWrittenOutsideRefreshTheStatusThroughTheWatcher() async throws {
+        let repo = try await GitRepoFixture(name: "watched")
+        try repo.write("a.txt", "a\n")
+        try await repo.commitAll()
+        let model = AppModel(gitTool: repo.tool)
+        defer {
+            model.fileWatcher?.stop()
+            repo.remove()
+        }
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        model.selectProject(project.id)
+        model.showChanges()
+        let git = try #require(model.shownGit)
+        #expect(await eventually { git.status != nil })
+        // As perf-git does first: refreshes by hand, a diff opened and closed.
+        try repo.write("a.txt", "changed\n")
+        for _ in 0..<3 {
+            let runs = git.statusRuns
+            git.refreshNow()
+            #expect(await eventually { git.statusRuns > runs && !git.isRefreshing })
+        }
+        let change = try #require(git.status?.changes.first)
+        model.openDiff(change, in: .unstaged)
+        let diff = try #require(model.documents.selectedDiff(of: git.workspace))
+        #expect(await eventually { diff.content != .loading })
+        model.closeDiff()
+        let first = git.statusRuns
+        let start = ContinuousClock.now
+        var index = 0
+        while ContinuousClock.now - start < .seconds(4) {
+            try repo.write("a.txt", "a\n\(index)\n")
+            index += 1
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        await git.settled()
+        let runs = git.statusRuns - first
+        #expect(runs >= 2 && runs <= 7, "\(runs) statuses for 4 s of writes, \(model.fileChangeReports) reports")
+        #expect(git.status?.changes.map(\.path) == ["a.txt"])
     }
 }
