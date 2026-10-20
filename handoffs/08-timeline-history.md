@@ -1,7 +1,7 @@
 # Phase 08 handoff — task timeline, dates and provider resume
 
 Updated: 2026-10-20
-Status: IN_PROGRESS — waits for the user (UI tests, manual checks)
+Status: IN_PROGRESS — waits for the user's manual checks 2–5
 Phase file: [phases/08-timeline-history.md](../phases/08-timeline-history.md)
 Phase start commit: 73ccf94 (branch `phase-08`, created from `main` fast-forwarded to `origin/main` 73ccf94, the merge of PR #10 with phase 07)
 Last commit: see `git log`
@@ -22,7 +22,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 08.6 | DONE | 537065a; `resumeProblems`, `isFailedResume`, `RunSpan.isFailedResume`; `aRefusedResumeAndAnUnavailableOneSayWhy`; `cli-resume` T11 | Real Claude Code 2.1.304 / Codex 0.163.0: two Claude findings fixed (the reference after `/clear`, `SessionEnd` before a refusal), the request-free Claude test passed |
 | 08.7 | DONE | `HistoryFocus`, `TranscriptReader.offset(at:)`, `HistoryPane(focus:)`; app tests, snapshots | History / resume / reattach three row kinds; a click on an ended run's row opens its recording at that moment, a live run's row only selects |
 | 08.8 | DONE | `TimelineTests`, `AgentStatusMachineTests.aClockSetBackDoesNotMakeEveryReportStale`, `TestClock` | Zone change, DST, clock jump, stale events, resume unavailable — injected clocks and zones only |
-| 08.9 | IN_PROGRESS | lint, core 278, app 218, Debug / Release, snapshots, build-for-testing, `cli-resume` — `validation/08-timeline-history.md` T01–T11 | The UI tests (T12) wait for the user |
+| 08.9 | DONE | lint, core 278, app 218, Debug / Release, snapshots, build-for-testing, `cli-resume`, UI tests 30 + 4 (the user's runs) — `validation/08-timeline-history.md` T01–T12 | The timeline UI tests needed four query fixes (21fef55…6fea9b7); the app was right each time |
 | 08.10 | DONE | perf-smoke row 05f6b6b (interleaved A/B with 73ccf94); perf-timeline 5000 and 20 000 events | Two fixes from the measurements (row window, output reports) |
 | 08.11 | TODO | "Running and manual checks" below | The user's checks |
 | 08.12 | IN_PROGRESS | UX, DATA-MODEL, CLI-INTEGRATION, DESIGN-SYSTEM, ARCHITECTURE, RISKS (Q38–Q40), BUILD, app/AGENTS, report | ACCEPTANCE and STATUS DONE at the closing |
@@ -65,7 +65,7 @@ Routine decisions: task intervals are derived from the log, not stored (one sour
 
 ## Checks
 
-`validation/08-timeline-history.md`: T01, T03–T11 PASS (T11 after two fixes); T02 NOT_RUN (no dependency change); T12 (UI tests), T13 (manual) waiting. perf-smoke row 05f6b6b: RSS 82 MB, descendants 32 MB, CPU 7.05%, switch p95 22.0 ms, 1 renderer — against 47c65c5 RSS +4%, CPU −17%, p95 −29%; against the phase 07 code 73ccf94 run in between p95 +2…+12%. perf-timeline: 5000 events open in ~160 ms, scroll p95 20 ms, search 17–30 ms; 20 000 events see the report; the task time costs 0.6–0.9% of a core while shown, 0 for hidden sessions. Commands:
+`validation/08-timeline-history.md`: T01, T03–T12 PASS (T11 after two fixes, T12 after four test-query fixes); T02 NOT_RUN (no dependency change); T13 (manual) waiting. perf-smoke row 05f6b6b: RSS 82 MB, descendants 32 MB, CPU 7.05%, switch p95 22.0 ms, 1 renderer — against 47c65c5 RSS +4%, CPU −17%, p95 −29%; against the phase 07 code 73ccf94 run in between p95 +2…+12%. perf-timeline: 5000 events open in ~160 ms, scroll p95 20 ms, search 17–30 ms; 20 000 events see the report; the task time costs 0.6–0.9% of a core while shown, 0 for hidden sessions. Commands:
 
 ```sh
 cd app
@@ -95,7 +95,7 @@ Tell me "ok" for each step, or what differed.
 
 ## Next actions
 
-1. The user's checks 1–5 above (T12, T13).
+1. The user's checks 2–5 above (T13); step 1 (UI tests) done: T12.
 2. At the closing: ACCEPTANCE (A11, A17, A18, A20), STATUS DONE, `git worktree remove` of the scratchpad worktree `base-73ccf94` (the phase 07 code for the A/B), the final commit.
 
 ## Completion criteria
