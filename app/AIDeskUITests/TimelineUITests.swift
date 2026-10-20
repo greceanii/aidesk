@@ -88,7 +88,8 @@ class TimelineUITests: XCTestCase, ThemedUITest {
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.click()
         waitForValue(app.staticTexts["run-banner-title"], "value BEGINSWITH 'Run ended'")
-        XCTAssertTrue(row(app, "Run ended").waitForExistence(timeout: 10), "no run end in the timeline")
+        // zsh exits with code 1 on the hang-up of a graceful stop (phase 02).
+        XCTAssertTrue(row(app, "Run exited").waitForExistence(timeout: 10), "no run end in the timeline")
 
         started.click()
         waitForValue(app.staticTexts["run-banner-title"], "value == 'History · read-only output of this run'")
