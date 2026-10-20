@@ -89,6 +89,15 @@ public struct CommandLineGit: GitService {
         let common = [
             "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3",
         ]
+        // The whole file is new: an untracked one, or a conflict whose our
+        // side deleted it (`git diff --ours` has no stage 2 to compare with).
+        let againstNothing =
+            group == .untracked || (group == .conflicts && change.indexObject == nil && !change.isSubmodule)
+        if againstNothing, !FileManager.default.fileExists(atPath: LocalFileWorkspace.join(top, change.path)) {
+            // Deleted on both sides: nothing on either.
+            return .noDifference
+        }
+        let newFile = ["diff", "--no-index"] + common + ["--", "/dev/null", change.path]
         let arguments: [String]
         switch group {
         case .staged:
@@ -99,13 +108,14 @@ public struct CommandLineGit: GitService {
             arguments = ["diff", "--no-relative"] + common + ["--", change.path]
         case .conflicts:
             // The work tree, conflict markers included, against our side.
-            arguments = ["diff", "--ours", "--no-relative"] + common + ["--", change.path]
+            arguments =
+                againstNothing ? newFile : ["diff", "--ours", "--no-relative"] + common + ["--", change.path]
         case .untracked:
-            arguments = ["diff", "--no-index"] + common + ["--", "/dev/null", change.path]
+            arguments = newFile
         }
         let output = try await tool.run(arguments, in: top, timeout: .seconds(60), outputLimit: limits.maxOutputBytes)
         // `--no-index` exits 1 when the files differ; any other command 0.
-        let succeeded = output.exitCode == 0 || (group == .untracked && output.exitCode == 1)
+        let succeeded = output.exitCode == 0 || (againstNothing && output.exitCode == 1)
         guard succeeded else { throw .failed(command: "diff", message: output.firstErrorLine) }
         let parsed = GitDiffParser.parse(output.output, maxLines: limits.maxLines)
         if parsed.files.isEmpty { return .noDifference }
@@ -122,6 +132,7 @@ public struct CommandLineGit: GitService {
         switch group {
         case .staged: objects = [change.headObject, change.indexObject].compactMap { $0 }
         case .unstaged, .conflicts:
+            // A conflict's index object is our side, the diff's old side.
             objects = [change.indexObject].compactMap { $0 }
             readsWorkTree = true
         case .untracked: readsWorkTree = true

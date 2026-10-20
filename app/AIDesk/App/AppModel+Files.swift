@@ -103,7 +103,12 @@ extension AppModel {
         if let git, git.wantsStatus || fileTree?.rootListing != nil {
             folders.formUnion(git.watchedGitFolders)
         }
-        fileWatcher?.watch(Array(folders))
+        // A folder inside another watched one would only report twice (the
+        // repository above a project holds the project's folder).
+        let outermost = folders.filter { folder in
+            !folders.contains { $0 != folder && GitPaths.contains($0, folder) }
+        }
+        fileWatcher?.watch(Array(outermost))
     }
 
     /// One report of the watcher: only listed folders are read again, only

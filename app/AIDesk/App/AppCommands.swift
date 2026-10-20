@@ -26,7 +26,9 @@ struct AppCommands: Commands {
                     model.currentSession?.provider ?? .shell, workspace: model.currentSession?.session.workspaceID)
             }
             .keyboardShortcut("t", modifiers: .command)
-            .disabled(model.selectedProject == nil || !windowIsOpen)
+            .disabled(
+                model.selectedProject == nil || !windowIsOpen
+                    || model.isMissingWorktree(model.currentSession?.session.workspaceID))
             ForEach(SessionProvider.allCases, id: \.self) { provider in
                 Button("New \(provider.displayName) Session") { model.newSession(provider) }
                     .disabled(model.selectedProject == nil || !windowIsOpen)

@@ -185,6 +185,10 @@ final class DiffDocument: Identifiable {
         /// Git found no difference any more (the change was undone).
         case noDifference
         case failed(String)
+
+        var isFailure: Bool {
+            if case .failed = self { true } else { false }
+        }
     }
 
     /// What a diff cannot show as lines, said above it.
@@ -215,6 +219,18 @@ final class DiffDocument: Identifiable {
     @ObservationIgnored private let git: any GitService
     @ObservationIgnored private let limits: GitDiffLimits
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// What the last load read: the same again is the same diff.
+    @ObservationIgnored private var loadedSource: Source?
+
+    /// What a diff is made of: the change's record (its objects in `HEAD`
+    /// and the index) and, for a side in the work tree, the file's size
+    /// and date. A status the agent's work elsewhere refreshed leaves it as
+    /// it was, and the diff is not read again.
+    private struct Source: Equatable {
+        let change: GitChange
+        let fileSize: Int64?
+        let fileDate: Date?
+    }
 
     nonisolated var id: Key { key }
     var fileName: String { change.fileName }
@@ -240,6 +256,7 @@ final class DiffDocument: Identifiable {
     func load() {
         loading?.cancel()
         loads += 1
+        loadedSource = source()
         let git = git
         let change = change
         let group = key.group
@@ -287,11 +304,23 @@ final class DiffDocument: Identifiable {
     func statusChanged(_ status: GitStatus) {
         let current = status.changes(in: key.group).first { $0.path == key.path }
         guard let current else {
+            // A load still running would show the change again.
+            loading?.cancel()
+            loadedSource = nil
             if content != .noDifference { show(.noDifference, notes: []) }
             return
         }
         change = current
+        if source() == loadedSource, !content.isFailure { return }
         load()
+    }
+
+    private func source() -> Source {
+        guard key.group != .staged else { return Source(change: change, fileSize: nil, fileDate: nil) }
+        let attributes = try? FileManager.default.attributesOfItem(atPath: absolutePath)
+        return Source(
+            change: change, fileSize: (attributes?[.size] as? NSNumber)?.int64Value,
+            fileDate: attributes?[.modificationDate] as? Date)
     }
 
     /// Both sides parsed separately, so a hunk's removed and added lines are

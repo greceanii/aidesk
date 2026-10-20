@@ -15,7 +15,8 @@ public enum GitProblem: Error, Hashable, Sendable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .gitNotFound: "Git was not found (/opt/homebrew/bin/git, /usr/local/bin/git or /usr/bin/git)."
+        case .gitNotFound:
+            "Git was not found (/opt/homebrew/bin/git, /usr/local/bin/git, or the Command Line Tools behind /usr/bin/git)."
         case .folderMissing(let path): "The folder \(path) does not exist."
         case .notARepository: "The folder is not in a Git repository."
         case .failed(let command, let message): "git \(command) failed: \(message)"
@@ -65,7 +66,11 @@ public struct GitTool: Sendable {
 
     /// Where `git` is looked for, in order: Homebrew (the newer Git the
     /// user's terminal usually finds first), then the system one.
-    public static let candidates = ["/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git"]
+    public static let candidates = ["/opt/homebrew/bin/git", "/usr/local/bin/git", systemStub]
+
+    /// The system's `git` is a stub: it runs the Git of the Command Line
+    /// Tools or Xcode, and without them only offers to install them.
+    public static let systemStub = "/usr/bin/git"
 
     /// Options in front of every command.
     public static let globalOptions = [
@@ -82,18 +87,32 @@ public struct GitTool: Sendable {
     public static func locate(
         candidates: [String] = GitTool.candidates, home: String = NSHomeDirectory()
     ) -> GitTool? {
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            return nil
+        let usable = { (path: String) in
+            FileManager.default.isExecutableFile(atPath: path) && (path != systemStub || developerToolsHaveGit())
         }
+        guard let path = candidates.first(where: usable) else { return nil }
         return GitTool(executable: path, environment: makeEnvironment(home: home))
+    }
+
+    /// The stub would find a Git: in the developer folder `xcode-select`
+    /// chose, the Command Line Tools or Xcode. Files only, no process: a
+    /// run of the stub without them shows the installer's dialog.
+    static func developerToolsHaveGit() -> Bool {
+        var folders = ["/Library/Developer/CommandLineTools", "/Applications/Xcode.app/Contents/Developer"]
+        if let chosen = try? FileManager.default.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link") {
+            folders.insert(chosen, at: 0)
+        }
+        return folders.contains { FileManager.default.isExecutableFile(atPath: $0 + "/usr/bin/git") }
     }
 
     /// The whole environment of a Git command. `HOME` lets Git read the
     /// user's own configuration (`~/.gitconfig`: identity, `safe.directory`);
-    /// nothing else of the app's environment reaches it.
+    /// nothing else of the app's environment reaches it. `PATH` has
+    /// Homebrew's folders: the filters and hooks Git starts (`git-lfs`, a
+    /// `post-checkout` hook that runs `node`) are usually installed there.
     public static func makeEnvironment(home: String) -> [String: String] {
         [
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "HOME": home,
             "LANG": "en_US.UTF-8",
             "LC_ALL": "en_US.UTF-8",

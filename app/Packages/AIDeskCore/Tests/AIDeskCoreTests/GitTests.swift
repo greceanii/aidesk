@@ -126,6 +126,7 @@ struct GitStatusParserTests {
         #expect(both.staged == .modified && both.unstaged == .modified)
         #expect(status.changes[0].unstaged == .deleted && status.changes[0].staged == nil)
         #expect(status.changes[1].headObject == nil && status.changes[1].indexObject != nil)
+        #expect(status.changes[4].indexObject == String(repeating: "2", count: 40), "a conflict keeps our side")
         #expect(status.changes[5].isSubmodule)
         #expect(status.changes(in: .staged).map(\.path) == ["empty2.txt", "new name.txt", "sp ace é.txt"])
         #expect(status.changes(in: .unstaged).map(\.path) == ["bin.dat", "sp ace é.txt", "vendor/lib"])
@@ -248,6 +249,8 @@ struct GitStatusTests {
         #expect(environment["GIT_OPTIONAL_LOCKS"] == "0")
         #expect(environment["GIT_TERMINAL_PROMPT"] == "0")
         #expect(environment["HOME"] == "/Users/someone")
+        // The filters and hooks Git starts (git-lfs, a hook's node) are found in Homebrew.
+        #expect(environment["PATH"]?.hasPrefix("/opt/homebrew/bin:/usr/local/bin:") == true)
         for name in [
             "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
             "GIT_CEILING_DIRECTORIES", "GIT_NAMESPACE", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
@@ -500,6 +503,57 @@ struct GitDiffTests {
         }
         #expect(truncated)
         #expect(diff.first?.lineCount == 100)
+    }
+
+    /// `main` and `theirs` both change `file` from `base`, and the merge of
+    /// `theirs` into `main` stops on the conflict.
+    private func conflict(base: String, ours: String?, theirs: String) async throws -> (
+        GitFixture, CommandLineGit, GitLocation, GitChange
+    ) {
+        let fixture = try await GitFixture(name: "conflict repo")
+        try fixture.write("file.txt", base)
+        try await fixture.commit("base")
+        try await fixture.run("checkout", "-q", "-b", "theirs")
+        try fixture.write("file.txt", theirs)
+        try await fixture.commit("theirs")
+        try await fixture.run("checkout", "-q", "main")
+        if let ours { try fixture.write("file.txt", ours) } else { try fixture.remove("file.txt") }
+        try await fixture.commit("ours")
+        // The fixture's `run` throws on the merge's exit 1: the conflict.
+        _ = try? await fixture.run("merge", "-q", "theirs")
+        let service = fixture.service()
+        let location = try #require(try await service.location(of: fixture.root))
+        let status = try await service.status(of: location, limit: 100)
+        let change = try #require(status.changes(in: .conflicts).first)
+        return (fixture, service, location, change)
+    }
+
+    /// Our side deleted the file, theirs changed it: there is no stage 2,
+    /// and the diff is the work tree's file, all new.
+    @Test func aConflictWhoseOurSideDeletedTheFileShowsItAsNew() async throws {
+        let (fixture, service, location, change) = try await conflict(
+            base: "one\n", ours: nil, theirs: "one\ntheirs\n")
+        #expect(change.indexObject == nil)
+        let diff = files(try await service.diff(of: change, in: .conflicts, at: location, limits: GitDiffLimits()))
+        #expect(diff.first?.isNewFile == true)
+        #expect(diff.first?.hunks.first?.lines.map(\.text) == ["one", "theirs"])
+
+        // Resolved by deleting it too: nothing on either side.
+        try fixture.remove("file.txt")
+        let resolved = try await service.diff(of: change, in: .conflicts, at: location, limits: GitDiffLimits())
+        #expect(resolved == .noDifference)
+    }
+
+    /// Our side is above the limit and the work tree holds a short
+    /// resolution: our side's size decides, the diff is not made.
+    @Test func aConflictsOurSideCountsForTheSizeLimit() async throws {
+        let large = String(repeating: "0123456789abcdef\n", count: 70_000)  // 1.2 MB
+        let (fixture, service, location, change) = try await conflict(
+            base: "base\n" + large, ours: "ours\n" + large, theirs: "theirs\n" + large)
+        try fixture.write("file.txt", "resolved\n")
+        let limits = GitDiffLimits(maxFileBytes: 1 << 20, maxOutputBytes: 1 << 20, maxLines: 100)
+        let result = try await service.diff(of: change, in: .conflicts, at: location, limits: limits)
+        #expect(result == .tooLarge(bytes: Int64(("ours\n" + large).utf8.count)))
     }
 }
 

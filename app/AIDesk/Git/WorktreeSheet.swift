@@ -287,8 +287,13 @@ struct WorktreeSheet: View {
     }
 
     /// The checks of 07.5 as the user types, after a short pause.
+    /// A check cancelled while it waited for Git leaves `isChecking` to the
+    /// next one, so each way out of a check that runs none clears it.
     private func check() async {
-        guard mode == .new else { return }
+        guard mode == .new else {
+            isChecking = false
+            return
+        }
         if !pathEdited, newBranch, !branchName.isEmpty,
             case .success(let repository) = await model.repository(of: project)
         {
@@ -296,6 +301,7 @@ struct WorktreeSheet: View {
         }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled, !path.isEmpty, !creation.branch.name.isEmpty else {
+            isChecking = false
             refusals = []
             return
         }

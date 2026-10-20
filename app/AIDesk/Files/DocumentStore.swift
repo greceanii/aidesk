@@ -17,11 +17,20 @@ final class DocumentStore {
     private(set) var tabs: [WorkspaceID: [DocumentKey]] = [:]
     private(set) var selected: [WorkspaceID: DocumentKey] = [:]
     /// Workspaces whose editor the user hid ("Full Terminal").
-    var hiddenEditors: Set<WorkspaceID> = []
+    var hiddenEditors: Set<WorkspaceID> = [] {
+        didSet { onDiffVisibilityChange?() }
+    }
     /// The diff each workspace shows in its one diff tab (phase 07).
-    private(set) var diffs: [WorkspaceID: DiffDocument] = [:]
+    private(set) var diffs: [WorkspaceID: DiffDocument] = [:] {
+        didSet { onDiffVisibilityChange?() }
+    }
     /// Workspaces whose editor shows the diff tab rather than a file.
-    private(set) var diffSelected: Set<WorkspaceID> = []
+    private(set) var diffSelected: Set<WorkspaceID> = [] {
+        didSet { onDiffVisibilityChange?() }
+    }
+    /// A diff was shown, hidden, opened or closed: the model runs the
+    /// workspace's status only while its diff is on screen (07.9).
+    @ObservationIgnored var onDiffVisibilityChange: (() -> Void)?
 
     func document(_ key: DocumentKey?) -> TextDocument? {
         key.flatMap { documents[$0] }
@@ -41,6 +50,11 @@ final class DocumentStore {
     func selectedDiff(of workspace: WorkspaceID?) -> DiffDocument? {
         guard let workspace, diffSelected.contains(workspace) else { return nil }
         return diffs[workspace]
+    }
+
+    /// The workspace's diff is on screen: its tab selected, the editor not hidden.
+    func isDiffShown(for workspace: WorkspaceID) -> Bool {
+        selectedDiff(of: workspace) != nil && !hiddenEditors.contains(workspace)
     }
 
     /// The editor island shows: the workspace has an open file or diff and

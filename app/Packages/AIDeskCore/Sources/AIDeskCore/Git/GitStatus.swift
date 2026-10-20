@@ -16,7 +16,8 @@ public struct GitChange: Hashable, Sendable {
     public let staged: Kind?
     public let unstaged: Kind?
     /// The object of the path in `HEAD` and in the index (nil when it has
-    /// none), to tell the size of a diff before asking for it.
+    /// none), to tell the size of a diff before asking for it. A conflict's
+    /// `indexObject` is our side (stage 2): nil when our side deleted the file.
     public let headObject: String?
     public let indexObject: String?
     /// The path is a submodule (a commit, not a file).
@@ -160,7 +161,7 @@ public struct GitStatus: Hashable, Sendable {
                 add(
                     GitChange(
                         path: String(fields[10]), staged: .conflicted, unstaged: .conflicted,
-                        isSubmodule: fields[2].hasPrefix("S")))
+                        indexObject: object(fields[8]), isSubmodule: fields[2].hasPrefix("S")))
             } else if token.hasPrefix("? ") {
                 add(GitChange(path: String(token.dropFirst(2)), staged: nil, unstaged: .untracked))
             }

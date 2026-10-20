@@ -80,7 +80,7 @@ final class PerfGit {
         try await Task.sleep(for: .seconds(2))
         guard let git = model.shownGit else { throw PerfError.noGit }
         try await until { git.location != nil }
-        result["bigTrackedFiles"] = try Self.count(["ls-files"], in: bigPath)
+        result["bigTrackedFiles"] = try await Self.count(["ls-files"], in: bigPath)
 
         // The status of the large repository.
         stalls.start()
@@ -135,7 +135,8 @@ final class PerfGit {
         // An agent at work in the shown repository.
         let agentLog = options.output.deletingLastPathComponent().appending(path: "agent-big.log")
         var counters = Snapshot(model: model, git: git)
-        let agent = try Self.startWriter(in: [bigPath], seconds: 30, gitAdd: true, log: agentLog)
+        let agent = try Self.startWriter(
+            in: [bigPath], seconds: 30, gitAdd: model.gitExecutable, log: agentLog)
         try await finish(agent)
         try await Task.sleep(for: .seconds(2))
         await git.settled()
@@ -159,7 +160,7 @@ final class PerfGit {
         try await Task.sleep(for: .seconds(2))
         counters = Snapshot(model: model, git: nil)
         let paths = (1...5).map { options.repositories.appending(path: "other-\($0)").path }
-        let writer = try Self.startWriter(in: paths, seconds: 30, gitAdd: false, log: nil)
+        let writer = try Self.startWriter(in: paths, seconds: 30, gitAdd: nil, log: nil)
         try await finish(writer)
         try await Task.sleep(for: .seconds(2))
         result["closedProjects"] = counters.delta(model: model, git: nil).json
@@ -221,9 +222,14 @@ final class PerfGit {
     }
 
     /// A shell that writes 20 files in each folder every 100 ms; with
-    /// `gitAdd`, it stages one of them every 2 s as an agent would, and logs
-    /// every `git add` that failed (an `index.lock` held by someone else).
-    private static func startWriter(in folders: [String], seconds: Int, gitAdd: Bool, log: URL?) throws -> Process {
+    /// `gitAdd` (a `git` executable), it stages one of them every 2 s as an
+    /// agent would, and logs every `git add` that failed (an `index.lock`
+    /// held by someone else). It plays the agent, in perf-git's own
+    /// repositories: its `git add` is the agent's, not the app's, so it is
+    /// not run through `GitTool`, whose commands never write.
+    private static func startWriter(in folders: [String], seconds: Int, gitAdd: String?, log: URL?) throws
+        -> Process
+    {
         let script = """
             end=$((SECONDS + \(seconds)))
             i=0
@@ -233,7 +239,7 @@ final class PerfGit {
               done
               if [[ -n "$GIT_ADD" && $((i % 20)) -eq 0 ]]; then
                 for folder in "$@"; do
-                  if /usr/bin/git -C "$folder" add src/Module1/Agent1.php 2>/dev/null; then
+                  if "$GIT_ADD" -C "$folder" add src/Module1/Agent1.php 2>/dev/null; then
                     print "add ok $i" >> "$LOG"
                   else
                     print "add failed $i" >> "$LOG"
@@ -248,7 +254,7 @@ final class PerfGit {
         process.executableURL = URL(filePath: "/bin/zsh")
         process.arguments = ["-f", "-c", script, "writer"] + folders
         var environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory(), "LOG": log?.path ?? "/dev/null"]
-        if gitAdd { environment["GIT_ADD"] = "1" }
+        if let gitAdd { environment["GIT_ADD"] = gitAdd }
         process.environment = environment
         try process.run()
         return process
@@ -260,17 +266,15 @@ final class PerfGit {
         while process.isRunning { try await Task.sleep(for: .milliseconds(100)) }
     }
 
-    private static func count(_ arguments: [String], in folder: String) throws -> Int {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/git")
-        process.arguments = ["-C", folder, "--no-optional-locks"] + arguments
-        process.environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        try process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return data.split(separator: UInt8(ascii: "\n")).count
+    /// The lines a read-only Git command prints, through a `GitTool` of its
+    /// own: it is not counted with the app's commands.
+    private static func count(_ arguments: [String], in folder: String) async throws -> Int {
+        guard let tool = GitTool.locate() else { throw PerfError.noGit }
+        let output = try await tool.run(arguments, in: folder, timeout: .seconds(60))
+        guard output.exitCode == 0 else {
+            throw GitProblem.failed(command: arguments.first ?? "", message: output.firstErrorLine)
+        }
+        return output.output.split(separator: "\n").count
     }
 
     private func placeWindow() async -> NSWindow? {

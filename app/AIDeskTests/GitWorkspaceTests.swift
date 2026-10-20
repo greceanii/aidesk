@@ -255,6 +255,11 @@ struct GitWorkspaceTests {
         #expect(model.documents.document(document.key) === document)
         #expect(!FileManager.default.fileExists(atPath: setup.first), "nothing recreated the folder")
         #expect(model.shownGit?.status == nil)
+        #expect(model.shownGit?.head == nil, "no branch is shown for a folder that is gone")
+        #expect(model.isMissingWorktree(first.id))
+        #expect(
+            model.newSession(.shell, in: setup.project.id, workspace: first.id) == nil,
+            "a new session (⌘T) does not start in a folder that is gone")
 
         // The folder comes back (the user restored it): the workspace is available again.
         try FileManager.default.createDirectory(atPath: setup.first, withIntermediateDirectories: true)
@@ -350,6 +355,17 @@ struct GitWorkspaceTests {
             await eventually {
                 if case .rows(let rows) = diff.content { rows.rows.contains { $0.text.contains("two") } } else { false }
             })
+        // Another file changes: a new status, but this diff's change and
+        // file are as they were, and it is not read again.
+        let git = try #require(model.shownGit)
+        await git.settled()
+        let loads = diff.loads
+        let generation = git.statusGeneration
+        try setup.repo.write("src/b.php", "<?php\necho 'other';\n")
+        let other = LocalFileWorkspace.join(GitPaths.canonical(setup.repo.root), "src/b.php")
+        model.filesChanged(FileWatcher.Report(paths: [other], namesChanged: [], mustRescan: false))
+        #expect(await eventually { git.statusGeneration > generation })
+        #expect(diff.loads == loads, "an unrelated status read the diff again")
         // The change is undone: the diff says so.
         try setup.repo.write("src/a.php", "<?php\necho 'a';\n")
         model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
@@ -358,6 +374,43 @@ struct GitWorkspaceTests {
         #expect(setup.repo.gitDirectoryDigest() == before, "viewing changes wrote into .git")
         model.closeDiff()
         #expect(model.documents.diffs[setup.shared.session.workspaceID] == nil)
+    }
+
+    /// A diff behind a file's tab or in a hidden editor is not looked at:
+    /// the agent's changes then run no status (07.9).
+    @Test func aDiffOutOfSightRunsNoStatus() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        model.activate(setup.shared)
+        try setup.repo.write("src/a.php", "<?php\necho 'one';\n")
+        model.showChanges()
+        let status = try #require(await shownStatus(model))
+        let change = try #require(status.changes(in: .unstaged).first)
+        model.openDiff(change, in: .unstaged)
+        model.shell.sidePanelTab = .files
+        model.updateGitInterest()
+        let git = try #require(model.shownGit)
+        let workspace = git.workspace
+        #expect(git.wantsStatus, "the diff is on screen")
+
+        model.toggleEditor()
+        #expect(!git.wantsStatus, "the editor is hidden")
+        await git.settled()
+        let runs = git.statusRuns
+        let path = LocalFileWorkspace.join(GitPaths.canonical(setup.repo.root), "src/a.php")
+        try setup.repo.write("src/a.php", "<?php\necho 'two';\n")
+        model.filesChanged(FileWatcher.Report(paths: [path], namesChanged: [], mustRescan: false))
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(git.statusRuns == runs, "a hidden diff ran a status")
+
+        model.toggleEditor()
+        #expect(git.wantsStatus)
+        #expect(await eventually { git.statusRuns > runs }, "shown again, the stale status is read")
+        _ = try #require(model.openFile(LocalFileWorkspace.join(setup.repo.root, "README.md")))
+        #expect(!git.wantsStatus, "a file's tab is over the diff")
+        model.documents.selectDiff(of: workspace)
+        #expect(git.wantsStatus)
     }
 
     @Test func aFolderWithoutGitHasNoChangesAndRunsNoGit() async throws {
@@ -443,6 +496,58 @@ struct DiffRowsTests {
 @MainActor
 @Suite(.serialized)
 struct GitWatcherTests {
+    /// A project that is one folder of a larger repository: a `git add`
+    /// and a change outside the project's folder refresh its status too.
+    @Test func aProjectInsideALargerRepositoryFollowsTheWholeRepository() async throws {
+        let repo = try await GitRepoFixture(name: "mono")
+        try repo.write("app/a.txt", "a\n")
+        try repo.write("lib/b.txt", "b\n")
+        try await repo.commitAll()
+        let model = AppModel(gitTool: repo.tool)
+        defer {
+            model.fileWatcher?.stop()
+            repo.remove()
+        }
+        await model.loadProjects()
+        let project = model.addProject(directory: LocalFileWorkspace.join(repo.root, "app"))
+        model.selectProject(project.id)
+        let git = try #require(model.shownGit)
+        #expect(await eventually { git.location != nil })
+        let location = try #require(git.location)
+        #expect(git.watchedGitFolders == [location.gitDirectory], "only `.git` while nobody looks at the changes")
+        model.showChanges()
+        #expect(git.watchedGitFolders == [location.gitDirectory, location.topLevel])
+        #expect(await eventually { git.status?.isClean == true })
+
+        try repo.write("lib/b.txt", "changed\n")
+        #expect(await eventually { git.status?.changes(in: .unstaged).map(\.path) == ["lib/b.txt"] })
+        try await repo.run("add", "lib/b.txt")
+        #expect(await eventually { git.status?.changes(in: .staged).map(\.path) == ["lib/b.txt"] })
+    }
+
+    /// `.git` removed: the status cannot be read, and the folder is found
+    /// to be in no repository rather than failing on every refresh.
+    @Test func aRepositoryRemovedUnderTheFolderIsNoRepository() async throws {
+        let repo = try await GitRepoFixture(name: "gone git")
+        try repo.write("a.txt", "a\n")
+        try await repo.commitAll()
+        let model = AppModel(gitTool: repo.tool)
+        defer {
+            model.fileWatcher?.stop()
+            repo.remove()
+        }
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        model.selectProject(project.id)
+        model.showChanges()
+        let git = try #require(model.shownGit)
+        #expect(await eventually { git.status != nil })
+        try FileManager.default.removeItem(atPath: LocalFileWorkspace.join(repo.root, ".git"))
+        git.refreshNow()
+        #expect(await eventually { git.state == .noRepository })
+        #expect(git.statusProblem == nil && git.status == nil && git.head == nil)
+    }
+
     @Test func filesWrittenOutsideRefreshTheStatusThroughTheWatcher() async throws {
         let repo = try await GitRepoFixture(name: "watched")
         try repo.write("a.txt", "a\n")
@@ -482,5 +587,53 @@ struct GitWatcherTests {
         let runs = git.statusRuns - first
         #expect(runs >= 2 && runs <= 7, "\(runs) statuses for 4 s of writes, \(model.fileChangeReports) reports")
         #expect(git.status?.changes.map(\.path) == ["a.txt"])
+    }
+}
+
+/// A diff whose load is slower than the status that removes its change.
+@MainActor
+struct DiffDocumentTests {
+    /// Answers every diff after `delay` with one changed line.
+    private struct SlowDiffGit: GitService {
+        let delay: Duration
+
+        func location(of folder: String) async throws(GitProblem) -> GitLocation? { nil }
+        func status(of location: GitLocation, limit: Int) async throws(GitProblem) -> GitStatus {
+            throw .notARepository
+        }
+        func diff(
+            of change: GitChange, in group: GitChangeGroup, at location: GitLocation, limits: GitDiffLimits
+        ) async throws(GitProblem) -> GitDiffResult {
+            try? await Task.sleep(for: delay)
+            let text = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n"
+            return .files(GitDiffParser.parse(text, maxLines: 100).files, truncated: false)
+        }
+        func worktrees(of location: GitLocation) async throws(GitProblem) -> [GitWorktree] { [] }
+        func localBranches(of location: GitLocation) async throws(GitProblem) -> [String] { [] }
+        func facts(for creation: WorktreeCreation, in location: GitLocation) async throws(GitProblem)
+            -> WorktreeFacts
+        {
+            throw .notARepository
+        }
+        func createWorktree(_ creation: WorktreeCreation, in location: GitLocation)
+            async throws(WorktreeCreationError) -> GitLocation
+        {
+            throw .git(.notARepository)
+        }
+    }
+
+    @Test func aLoadStillRunningDoesNotBringBackAChangeThatIsGone() async throws {
+        let location = GitLocation(
+            kind: .mainWorkTree, topLevel: "/nonexistent/repo", gitDirectory: "/nonexistent/repo/.git",
+            commonDirectory: "/nonexistent/repo/.git")
+        let change = GitChange(path: "a.txt", staged: nil, unstaged: .modified)
+        let diff = DiffDocument(
+            workspace: WorkspaceID(UUID()), change: change, group: .unstaged, location: location,
+            git: SlowDiffGit(delay: .milliseconds(300)))
+        diff.load()
+        diff.statusChanged(GitStatus(head: .branch("main"), changes: []))
+        #expect(diff.content == .noDifference)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(diff.content == .noDifference, "the late answer showed the change again")
     }
 }

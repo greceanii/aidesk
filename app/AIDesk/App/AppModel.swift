@@ -199,6 +199,7 @@ final class AppModel {
         }
         persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
+        documents.onDiffVisibilityChange = { [weak self] in self?.updateGitInterest() }
         fileWatcher = FileWatcher { [weak self] report in self?.filesChanged(report) }
     }
 
@@ -238,7 +239,7 @@ final class AppModel {
     ///
     /// `workspace` is a worktree attached to the project (phase 07); the
     /// session then starts in its folder. Without one it starts in the
-    /// project's shared folder.
+    /// project's shared folder. Nil for a worktree whose folder is gone.
     @discardableResult
     func newSession(
         _ provider: SessionProvider, in projectID: ProjectID? = nil, workspace: WorkspaceID? = nil,
@@ -247,6 +248,7 @@ final class AppModel {
         defer { navigationChanged() }
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
         let environment = workspace.flatMap { workspaces[$0] }.flatMap { $0.projectID == project.id ? $0 : nil }
+        if isMissingWorktree(environment?.id) { return nil }
         let session = makeSession(
             provider, title: Self.defaultTitle(provider), in: project.id, workspace: environment?.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())

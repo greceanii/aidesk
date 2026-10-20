@@ -57,10 +57,11 @@ extension AppModel {
         updateGitInterest()
     }
 
-    /// The status is wanted while the Changes tab or a diff shows it.
+    /// The status is wanted while the Changes tab or a diff on screen shows
+    /// it: not for a diff behind a file's tab or in a hidden editor.
     func updateGitInterest() {
         guard let state = shownGit else { return }
-        let wanted = isChangesPanelShown || documents.diffs[state.workspace] != nil
+        let wanted = isChangesPanelShown || documents.isDiffShown(for: state.workspace)
         if state.wantsStatus != wanted {
             state.wantsStatus = wanted
             updateWatchedFolders()
@@ -249,6 +250,13 @@ extension AppModel {
     func localBranches(of project: Project) async -> [String] {
         guard let git, case .success(let repository) = await repository(of: project) else { return [] }
         return (try? await git.localBranches(of: repository)) ?? []
+    }
+
+    /// A worktree whose folder is gone (removed or moved outside AIDesk):
+    /// no session starts in it, and none moves to another folder (07.8).
+    func isMissingWorktree(_ id: WorkspaceID?) -> Bool {
+        guard let workspace = id.flatMap({ workspaces[$0] }), workspace.kind == .worktree else { return false }
+        return !FileManager.default.directoryExists(atPath: workspace.workingDirectory)
     }
 
     /// "Worktree · fix-cart", the label of a workspace in menus and lists.

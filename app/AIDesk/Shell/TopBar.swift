@@ -188,7 +188,7 @@ struct NewSessionMenu: View {
                 if !worktrees.isEmpty {
                     Section("Worktrees") {
                         ForEach(worktrees) { workspace in
-                            let missing = !FileManager.default.directoryExists(atPath: workspace.workingDirectory)
+                            let missing = model.isMissingWorktree(workspace.id)
                             Menu(menuTitle(workspace, missing: missing)) {
                                 ForEach(SessionProvider.allCases, id: \.self) { provider in
                                     Button(provider.displayName) {

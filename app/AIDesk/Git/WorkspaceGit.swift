@@ -145,6 +145,7 @@ final class WorkspaceGit {
         guard let found else {
             if head != nil { head = nil }
             if status != nil { status = nil }
+            if statusProblem != nil { statusProblem = nil }
             if state != .noRepository { state = .noRepository }
             return
         }
@@ -167,11 +168,20 @@ final class WorkspaceGit {
         onChange?(self)
     }
 
-    /// Folders the watcher should follow besides the workspace's own: the
-    /// work tree's Git directory when it lives elsewhere (a linked worktree).
+    /// Folders the watcher should follow besides the workspace's own.
+    ///
+    /// The Git directory when it is outside the folder: a linked worktree's,
+    /// or the repository's above a project that is one folder of it. Its
+    /// `HEAD` and index tell a commit, a checkout or a `git add`. While the
+    /// status is looked at, also the whole work tree above such a project:
+    /// the status lists the changes of all of it.
     var watchedGitFolders: [String] {
-        guard let location, !GitPaths.contains(location.topLevel, location.gitDirectory) else { return [] }
-        return [location.gitDirectory]
+        guard let location else { return [] }
+        let own = GitPaths.canonical(folder)
+        var folders: [String] = []
+        if !GitPaths.contains(own, location.gitDirectory) { folders.append(location.gitDirectory) }
+        if wantsStatus, !GitPaths.contains(own, location.topLevel) { folders.append(location.topLevel) }
+        return folders
     }
 
     /// One watcher report: a change in the work tree or its Git directory
@@ -261,9 +271,13 @@ final class WorkspaceGit {
                 statusProblem = nil
                 head = status.head
             case .failure(.folderMissing):
-                self.location = nil
-                self.status = nil
-                state = .folderMissing
+                markMissing()
+                return
+            case .failure(.notARepository):
+                // `.git` was removed or moved: the folder's place in Git is
+                // found again, and the probe says what it is now.
+                statusProblem = GitProblem.notARepository.description
+                probe()
             case .failure(let problem):
                 statusProblem = problem.description
             }
