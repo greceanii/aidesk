@@ -33,6 +33,15 @@ final class UITestData {
         try? FileManager.default.removeItem(at: root)
     }
 
+    /// Writes a file into a project's folder (phase 06).
+    @discardableResult
+    func write(_ text: String, to path: String, inProject index: Int = 0) throws -> URL {
+        let file = projectFolders[index].appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+        return file
+    }
+
     /// Makes the seeded agent session `Agent <number>` do `action`
     /// (`Fixtures/agent-events.sh`), such as `hook PermissionRequest`.
     func play(_ action: String, agent number: Int) throws {
@@ -52,13 +61,18 @@ final class UITestData {
 
     /// The app with this data, optionally seeded with fixture sessions and
     /// metadata records in the first project, in the given theme (`light`,
-    /// `dark`; nil keeps the choice stored in the data directory).
+    /// `dark`; nil keeps the choice stored in the data directory). The side
+    /// panel shows the session's details and counters, which most tests
+    /// read; the file tests ask for `files` (phase 06).
     @MainActor
     func app(
-        sessions: Int = 0, agents: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil
+        sessions: Int = 0, agents: Int = 0, records: Int = 0, windowSize: String? = nil, appearance: String? = nil,
+        sidePanel: String = "session"
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures]
+        app.launchArguments = [
+            "--data-root", root.appending(path: "data").path, "--fixtures", Self.fixtures, "--side-panel", sidePanel,
+        ]
         if let appearance { app.launchArguments += ["--appearance", appearance] }
         if sessions > 0 { app.launchArguments += ["--seed-fixture-sessions", "\(sessions)"] }
         if agents > 0 { app.launchArguments += ["--seed-agent-sessions", "\(agents)"] }

@@ -169,7 +169,7 @@ struct TabButton: View {
 }
 
 /// The pill of a tab: `tabHeight` high, `tabRadius` round, a 1 pt border.
-private struct TabShape: View {
+struct TabShape: View {
     let fill: AnyShapeStyle?
     let border: AnyShapeStyle?
 

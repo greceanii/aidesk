@@ -171,6 +171,11 @@ extension AppModel {
         if let windowIsKey, shell.isWindowKey != windowIsKey { shell.isWindowKey = windowIsKey }
         if let appIsActive, shell.isAppActive != appIsActive { shell.isAppActive = appIsActive }
         markSeenSessionsRead()
+        // Back in the app: the shown file is compared with the disk, in case
+        // the watcher missed a change while the Mac slept (phase 06).
+        if windowIsKey == true || appIsActive == true, let document = currentDocument {
+            Task { await document.checkDisk() }
+        }
     }
 
     func updateBadge() {

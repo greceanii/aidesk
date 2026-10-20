@@ -1,0 +1,14 @@
+# Runs the tests of the billing service.
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      APP_ENV: "testing"
+      DEBUG: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: composer test

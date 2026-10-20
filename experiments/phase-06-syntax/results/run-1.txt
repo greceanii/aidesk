@@ -1,0 +1,44 @@
+footprint at start: 2.6 MB
+tree-sitter (SwiftTreeSitter 0.25.0, tree-sitter 0.25.10): parse + highlight query, median of 3
+language | size | lines | parse ms | query ms | total ms | captures | errors | footprint MB
+PHP | 100 KB | 2631 | 10.3 | 32.4 | 42.7 | 10227 | false | 7.9
+PHP | 1024 KB | 26590 | 99.1 | 326.2 | 425.3 | 103541 | false | 15.8
+PHP | 5120 KB | 132420 | 512.1 | 1688.7 | 2200.8 | 515721 | false | 123.3
+JavaScript | 100 KB | 3382 | 9.3 | 54.8 | 64.1 | 24208 | false | 123.8
+JavaScript | 1024 KB | 34333 | 89.6 | 562.0 | 651.5 | 245752 | false | 135.0
+JavaScript | 5120 KB | 171019 | 453.4 | 2984.2 | 3437.6 | 1224136 | false | 312.1
+TypeScript | 100 KB | 3230 | 8.9 | 54.0 | 62.9 | 25670 | false | 313.2
+TypeScript | 1024 KB | 32756 | 95.4 | 608.0 | 703.4 | 260324 | false | 323.2
+TypeScript | 5120 KB | 163191 | 479.7 | 3182.4 | 3662.0 | 1296939 | false | 515.6
+JSON | 100 KB | 652 | 7.8 | 26.8 | 34.6 | 18121 | false | 516.4
+JSON | 1024 KB | 6467 | 81.6 | 300.6 | 382.1 | 180941 | false | 526.5
+JSON | 5120 KB | 31663 | 402.2 | 1551.3 | 1953.5 | 886429 | false | 615.6
+YAML | 100 KB | 4464 | 9.3 | 28.6 | 38.0 | 20832 | false | 617.1
+YAML | 1024 KB | 45108 | 72.1 | 229.4 | 301.5 | 152905 | true | 623.8
+YAML | 5120 KB | 223848 | 73.1 | 232.0 | 305.1 | 152905 | true | 690.3
+Markdown | 100 KB | 6539 | 20.0 | 13.5 | 33.5 | 6036 | false | 690.9
+Markdown | 1024 KB | 65260 | 200.1 | 138.7 | 338.8 | 60240 | false | 705.4
+Markdown | 5120 KB | 320372 | 997.9 | 729.4 | 1727.3 | 295728 | false | 793.0
+Shell | 100 KB | 3660 | 10.0 | 18.7 | 28.7 | 12505 | false | 792.3
+Shell | 1024 KB | 36888 | 102.6 | 199.1 | 301.7 | 126034 | false | 801.6
+Shell | 5120 KB | 182712 | 508.7 | 1017.6 | 1526.3 | 624266 | false | 886.9
+Swift | 100 KB | 3405 | 12.7 | 38.1 | 50.8 | 24062 | false | 887.8
+Swift | 1024 KB | 34365 | 115.5 | 405.2 | 520.6 | 242846 | false | 902.2
+Swift | 5120 KB | 170805 | 579.2 | 2129.9 | 2709.1 | 1207022 | false | 1071.6
+CSS | 100 KB | 3204 | 8.0 | 26.0 | 34.1 | 14952 | false | 1073.5
+CSS | 1024 KB | 32220 | 82.8 | 292.1 | 374.9 | 150360 | false | 1082.6
+CSS | 5120 KB | 159219 | 411.1 | 1520.6 | 1931.7 | 743022 | false | 1166.4
+HTML | 100 KB | 2274 | 8.3 | 23.1 | 31.4 | 18555 | false | 1166.4
+HTML | 1024 KB | 22698 | 85.0 | 231.7 | 316.8 | 185351 | false | 1178.4
+HTML | 5120 KB | 111786 | 407.2 | 1137.1 | 1544.2 | 912903 | false | 1258.4
+highlight.js (Highlightr 2.3.0, JavaScriptCore): highlight(code, as:), median of 3 (one run above 1 MB)
+language | size | ms | footprint MB
+PHP | 100 KB | 190.2 | 1275.7
+PHP | 1024 KB | 2446.5 | 1382.0
+PHP | 5120 KB | 26363.2 | 1722.4
+JavaScript | 100 KB | 283.5 | 1641.3
+JavaScript | 1024 KB | 3001.3 | 1744.5
+JavaScript | 5120 KB | 18279.0 | 2059.4
+JSON | 100 KB | 373.3 | 2010.4
+JSON | 1024 KB | 6764.9 | 2324.7
+JSON | 5120 KB | 92383.9 | 3056.3

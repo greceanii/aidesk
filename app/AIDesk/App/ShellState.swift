@@ -2,6 +2,13 @@ import AIDeskCore
 import CoreGraphics
 import Observation
 
+/// What the right panel shows (phase 06): the file tree of the shown
+/// workspace, or the session's details and the diagnostics.
+enum SidePanelTab: String, CaseIterable {
+    case files
+    case session
+}
+
 /// Which pane of the split has the keyboard focus.
 enum TerminalPaneRole: String {
     case primary
@@ -56,6 +63,25 @@ final class ShellState {
     var splitFraction: CGFloat = 0.5 {
         didSet { onLayoutChange?() }
     }
+    /// The side panel's tab (phase 06); the file tree unless a launch option
+    /// chose the details (`--side-panel session`, UI tests of the counters).
+    var sidePanelTab: SidePanelTab = .files
+    /// The editor island's share of the centre's height while it is shown.
+    var editorFraction: CGFloat = 0.55
+    /// Increased when "Find File" (Cmd+P) should focus the search field.
+    var fileSearchFocusRequest = 0
+    /// The last request a search field took. Kept here, not in the field: a
+    /// field that the request itself brings up (the Files tab was not shown)
+    /// takes it too.
+    @ObservationIgnored var fileSearchFocusTaken = 0
+    /// The highlighted row of the file search's results.
+    var fileSearchHighlight = 0
+    /// The editor's text view has the keyboard focus: Cmd+S saves only then.
+    var isEditorFocused = false
+    /// A dirty document whose close is being asked about (06.6).
+    var closingDocument: TextDocument?
+    /// A dirty document whose changes the user asked to discard.
+    var revertingDocument: TextDocument?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.

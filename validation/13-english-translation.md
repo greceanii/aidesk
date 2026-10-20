@@ -145,6 +145,7 @@ Only test data that checks Cyrillic / Unicode input, and lines that quote it:
 | `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/NavigationTests.swift` (3 lines) | A Cyrillic folder name, session title, project name and search query | Unicode test data of the phase 03 search and naming |
 | `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/ProjectStoreTests.swift` (2 lines) | A Cyrillic directory and project name in the saved list | Unicode round trip of `projects.json` (phase 03) |
 | `app/Packages/AIDeskCore/Tests/AIDeskStoreTests/` (`StoreMigrationTests`, `SQLiteSessionStoreTests`, `ProjectListImportTests`) | Cyrillic database directory, project paths, names, groups, titles and event metadata | Unicode round trip of the SQLite store and the import (phase 05) |
+| `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/FilesTests.swift` | A Cyrillic word in a UTF-8 file and in a UTF-16 LE file | The text coding saves an unedited file to the same bytes (phase 06) |
 | `app/Packages/AIDeskCore/Tests/AIDeskCoreTests/TranscriptTests.swift` (3 lines) | A Cyrillic directory and recorded output | Unicode in recording files and paths (phase 05) |
 | `app/AIDeskTests/PersistenceTests.swift` (3 lines) | A Cyrillic project folder and session title | Unicode restored after a restart (phase 05) |
 

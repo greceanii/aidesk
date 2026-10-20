@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
         if let problem = opened.problem { model.persistence.problem = problem }
+        if let tab = options.sidePanelTab { model.shell.sidePanelTab = tab }
         super.init()
     }
 
@@ -73,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let options = options
             let perfLaunch = PerfLaunch(arguments: CommandLine.arguments)
+            // The file measurements of phase 06 need a data directory of their own.
+            let perfFiles = options.dataRoot == nil ? nil : PerfFiles.Options(arguments: CommandLine.arguments)
             Task {
                 await prepareStore()
                 let clock = ContinuousClock()
@@ -80,6 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 await model.loadProjects()
                 if let perfLaunch {
                     await perfLaunch.finish(model: model, restore: clock.now - start)
+                    return
+                }
+                if let perfFiles {
+                    await PerfFiles(model: model, options: perfFiles).run()
                     return
                 }
                 options.seed(model)
@@ -157,6 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Unsaved files first: a buffer is never lost without a choice (06.6).
+        let unsaved = model.documents.dirtyDocuments
+        if !unsaved.isEmpty, !confirmDiscarding(unsaved) {
+            logger.notice("Quit cancelled with \(unsaved.count, privacy: .public) unsaved files")
+            return .terminateCancel
+        }
         switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
         case .quitNow:
             // The last changes and recordings are written before the app ends.
@@ -192,6 +205,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         } catch {
             logger.error("WAL checkpoint at Quit failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Quit with unsaved files: Cancel is the default; the files are named.
+    private func confirmDiscarding(_ documents: [TextDocument]) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText =
+            documents.count == 1 ? "1 file has unsaved changes" : "\(documents.count) files have unsaved changes"
+        let names = documents.prefix(6).map { "• \($0.relativePath)" }
+        let more = documents.count > 6 ? ["and \(documents.count - 6) more"] : []
+        alert.informativeText =
+            (names + more).joined(separator: "\n") + "\n\nQuitting now loses these changes. Cancel, then save them."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Discard Changes and Quit")
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private func confirmStopping(liveRuns: Int) -> Bool {

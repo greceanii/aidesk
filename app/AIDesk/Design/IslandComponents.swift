@@ -104,10 +104,13 @@ struct RowBackground: View {
 
 /// The space between two islands, which is also the handle that resizes
 /// them (`DESIGN-SYSTEM.md`, "Resizing"): the resize pointer over the whole
-/// gap, no divider line. `onDrag` gets the horizontal distance since the
-/// drag began; `onEnd` comes once at the end.
+/// gap, no divider line. `onDrag` gets the distance since the drag began —
+/// horizontal for islands side by side, vertical for islands stacked (the
+/// editor above the terminal, phase 06); `onEnd` comes once at the end.
 struct ResizeGap: View {
     let identifier: String
+    /// `.horizontal`: islands side by side, a vertical gap between them.
+    var axis: Axis = .horizontal
     let onBegin: () -> Void
     let onDrag: (CGFloat) -> Void
     @State private var isDragging = false
@@ -115,10 +118,11 @@ struct ResizeGap: View {
     var body: some View {
         Rectangle()
             .fill(DesignTokens.windowBackground)
-            .frame(width: DesignTokens.islandGap)
-            .frame(maxHeight: .infinity)
+            .frame(width: axis == .horizontal ? DesignTokens.islandGap : nil)
+            .frame(height: axis == .vertical ? DesignTokens.islandGap : nil)
+            .frame(maxWidth: axis == .vertical ? .infinity : nil, maxHeight: axis == .horizontal ? .infinity : nil)
             .contentShape(Rectangle())
-            .pointerStyle(.columnResize)
+            .pointerStyle(axis == .horizontal ? .columnResize : .rowResize)
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in
@@ -126,7 +130,7 @@ struct ResizeGap: View {
                             isDragging = true
                             onBegin()
                         }
-                        onDrag(value.translation.width)
+                        onDrag(axis == .horizontal ? value.translation.width : value.translation.height)
                     }
                     .onEnded { _ in isDragging = false }
             )

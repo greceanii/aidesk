@@ -10,8 +10,9 @@ import SwiftUI
 /// menu unless the program asked for them), so these shortcuts work from a
 /// focused terminal and never take terminal input.
 ///
-/// Not bound yet, reserved for their phases: Cmd+P (find file, 06), Cmd+S
-/// (save, 06). Cmd+Shift+U shows the next session that needs the user (04).
+/// Cmd+Shift+U shows the next session that needs the user (04). Cmd+P finds
+/// a file of the shown workspace; Cmd+S saves only while the editor's text
+/// has the focus, so it never acts from a terminal (06.9).
 struct AppCommands: Commands {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -29,8 +30,15 @@ struct AppCommands: Commands {
             }
             Divider()
             AddProjectButton(model: model)
+            Divider()
+            Button("Find File…") { model.findFile() }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(model.selectedProject == nil || !windowIsOpen)
         }
         CommandGroup(replacing: .saveItem) {
+            Button("Save") { model.saveFocusedDocument() }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(!model.shell.isEditorFocused || model.currentDocument?.isDirty != true)
             // Cmd+W hides the tab; the process keeps running (`UX.md`).
             Button("Close Tab") { closeTabOrWindow() }
                 .keyboardShortcut("w", modifiers: .command)
@@ -96,6 +104,8 @@ struct AppCommands: Commands {
                 model.shell.toggleSidePanel(split: model.isSplitOpen)
             }
             .keyboardShortcut("b", modifiers: .command)
+            Button(editorShown ? "Hide Editor" : "Show Editor") { model.toggleEditor() }
+                .disabled(model.documents.tabs(of: model.files?.workspace).isEmpty)
             Divider()
             // A submenu with a check mark at the current choice (14.4).
             Picker("Appearance", selection: appearanceMode) {
@@ -115,6 +125,8 @@ struct AppCommands: Commands {
     }
 
     private var sidePanelShown: Bool { model.shell.isSidePanelShown(split: model.isSplitOpen) }
+
+    private var editorShown: Bool { model.documents.isEditorShown(for: model.files?.workspace) }
 
     private var windowIsOpen: Bool { model.shell.isWindowOpen }
 

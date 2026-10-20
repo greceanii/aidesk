@@ -92,6 +92,7 @@ final class PerfSmoke {
         }
         await model.runtime.stopAll(
             mode: .forced(EscalationPolicy(terminateGrace: .seconds(2), killGrace: .seconds(1))))
+        try? FileManager.default.removeItem(at: projectFolder)
         result["liveRunsAfterStop"] = model.runtime.liveRuns.count
         result["zombiesAfterStop"] = ProcessInspector.zombieChildren(of: getpid()).count
         write(result)
@@ -263,7 +264,7 @@ final class PerfSmoke {
                 try model.addResolvedSession(title: "agent \(number)", in: project, provider: .codex) { run in
                     ResolvedLaunch(
                         executable: "/bin/zsh", arguments: ["-f", script, "codex"],
-                        workingDirectory: NSTemporaryDirectory(),
+                        workingDirectory: projectFolder.path,
                         environment: ChildEnvironment.make(
                             appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
                             run: run, agent: hooks),
@@ -336,9 +337,26 @@ final class PerfSmoke {
         return percent(ResourceUsage.ownCPUTime() - before, of: clock.now - start)
     }
 
+    /// The project's folder (phase 06): a small fixture folder of its own,
+    /// so the side panel's tree and the watcher show it, not the busy
+    /// temporary directory (thousands of entries, written all the time).
+    private var projectFolder: URL {
+        FileManager.default.temporaryDirectory.appending(
+            path: "aidesk-perf-smoke-project-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
+    }
+
+    private func makeProjectFolder() throws -> String {
+        let source = projectFolder.appending(path: "src")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data("# perf-smoke\n".utf8).write(to: projectFolder.appending(path: "README.md"))
+        try Data("<?php\n\necho 'perf-smoke';\n".utf8).write(to: source.appending(path: "app.php"))
+        return projectFolder.path
+    }
+
     private func startFixtures() throws -> [SessionItem] {
         let environment = ProcessInfo.processInfo.environment
-        let project = model.addProject(directory: NSTemporaryDirectory()).id
+        let folder = try makeProjectFolder()
+        let project = model.addProject(directory: folder).id
         var items: [SessionItem] = []
         for number in 0..<(options.producing + options.waiting) {
             let producing = number < options.producing
@@ -347,7 +365,7 @@ final class PerfSmoke {
             let item = try model.addResolvedSession(title: title, in: project) { run in
                 ResolvedLaunch(
                     executable: "/bin/zsh", arguments: ["-f", script] + (producing ? ["0.1"] : []),
-                    workingDirectory: NSTemporaryDirectory(),
+                    workingDirectory: folder,
                     environment: ChildEnvironment.make(
                         appEnvironment: environment, path: "/usr/bin:/bin:/usr/sbin:/sbin", lang: "en_US.UTF-8",
                         run: run))

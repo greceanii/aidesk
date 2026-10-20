@@ -1,0 +1,410 @@
+import AIDeskCore
+import AppKit
+import SwiftUI
+
+/// The editor island above the terminals (`UX.md`, "Files"; the mockup's
+/// file editor): the shown workspace's file tabs, the open file's path and
+/// actions, what is wrong with it, its text and its format.
+///
+/// A file opens read-only; "Edit" switches the text view to input (06.3).
+/// Save is atomic and refuses to overwrite a file changed on disk; the
+/// banner then offers to reload it or to overwrite it, explicitly (06.5).
+struct EditorIsland: View {
+    let model: AppModel
+    let workspace: WorkspaceID
+
+    var body: some View {
+        let tabs = model.documents.tabs(of: workspace)
+        let document = model.documents.selectedDocument(of: workspace)
+        VStack(spacing: 0) {
+            FileTabRow(model: model, tabs: tabs, selected: document)
+            if let document {
+                EditorToolbar(model: model, document: document)
+                EditorBanners(model: model, document: document)
+                EditorContent(model: model, document: document)
+                EditorStatusLine(document: document)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor")
+    }
+}
+
+/// The file tabs of the shown workspace: pills like the session tabs, with
+/// a dot for unsaved changes and a close button.
+private struct FileTabRow: View {
+    let model: AppModel
+    let tabs: [TextDocument]
+    let selected: TextDocument?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tabs) { document in
+                        FileTab(model: model, document: document, isSelected: document === selected)
+                    }
+                }
+            }
+            Button {
+                if let workspace = model.files?.workspace { model.documents.hiddenEditors.insert(workspace) }
+                model.shell.terminalFocusRequest += 1
+            } label: {
+                Image(systemName: "chevron.down")
+                    .frame(width: 24, height: DesignTokens.tabHeight)
+            }
+            .buttonStyle(HoverButtonStyle())
+            .help("Hide the editor; the files stay open (Show Editor in the View menu)")
+            .accessibilityLabel("Hide Editor")
+            .accessibilityIdentifier("hide-editor")
+        }
+        .padding(.horizontal, 4)
+        .frame(height: DesignTokens.tabRowHeight)
+        .separatorBelow()
+    }
+}
+
+private struct FileTab: View {
+    let model: AppModel
+    let document: TextDocument
+    let isSelected: Bool
+    @State private var isHovered = false
+    @Environment(\.appearsActive) private var windowIsKey
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "doc.text")
+                .imageScale(.small)
+                .foregroundStyle(DesignTokens.textMuted)
+            Text(document.fileName)
+                .lineLimit(1)
+                .foregroundStyle(DesignTokens.textPrimary)
+                .opacity(isSelected ? 1 : DesignTokens.unselectedTabTitleOpacity)
+            if document.isDirty && !isHovered {
+                Circle()
+                    .fill(DesignTokens.accent)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel("unsaved changes")
+            } else {
+                Button {
+                    model.requestClose(document)
+                } label: {
+                    Image(systemName: "xmark")
+                        .imageScale(.small)
+                        .frame(width: 14, height: 14)
+                }
+                .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
+                .opacity(isHovered || isSelected ? 1 : 0)
+                .help("Close the file")
+                .accessibilityLabel("Close \(document.fileName)")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(minWidth: 80, maxWidth: 220, minHeight: DesignTokens.tabHeight, alignment: .leading)
+        .background { TabShape(fill: fill, border: border) }
+        .contentShape(Rectangle())
+        .padding(.horizontal, DesignTokens.tabSpacing)
+        .onTapGesture { model.documents.select(document) }
+        .onHover { isHovered = $0 }
+        .help("\(document.relativePath)\(document.isDirty ? " · unsaved changes" : "")")
+        .contextMenu { DocumentActions(model: model, document: document) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("file-tab")
+        .accessibilityLabel(document.fileName)
+        .accessibilityValue((document.isDirty ? "unsaved changes" : "saved") + (isSelected ? ", selected" : ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var fill: AnyShapeStyle? {
+        if isSelected {
+            return AnyShapeStyle(
+                windowIsKey ? DesignTokens.tabSelectedBackground : DesignTokens.tabSelectedInactiveBackground)
+        }
+        return isHovered ? AnyShapeStyle(DesignTokens.tabHoverBackground) : nil
+    }
+
+    private var border: AnyShapeStyle? {
+        guard isSelected else { return nil }
+        return AnyShapeStyle(windowIsKey ? DesignTokens.tabSelectedBorder : DesignTokens.tabSelectedInactiveBorder)
+    }
+}
+
+/// The path of the open file, its mode and its actions.
+private struct EditorToolbar: View {
+    let model: AppModel
+    let document: TextDocument
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(document.relativePath)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .help(document.openedPath)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("editor-path")
+            FeedbackChip(kind: document.isEditing ? .warning : .info, text: modeText)
+                .accessibilityIdentifier("editor-mode")
+            Spacer(minLength: 4)
+            if document.isEditing {
+                Button("Revert") { model.shell.revertingDocument = document }
+                    .disabled(!document.isDirty)
+                    .help("Discard the unsaved changes and read the file again")
+                    .accessibilityIdentifier("editor-revert")
+                Button("Save") { Task { await document.save() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!document.isDirty)
+                    .help("Save the file (⌘S while the text has the focus)")
+                    .accessibilityIdentifier("editor-save")
+                Button("Done") { document.stopEditing() }
+                    .disabled(document.isDirty)
+                    .help(document.isDirty ? "Save or revert first" : "Back to read-only")
+                    .accessibilityIdentifier("editor-done")
+            } else {
+                Button("Edit") { document.startEditing() }
+                    .disabled(document.editingRefusal != nil)
+                    .help(document.editingRefusal ?? "Edit this file; it stays read-only until you choose to")
+                    .accessibilityIdentifier("editor-edit")
+            }
+            Menu {
+                DocumentActions(model: model, document: document)
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .frame(width: 24, height: 22)
+            .modifier(HoverBackground(radius: DesignTokens.controlRadius))
+            .help("File actions")
+            .accessibilityLabel("File Actions")
+            .accessibilityIdentifier("file-actions")
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .frame(minHeight: 30)
+        .separatorBelow()
+    }
+
+    private var modeText: String {
+        if document.isEditing { return document.isDirty ? "Editing · unsaved" : "Editing" }
+        return "Read-only"
+    }
+}
+
+/// What can be done to an open file: the tab's context menu and the ⋯ menu.
+struct DocumentActions: View {
+    let model: AppModel
+    let document: TextDocument
+
+    var body: some View {
+        let target = model.pathTarget
+        Button(target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal") {
+            model.insertPath(document.openedPath, asMention: true)
+        }
+        .disabled(target == nil)
+        Button(target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal") {
+            model.insertPath(document.openedPath, asMention: false)
+        }
+        .disabled(target == nil)
+        Divider()
+        Button("Copy Path") { FileActions.copy(document.openedPath) }
+        Button("Copy Relative Path") { FileActions.copy(document.relativePath) }
+        Button("Show in Finder") { FileActions.reveal(document.openedPath) }
+        Divider()
+        Button("Reload from Disk") { Task { await document.load() } }
+            .disabled(document.isDirty)
+        Button("Close File") { model.requestClose(document) }
+    }
+}
+
+/// The states of 06.5, 06.7 and 06.10, each with what can be done.
+private struct EditorBanners: View {
+    let model: AppModel
+    let document: TextDocument
+
+    var body: some View {
+        VStack(spacing: 4) {
+            switch document.diskState {
+            case .changed:
+                banner(
+                    .warning, "exclamationmark.triangle", "The file changed on disk",
+                    "Another program changed it after it was opened. Your changes are kept here and the file "
+                        + "keeps the other version until you choose.", id: "editor-conflict"
+                ) {
+                    Button("Reload from Disk") { Task { await document.load() } }
+                        .help("Discard your changes and show the file as it is on disk")
+                        .accessibilityIdentifier("conflict-reload")
+                    Button("Overwrite") { Task { await document.overwrite() } }
+                        .help("Save your text over the other version")
+                        .accessibilityIdentifier("conflict-overwrite")
+                }
+            case .deleted:
+                banner(
+                    .warning, "trash", "The file was deleted on disk",
+                    document.isDirty
+                        ? "Your changes are kept here; saving writes the file again."
+                        : "The text shown is what it had.", id: "editor-deleted"
+                ) {
+                    Button("Save to Recreate") { Task { await document.saveRecreating() } }
+                        .disabled(document.content != .text)
+                        .accessibilityIdentifier("deleted-recreate")
+                    // Unsaved changes are asked about, as every other close.
+                    Button("Close") { model.requestClose(document) }
+                }
+            case .inSync:
+                EmptyView()
+            }
+            if let problem = document.problem {
+                banner(.error, "xmark.octagon", "Not saved", problem, id: "editor-problem") {
+                    Button("Dismiss") { document.problem = nil }
+                }
+            }
+            if document.isTruncated {
+                banner(
+                    .info, "doc.text.magnifyingglass", "Large file: only the start is shown",
+                    "\(size(document.fileSize)) — the first \(size(Int64(FileOpenPolicy.previewLimit))) is shown, "
+                        + "read-only. Open it in another app to see all of it.", id: "editor-truncated"
+                ) {
+                    Button("Show in Finder") { FileActions.reveal(document.openedPath) }
+                }
+            }
+            if document.format?.encoding == .unknown8Bit {
+                banner(
+                    .warning, "textformat", "Not UTF-8 or UTF-16 text",
+                    "Shown as ISO Latin 1, so some characters may look wrong; editing is off.", id: "editor-encoding"
+                ) { EmptyView() }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, hasBanner ? 6 : 0)
+    }
+
+    private var hasBanner: Bool {
+        document.diskState != .inSync || document.problem != nil || document.isTruncated
+            || document.format?.encoding == .unknown8Bit
+    }
+
+    private func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    private func banner(
+        _ kind: FeedbackKind, _ symbol: String, _ title: String, _ detail: String, id: String,
+        @ViewBuilder actions: () -> some View
+    ) -> some View {
+        FeedbackBanner(kind: kind) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: symbol)
+                    .foregroundStyle(kind.foreground)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(DesignTokens.secondaryFont.weight(.semibold))
+                        .foregroundStyle(DesignTokens.textPrimary)
+                    Text(detail)
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .textSelection(.enabled)
+                Spacer(minLength: 8)
+                HStack(spacing: 6) { actions() }
+                    .controlSize(.small)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// The text, or why there is none.
+private struct EditorContent: View {
+    let model: AppModel
+    let document: TextDocument
+
+    var body: some View {
+        switch document.content {
+        case .loading:
+            message("Reading \(document.fileName)…", symbol: "hourglass")
+        case .binary:
+            message(
+                "\(document.fileName) is a binary file (\(ByteCountFormatter.string(fromByteCount: document.fileSize, countStyle: .file))). It is not shown as text.",
+                symbol: "doc.zipper")
+        case .failed(let reason):
+            message("\(reason) Nothing was changed on disk.", symbol: "exclamationmark.triangle")
+        case .text:
+            CodeTextView(
+                document: document, isEditable: document.isEditing, highlightRevision: document.highlightRevision,
+                highlight: document.highlight,
+                onFocusChange: { focused in model.shell.isEditorFocused = focused }
+            )
+            .clipped()
+            .id(document.key)
+        }
+    }
+
+    private func message(_ text: String, symbol: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(DesignTokens.textMuted)
+            Text(text)
+                .foregroundStyle(DesignTokens.textMuted)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("editor-message")
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Language · encoding · line endings · highlighting · saved.
+private struct EditorStatusLine: View {
+    let document: TextDocument
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(parts.joined(separator: " · "))
+                .accessibilityIdentifier("editor-format")
+            if case .plain(let reason?) = document.highlight {
+                Text(reason)
+                    .foregroundStyle(DesignTokens.textWarning)
+                    .accessibilityIdentifier("editor-highlight-note")
+            }
+            Spacer(minLength: 4)
+            if let saved = document.savedAt {
+                Text("Saved \(saved.formatted(date: .omitted, time: .standard))")
+                    .accessibilityIdentifier("editor-saved")
+            }
+        }
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(DesignTokens.textMuted)
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .frame(height: DesignTokens.statusBarHeight)
+        .overlay(alignment: .top) {
+            Rectangle().fill(DesignTokens.separator).frame(height: 1)
+        }
+    }
+
+    private var parts: [String] {
+        var parts = [document.language?.displayName ?? "Plain text"]
+        if let format = document.format { parts.append(format.displayName) }
+        parts.append("\(document.lines.count) lines")
+        return parts
+    }
+}
+
+/// Finder and the pasteboard, for the file menus.
+@MainActor
+enum FileActions {
+    static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    static func reveal(_ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+    }
+}

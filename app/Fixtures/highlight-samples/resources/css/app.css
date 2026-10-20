@@ -1,0 +1,11 @@
+/* Rows of the billing list. */
+.billing > .row:hover, #history::after {
+  color: #3871e1;
+  margin: 4px 0 0 auto;
+  font: 13px/1.5 -apple-system, "SF Pro", sans-serif;
+  background: url("images/row.png") no-repeat;
+}
+
+@media (max-width: 600px) {
+  .billing { display: none !important; }
+}

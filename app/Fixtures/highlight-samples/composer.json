@@ -1,0 +1,10 @@
+{
+  "name": "aidesk/billing-samples",
+  "require": {
+    "php": "^8.3",
+    "laravel/framework": "^11.0"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "config": {"sort-packages": true, "optimize-autoloader": null, "process-timeout": 300}
+}

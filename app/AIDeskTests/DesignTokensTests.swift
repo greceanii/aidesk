@@ -1,3 +1,4 @@
+import AIDeskSyntax
 import AppKit
 import Foundation
 import SwiftUI
@@ -38,6 +39,20 @@ struct DesignTokensTests {
         }
     }
 
+    /// The editor and the syntax colours of phase 06 (06.11): both tables,
+    /// and one colour per token of the highlighter.
+    @Test func theEditorAndSyntaxColoursMatchTheDocument() {
+        let rows = Self.document.colours(inSection: "## Editor and syntax")
+        #expect(rows.count == 22, "editor and syntax rows found in the document: \(rows.count)")
+        expectSame(rows, DesignTokens.editorColors + DesignTokens.syntaxColors)
+        #expect(Set(DesignTokens.syntaxColors.map(\.name)).count == SyntaxToken.allCases.count)
+        for token in SyntaxToken.allCases {
+            #expect(
+                DesignTokens.syntaxColor(for: token).name == "syntax" + token.rawValue.prefix(1).uppercased()
+                    + token.rawValue.dropFirst())
+        }
+    }
+
     @Test func theGeometryMatchesTheDocument() {
         let code: [String: CGFloat] = [
             "islandRadius": DesignTokens.islandRadius, "islandGap": DesignTokens.islandGap,
@@ -67,6 +82,8 @@ struct DesignTokensTests {
                     + "its icon \(Int(DesignTokens.emptyStateIconSize)) pt"))
         #expect(text.contains("a group's chevron \(Int(DesignTokens.disclosureFontSize)) pt semibold"))
         #expect(text.contains("the side panel's values \(Int(DesignTokens.factFontSize)) pt"))
+        #expect(text.contains("SF Mono \(Int(DesignTokens.editorFontSize)) pt as well (`editorFontSize`)"))
+        #expect(DesignTokens.editorFont.isFixedPitch)
         let font = DesignTokens.terminalFont
         #expect(font.pointSize == DesignTokens.terminalFontSize)
         #expect(font.isFixedPitch)
@@ -96,7 +113,9 @@ struct DesignTokensTests {
         let appearance = try #require(NSAppearance(named: dark ? .darkAqua : .aqua))
         var environment = EnvironmentValues()
         environment.colorScheme = dark ? .dark : .light
-        for token in DesignTokens.colors + DesignTokens.terminalColors + DesignTokens.ansi {
+        for token in DesignTokens.colors + DesignTokens.terminalColors + DesignTokens.ansi + DesignTokens.editorColors
+            + DesignTokens.syntaxColors
+        {
             var resolved: NSColor?
             appearance.performAsCurrentDrawingAppearance { resolved = token.nsColor.usingColorSpace(.sRGB) }
             let color = try #require(resolved)
@@ -117,13 +136,17 @@ struct DesignTokensTests {
     @Test(arguments: [false, true])
     func contrastMeetsThePhaseThresholds(dark: Bool) {
         typealias T = DesignTokens
-        let pairs: [(ThemeColor, ThemeColor, Double)] = [
-            (T.textPrimary, T.islandBackground, 4.5), (T.textPrimary, T.windowBackground, 4.5),
-            (T.textMuted, T.islandBackground, 4.5), (T.textMuted, T.windowBackground, 4.5),
-            (T.textSecondary, T.islandBackground, 3), (T.terminalForeground, T.terminalBackground, 7),
-            // The Islands Dark value; the SDK recommends 1.20:1.
-            (T.islandBackground, T.windowBackground, 1.18),
-        ]
+        let pairs: [(ThemeColor, ThemeColor, Double)] =
+            [
+                (T.textPrimary, T.islandBackground, 4.5), (T.textPrimary, T.windowBackground, 4.5),
+                (T.textMuted, T.islandBackground, 4.5), (T.textMuted, T.windowBackground, 4.5),
+                (T.textSecondary, T.islandBackground, 3), (T.terminalForeground, T.terminalBackground, 7),
+                // The Islands Dark value; the SDK recommends 1.20:1.
+                (T.islandBackground, T.windowBackground, 1.18),
+                // The editor (phase 06); the line numbers are lower on purpose, as in the IDE.
+                (T.editorForeground, T.editorBackground, 7), (T.editorLineNumberCurrent, T.editorBackground, 4),
+                (T.editorForeground, T.editorSelection, 4.5),
+            ] + T.syntaxColors.map { ($0, T.editorBackground, 3) }
         for (foreground, background, minimum) in pairs {
             let ratio = Contrast.ratio(foreground.value(dark: dark), background.value(dark: dark))
             // Ratios are quoted with two decimals: Islands Dark's 1.1795 is its 1.18:1.

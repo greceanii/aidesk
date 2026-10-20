@@ -36,6 +36,7 @@ struct MainWindowView: View {
         .background(WindowFocusObserver(shell: model.shell))
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
+        .documentDialogs(model: model)
     }
 
     private func islands(width: CGFloat) -> some View {
@@ -75,45 +76,75 @@ struct MainWindowView: View {
 }
 
 /// The centre: the selected project's tab row and terminals, as one island,
-/// or as two side by side while the split is open (14.9).
+/// or as two side by side while the split is open (14.9); above them the
+/// editor island while the shown workspace has an open file (phase 06).
 struct WorkspaceView: View {
     let model: AppModel
     let width: CGFloat
     @State private var dragStart: CGFloat = 0.5
+    @State private var editorDragStart: CGFloat = 0.55
 
     var body: some View {
         if let project = model.selectedProject {
-            if model.isSplitOpen {
-                let panes = IslandLayout.splitPanes(width: width, fraction: model.shell.splitFraction)
-                HStack(spacing: 0) {
-                    // The left island keeps the tab row; the right one has
-                    // its pane header on top.
-                    VStack(spacing: 0) {
-                        TabStrip(model: model, project: project)
-                        TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
-                    }
-                    .frame(width: panes.left)
-                    .island()
-                    ResizeGap(identifier: "resize-split") {
-                        dragStart = model.shell.splitFraction
-                    } onDrag: { delta in
-                        model.shell.splitFraction = IslandLayout.splitFraction(
-                            width: width, from: dragStart, by: delta)
-                    }
-                    TerminalPane(model: model, project: project, role: .secondary, item: model.secondarySession)
-                        .frame(width: panes.right)
-                        .island()
-                }
-            } else {
+            let workspace = model.files?.workspace
+            let editorShown = model.documents.isEditorShown(for: workspace)
+            // The terminals keep one place in the view tree whether or not
+            // the editor is shown: in another branch they would be new views,
+            // and a new terminal view takes the keyboard focus.
+            GeometryReader { proxy in
+                let heights = IslandLayout.editorHeights(
+                    height: proxy.size.height, fraction: model.shell.editorFraction)
                 VStack(spacing: 0) {
-                    TabStrip(model: model, project: project)
-                    TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                    if let workspace, editorShown {
+                        EditorIsland(model: model, workspace: workspace)
+                            .frame(height: heights.editor)
+                            .island()
+                        ResizeGap(identifier: "resize-editor", axis: .vertical) {
+                            editorDragStart = model.shell.editorFraction
+                        } onDrag: { delta in
+                            model.shell.editorFraction = IslandLayout.editorFraction(
+                                height: proxy.size.height, from: editorDragStart, by: delta)
+                        }
+                    }
+                    terminals(project)
+                        .frame(height: editorShown ? heights.terminal : proxy.size.height)
                 }
-                .island()
             }
         } else {
             NoProjectView(model: model)
                 .island()
+        }
+    }
+
+    @ViewBuilder
+    private func terminals(_ project: Project) -> some View {
+        if model.isSplitOpen {
+            let panes = IslandLayout.splitPanes(width: width, fraction: model.shell.splitFraction)
+            HStack(spacing: 0) {
+                // The left island keeps the tab row; the right one has
+                // its pane header on top.
+                VStack(spacing: 0) {
+                    TabStrip(model: model, project: project)
+                    TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                }
+                .frame(width: panes.left)
+                .island()
+                ResizeGap(identifier: "resize-split") {
+                    dragStart = model.shell.splitFraction
+                } onDrag: { delta in
+                    model.shell.splitFraction = IslandLayout.splitFraction(
+                        width: width, from: dragStart, by: delta)
+                }
+                TerminalPane(model: model, project: project, role: .secondary, item: model.secondarySession)
+                    .frame(width: panes.right)
+                    .island()
+            }
+        } else {
+            VStack(spacing: 0) {
+                TabStrip(model: model, project: project)
+                TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+            }
+            .island()
         }
     }
 }

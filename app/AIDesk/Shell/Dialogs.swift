@@ -133,7 +133,7 @@ struct ProjectDialogs: ViewModifier {
             .onChange(of: model.shell.groupingProject) { draft = "" }
             .alert(removeTitle, isPresented: isPresent(\.removingProject), presenting: model.shell.removingProject) {
                 id in
-                if liveSessions > 0 {
+                if liveSessions > 0 || unsavedFiles > 0 {
                     Button("OK", role: .cancel) {}
                 } else {
                     Button("Remove", role: .destructive) { model.removeProject(id) }
@@ -153,15 +153,22 @@ struct ProjectDialogs: ViewModifier {
 
     private var liveSessions: Int { removingID.map(model.liveSessionCount) ?? 0 }
 
+    private var unsavedFiles: Int { removingID.map { model.unsavedDocuments(of: $0).count } ?? 0 }
+
     private var removeTitle: String {
         let name = model.projects.project(removingID)?.name ?? ""
-        return liveSessions > 0 ? "“\(name)” has running sessions" : "Remove “\(name)” from the list?"
+        if liveSessions > 0 { return "“\(name)” has running sessions" }
+        if unsavedFiles > 0 { return "“\(name)” has unsaved files" }
+        return "Remove “\(name)” from the list?"
     }
 
     private var removeMessage: String {
         guard let id = removingID else { return "" }
         if liveSessions > 0 {
             return "Stop its \(liveSessions == 1 ? "running session" : "\(liveSessions) running sessions") first."
+        }
+        if unsavedFiles > 0 {
+            return "Save or close its \(unsavedFiles == 1 ? "unsaved file" : "\(unsavedFiles) unsaved files") first."
         }
         let finished = model.sessions(of: id).count
         let recordings =
@@ -181,5 +188,52 @@ struct ProjectDialogs: ViewModifier {
         Binding(
             get: { model.shell[keyPath: path] != nil },
             set: { if !$0 { model.shell[keyPath: path] = nil } })
+    }
+}
+
+extension View {
+    /// Closing or reverting a file with unsaved changes (06.6).
+    func documentDialogs(model: AppModel) -> some View {
+        modifier(DocumentDialogs(model: model))
+    }
+}
+
+/// A file with unsaved changes is never closed or reverted without a
+/// choice: save, discard, or go on editing (06.6).
+struct DocumentDialogs: ViewModifier {
+    @Bindable var model: AppModel
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "Save the changes to “\(model.shell.closingDocument?.fileName ?? "")”?",
+                isPresented: isPresent(\.closingDocument), presenting: model.shell.closingDocument
+            ) { document in
+                Button("Save") {
+                    Task {
+                        if await document.save() == .saved { model.closeDiscarding(document) }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Don't Save", role: .destructive) { model.closeDiscarding(document) }
+                Button("Keep Editing", role: .cancel) {}
+            } message: { document in
+                Text("\(document.relativePath) has unsaved changes. If you don't save them, they are lost.")
+            }
+            .alert(
+                "Discard the changes to “\(model.shell.revertingDocument?.fileName ?? "")”?",
+                isPresented: isPresent(\.revertingDocument), presenting: model.shell.revertingDocument
+            ) { document in
+                Button("Discard Changes", role: .destructive) { Task { await document.load() } }
+                Button("Keep Editing", role: .cancel) {}
+            } message: { _ in
+                Text("The file is read from disk again; the unsaved text is lost.")
+            }
+    }
+
+    private func isPresent(_ keyPath: ReferenceWritableKeyPath<ShellState, TextDocument?>) -> Binding<Bool> {
+        Binding(
+            get: { model.shell[keyPath: keyPath] != nil },
+            set: { if !$0 { model.shell[keyPath: keyPath] = nil } })
     }
 }

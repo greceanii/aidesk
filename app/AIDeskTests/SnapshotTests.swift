@@ -62,6 +62,8 @@ struct SnapshotTests {
                 visibility: number.isMultiple(of: 4) ? .archived : .hidden)
         }
         model.activate(runs[0])
+        // The pictures of phases 14 and 05 show the session's details.
+        model.shell.sidePanelTab = .session
         return (model, runs)
     }
 
@@ -247,6 +249,7 @@ struct SnapshotTests {
             await eventually { items[6].agentStatus.state == .waitingForInput && items[3].agentStatus.state == .error })
         model.shell.isWindowOpen = true
         model.activate(items[0])
+        model.shell.sidePanelTab = .session
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "attention-\(theme)")
@@ -277,6 +280,7 @@ struct SnapshotTests {
                     loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
                 store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths)
             model.shell.isWindowOpen = true
+            model.shell.sidePanelTab = .session
             return model
         }
         let first = try launch()
@@ -321,6 +325,54 @@ struct SnapshotTests {
             name: "history-interrupted-\(theme)")
         await stop(first)
         await stop(second)
+    }
+
+    /// Phase 06: the tree of a fixture project (generated folders, a link
+    /// back into its branch), a highlighted PHP file being edited, the
+    /// conflict banner after an external change, and the file search.
+    @Test(arguments: [false, true])
+    func filesAndEditor(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let fixture = try FileFixtures.project(named: "AI Radar")
+        defer {
+            NSApp.appearance = nil
+            try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent())
+        }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: fixture.path).id
+        model.projects.rename(project, to: "AI Radar")
+        let shell = try model.addResolvedSession(title: "Billing", in: project) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: fixture.path, run: $0)
+        }
+        model.activate(shell)
+        model.showFileTree()
+        let tree = try #require(model.fileTree)
+        #expect(await eventually { !tree.rows.isEmpty })
+        for folder in ["app", "app/Http", "app/Http/Controllers"] {
+            let path = LocalFileWorkspace.join(tree.root, folder)
+            #expect(await eventually { tree.rows.contains { $0.id == path } })
+            if case .entry(let entry, _, _) = tree.rows.first(where: { $0.id == path })?.kind { tree.toggle(entry) }
+        }
+        let document = try #require(model.openFile(LocalFileWorkspace.join(tree.root, FileFixtures.controller)))
+        #expect(await eventually { document.highlight == .ready })
+        document.startEditing()
+        document.storage.replaceCharacters(in: NSRange(location: 6, length: 0), with: "// Edited here.\n")
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "files-editor-\(theme)")
+        try "<?php // changed by another program\n".write(
+            to: fixture.appending(path: FileFixtures.controller), atomically: true, encoding: .utf8)
+        #expect(await document.save() == .conflict)
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "files-conflict-\(theme)")
+        model.fileSearch?.query = "bill"
+        #expect(await eventually { !(model.fileSearch?.results.isEmpty ?? true) })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "files-search-\(theme)")
+        await stop(model)
     }
 
     @Test(arguments: [false, true])
