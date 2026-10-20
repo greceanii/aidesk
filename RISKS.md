@@ -44,7 +44,7 @@
 - macOS and local projects only; there is no sync.
 - Session titles can be set manually; the terminal title is a suggestion.
 - The real CLI stays the user's own; the app does not store its API keys separately and does not change its global configuration.
-- Git diff viewing first; commit / push are not part of the UI MVP until the user answers otherwise (`PRODUCT.md`).
+- Git diff viewing only; commit / push are not part of the UI (user decision 2026-10-20, `PRODUCT.md`).
 - Simple text editing without LSP and a PHP debugger.
 - The minimum macOS is chosen from the target Mac and the library after inspection, not in advance.
 
@@ -53,7 +53,7 @@
 - **Phase 00:** live processes after Quit (ADR-002, there is a proposed default); own app / fork / ready-made product based on the comparison (ADR-008).
 - **Phase 03:** hotkeys and the close / archive / stop policy (proposals in `UX.md`).
 - **Phase 04:** whether to enable hooks for sessions and macOS notifications (proposal — enable, with a switch).
-- **Before phase 07:** whether a commit from the interface is needed (PhpStorm has the Commit panel open).
+- ~~**Before phase 07:** whether a commit from the interface is needed (PhpStorm has the Commit panel open).~~ Answered 2026-10-20: no — changes and diff viewing only; the app never changes the Git state except creating or attaching a worktree by an explicit user action (`PRODUCT.md`, "Open decisions").
 - **Phase 11:** retention policy (phase 05 proposed 256 MB per run, 2 GB in total, no age limit — ADR-004) and convenience of the real workflow.
 
 Everything else is first found out from the environment, the code, the documentation and a reversible experiment. Optional improvements do not block the base terminal MVP. A mandatory requirement without a technical solution is explicitly returned to the user together with the experiment result.

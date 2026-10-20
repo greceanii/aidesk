@@ -135,7 +135,7 @@ As implemented in phase 06 (`DESIGN-SYSTEM.md`, "Files and editor"; ADR-011 for 
 
 ## Git
 
-The diff is bound to the selected environment. Staged / unstaged / untracked are distinguished. Empty / binary / renamed / deleted files have a clear presentation. The first version only reads the diff; stage / commit / push are not implied by viewing changes. Whether a commit from the interface is needed is a question for the user before phase 07.
+The diff is bound to the selected environment. Staged / unstaged / untracked are distinguished. Empty / binary / renamed / deleted files have a clear presentation. The first version only reads the diff; stage / commit / push are not implied by viewing changes. No commit from the interface (user decision 2026-10-20): the agents or the user commit in the terminal.
 
 ## Errors and empty states
 

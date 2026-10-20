@@ -13,6 +13,7 @@ Hard: 06 (the tree and the editor agree with the workspace).
 ## Questions for the user before starting
 
 1. Is a commit from the AIDesk interface needed? In the PhpStorm workflow the Commit panel is open (`references/phpstorm-workflow.jpg`). Proposal for the MVP: diff viewing only, the agents or the user commit in the terminal; a commit from the UI is a separate change of scope.
+   **Answer (user, 2026-10-20): no commit from the UI.** Only the list of changes and the diff; the agents or the user commit in the terminal.
 
 ## Inputs
 
@@ -35,7 +36,7 @@ Hard: 06 (the tree and the editor agree with the workspace).
 - **07.7** Rename / delete / binary / empty diff, escaped filenames and a repository without commits.
 - **07.8** Keep the header, the tree, the editor, the terminal launch cwd and the diff consistent when the workspace changes; do not carry dirty buffers over.
 - **07.9** Debounced Git refresh for the active environment; do not run status for all projects every second.
-- **07.10** Document that diff viewing does not do stage / commit / push; deleting a worktree is not part of the base UI function. If the user chose a commit from the UI — a separate step with an ADR.
+- **07.10** Document that diff viewing does not do stage / commit / push; deleting a worktree is not part of the base UI function. If the user chose a commit from the UI — a separate step with an ADR. **Decided 2026-10-20: no commit from the UI.** The app never changes the Git state — no stage, commit, push, checkout, reset, stash, fetch, gc — except creating or attaching a worktree by the user's explicit action (07.4). Every read runs without optional locks (`--no-optional-locks`, `GIT_OPTIONAL_LOCKS=0`), so a refresh never takes `index.lock` from the agents working in the same repository; commands run through a safe argv with the absolute path of `git` and none of the inherited `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and other Git variables.
 
 ## Checks
 
