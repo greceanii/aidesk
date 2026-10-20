@@ -47,7 +47,8 @@ class AttentionUITests: XCTestCase {
         app.choose("Show Next Waiting Session", inMenu: "Session")
         waitForValue(app.staticTexts["project-title"], "value == 'ui-there'")
         waitForValue(app.staticTexts["pane-title"], "value == 'Claude Code · Agent 1'")
-        waitForValue(app.staticTexts["agent-state"], "value == 'waiting for permission'")
+        // With the task's time since phase 08: "waiting for permission · 4s".
+        waitForValue(app.staticTexts["agent-state"], "value BEGINSWITH 'waiting for permission'")
         // Shown in the key window: read, the notice withdrawn, no badge.
         waitForValue(app.staticTexts["runtime.attention"], "value == '0'")
         waitForValue(app.staticTexts["runtime.notifications"], "value == 'recorded: 1 posted, 1 withdrawn, badge 0'")
@@ -55,7 +56,7 @@ class AttentionUITests: XCTestCase {
 
         // The agent goes on after the permission: working, nothing to read.
         try data.play("hook PostToolUse", agent: 1)
-        waitForValue(app.staticTexts["agent-state"], "value == 'working'")
+        waitForValue(app.staticTexts["agent-state"], "value BEGINSWITH 'working · '")
         XCTAssertEqual(app.staticTexts["runtime.attention"].text, "0")
     }
 }

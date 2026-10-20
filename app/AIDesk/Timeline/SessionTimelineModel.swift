@@ -15,16 +15,29 @@ import Observation
 final class SessionTimelineModel {
     let session: SessionID
     private(set) var timeline: SessionTimeline = .empty
-    /// The rows the search keeps, grouped by day in the display zone.
+    /// The rows the search keeps, grouped by day in the display zone: the
+    /// newest `rowLimit` of them. A list of thousands of rows is slow to
+    /// build and to update in SwiftUI (phase 08 perf-timeline: 0.5 s to open
+    /// 5000), so older rows are added on request (`showEarlierRows`).
     private(set) var days: [TimelineDay] = []
+    /// The rows the search keeps, all of them.
     private(set) var shownCount = 0
+    /// Rows the search keeps that are older than the ones listed.
+    private(set) var earlierCount = 0
+    private(set) var rowLimit = SessionTimelineModel.rowPage
+    /// How long the last build of the rows took (perf-timeline).
+    @ObservationIgnored private(set) var lastBuild: Duration = .zero
     private(set) var isLoading = true
     /// The log could not be read: what the panel says.
     private(set) var problem: String?
     /// The log has more events than the timeline reads (`eventLimit`).
     private(set) var isTruncated = false
     var query = "" {
-        didSet { if oldValue != query { applyQuery() } }
+        didSet {
+            guard oldValue != query else { return }
+            rowLimit = Self.rowPage
+            applyQuery()
+        }
     }
     /// The selected row; its details show under the list.
     var selection: TimelineEntry.ID?
@@ -38,6 +51,7 @@ final class SessionTimelineModel {
     static let eventLimit = 50_000
     static let pageSize = 5000
     static let rebuildDelay = Duration.milliseconds(500)
+    static let rowPage = 200
 
     init(session: SessionID, format: ActivityTimeFormat = ActivityTimeFormat()) {
         self.session = session
@@ -109,13 +123,23 @@ final class SessionTimelineModel {
     func rebuild() {
         rebuildTask?.cancel()
         rebuildTask = nil
+        let start = ContinuousClock.now
         timeline = SessionTimeline.build(events: events, notes: notes)
+        lastBuild = ContinuousClock.now - start
+        applyQuery()
+    }
+
+    /// Lists `rowPage` more of the older rows.
+    func showEarlierRows() {
+        rowLimit += Self.rowPage
         applyQuery()
     }
 
     private func applyQuery() {
-        let entries = timeline.entries(matching: query)
-        shownCount = entries.count
+        let matching = timeline.entries(matching: query)
+        shownCount = matching.count
+        earlierCount = max(0, matching.count - rowLimit)
+        let entries = matching.suffix(rowLimit)
         var grouped: [TimelineDay] = []
         for entry in entries {
             let day = format.startOfDay(entry.date)

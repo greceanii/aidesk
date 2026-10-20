@@ -18,7 +18,9 @@ struct AgentStateText: View {
     var body: some View {
         Group {
             if item.hasOpenTask {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                // Seconds while they are shown ("3m 12s"), minutes after an
+                // hour ("1h 02m"): never more often than the text changes.
+                TimelineView(.periodic(from: .now, by: interval)) { _ in
                     Text(text(at: model.time.now().monotonic))
                 }
             } else {
@@ -26,6 +28,11 @@ struct AgentStateText: View {
             }
         }
         .help(item.taskTimeHelp(format: Self.format))
+    }
+
+    private var interval: TimeInterval {
+        let elapsed = item.task.elapsed(at: model.time.now().monotonic) ?? .zero
+        return elapsed < .seconds(3600) ? 1 : 60
     }
 
     private func text(at now: MonotonicInstant) -> String {

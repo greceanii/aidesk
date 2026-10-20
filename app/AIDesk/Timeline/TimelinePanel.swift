@@ -114,6 +114,12 @@ private struct TimelineContent: View {
         } else {
             ScrollViewReader { proxy in
                 List(selection: selection) {
+                    if timeline.earlierCount > 0 {
+                        Button("Earlier rows (\(timeline.earlierCount) more)") { timeline.showEarlierRows() }
+                            .buttonStyle(.link)
+                            .help("Lists \(SessionTimelineModel.rowPage) more of the older rows")
+                            .accessibilityIdentifier("timeline-earlier")
+                    }
                     ForEach(timeline.days) { day in
                         Section {
                             ForEach(day.entries) { entry in
@@ -128,9 +134,12 @@ private struct TimelineContent: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
                 .accessibilityIdentifier("timeline-list")
-                .onAppear {
-                    // The newest row first in view, as a terminal shows its end.
-                    if let last = timeline.days.last?.entries.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                // The newest row in view once the log is read, as a terminal
+                // shows its end; then the selected row when it changes.
+                .task(id: timeline.isLoading) {
+                    guard !timeline.isLoading, let last = timeline.days.last?.entries.last else { return }
+                    try? await Task.sleep(for: .milliseconds(50))
+                    proxy.scrollTo(timeline.selection ?? last.id, anchor: .bottom)
                 }
             }
             if timeline.isTruncated {
@@ -241,6 +250,7 @@ private struct TimelineRow: View {
                 Text(verbatim: "\(entry.source.displayName) · \(entry.confidence.displayName)")
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(entry.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle")
                         .font(DesignTokens.secondaryFont)
@@ -295,7 +305,11 @@ private struct TimelineDetails: View {
                 fact("time", Self.format.exact(entry.date))
                 if let received = entry.receivedAt { fact("received", Self.format.exact(received)) }
                 fact("source", "\(entry.source.displayName) · \(entry.confidence.displayName)")
-                if let task = timeline.task(containing: entry) { fact("task", taskText(task)) }
+                if let task = timeline.task(containing: entry) {
+                    fact("task started", "\(Self.format.exact(task.startedAt)) by the \(task.startSource.displayName)")
+                    fact("task ended", taskEnd(task))
+                    fact("task time", taskTime(task))
+                }
                 if let run = entry.runID.flatMap(timeline.run) { fact("run", runText(run)) }
                 if let note = entry.note {
                     Text(note.text)
@@ -337,15 +351,19 @@ private struct TimelineDetails: View {
         }
     }
 
-    private func taskText(_ task: TaskInterval) -> String {
-        let started = "started \(Self.format.exact(task.startedAt)) by the \(task.startSource.displayName)"
+    private func taskEnd(_ task: TaskInterval) -> String {
         guard task.result != .open else {
-            return "\(started) · open" + (task.runID == item.run.run && item.hasOpenTask ? " (counting)" : "")
+            return task.runID == item.run.run && item.hasOpenTask
+                ? "not yet: it runs (counted in the header)" : "no end reported"
         }
-        let ended = task.endedAt.map { "ended \(Self.format.exact($0))" } ?? "ended"
+        let when = task.endedAt.map { Self.format.exact($0) } ?? "when is unknown"
         let by = task.endSource.map { " by the \($0.displayName)" } ?? ""
-        return "\(started) · \(ended)\(by) · \(task.result.rawValue) · \(DurationText.text(task.duration)) · "
-            + "reliability \(task.reliability.displayName)"
+        return "\(when)\(by) · \(task.result.rawValue)"
+    }
+
+    private func taskTime(_ task: TaskInterval) -> String {
+        guard task.result != .open else { return "counted only while it runs, on the monotonic clock" }
+        return "\(DurationText.text(task.duration)) · reliability \(task.reliability.displayName)"
     }
 
     private func runText(_ run: RunSpan) -> String {

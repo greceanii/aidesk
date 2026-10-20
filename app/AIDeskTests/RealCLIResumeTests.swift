@@ -14,6 +14,12 @@ import Testing
 /// `AIDESK_REAL_CLI_RESUME=1` reaches the test process (`Scripts/test.sh
 /// cli-resume`).
 ///
+/// Phase 08 adds, with no further paid request: the session's timeline from
+/// the saved log (the turn as a task with its measured time, the history
+/// opened and the resume as different rows, no reattach), and a resume of a
+/// conversation that does not exist (a random ID): the CLI's refusal must be
+/// said as a failed resume, from the exit code and the time alone.
+///
 /// The data (database, recordings, event socket) is in a temporary directory;
 /// the CLIs run in the fixture project of `AIDESK_CLI_FIXTURE` (default: the
 /// phase 00 fixture). The global configuration is not changed. Screens go to
@@ -176,7 +182,59 @@ enum RealCLIResume {
             #expect(change != nil)
         }
         note(provider, "log: \(events.count) events, kinds \(kinds.map(\.rawValue).sorted())")
+
+        // Phase 08: the timeline of the saved log.
+        let timeline = SessionTimeline.build(
+            events: events, notes: try await second.persistence.store.notes(of: item.id))
+        for task in timeline.tasks {
+            note(provider, "task: \(task.result.rawValue), \(DurationText.text(task.duration)), \(task.reliability)")
+        }
+        #expect(timeline.tasks.first?.result == .completed, "the turn is not a finished task")
+        if case .measured = timeline.tasks.first?.duration {} else { Issue.record("the turn's time is not measured") }
+        let categories = timeline.entries.map(\.category)
+        #expect(categories.contains(.history) && categories.contains(.resume))
+        #expect(!categories.contains(.reattach), "a resume is never a reattach")
+        #expect(timeline.runs.last?.resumed == reference.value)
+        #expect(timeline.runs.last?.isFailedResume == false)
+        try timeline.entries.map { "\($0.date) \($0.title) · \($0.detail ?? "") · \($0.source.displayName)" }
+            .joined(separator: "\n")
+            .write(to: raw08.appending(path: "\(provider.rawValue)-timeline.txt"), atomically: true, encoding: .utf8)
+
+        // Phase 08: a conversation that does not exist. No request is sent.
+        let missing = try #require(
+            second.addRecord(title: "Missing conversation", provider: provider, in: project.id, visibility: .visible))
+        let bogus = ProviderSessionRef(provider: provider, value: UUID().uuidString.lowercased())
+        missing.providerSessionRef = bogus
+        second.startNewRun(missing, resuming: true)
+        let ended = await eventually(.seconds(45)) { !missing.isLive && !missing.isResolving }
+        if let refused = second.runtime.terminal(for: missing.run) {
+            try RealCLI.screen(refused).write(
+                to: raw08.appending(path: "\(provider.rawValue)-refused-resume.txt"), atomically: true,
+                encoding: .utf8)
+        }
+        note(
+            provider,
+            "resume of \(bogus.value): ended \(ended), \(missing.stateDescription), "
+                + "after \(missing.runLength.map(DurationText.text) ?? "?"), failed resume \(missing.isFailedResume)")
+        for line in missing.resumeProblems(afterEndedRun: true) { note(provider, "banner: \(line)") }
+        if !ended {
+            _ = await second.runtime.stop(missing.run, mode: .graceful(timeout: .seconds(8), then: .standard))
+        }
+        #expect(ended, "the CLI did not end on a conversation that does not exist")
+        #expect(missing.isFailedResume, "the refusal is not said as a failed resume")
+        await second.persistence.flush()
+        let missingLog = try await second.persistence.store.events(of: missing.id, after: nil, limit: 100)
+        let refusedRun = SessionTimeline.build(events: missingLog).runs.last
+        #expect(refusedRun?.isFailedResume == true)
+        note(provider, "timeline: \(SessionTimeline.build(events: missingLog).entries.map(\.title))")
         await second.stopAll(mode: .forced(.standard))
+    }
+
+    static var raw08: URL {
+        let directory = FixturePaths.appDirectory.deletingLastPathComponent()
+            .appending(path: "validation/08-timeline-history/raw/cli")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
     }
 
     static func save(_ terminal: RunTerminal, _ provider: SessionProvider, _ step: String) {

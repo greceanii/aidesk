@@ -467,7 +467,7 @@ extension EventSource {
         switch self {
         case .providerHook: "hook"
         case .terminalSignal: "terminal signal"
-        case .runtime: "AIDesk (process)"
+        case .runtime: "AIDesk"
         case .providerStructuredEvent: "provider event"
         case .user: "you"
         case .heuristic: "guess"

@@ -181,6 +181,7 @@ struct RunBanner: View {
         }
         switch mode {
         case .history where !isOwnRun: return "History · read-only output of an earlier run of this session"
+        case .history where focus != nil: return "History · read-only output of this run"
         case .history: return "History · read-only output of an earlier run"
         case .ended: return "Run ended · read-only output"
         }
@@ -256,6 +257,10 @@ struct RunBanner: View {
     }
 
     static func size(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        // "0 KB", not "Zero KB", in a range of offsets.
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowsNonnumericFormatting = false
+        return formatter.string(fromByteCount: bytes)
     }
 }

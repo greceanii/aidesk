@@ -421,6 +421,84 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 08: the Timeline tab of a working agent with its task time in
+    /// the pane header and the status bar, a note, and an ended run's row
+    /// opened in its history at that moment.
+    @Test(arguments: [false, true])
+    func timeline(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let root = URL(filePath: "/tmp/aidesk-snap-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let project = root.appending(path: "radar")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let paths = AppPaths(root: root.appending(path: "data"), caches: root.appending(path: "caches"))
+        let model = AppModel(
+            store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths, agentEventsRoot: root)
+        defer {
+            NSApp.appearance = nil
+            model.hub.stop()
+        }
+        await model.loadProjects()
+        let radar = model.addProject(directory: project.path).id
+        model.projects.rename(radar, to: "AI Radar")
+        let actions = root.appending(path: "agents/Billing")
+        try FileManager.default.createDirectory(at: actions, withIntermediateDirectories: true)
+        let environment = model.hub.endpoint?.environment ?? [:]
+        let agent = try model.addResolvedSession(title: "Billing webhook", in: radar, provider: .claude) { run in
+            ResolvedLaunch(
+                executable: "/bin/zsh",
+                arguments: ["-f", FixturePaths.fixture("agent-events.sh"), actions.path, "claude"],
+                workingDirectory: project.path,
+                environment: ChildEnvironment.make(
+                    appEnvironment: ["HOME": NSHomeDirectory()], path: "/usr/bin:/bin", lang: "en_US.UTF-8", run: run,
+                    agent: environment),
+                hooks: .attached)
+        }
+        for (index, line) in [
+            "hook SessionStart", "hook UserPromptSubmit", "hook PermissionRequest", "hook PostToolUse", "hook Stop",
+            "hook UserPromptSubmit",
+        ].enumerated() {
+            try line.write(
+                to: actions.appending(path: String(format: "%02d.event", index)), atomically: true, encoding: .utf8)
+            try await Task.sleep(for: .milliseconds(400))
+        }
+        #expect(await eventually { agent.hasOpenTask })
+        model.shell.isWindowOpen = true
+        model.activate(agent)
+        model.showTimelineTab()
+        model.showTimeline(of: agent)
+        let timeline = try #require(model.timeline)
+        #expect(await eventually { timeline.timeline.tasks.count == 2 })
+        if let start = timeline.timeline.entries.first(where: { $0.title == "Task started" }) {
+            model.addNote("Check the webhook signature before the release", about: start, in: agent)
+            model.select(timeline.timeline.entries.first { $0.title == "Task finished" }, in: agent)
+        }
+        try await Task.sleep(for: .seconds(2))
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "timeline-\(theme)")
+
+        // An ended run: its row opens the recording at that moment.
+        let ticker = try model.addResolvedSession(title: "Dev server", in: radar) {
+            FixtureLaunch.zsh("ticker.sh", ["0.1"], in: project.path, run: $0)
+        }
+        model.activate(ticker)
+        try await Task.sleep(for: .seconds(2))
+        model.inputSubmitted(ticker)
+        try await Task.sleep(for: .seconds(2))
+        await model.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !ticker.isLive && ticker.recorder == nil })
+        model.showTimeline(of: ticker)
+        let tickerTimeline = try #require(model.timeline)
+        #expect(await eventually { tickerTimeline.timeline.entries.contains { $0.category == .input } })
+        model.select(tickerTimeline.timeline.entries.first { $0.category == .input }, in: ticker)
+        #expect(await eventually { model.historyFocus[ticker.id] != nil })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "timeline-history-\(theme)")
+        await stop(model)
+    }
+
     @Test(arguments: [false, true])
     func emptyStatesAndTheProblemBanner(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
