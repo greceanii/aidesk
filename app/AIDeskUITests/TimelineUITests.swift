@@ -54,15 +54,14 @@ class TimelineUITests: XCTestCase, ThemedUITest {
         let started = row(app, "Task started")
         XCTAssertTrue(started.waitForExistence(timeout: 10), "no task row in the timeline")
         XCTAssertTrue(started.text.contains("hook · confirmed"), started.text)
-        let day = app.staticTexts.matching(identifier: "timeline-day").firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5))
-        XCTAssertTrue(day.text.contains("GMT"), day.text)
 
         // A row of the live run is only selected: no history replaces the terminal.
+        // Its details have the full date with the zone and UTC (the day's
+        // heading may be scrolled out: the list shows its newest rows).
         started.click()
         let time = app.staticTexts["timeline-detail.time"]
         XCTAssertTrue(time.waitForExistence(timeout: 5))
-        XCTAssertTrue(time.text.contains("UTC"), time.text)
+        XCTAssertTrue(time.text.contains("GMT") && time.text.contains("UTC"), time.text)
         XCTAssertFalse(app.descendants(matching: .any)["run-banner"].exists)
         XCTAssertTrue(app.groups["terminal-host"].exists)
 
@@ -84,7 +83,8 @@ class TimelineUITests: XCTestCase, ThemedUITest {
         XCTAssertTrue(started.waitForExistence(timeout: 10))
 
         app.choose("Stop Session…", inMenu: "Session")
-        let stop = app.dialogs["alert"].buttons["Stop"]
+        // SwiftUI's alert is a sheet of the window.
+        let stop = app.sheets["alert"].buttons["Stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.click()
         waitForValue(app.staticTexts["run-banner-title"], "value BEGINSWITH 'Run ended'")
