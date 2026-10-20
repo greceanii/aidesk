@@ -1,7 +1,7 @@
 # Phase 07 handoff — Git, worktrees and diff viewing
 
 Updated: 2026-10-20
-Status: IN_PROGRESS — implemented and checked; waits for the user's UI test run and manual checks
+Status: DONE
 Phase file: [phases/07-git-worktrees.md](../phases/07-git-worktrees.md)
 Phase start commit: 5fe194a (branch `phase-07`, created from `main` fast-forwarded to `origin/main` 5fe194a, the merge of PR #9 with phase 06)
 Last commit: see `git log`
@@ -24,9 +24,9 @@ Source of truth for resuming: the next session continues from the first step tha
 | 07.9 | DONE | `WorkspaceGit` throttle; app `refreshesAreThrottled…`, `GitWatcherTests`; perf-git | Shown workspace only, status only while looked at, ≤ 1 per 2 s |
 | 07.10 | DONE | 9e816ed (PRODUCT, RISKS, UX, phase file); core `GitReadOnlyTests`; `app/AGENTS.md` | No commit from the UI (user decision); reads never change `.git` |
 | 07.11 | DONE | lint, core 256, app 203, Debug / Release, snapshots — `validation/07-git-worktrees.md` T01–T09; UI tests 30 of 30: the user's run, the rerun of the Git classes and the attach / refusals / deleted folder test (T13) | `RuntimeTests` burst test flaky also on 5fe194a (RISKS Q37) |
-| 07.12 | IN_PROGRESS | perf-git T11; perf-smoke T10 (A/B with 5fe194a) | |
-| 07.13 | DONE | "Running and manual checks" below | Steps 1, 2 by the user; step 3 by the agent at the user's request as a UI test (T14); optional step 4 not run |
-| 07.14 | IN_PROGRESS | ARCHITECTURE, DATA-MODEL, UX, DESIGN-SYSTEM, RISKS, SOURCES, BUILD, app/AGENTS, report | Final STATUS / ACCEPTANCE after the user's checks |
+| 07.12 | DONE | perf-git T11; perf-smoke T10 (rows fea4e67 and 47c65c5, A/B with 5fe194a) | |
+| 07.13 | DONE | "Running and manual checks" below | Steps 1, 2 by the user; step 3 by the agent at the user's request as a UI test (T14); step 4 (clean perf-smoke A/B) at the user's request (T10) |
+| 07.14 | DONE | ARCHITECTURE, DATA-MODEL, UX, DESIGN-SYSTEM, RISKS, SOURCES, BUILD, app/AGENTS, report | STATUS, ACCEPTANCE (A12, A15, A16) |
 
 
 ## Environment
@@ -61,7 +61,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Checks
 
-`validation/07-git-worktrees.md`: T01, T03, T05–T09, T11 PASS; T04 PASS except the phase 02 burst test that is flaky on the phase 06 code too (RISKS Q37); T10 analysed (clean rerun pending); T02 NOT_RUN (no dependency change); T13, T14 wait for the user. perf-smoke row fea4e67 (with the interleaved A/B series in its note). perf-git: status of 40 022 files ≈ 0.1 s; an agent writing for 30 s → 16 statuses, 0 failed `git add`; five closed projects changing → 0 Git commands. Commands:
+`validation/07-git-worktrees.md`: T01, T03, T05–T09, T11 PASS; T04 PASS except the phase 02 burst test that is flaky on the phase 06 code too (RISKS Q37); T10 PASS (analysed, clean A/B on 47c65c5); T02 NOT_RUN (no dependency change); T13 PASS (30 UI tests), T14 PASS. perf-smoke row fea4e67 (with the interleaved A/B series in its note). perf-git: status of 40 022 files ≈ 0.1 s; an agent writing for 30 s → 16 statuses, 0 failed `git add`; five closed projects changing → 0 Git commands. Commands:
 
 ```sh
 cd app
@@ -77,14 +77,21 @@ Scripts/perf-git.sh
 
 Build: `cd app && Scripts/build.sh Release`; the app: `app/build/DerivedData/Build/Products/Release/AIDesk.app`. Fixture for the manual check (made by the agent, a Git home of its own; delete it any time): `/private/tmp/aidesk-fixtures/phase-07/shop é` (branch `main`: `src/BillingController.php` changed, `staged.txt` staged, `docs/new notes ü.md` untracked; a free branch `review/ünï`) and its linked worktree `/private/tmp/aidesk-fixtures/phase-07/shop é.worktrees/fix cart` (branch `fix/cart`, `config/ci.yml` changed).
 
-Manual checks 07.13 (the user; steps 1 and 2 confirmed):
+Manual checks 07.13 (all done):
 
 1. **UI tests with Automation Mode — done (T13 PASS, 2026-10-20):** the user's run passed 26 of 28; the two Git UI tests failed only at reading the branch's text from the label (fixed in the test), and passed in the rerun right after. For a later full rerun: `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui`, approve the prompt, do not use the Mac for about 5 minutes; expected "Executed 28 tests, with 0 failures" (the 26 of phases 02–06 and `GitUITests` / `GitUITestsDark`). Only the new two: `xcodebuild test -project AIDesk.xcodeproj -scheme AIDesk -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData -skipPackagePluginValidation -only-testing:AIDeskUITests/GitUITests -only-testing:AIDeskUITests/GitUITestsDark 2>&1 | grep -E 'Executed|error:' | tail -4`.
 2. **A real repository, read-only, in the Release app from Finder — done (2026-10-20):** the user's "done" with no remark; the agent's read-only snapshots before and after (`git --no-optional-locks status --porcelain=v1` the same, `.git/index` mtime 10:47:08 and size the same, no `index.lock`, branch and worktree list the same). For a rerun: Quit any AIDesk. `open -R app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. Choose one of your Git projects (a session there may be busy with an agent). Expected: the top bar shows the folder and its branch; View → Show Changes (or the side panel's Changes tab) lists Staged / Changes / Untracked as `git status` in a terminal does; a click on a change opens "<file> · Changes" in the editor with removed lines grey and added green (both themes via View → Appearance); nothing changes in Git: compare `git status --porcelain=v1` and `ls -l .git/index` before and after; the agents' own `git add` / `git commit` keep working meanwhile (no "index.lock exists"). Do not use New Session in Worktree… in a real repository.
 3. **Worktrees in the fixture — done as a UI test (2026-10-20):** the user's own try left no trace in the fixture (no `feature/ü-test`, `fix cart` still there) and the user asked the agent to test it; `GitUITests.testAttachRefusalsAndADeletedWorktree` covers (a), (b), (d), (e) and `testChangesDiffAndANewWorktree` covers (c), both themes, passed (T14). For a check by hand: In AIDesk "Add Project…" → `/private/tmp/aidesk-fixtures/phase-07/shop é`. (a) Changes: `staged.txt` under Staged, `BillingController.php` under Changes, `docs/new notes ü.md` under Untracked; their diffs. (b) File → New Session in Worktree… → Existing worktree → "fix cart" → Attach and Start: a shell tab in that folder; the top bar shows "Worktree · fix cart", its folder and `fix/cart`; Files and Changes show the worktree (only `config/ci.yml` changed); switching to the shared folder's tab switches all of them back. (c) Again, New worktree: Name `feature/ü-test` (from `main`), the folder fills in as `…/shop é.worktrees/feature-ü-test`; Create and Start → a session there. (d) New worktree with Existing branch `fix/cart`: the sheet says it is checked out in `…/fix cart` and Create stays off; a folder that is not empty is refused too. (e) In a terminal: `rm -rf "/private/tmp/aidesk-fixtures/phase-07/shop é.worktrees/fix cart"`, then show its tab: the Changes tab says "The folder is gone … Nothing is recreated", "+ Session" shows it as "folder not found", the session stays, nothing recreates the folder. `git -C "/private/tmp/aidesk-fixtures/phase-07/shop é" worktree list` shows only what you did.
-4. **perf-smoke clean A/B** (optional, needs about 15 minutes of an idle Mac): tell the agent when the Mac can stay idle; it runs `Scripts/perf-smoke.sh --phase 07 --record` and the same on the phase 06 code (`scratchpad/base-5fe194a`) one after the other, then removes that scratch worktree.
+4. **perf-smoke clean A/B — done (2026-10-20, 11:00–11:12, T10):** row 47c65c5; against 5fe194a run right after: RSS 0%, CPU −10%, switch p95 +7%. The scratch worktree is removed. For a rerun: tell the agent when the Mac can stay idle; it runs `Scripts/perf-smoke.sh --phase 07 --record` and the same on the phase 06 code (`scratchpad/base-5fe194a`) one after the other, then removes that scratch worktree.
 5. Reply "ok" per step, or what differed.
 
 ## Next actions
 
-Wait for the user's steps 1–3 (and optionally 4). Then: mark T13 / T14, A12 (worktrees), A15, A16 in `ACCEPTANCE.md`, set the phase DONE in `STATUS.md`, remove the agent's scratch worktree `scratchpad/base-5fe194a` (`git worktree remove`), final commit `Phase 07: DONE …`. If a UI test fails, fix and ask for a rerun of only the failing class. The branch `phase-07` is local, not pushed: the user pushes it and opens the PR. Next ready phases afterwards: 08 (needs 04, 05); 09 needs 07 and 08.
+None in this phase. The branch `phase-07` is local, not pushed: the user pushes it and opens the PR. Next ready phase: 08 (needs 04, 05); 09 needs 07 and 08.
+
+## Completion criteria
+
+- [x] The session / tree / editor / diff show one environment — app `GitWorkspaceTests` (T05), `GitUITests` attach and tab switch in both themes (T13, T14 step 3); the header, Files and Changes follow the current tab.
+- [x] Create / attach are safe and support paths with Unicode / spaces — core `WorktreeChecksTests`, `WorktreeCreationTests` (`.git` byte for byte the same after every refusal, no `--force` / `-B`; T03), `GitUITests` (a new worktree; attach of `fix cart ü`; checked-out branch and a folder that is not empty refused; a deleted folder not recreated).
+- [x] Diff viewing does not change the Git state — core `GitReadOnlyTests`, `aStatusTakesNoLockAndNeverRewritesTheIndex` (T03); `GitUITests` (`git status` the same); the user's real repository before / after (T14 step 2).
+- [x] The service creates no constant load on closed projects — perf-git: five closed projects changing → 0 Git commands, 0 reports, app CPU 0.76% (T11); `GitWatcherTests` (T05).
