@@ -522,7 +522,7 @@ final class SessionItem: Identifiable {
     /// The recorder reported output up to `date` (phase 08). Returns the
     /// bytes printed since the last report when an output report is due:
     /// the run's first output, then at most one a minute, so a busy agent
-    /// adds about 60 rows an hour and the saved session is written as rarely.
+    /// adds about 60 rows an hour.
     func observeOutput(at date: Date, recordedBytes: Int64) -> Int64? {
         guard liveLastOutputAt != date else { return nil }
         liveLastOutputAt = date
@@ -533,7 +533,9 @@ final class SessionItem: Identifiable {
         }
         let printed = recordedBytes - (lastOutputReport?.recordedBytes ?? 0)
         lastOutputReport = (date, recordedBytes)
-        session.lastOutputAt = date
+        // The saved `lastOutputAt` is not touched here: a change of `session`
+        // redraws every view of the session (its tab included) and writes
+        // its row. The log has the report; the run's end saves the exact time.
         return max(printed, 0)
     }
 
