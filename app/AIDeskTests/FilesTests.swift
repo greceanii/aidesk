@@ -3,6 +3,7 @@ import AIDeskSyntax
 import AppKit
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 
 @testable import AIDesk
@@ -342,10 +343,12 @@ struct FilesTests {
         let reports = model.fileChangeReports - reportsBefore
         let listings = tree.listingsStarted - listingsBefore
         print("WATCHER-STORM 3000 files: \(reports) reports, \(listings) listings")
-        // Coalesced: a handful of reports, and only `storage` is listed again
-        // (the burst folder itself is not expanded).
+        // Coalesced: a handful of reports and listings for 3000 files, never
+        // one each, and the burst folder itself is not expanded. How the
+        // kernel splits the storm into reports depends on the Mac's load, so
+        // the listings are not tied to the number of reports (RISKS Q40).
         #expect(reports < 30)
-        #expect(listings <= reports)
+        #expect(listings < 10)
         #expect(!tree.rows.contains { $0.id.hasPrefix(expected + "/") })
     }
 
@@ -715,7 +718,9 @@ struct FilesTests {
         document.viewDisappeared()
         try await Task.sleep(for: .milliseconds(800))
         #expect(await !document.highlighterHasTree())
-        #expect(document.lines.count == lines + 1, "the edit's line numbers are still counted")
+        // The line numbers follow the edit after the pause, later on a busy Mac (RISKS Q40).
+        #expect(
+            await eventually { document.lines.count == lines + 1 }, "the edit's line numbers are still counted")
         #expect(await document.save() == .saved)
         await document.load()
         try await Task.sleep(for: .milliseconds(300))
@@ -812,5 +817,36 @@ struct FilesTests {
             }
             return false
         }
+    }
+}
+
+/// The FSEvents stream outlives its watcher by a moment: a callback already
+/// running on the stream's queue when the watcher goes away must not reach
+/// the freed watcher (phase 09: a crash in `deliver` in the full unit run).
+@Suite(.serialized)
+struct FileWatcherLifetimeTests {
+    @Test func aWatcherReleasedWhileItsEventsArriveDoesNotCrash() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "aidesk-watcher-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let writing = Atomic<Bool>(true)
+        let writer = Thread {
+            var index = 0
+            while writing.load(ordering: .relaxed) {
+                let file = folder.appending(path: "f\(index % 50).txt")
+                try? Data("\(index)".utf8).write(to: file)
+                index += 1
+            }
+        }
+        writer.start()
+        defer { writing.store(false, ordering: .relaxed) }
+        for round in 0..<200 {
+            var watcher: FileWatcher? = FileWatcher(latency: 0, coalescing: .milliseconds(1)) { _ in }
+            watcher?.watch([folder.path])
+            try await Task.sleep(for: .milliseconds(2 + round % 5))
+            watcher = nil
+        }
+        // Callbacks scheduled before the last release still run.
+        try await Task.sleep(for: .milliseconds(100))
     }
 }

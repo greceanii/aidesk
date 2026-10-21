@@ -16,17 +16,23 @@
 # window on the primary screen at a fixed size; do not cover it or use the
 # Mac meanwhile.
 #
-# Usage: Scripts/perf-smoke.sh [--phase NN] [--note text] [--record]
+# Since phase 09 (profile v2) 1000 saved sessions in 50 projects of their
+# own sit beside the fixtures, so a cost that grows with the archive shows;
+# --profile v1 runs the phase 02–08 profile without them, for a comparison
+# with the earlier rows.
+#
+# Usage: Scripts/perf-smoke.sh [--phase NN] [--note text] [--profile v1|v2] [--record]
 #   --record  appends the row to validation/perf-smoke.md
 # The result JSON stays in build/perf-smoke/.
 set -euo pipefail
 source "${0:A:h}/common.sh"
-phase="--"; note=""; record=false
+phase="--"; note=""; record=false; saved=1000
 while (( $# )); do
   case $1 in
     --phase) phase=$2; shift 2 ;;
     --note) note=$2; shift 2 ;;
     --record) record=true; shift ;;
+    --profile) [[ $2 == v1 ]] && saved=0 || saved=1000; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -44,7 +50,7 @@ result="$out_dir/$(date +%Y%m%d-%H%M%S).json"
 echo "perf-smoke: running $app (about 7 min)"
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-  /usr/bin/open -n -W "$app" --args --perf-smoke "$result" --fixtures "$app_dir/Fixtures"
+  /usr/bin/open -n -W "$app" --args --perf-smoke "$result" --fixtures "$app_dir/Fixtures" --saved "$saved"
 if [[ ! -s "$result" ]]; then
   echo "error: the app wrote no result ($result)" >&2
   exit 1
@@ -58,7 +64,9 @@ r = json.load(open(path))
 if "error" in r:
     sys.exit("error: perf-smoke failed: " + r["error"])
 w = r.get("window", {})
-notes = [f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingScale', '?'):g}, grid {w.get('terminalGrid', '?')}, "
+profile = r.get("profile", {})
+notes = [f"profile {profile.get('version', 'v1')}" + (f" ({profile['savedSessions']} saved sessions in 50 projects)" if profile.get('savedSessions') else ""),
+         f"{w.get('screen', '?')} {w.get('screenFPS', '?')} Hz x{w.get('backingScale', '?'):g}, grid {w.get('terminalGrid', '?')}, "
          f"visible {w.get('visibleAtSampleStart')}/{w.get('visibleAtSampleEnd')}, load {w.get('loadAverage1m', '?')}",
          f"app footprint {r['appFootprintMB']} MB",
          f"descendants CPU {r['descendantsCPUPercentOfCore']}%",

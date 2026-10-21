@@ -74,11 +74,12 @@ extension RunTerminal {
 /// A runtime for one test, with its runs stopped at the end whatever happened.
 @MainActor
 final class RuntimeHarness {
-    let runtime = PTYSessionRuntime()
+    let runtime: PTYSessionRuntime
     private(set) var events: [RunEvent] = []
     private var eventsTask: Task<Void, Never>?
 
-    init() {
+    init(runtime: PTYSessionRuntime = PTYSessionRuntime()) {
+        self.runtime = runtime
         let stream = runtime.events()
         eventsTask = Task { [weak self] in
             for await event in stream { self?.events.append(event) }
@@ -101,6 +102,36 @@ final class RuntimeHarness {
     func finish() async {
         await runtime.stopAll(mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
         eventsTask?.cancel()
+    }
+}
+
+/// A process tree whose stop waits until `open()` and then reports one
+/// made-up process that survived; it signals nothing. The leader itself is
+/// the real one.
+final class GatedProcessTree: ProcessTreeController {
+    static let survivor = ProcessIdentity(pid: Int32.max, startTimeMicroseconds: 1)
+    private let gate: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init() {
+        (gate, continuation) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    func open() {
+        continuation.finish()
+    }
+
+    func snapshot(leader: ProcessIdentity) throws -> ProcessTreeSnapshot {
+        ProcessTreeSnapshot(leader: leader, descendants: [Self.survivor], processGroups: [])
+    }
+
+    func terminate(_ snapshot: ProcessTreeSnapshot, policy: EscalationPolicy) async -> [ProcessIdentity] {
+        for await _ in gate {}
+        return [Self.survivor]
+    }
+
+    func isAlive(_ process: ProcessIdentity) -> Bool {
+        process == Self.survivor || ProcessInspector.isAlive(process)
     }
 }
 

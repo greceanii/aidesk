@@ -82,6 +82,15 @@ struct SessionSearchTests {
         #expect(!SessionSearch.matches(billing, query: "billing codex"))
     }
 
+    /// The fields are searched as one text since phase 09: a word still
+    /// never matches across two of them.
+    @Test func aWordNeverMatchesAcrossTwoFields() {
+        let split = SessionSearchFields(title: "Bill", provider: .shell, workingDirectory: "ing", projectName: "x")
+        #expect(SessionSearch.matches(split, query: "bill ing"))
+        #expect(!SessionSearch.matches(split, query: "billing"))
+        #expect(!SessionSearch.matches(billing, query: "billingclaude"))
+    }
+
     @Test func ignoresCaseAndDiacriticsAndAnEmptyQueryMatches() {
         #expect(SessionSearch.matches(review, query: "API REVIEW"))
         #expect(SessionSearch.matches(billing, query: "   "))

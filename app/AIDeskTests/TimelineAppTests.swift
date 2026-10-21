@@ -31,11 +31,14 @@ final class TimelineAppTests {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private func launch(time: any TimeSource = SystemTimeSource()) throws -> AppModel {
+    private func launch(time: any TimeSource = SystemTimeSource(), runtime: PTYSessionRuntime? = nil) throws
+        -> AppModel
+    {
         let model = AppModel(
             host: LoginShellLaunchProfileResolver.Host(
                 loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
-            store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths, time: time)
+            store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths, time: time,
+            runtime: runtime)
         model.shell.isWindowOpen = true
         return model
     }
@@ -271,6 +274,32 @@ final class TimelineAppTests {
     }
 
     // MARK: Resume
+
+    /// 09 (the cause of this suite's refused-resume test failing on a busy
+    /// Mac): the runtime's events reach the model a moment after its state.
+    /// When a start is handled late, the run may have ended already; the
+    /// session shows the start with its leader, not the end before the end's
+    /// own event brought its time and length, or a refused resume is not
+    /// told as one meanwhile.
+    @Test func aLateStartEventDoesNotShowTheEndBeforeItsFacts() throws {
+        var requested = RunLifecycle()
+        try requested.apply(.launchRequested)
+        let identity = ProcessIdentity(pid: 4242, startTimeMicroseconds: 1)
+        var running = requested
+        try running.apply(.started(identity))
+        var ended = running
+        try ended.apply(.exited(code: 1))
+        // Each event shows its own change, whatever the runtime is at.
+        #expect(AppModel.lifecycle(RunLifecycle(), after: .launchRequested, runtime: ended) == requested)
+        #expect(AppModel.lifecycle(requested, after: .started(identity), runtime: ended) == running)
+        #expect(AppModel.lifecycle(running, after: .exited(code: 1), runtime: ended) == ended)
+        // A copy ahead of the event (`copyLifecycle`) stays.
+        #expect(AppModel.lifecycle(running, after: .started(identity), runtime: ended) == running)
+        #expect(AppModel.lifecycle(ended, after: .exited(code: 1), runtime: ended) == ended)
+        // A start lost on the way: the end still shows the runtime's end.
+        #expect(AppModel.lifecycle(RunLifecycle(), after: .exited(code: 1), runtime: ended) == ended)
+        #expect(AppModel.lifecycle(RunLifecycle(), after: .started(identity), runtime: ended) == RunLifecycle())
+    }
 
     /// 08.6: a resume the CLI refuses (it exits with an error at once,
     /// before its agent reports anything) is said as a failed resume; the

@@ -53,6 +53,8 @@ struct SessionListPopup: View {
                     || notes[$0.id] != nil)
         }
         let rows = projectRows + matching.map(Row.session)
+        // The phase 09 measurement waits for this before it draws (off otherwise).
+        let _ = PerfProbe.popupFiltered(query)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(title)

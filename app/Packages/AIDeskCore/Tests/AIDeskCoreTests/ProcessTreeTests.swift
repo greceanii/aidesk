@@ -245,3 +245,23 @@ private final class StatusBox: Sendable {
         return nil
     }
 }
+
+/// The open-file limit the app raises at launch (phase 09, RISKS Q33).
+struct FileLimitTests {
+    private func limits() -> (soft: UInt64, hard: UInt64) {
+        var limit = rlimit()
+        getrlimit(RLIMIT_NOFILE, &limit)
+        return (UInt64(limit.rlim_cur), UInt64(limit.rlim_max))
+    }
+
+    @Test func theSoftLimitIsRaisedButNeverLoweredOrAboveTheHardOne() {
+        let raised = FileLimit.raise()
+        let now = limits()
+        #expect(raised == now.soft)
+        #expect(now.soft >= min(FileLimit.standard, now.hard))
+        #expect(now.soft <= now.hard)
+        // A smaller target leaves it as it is.
+        #expect(FileLimit.raise(to: 64) == now.soft)
+        #expect(limits().soft == now.soft)
+    }
+}

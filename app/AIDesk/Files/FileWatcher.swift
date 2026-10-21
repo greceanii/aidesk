@@ -36,6 +36,14 @@ final class FileWatcher: Sendable {
     private let state = Mutex<State>(State())
     private let onReport: @MainActor @Sendable (Report) -> Void
 
+    /// What the stream's callback reaches: the stream retains it and it holds
+    /// the watcher weakly, so a callback already running on `queue` when the
+    /// watcher goes away finds nothing instead of freed memory (phase 09).
+    private final class Target: Sendable {
+        weak let watcher: FileWatcher?
+        init(_ watcher: FileWatcher) { self.watcher = watcher }
+    }
+
     private struct State: @unchecked Sendable {
         // FSEventStreamRef is a C pointer used only on `queue` or under the lock.
         var stream: FSEventStreamRef?
@@ -70,17 +78,19 @@ final class FileWatcher: Sendable {
         guard wanted != watchedPaths else { return }
         stop()
         guard !wanted.isEmpty else { return }
+        let target = Target(self)
         var context = FSEventStreamContext(
-            version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil,
-            copyDescription: nil)
+            version: 0, info: Unmanaged.passUnretained(target).toOpaque(), retain: Self.retainTarget,
+            release: Self.releaseTarget, copyDescription: nil)
         let flags = UInt32(
             kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer
                 | kFSEventStreamCreateFlagWatchRoot)
-        guard
-            let stream = FSEventStreamCreate(
+        let created = withExtendedLifetime(target) {
+            FSEventStreamCreate(
                 kCFAllocatorDefault, Self.callback, &context, wanted as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags)
-        else { return }
+        }
+        guard let stream = created else { return }
         FSEventStreamSetDispatchQueue(stream, queue)
         FSEventStreamStart(stream)
         state.withLock {
@@ -89,6 +99,12 @@ final class FileWatcher: Sendable {
         }
     }
 
+    /// Stops watching. The stream is torn down on its own queue, after the
+    /// callback it may be running: a callback holds the watcher, so the
+    /// watcher's last release, and with it this stop, can come from inside
+    /// one, and the stream must not be released while it delivers (phase 09).
+    /// Events still delivered meanwhile find the watcher gone, or are
+    /// reported like any other change.
     func stop() {
         let stream = state.withLock { state -> FSEventStreamRef? in
             defer {
@@ -98,14 +114,30 @@ final class FileWatcher: Sendable {
             return state.stream
         }
         guard let stream else { return }
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
+        let retired = RetiredStream(stream: stream)
+        queue.async {
+            FSEventStreamStop(retired.stream)
+            FSEventStreamInvalidate(retired.stream)
+            FSEventStreamRelease(retired.stream)
+        }
+    }
+
+    /// A stream handed to its queue for the teardown; used only there.
+    private struct RetiredStream: @unchecked Sendable {
+        let stream: FSEventStreamRef
+    }
+
+    private static let retainTarget: CFAllocatorRetainCallBack = { info in
+        if let info { _ = Unmanaged<Target>.fromOpaque(info).retain() }
+        return info
+    }
+
+    private static let releaseTarget: CFAllocatorReleaseCallBack = { info in
+        if let info { Unmanaged<Target>.fromOpaque(info).release() }
     }
 
     private static let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
-        guard let info else { return }
-        let watcher = Unmanaged<FileWatcher>.fromOpaque(info).takeUnretainedValue()
+        guard let info, let watcher = Unmanaged<Target>.fromOpaque(info).takeUnretainedValue().watcher else { return }
         let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []
         let rescan = UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
         let named = UInt32(

@@ -47,6 +47,62 @@ struct RuntimeTests {
         await harness.finish()
     }
 
+    /// 09 (found by a failing timeline test): a program that exits before
+    /// the runtime reads its process facts still started. The kernel gives
+    /// nothing about a process once it exited (a zombie), so the start is
+    /// recorded with what is known; before, such a run went from requested
+    /// to exited without a start, a PID or a length.
+    @Test func aProgramThatExitsAtOnceStillStarted() async throws {
+        // The facts are read 0.1 s late, as on a busy Mac: `true` is gone by then.
+        let harness = RuntimeHarness(
+            runtime: PTYSessionRuntime(identity: { pid in
+                usleep(100_000)
+                return ProcessInspector.identity(of: pid)
+            }))
+        var runs: [RunIdentity] = []
+        for _ in 0..<5 {
+            let (run, _) = try harness.start { FixtureLaunch.program("/usr/bin/true", [], run: $0) }
+            runs.append(run)
+        }
+        #expect(await eventually { runs.allSatisfy { harness.runtime.lifecycle(of: $0)?.state.isFinal == true } })
+        let unstarted = runs.filter { harness.runtime.lifecycle(of: $0)?.leader == nil }
+        #expect(unstarted.isEmpty, "\(unstarted.count) of \(runs.count) runs have no start")
+        #expect(runs.allSatisfy { harness.runtime.lifecycle(of: $0)?.state == .exited })
+        await harness.finish()
+    }
+
+    /// 09 (review of phase 09): a live program whose facts the kernel
+    /// refuses (one of another user, such as a set-user-ID program) gets no
+    /// made-up identity, which would make it look gone to Stop: it stays
+    /// without a leader, and Stop ends it through the engine.
+    @Test func aLiveProgramWithoutFactsCanStillBeStopped() async throws {
+        let harness = RuntimeHarness(runtime: PTYSessionRuntime(identity: { _ in nil }))
+        let (run, terminal) = try harness.start { FixtureLaunch.zsh("silent.sh", run: $0) }
+        #expect(await eventually { terminal.text.contains("SILENT-READY") })
+        #expect(harness.runtime.lifecycle(of: run)?.leader == nil)
+        #expect(harness.runtime.liveRuns == [run])
+        let outcome = await harness.runtime.stop(
+            run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        #expect(outcome.lifecycle.state.isFinal)
+        #expect(harness.runtime.liveRuns.isEmpty)
+        await harness.finish()
+    }
+
+    /// 09 (RISKS Q33): the app raises its open-file limit at launch, and a
+    /// run's program inherits it, as in an IDE's terminal.
+    @Test func aRunInheritsTheAppsOpenFileLimit() async throws {
+        let harness = RuntimeHarness()
+        let (run, terminal) = try harness.start {
+            FixtureLaunch.program("/bin/zsh", ["-f", "-c", "echo LIMIT $(ulimit -n)"], run: $0)
+        }
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+        var limit = rlimit()
+        getrlimit(RLIMIT_NOFILE, &limit)
+        #expect(UInt64(limit.rlim_cur) >= FileLimit.standard)
+        #expect(terminal.text.contains("LIMIT \(limit.rlim_cur)"))
+        await harness.finish()
+    }
+
     @Test func unicodeArrivesIntact() async throws {
         let harness = RuntimeHarness()
         let (run, terminal) = try harness.start {
@@ -160,6 +216,13 @@ struct RuntimeTests {
 
     /// 02.5: a terminal no window ever showed keeps reading, so a program
     /// writing 16 MB does not block, and the main thread stays responsive (02.7).
+    ///
+    /// The main thread's number belongs to the app alone: the Release app's
+    /// longest stall during a hidden burst is measured by
+    /// `Scripts/perf-scale.sh d` and perf-smoke's large output (phase 09).
+    /// Here the test host's main thread is shared with every suite running
+    /// beside this one, which took it for 0.7–1.3 s on a busy Mac (RISKS
+    /// Q37), so the test fails only on a freeze a user would call a hang.
     @Test func hiddenBurstDoesNotBlockTheProgramOrTheMainThread() async throws {
         let harness = RuntimeHarness()
         let (run, terminal) = try harness.start { FixtureLaunch.zsh("burst.sh", ["200000"], run: $0) }
@@ -173,7 +236,7 @@ struct RuntimeTests {
         }
         #expect(done, "the hidden burst did not finish")
         #expect(terminal.view.window == nil)
-        #expect(longestGap < .milliseconds(500), "the main thread was blocked for \(longestGap)")
+        #expect(longestGap < .seconds(3), "the main thread was blocked for \(longestGap)")
         // The last lines are on screen after showing it.
         let window = TestWindow()
         defer { window.close() }
@@ -425,6 +488,31 @@ struct RuntimeTests {
         #expect(!ProcessInspector.isAlive(ownGroup))
         #expect(harness.runtime.liveRuns.isEmpty)
         #expect(harness.runtime.discard(run))
+        await harness.finish()
+    }
+
+    /// 09 (review of phase 09): the leader can end while a stop still ends
+    /// its tree; the run's end event must not let the run be discarded
+    /// before the stop recorded what survived, or Stop and Quit lose them.
+    @Test func aRunIsNotDiscardedWhileItsStopRecordsTheSurvivors() async throws {
+        let tree = GatedProcessTree()
+        let harness = RuntimeHarness(runtime: PTYSessionRuntime(processTree: tree))
+        let (run, terminal) = try harness.start { FixtureLaunch.zsh("silent.sh", run: $0) }
+        #expect(await eventually { terminal.text.contains("SILENT-READY") })
+        let stop = Task {
+            await harness.runtime.stop(
+                run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        }
+        // The leader ended; the tree's stop waits at the gate.
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+        #expect(!harness.runtime.canDiscard(run))
+        #expect(!harness.runtime.discard(run))
+        tree.open()
+        let outcome = await stop.value
+        #expect(outcome.survivors == [GatedProcessTree.survivor])
+        #expect(harness.runtime.leftovers(of: run) == [GatedProcessTree.survivor])
+        #expect(harness.runtime.liveRuns == [run])
+        #expect(!harness.runtime.discard(run))
         await harness.finish()
     }
 

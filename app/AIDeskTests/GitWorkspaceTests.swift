@@ -585,7 +585,11 @@ struct GitWatcherTests {
         }
         await git.settled()
         let runs = git.statusRuns - first
-        #expect(runs >= 2 && runs <= 7, "\(runs) statuses for 4 s of writes, \(model.fileChangeReports) reports")
+        // The watcher brings the status up to date, at most one status per two
+        // seconds (and the trailing one), never one per write. How many land
+        // inside the 4 s depends on the Mac's load (RISKS Q40), so the lower
+        // bound is the one status the user waits for.
+        #expect(runs >= 1 && runs <= 7, "\(runs) statuses for 4 s of writes, \(model.fileChangeReports) reports")
         #expect(git.status?.changes.map(\.path) == ["a.txt"])
     }
 }

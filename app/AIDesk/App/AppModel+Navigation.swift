@@ -18,20 +18,24 @@ extension AppModel {
     var selectedProject: Project? { projects.project(currentProjectID) }
 
     /// The project's sessions in creation order, archived ones included.
+    /// From the index (phase 09); reading `sessions` keeps a view watching
+    /// the list, and only this project's sessions are read.
     func sessions(of project: ProjectID) -> [SessionItem] {
-        sessions.filter { $0.projectID == project }
+        _ = sessions
+        return sessionIndex.byProject[project] ?? []
     }
 
     /// The tab row of a project: its visible sessions in creation order.
     func tabs(of project: ProjectID?) -> [SessionItem] {
         _ = navigationRevision
         guard let project else { return [] }
-        return sessions.filter { $0.projectID == project && $0.hasTab }
+        return sessions(of: project).filter(\.hasTab)
     }
 
     func session(_ id: SessionID?) -> SessionItem? {
         guard let id else { return nil }
-        return sessions.first { $0.id == id }
+        _ = sessions
+        return sessionIndex.byID[id]
     }
 
     /// The session in the main pane of the selected project.
@@ -61,7 +65,7 @@ extension AppModel {
 
     /// Sessions of a project that run something; the sidebar shows the number.
     func liveSessionCount(of project: ProjectID) -> Int {
-        sessions.reduce(0) { $0 + ($1.projectID == project && $1.isLive ? 1 : 0) }
+        sessions(of: project).reduce(0) { $0 + ($1.isLive ? 1 : 0) }
     }
 
     // MARK: Projects
@@ -134,6 +138,7 @@ extension AppModel {
         guard item.hasTab else { return }
         leaveNavigation(item)
         item.setVisibility(.hidden, at: time.now().wall)
+        releaseTerminalIfUnshown(item)
     }
 
     /// Archives a session without a live process: it leaves "Open" and is
@@ -147,7 +152,21 @@ extension AppModel {
         leaveNavigation(item)
         item.setVisibility(.archived, at: time.now().wall)
         markRead(item.id)
+        releaseTerminalIfUnshown(item)
         return true
+    }
+
+    /// A finished run whose session left the tab row (closed or archived)
+    /// gives up its terminal, the grid and up to 5000 lines of scrollback,
+    /// once its output is recorded in full: the session then shows its
+    /// history from the recording, as after a restart (phase 09: a launch
+    /// kept every finished session's terminal, +6 MB each, until deleted).
+    /// A run not recorded in full keeps its terminal: it is the only copy.
+    func releaseTerminalIfUnshown(_ item: SessionItem) {
+        guard !item.hasTab, !item.isLive, item.recording.state == .complete, runtime.canDiscard(item.run) else {
+            return
+        }
+        runtime.discard(item.run)
     }
 
     /// Takes a session out of the panes it is shown in, choosing the next
