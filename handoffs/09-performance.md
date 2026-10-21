@@ -26,7 +26,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.9 | DONE | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5), `soak-20261021-113336` (3 h, heap snapshots); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, the footprint still grows 2½–3 h to a lower plateau (~155 MB). Heap snapshots: live objects +3.3 MB/h until a talking terminal's scrollback is full, the rest freed memory the allocator keeps; not a leak (RISKS Q42). The footprint drift of the first hours accepted by the user (2026-10-21) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
 | 09.11 | DONE | `Scripts/process-tree-cost.py`; report 09.11; raw `raw/phpstorm/` | With the user's windows 2026-10-21: PhpStorm (the user's real working set of 20 terminal sessions, kept by the user's decision) 5.0 GB / 217% CPU for the IDE itself against AIDesk from Finder 75 MB / 0.17%; the CLI side the same programs; IDE features AIDesk lacks listed |
-| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the UI tests, the Finder check and the closing checks on a quiet Mac |
+| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the Finder check and the closing checks on a quiet Mac |
 
 ## Environment
 
@@ -119,7 +119,9 @@ Nothing is attached to PhpStorm, nothing in it is closed or changed by me: I onl
 4. **AIDesk:** start the Release app from Finder (`open -R /Users/macbook/Sites/aidesk/app/build/DerivedData/Build/Products/Release/AIDesk.app`, double-click), add P1 and P2 if they are not there, start Claude Code and Codex in each (or Resume the same conversations), wait 3 minutes, tell me "AIDesk ready": I run the same command on `AIDesk.app`.
 5. I report the app side (PhpStorm with its JCEF helpers and fsnotifier / AIDesk) and the command-line side (claude, codex, node, MCP servers, shells) apart, and the IDE features AIDesk does not have.
 
-### 4. UI tests with Automation Mode
+### 4. UI tests with Automation Mode — done
+
+Run by the user 2026-10-21 on 564b3ee: 34 tests, 0 failures, 645 s (report T12).
 
 Phase 09 changed views (the status bar's count, the popup's probe, the index behind the tab row): `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui`, approve the system prompt, do not use the Mac (about 11 minutes). Expected: "Executed 34 tests, with 0 failures".
 
@@ -129,7 +131,7 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). The user accepted its footprint drift (2026-10-21). The PhpStorm comparison is done (report 09.11). Waiting for the user: (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
+The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). The user accepted its footprint drift (2026-10-21). The PhpStorm comparison is done (report 09.11). The UI tests passed (34 of 34, run by the user). Waiting for the user: (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
 
 ## Completion criteria
 

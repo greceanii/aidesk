@@ -19,7 +19,7 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T16 | Soak with heap snapshots: 3 hours (RISKS Q42) | DONE — the app's live objects grow +3.3 MB/h after the first half hour, mostly the server log's terminal filling its 5000-line scrollback (bounded); the rest of the footprint growth is freed memory the allocator keeps (malloc dirty +27 MB against +6.4 MB allocated); no class of the app's own objects grows with the sessions; the footprint drift of the first hours accepted by the user | 09.9 |
 | T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | PASS — rows 1a2c8b5 v1 and v2 recorded; no regression attributable to phase 09 | 09.10 |
 | T11 | PhpStorm comparison | DONE — with the user's windows: PhpStorm itself 5.0 GB RSS / 217% CPU (not idle) against AIDesk 75 MB RSS (73 MB footprint) / 0.17%; a CLI session costs the same in both (the same binaries) | 09.11 |
-| T12 | UI tests | NOT_RUN — needs the user's Automation Mode approval | handoff |
+| T12 | UI tests | PASS — run by the user with the Automation Mode approval, 2026-10-21, on 564b3ee (app code of 1a2c8b5): 34 tests, 0 failures, 645 s | `validation/09-performance/raw/ui/test-ui-1.log` (local) |
 | T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
 | T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
 
