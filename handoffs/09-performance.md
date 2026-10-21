@@ -25,7 +25,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
 | 09.9 | DONE | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5), `soak-20261021-113336` (3 h, heap snapshots); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, the footprint still grows 2½–3 h to a lower plateau (~155 MB). Heap snapshots: live objects +3.3 MB/h until a talking terminal's scrollback is full, the rest freed memory the allocator keeps; not a leak (RISKS Q42). The footprint drift of the first hours accepted by the user (2026-10-21) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
-| 09.11 | TODO — waits for the user | `Scripts/process-tree-cost.py` | Read-only comparison with PhpStorm (below) |
+| 09.11 | IN_PROGRESS — waits for the user | `Scripts/process-tree-cost.py`; report 09.11 | PhpStorm side measured 2026-10-21 (the user's real working set of 20 terminal sessions, kept by the user's decision; CLI compared per session); the AIDesk side waits for "AIDesk ready" |
 | 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the PhpStorm comparison and the closing checks on a quiet Mac |
 
 ## Environment

@@ -18,7 +18,7 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T15 | Soak re-run on 1a2c8b5: 4 hours | DONE — the fix holds (the runtime keeps 10 runs, not 11 → 16), descriptors / threads / processes / database flat; the footprint still grows for 2½–3 h (+9.6 MB/h, night +13.6) to a lower plateau (~155 MB, −2.2 MB/h in the last hour) while resident memory falls; the cause of the rest not identified (RISKS Q42); the rotation still not exercised | 09.9 |
 | T16 | Soak with heap snapshots: 3 hours (RISKS Q42) | DONE — the app's live objects grow +3.3 MB/h after the first half hour, mostly the server log's terminal filling its 5000-line scrollback (bounded); the rest of the footprint growth is freed memory the allocator keeps (malloc dirty +27 MB against +6.4 MB allocated); no class of the app's own objects grows with the sessions; the footprint drift of the first hours accepted by the user | 09.9 |
 | T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | PASS — rows 1a2c8b5 v1 and v2 recorded; no regression attributable to phase 09 | 09.10 |
-| T11 | PhpStorm comparison | NOT_RUN — the user's windows | handoff |
+| T11 | PhpStorm comparison | IN PROGRESS — the PhpStorm side measured (the user's real working set, by the user's decision); the AIDesk side waits for the user | 09.11 |
 | T12 | UI tests | NOT_RUN — needs the user's Automation Mode approval | handoff |
 | T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
 | T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
@@ -224,6 +224,26 @@ No steady growth of retained objects, descriptors, threads or runtime entries; z
 - **Live objects** (`heap`, every allocation that is still referenced): 48.3 MB at the start, 70.7 MB at 30 minutes (the terminals filling their screens and scrollback), then 71.4, 75.1, 76.1, 77.4 MB at 151 minutes — **+6.7 MB in two hours (+3.3 MB/h)**. Of it, +2.6 MB are terminal lines: SwiftTerm's `BufferLine` / `CellStoragePage` grow by ~900 every 30 minutes, one line every 2 seconds — the workday's server log (`ticker.sh 2`) filling its 5000-line scrollback (~880 bytes a line, ~4.4 MB full), which it reaches at ~2.8 hours, when the footprint stops growing. The agents' terminals fill theirs within minutes and are released when they are archived. Nothing of the app's own grows with the sessions: 1010 → 1015 `SessionItem`, 9 event arrays (215 KB), 1320 small string dictionaries (0.5 MB).
 - **Freed memory the allocator keeps:** the malloc zones' dirty memory (`footprint`: tiny, nano, small, medium, large) grew 95 → 122 MB from 30 to 151 minutes against +6.4 MB allocated — about **+20 MB of freed memory kept in the zones**, left by the peaks: the 1 MB PHP file adds ~55 MB while shown every 20 minutes and its level after closing rose 115.6, 121.8, 128.1 … 150.5 MB over the run. The system takes such pages back under memory pressure (in the 4-hour run resident memory fell 106 → 72 MB while the footprint grew).
 - **Conclusion (RISKS Q42):** not a leak. The footprint growth of the first 2½–3 hours is a bounded scrollback filling up (by design, 5000 lines a terminal) plus the allocator keeping freed memory after the peaks; both stop (the plateau of every run). The soak budget's footprint drift (≤ 5 MB/h) is not met for the first hours, while the live objects grow +3.3 MB/h until the scrollback is full; **the deviation was accepted by the user on 2026-10-21.** A possible mitigation, not measured: give freed memory back after a large document closes (`malloc_zone_pressure_relief`).
+
+## 09.11 — AIDesk against PhpStorm (read-only)
+
+`Scripts/process-tree-cost.py` reads the process table only (`ps`); nothing is attached to PhpStorm, nothing in it is changed. Raw: `validation/09-performance/raw/phpstorm/` (local; names and sizes only, no paths).
+
+**PhpStorm, 2026-10-21 15:11–15:18, the user's real working set.** The protocol asked for two projects with one Claude Code and one Codex session each; PhpStorm's terminal held 20 sessions instead — 17 with Claude Code, 2 with Codex and 1 idle shell (16 / 3 / 1 five minutes later). The user chose to keep this measurement as their real working set (2026-10-21) and to compare the CLI side per session, since the CLI binaries are the same in both apps. Load 11–16.
+
+| Side (120 s) | Processes | RSS | CPU, % of a core |
+|---|---|---|---|
+| PhpStorm itself (its bundle: the JVM, JCEF `cef_server` helpers, fsnotifier) | 10 | 5007 MB | 216.7 |
+| Command-line side: Claude Code | 18 | 1937 MB | 20.7 |
+| — MCP servers (`npm exec … mcp`, `chrome-devtools-mcp`) | 86 | 1303 MB | 7.3 |
+| — other `node` (incl. the IDE's Tailwind language server with 63 `oxide-helper` processes, 489 MB) | 75 | 770 MB | 7.5 |
+| — Codex | 2 | 64 MB | 0.05 |
+| — shells, other | 40 | 373 MB | 1.4 |
+| Command-line side, total | 221 | 4445 MB | 37.0 |
+
+Per terminal session (60 s, a second pass): a Claude Code session with its MCP servers median 186 MB RSS (51–850 MB; a few long-running ones hold most), median 1.0% CPU, 5 processes; a Codex session median 16 MB, 0.02%. PhpStorm's own CPU was not idle (216% over the two minutes, the main process 40% at the end): indexing or inspections were running; its RSS of the main process alone was 2.9–4.3 GB between passes. The Tailwind language server is started by the IDE, not by a CLI, and counts as the IDE's cost although `process-tree-cost.py` files it under `node`.
+
+The AIDesk side (the same per-session split, the app from Finder) waits for the user.
 
 ## 09.10 — perf-smoke rows, the revised threshold and profile
 
