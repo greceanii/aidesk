@@ -71,6 +71,23 @@ struct RuntimeTests {
         await harness.finish()
     }
 
+    /// 09 (review of phase 09): a live program whose facts the kernel
+    /// refuses (one of another user, such as a set-user-ID program) gets no
+    /// made-up identity, which would make it look gone to Stop: it stays
+    /// without a leader, and Stop ends it through the engine.
+    @Test func aLiveProgramWithoutFactsCanStillBeStopped() async throws {
+        let harness = RuntimeHarness(runtime: PTYSessionRuntime(identity: { _ in nil }))
+        let (run, terminal) = try harness.start { FixtureLaunch.zsh("silent.sh", run: $0) }
+        #expect(await eventually { terminal.text.contains("SILENT-READY") })
+        #expect(harness.runtime.lifecycle(of: run)?.leader == nil)
+        #expect(harness.runtime.liveRuns == [run])
+        let outcome = await harness.runtime.stop(
+            run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        #expect(outcome.lifecycle.state.isFinal)
+        #expect(harness.runtime.liveRuns.isEmpty)
+        await harness.finish()
+    }
+
     /// 09 (RISKS Q33): the app raises its open-file limit at launch, and a
     /// run's program inherits it, as in an IDE's terminal.
     @Test func aRunInheritsTheAppsOpenFileLimit() async throws {
@@ -471,6 +488,31 @@ struct RuntimeTests {
         #expect(!ProcessInspector.isAlive(ownGroup))
         #expect(harness.runtime.liveRuns.isEmpty)
         #expect(harness.runtime.discard(run))
+        await harness.finish()
+    }
+
+    /// 09 (review of phase 09): the leader can end while a stop still ends
+    /// its tree; the run's end event must not let the run be discarded
+    /// before the stop recorded what survived, or Stop and Quit lose them.
+    @Test func aRunIsNotDiscardedWhileItsStopRecordsTheSurvivors() async throws {
+        let tree = GatedProcessTree()
+        let harness = RuntimeHarness(runtime: PTYSessionRuntime(processTree: tree))
+        let (run, terminal) = try harness.start { FixtureLaunch.zsh("silent.sh", run: $0) }
+        #expect(await eventually { terminal.text.contains("SILENT-READY") })
+        let stop = Task {
+            await harness.runtime.stop(
+                run, mode: .forced(EscalationPolicy(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        }
+        // The leader ended; the tree's stop waits at the gate.
+        #expect(await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true })
+        #expect(!harness.runtime.canDiscard(run))
+        #expect(!harness.runtime.discard(run))
+        tree.open()
+        let outcome = await stop.value
+        #expect(outcome.survivors == [GatedProcessTree.survivor])
+        #expect(harness.runtime.leftovers(of: run) == [GatedProcessTree.survivor])
+        #expect(harness.runtime.liveRuns == [run])
+        #expect(!harness.runtime.discard(run))
         await harness.finish()
     }
 

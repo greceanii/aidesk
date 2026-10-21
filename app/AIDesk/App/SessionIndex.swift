@@ -11,22 +11,14 @@ struct SessionIndex {
     /// Each project's sessions in creation order.
     private(set) var byProject: [ProjectID: [SessionItem]] = [:]
 
-    init(_ sessions: [SessionItem] = []) {
-        for item in sessions { add(item) }
-    }
-
     mutating func add(_ item: SessionItem) {
         byID[item.id] = item
         byProject[item.projectID, default: []].append(item)
     }
 
-    /// Follows a change of the list: one session appended is added, any
-    /// other change rebuilds the index.
-    mutating func update(from old: [SessionItem], to new: [SessionItem]) {
-        if new.count == old.count + 1, let last = new.last, old.last === new.dropLast().last {
-            add(last)
-        } else {
-            self = SessionIndex(new)
-        }
+    mutating func remove(_ item: SessionItem) {
+        byID[item.id] = nil
+        byProject[item.projectID]?.removeAll { $0 === item }
+        if byProject[item.projectID]?.isEmpty == true { byProject[item.projectID] = nil }
     }
 }

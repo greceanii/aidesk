@@ -104,6 +104,33 @@ final class PersistenceTests {
         #expect(model.delete(closed))
     }
 
+    /// 09 (review of phase 09): a session closed while what its run left
+    /// running still ran gives up its terminal once that ends.
+    @Test func aClosedSessionReleasesItsTerminalOnceItsLeftoversEnd() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let folder = projectFolder.path
+        // A child that ignores the closed terminal's SIGHUP and ends 5 s
+        // later; off the terminal, so the run's end is reported at once.
+        let item = try model.addResolvedSession(title: "Leftover", in: project, provider: .shell) { run in
+            ResolvedLaunch(
+                executable: "/bin/zsh",
+                arguments: [
+                    "-f", "-c",
+                    "trap '' HUP; sleep 5 </dev/null >/dev/null 2>&1 & echo LEFTOVER-READY; read -r line; echo GOT $line",
+                ],
+                workingDirectory: folder, environment: FixtureLaunch.environment(for: run))
+        }
+        try await waitForOutput(model, item, "LEFTOVER-READY")
+        model.runtime.write(Array("bye\r".utf8), to: item.run)
+        #expect(await eventually { item.leftoverProcesses == 1 && item.recorder == nil })
+        #expect(item.recording.state == .complete)
+        model.closeTab(item)
+        #expect(model.runtime.terminal(for: item.run) != nil, "kept while its leftover runs")
+        #expect(await eventually(.seconds(10)) { model.runtime.terminal(for: item.run) == nil })
+    }
+
     /// 05.8: titles, folders, tabs, the selected sessions, the split, the
     /// panels and the provider reference come back; nothing starts.
     @Test func aRestartRestoresTheListAndContextWithoutStartingAnything() async throws {

@@ -83,9 +83,10 @@ final class AppModel {
     /// `openWindow` (`MainWindow`).
     @ObservationIgnored var openMainWindow: (() -> Void)?
     /// Every session, restored ones first, in creation order (saved since phase 05).
-    var sessions: [SessionItem] = [] {
-        didSet { sessionIndex.update(from: oldValue, to: sessions) }
-    }
+    /// Changed only through `appendSession` and `removeSession`, which keep
+    /// `sessionIndex` with it: an observer of the whole list (`didSet` with
+    /// `oldValue`) copied it at every append, 1000 times at a restore.
+    private(set) var sessions: [SessionItem] = []
     /// `sessions` by ID and by project; read through `sessions`, so views
     /// still follow changes of the list (`AppModel+Navigation`).
     @ObservationIgnored private(set) var sessionIndex = SessionIndex()
@@ -410,9 +411,19 @@ final class AppModel {
             createdAt: time.now().wall)
     }
 
+    func appendSession(_ item: SessionItem) {
+        sessions.append(item)
+        sessionIndex.add(item)
+    }
+
+    private func removeSession(_ item: SessionItem) {
+        sessions.removeAll { $0 === item }
+        sessionIndex.remove(item)
+    }
+
     /// A new session joins the list and the log.
     private func add(_ item: SessionItem) {
-        sessions.append(item)
+        appendSession(item)
         watch(item)
         persistence.save(item.session)
         log(
@@ -442,6 +453,9 @@ final class AppModel {
             _ = await runtime.stop(item.run, mode: mode)
             // What survived the stop stays visible.
             followLeftovers(of: item)
+            // The end's event may have come while the stop still recorded
+            // the survivors, when the runtime keeps the run.
+            releaseTerminalIfUnshown(item)
         }
     }
 
@@ -487,7 +501,7 @@ final class AppModel {
         guard canDelete(item) else { return false }
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
         leaveNavigation(item)
-        sessions.removeAll { $0 === item }
+        removeSession(item)
         histories[item.id] = nil
         historyFocus[item.id] = nil
         if timeline?.session == item.id { timeline = nil }
@@ -562,9 +576,7 @@ final class AppModel {
         case .exited, .terminated, .lost, .failedToStart: item.endedAt = event.at.wall
         case .launchRequested: break
         }
-        if let lifecycle = runtime.lifecycle(of: item.run), Self.showsState(lifecycle, handling: event.change) {
-            item.lifecycle = lifecycle
-        }
+        item.lifecycle = Self.lifecycle(item.lifecycle, after: event.change, runtime: runtime.lifecycle(of: item.run))
         logRunEvent(event, of: item)
         if !item.lifecycle.state.isLive {
             followLeftovers(of: item)
@@ -576,16 +588,30 @@ final class AppModel {
         persistRun(item)
     }
 
-    /// Whether handling `change` shows the runtime's `current` state. The
-    /// events come a moment after the state, so while a late start is
-    /// handled the run may have ended already: the session shows the end
-    /// only with the end's own event, which brings its time and length
-    /// (phase 09: a refused resume was not told as one in between).
-    static func showsState(_ current: RunLifecycle, handling change: RunLifecycleEvent) -> Bool {
-        guard current.state.isFinal else { return true }
-        switch change {
-        case .exited, .terminated, .lost, .failedToStart: return true
-        case .launchRequested, .started: return false
+    /// The session's state after handling `change`: the event's own change,
+    /// not the runtime's current state. The events come a moment after the
+    /// state, so a late start would otherwise show an end before the end's
+    /// own event, which brings its time and length (phase 09: a refused
+    /// resume was not told as one in between), or no leader at all.
+    ///
+    /// The session's copy may be ahead of an event (`copyLifecycle` after a
+    /// start or a stop): the runtime refuses nothing it accepted, so the
+    /// event was shown already. The stream keeps only the newest events, so
+    /// an earlier one may be lost: an end then shows the runtime's end, which
+    /// never changes once reached.
+    static func lifecycle(
+        _ shown: RunLifecycle, after change: RunLifecycleEvent, runtime current: RunLifecycle?
+    ) -> RunLifecycle {
+        var next = shown
+        do {
+            try next.apply(change)
+            return next
+        } catch {
+            guard !shown.state.isFinal, let current, current.state.isFinal else { return shown }
+            switch change {
+            case .exited, .terminated, .failedToStart: return current
+            case .launchRequested, .started, .lost: return shown
+            }
         }
     }
 
@@ -605,6 +631,8 @@ final class AppModel {
                 item.leftoverProcesses = runtime.leftovers(of: item.run).count
                 if item.leftoverProcesses == 0 {
                     followedLeftovers.remove(item.run)
+                    // Closed or archived while its leftovers ran.
+                    releaseTerminalIfUnshown(item)
                     return
                 }
             }

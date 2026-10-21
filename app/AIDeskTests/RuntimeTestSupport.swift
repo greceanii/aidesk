@@ -105,6 +105,36 @@ final class RuntimeHarness {
     }
 }
 
+/// A process tree whose stop waits until `open()` and then reports one
+/// made-up process that survived; it signals nothing. The leader itself is
+/// the real one.
+final class GatedProcessTree: ProcessTreeController {
+    static let survivor = ProcessIdentity(pid: Int32.max, startTimeMicroseconds: 1)
+    private let gate: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init() {
+        (gate, continuation) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    func open() {
+        continuation.finish()
+    }
+
+    func snapshot(leader: ProcessIdentity) throws -> ProcessTreeSnapshot {
+        ProcessTreeSnapshot(leader: leader, descendants: [Self.survivor], processGroups: [])
+    }
+
+    func terminate(_ snapshot: ProcessTreeSnapshot, policy: EscalationPolicy) async -> [ProcessIdentity] {
+        for await _ in gate {}
+        return [Self.survivor]
+    }
+
+    func isAlive(_ process: ProcessIdentity) -> Bool {
+        process == Self.survivor || ProcessInspector.isAlive(process)
+    }
+}
+
 /// Polls on the main actor until the condition holds.
 @MainActor
 func eventually(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {

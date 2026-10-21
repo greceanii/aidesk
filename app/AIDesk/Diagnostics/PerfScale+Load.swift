@@ -50,11 +50,15 @@ extension PerfScale {
         if let shown = model.tabs(of: projects[0]).last { model.activate(shown) }
         try await Task.sleep(for: .seconds(30))
         let disk = recordingBytes()
+        let diskAt = clock.now
         let accepted = model.hub.accepted
         let refused = model.hub.refused
         let before = snapshot()
         var stage = try await stage(over: .seconds(120))
-        stage["recordingsKBPerSecond"] = (Double(recordingBytes() - disk) / 1024 / 120 * 10).rounded() / 10
+        // Over the time between the two readings: the stage measures the
+        // main thread for 20 s after its 120.
+        let written = Double(recordingBytes() - disk) / 1024
+        stage["recordingsKBPerSecond"] = (written / seconds(clock.now - diskAt) * 10).rounded() / 10
         stage["hookMessages"] = model.hub.accepted - accepted
         stage["hookRefusals"] = model.hub.refused - refused
         stage["snapshotBefore"] = before

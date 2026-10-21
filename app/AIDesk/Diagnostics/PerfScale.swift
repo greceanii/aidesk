@@ -538,7 +538,7 @@ final class PerfScale {
     }
 
     func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        duration.timeInterval
     }
 }
 
@@ -564,8 +564,7 @@ final class Heartbeat {
         self.interval = interval
         lateness.removeAll(keepingCapacity: true)
         last = .now
-        let (seconds, attoseconds) = interval.components
-        let timer = Timer(timeInterval: Double(seconds) + Double(attoseconds) / 1e18, repeats: true) {
+        let timer = Timer(timeInterval: interval.timeInterval, repeats: true) {
             [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }

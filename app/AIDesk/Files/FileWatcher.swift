@@ -99,6 +99,12 @@ final class FileWatcher: Sendable {
         }
     }
 
+    /// Stops watching. The stream is torn down on its own queue, after the
+    /// callback it may be running: a callback holds the watcher, so the
+    /// watcher's last release, and with it this stop, can come from inside
+    /// one, and the stream must not be released while it delivers (phase 09).
+    /// Events still delivered meanwhile find the watcher gone, or are
+    /// reported like any other change.
     func stop() {
         let stream = state.withLock { state -> FSEventStreamRef? in
             defer {
@@ -108,9 +114,17 @@ final class FileWatcher: Sendable {
             return state.stream
         }
         guard let stream else { return }
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
+        let retired = RetiredStream(stream: stream)
+        queue.async {
+            FSEventStreamStop(retired.stream)
+            FSEventStreamInvalidate(retired.stream)
+            FSEventStreamRelease(retired.stream)
+        }
+    }
+
+    /// A stream handed to its queue for the teardown; used only there.
+    private struct RetiredStream: @unchecked Sendable {
+        let stream: FSEventStreamRef
     }
 
     private static let retainTarget: CFAllocatorRetainCallBack = { info in

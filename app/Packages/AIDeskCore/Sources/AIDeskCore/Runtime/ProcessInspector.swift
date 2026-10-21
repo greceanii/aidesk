@@ -46,6 +46,17 @@ public enum ProcessInspector {
         record(of: pid)?.identity
     }
 
+    /// Whether the process with this PID has exited: it is gone or a zombie.
+    /// sysctl lists every process, zombies and other users' included, where
+    /// `record(of:)` sees neither. False when the table cannot be read.
+    public static func hasExited(_ pid: Int32) -> Bool {
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&name, UInt32(name.count), &info, &size, nil, 0) == 0 else { return false }
+        return size == 0 || info.kp_proc.p_stat == CChar(SZOMB)
+    }
+
     /// True while the process with this PID is the same process: a reused
     /// PID has a different start time.
     public static func isAlive(_ process: ProcessIdentity) -> Bool {

@@ -77,10 +77,15 @@ final class PerfWorkday {
             Schedule("short", every: 15, first: 11),
         ]
         let output = scale.options.samples.flatMap { try? FileHandle(forWritingTo: create($0)) }
-        defer { try? output?.close() }
         // The samples keep their pace beside the actions, some of which take
         // minutes (the Changes tab is shown for three).
-        let sampler = Task { await sample(into: output) }
+        // The sampler closes the file after its last line, so a thrown
+        // action never leaves it writing to a closed file.
+        let sampler = Task {
+            await sample(into: output)
+            try? output?.close()
+        }
+        defer { sampler.cancel() }
         while clock.now - start < scale.options.duration {
             let elapsed = clock.now - start
             for index in schedules.indices where elapsed >= schedules[index].next {
@@ -300,7 +305,7 @@ private struct Sample {
     /// The line: this sample's snapshot and the rates since `previous`.
     func line(since previous: Sample, at elapsed: Duration, extra: [String: Any]) -> [String: Any] {
         let interval = at - previous.at
-        let seconds = Double(interval.components.seconds) + Double(interval.components.attoseconds) / 1e18
+        let seconds = interval.timeInterval
         var line = snapshot.merging(extra) { _, new in new }
         line["t"] = elapsed.components.seconds
         line["wall"] = ISO8601DateFormatter().string(from: Date())
@@ -308,8 +313,7 @@ private struct Sample {
         // The first line has no interval behind it: no rates.
         guard seconds >= 1 else { return line }
         func rate(_ used: Duration) -> Double {
-            let value = Double(used.components.seconds) + Double(used.components.attoseconds) / 1e18
-            return (value / seconds * 10_000).rounded() / 100
+            (used.timeInterval / seconds * 10_000).rounded() / 100
         }
         line["appCPUPercentOfCore"] = rate(ownCPU - previous.ownCPU)
         // Runs that ended between the samples take their CPU with them: not negative.

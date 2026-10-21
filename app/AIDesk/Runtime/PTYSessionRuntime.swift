@@ -40,10 +40,14 @@ final class PTYSessionRuntime: SessionRuntime {
     /// Start order, so lists are stable.
     private var order: [RunIdentity] = []
     private var runsByPID: [Int32: RunIdentity] = [:]
+    /// Runs being stopped, with how many stops of each are under way. A stop
+    /// records what survived only after its leader ended, so the run must not
+    /// be discarded in between: its survivors would be lost to Stop and Quit.
+    private var stopsUnderWay: [RunIdentity: Int] = [:]
     private var eventStreams: [UUID: AsyncStream<RunEvent>.Continuation] = [:]
     private let processTree: any ProcessTreeController
     /// Reads a started process's facts (`ProcessInspector.identity`); a test
-    /// gives one that comes late, as a busy main thread does.
+    /// gives one that comes late, as a busy main thread does, or none.
     private let identity: (Int32) -> ProcessIdentity?
     private let time: any TimeSource
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "runtime")
@@ -139,16 +143,26 @@ final class PTYSessionRuntime: SessionRuntime {
             logger.error("run \(run.run, privacy: .public): the exit of pid \(pid, privacy: .public) is not watched")
         }
         terminal.onTerminated = { [weak self] exitCode in self?.engineFinished(run, exitCode: exitCode) }
-        // A program that already exited (a zombie until the engine reaps it)
-        // gives no facts: the kernel refuses them. It still started (phase 09,
-        // a busy main thread): its identity carries this moment as the start,
-        // which no process can match, as the PID is not reused before the
-        // reap. So it is never signalled and its tree is empty.
-        let identity =
-            identity(pid)
-            ?? ProcessIdentity(
+        if let identity = identity(pid) {
+            apply(.started(identity), to: run)
+        } else if ProcessInspector.hasExited(pid) {
+            // A program that already exited (a zombie until the engine reaps
+            // it) gives no facts: the kernel refuses them. It still started
+            // (phase 09, a busy main thread): its identity carries this moment
+            // as the start, which no process can match, as the PID is not
+            // reused before the reap. So it is never signalled and its tree
+            // is empty.
+            let identity = ProcessIdentity(
                 pid: pid, startTimeMicroseconds: Int64(time.now().wall.timeIntervalSince1970 * 1_000_000))
-        apply(.started(identity), to: run)
+            apply(.started(identity), to: run)
+        } else {
+            // A live program whose facts the kernel refuses, such as one of
+            // another user (set-user-ID). An identity no process matches
+            // would make it look gone, so Stop would never signal it: it
+            // stays without a leader, and Stop uses the engine's own SIGTERM.
+            logger.error("run \(run.run, privacy: .public): the facts of pid \(pid, privacy: .public) cannot be read")
+            return
+        }
         logger.notice("run \(run.run, privacy: .public) started, pid \(pid, privacy: .public)")
     }
 
@@ -163,6 +177,15 @@ final class PTYSessionRuntime: SessionRuntime {
     }
 
     func stop(_ run: RunIdentity, mode: StopMode) async -> StopOutcome {
+        stopsUnderWay[run, default: 0] += 1
+        defer {
+            let left = (stopsUnderWay[run] ?? 1) - 1
+            stopsUnderWay[run] = left > 0 ? left : nil
+        }
+        return await performStop(run, mode: mode)
+    }
+
+    private func performStop(_ run: RunIdentity, mode: StopMode) async -> StopOutcome {
         guard let entry = entries[run] else { return StopOutcome(lifecycle: RunLifecycle(), survivors: []) }
         guard entry.lifecycle.state.isLive else {
             // The leader already ended; what it left of its tree is stopped now.
@@ -257,10 +280,10 @@ final class PTYSessionRuntime: SessionRuntime {
         (entries.count, runsByPID.count)
     }
 
-    /// Whether `discard` would release the run: it is known, finished and
-    /// left nothing running.
+    /// Whether `discard` would release the run: it is known, finished, left
+    /// nothing running, and no stop is still recording what survived.
     func canDiscard(_ run: RunIdentity) -> Bool {
-        guard let entry = entries[run] else { return false }
+        guard let entry = entries[run], stopsUnderWay[run] == nil else { return false }
         return !entry.lifecycle.state.isLive && leftovers(of: run).isEmpty
     }
 

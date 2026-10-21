@@ -41,7 +41,7 @@ extension AppModel {
                 restoring: session, latestRun: latest,
                 workingDirectory: folders[session.workspaceID] ?? project.rootPath,
                 lastSequence: saved.lastEventSequences[session.id])
-            sessions.append(item)
+            appendSession(item)
             watch(item)
             guard let latest else { continue }
             if item.wasLostAtRestart {
