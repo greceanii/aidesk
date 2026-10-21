@@ -5,14 +5,15 @@
 # (removed afterwards; the result JSON stays in build/perf-scale/). Only
 # fixture programs run, in fixture folders under that data directory.
 #
-# Usage: Scripts/perf-scale.sh a|b|d|e [--warmup s] [--sample s] [--cycles n] [--keep-data]
+# Usage: Scripts/perf-scale.sh a|b|d|e [--warmup s] [--sample s] [--cycles n] [--cycle-end delete|archive] [--keep-data]
 #   a  P-A: 50 projects and 1000 saved sessions, no process: idle, the popup
 #      search typed key by key, the store search, switches (about 3 min)
 #   b  P-B then P-C: the same plus 30 fixture PTYs (5 printing), the memory
 #      per hidden run, CPU, switches near and far, the popup; then the split
 #      with two streaming terminals (about 8 min)
 #   d  P-D: 60 fixture PTYs with a recorded stream, hooks, a burst (about 5 min)
-#   e  P-E: 100 create / run / close cycles (about 4 min)
+#   e  P-E: 100 create / run / close cycles (about 4 min); --cycle-end archive
+#      archives each finished session with a full scrollback instead of deleting it
 # Keep the window on screen and do not use the Mac meanwhile.
 set -euo pipefail
 source "${0:A:h}/common.sh"
@@ -22,7 +23,7 @@ shift
 extra=(); keep=false
 while (( $# )); do
   case $1 in
-    --warmup|--sample|--cycles) extra+=("$1" "$2"); shift 2 ;;
+    --warmup|--sample|--cycles|--cycle-end) extra+=("$1" "$2"); shift 2 ;;
     --keep-data) keep=true; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac

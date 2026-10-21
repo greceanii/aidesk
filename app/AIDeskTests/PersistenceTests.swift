@@ -71,6 +71,39 @@ final class PersistenceTests {
         #expect(await eventually(.seconds(10)) { !item.isLive && item.recorder == nil })
     }
 
+    /// 09 (the soak and `perf-scale.sh e --cycle-end archive`: 40 archived
+    /// sessions kept 40 terminals, +6 MB each): a finished run whose session
+    /// left the tab row releases its terminal once its output is recorded in
+    /// full; the session then shows its history from the recording, as after
+    /// a restart. Not recorded in full, or still with a tab, it keeps it.
+    @Test func aFinishedSessionOffTheTabRowReleasesItsTerminal() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let archived = try fixture(model, "Archived", in: project)
+        let closed = try fixture(model, "Closed", in: project)
+        let kept = try fixture(model, "Kept", in: project)
+        let hiddenLive = try fixture(model, "Hidden while live", in: project)
+        for item in [archived, closed, kept, hiddenLive] { try await waitForOutput(model, item, "SILENT-READY") }
+        model.closeTab(hiddenLive)
+        for item in [archived, closed, kept, hiddenLive] { await end(model, item) }
+        #expect(archived.recording.state == .complete)
+        #expect(model.archive(archived))
+        model.closeTab(closed)
+        // Released: no terminal, the history from the recording instead.
+        #expect(model.runtime.terminal(for: archived.run) == nil)
+        #expect(model.runtime.terminal(for: closed.run) == nil)
+        #expect(await eventually { model.runtime.terminal(for: hiddenLive.run) == nil }, "ended without a tab")
+        #expect(model.runtime.terminal(for: kept.run) != nil, "a finished session with a tab keeps its terminal")
+        #expect(model.showsHistory(of: archived))
+        model.activate(archived)
+        let history = model.history(for: archived)
+        await model.loadHistory(history, of: archived)
+        #expect(await eventually { history.text.contains("GOT bye") })
+        // Deleting a released session still works.
+        #expect(model.delete(closed))
+    }
+
     /// 05.8: titles, folders, tabs, the selected sessions, the split, the
     /// panels and the provider reference come back; nothing starts.
     @Test func aRestartRestoresTheListAndContextWithoutStartingAnything() async throws {

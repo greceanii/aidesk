@@ -138,6 +138,7 @@ extension AppModel {
         guard item.hasTab else { return }
         leaveNavigation(item)
         item.setVisibility(.hidden, at: time.now().wall)
+        releaseTerminalIfUnshown(item)
     }
 
     /// Archives a session without a live process: it leaves "Open" and is
@@ -151,7 +152,21 @@ extension AppModel {
         leaveNavigation(item)
         item.setVisibility(.archived, at: time.now().wall)
         markRead(item.id)
+        releaseTerminalIfUnshown(item)
         return true
+    }
+
+    /// A finished run whose session left the tab row (closed or archived)
+    /// gives up its terminal, the grid and up to 5000 lines of scrollback,
+    /// once its output is recorded in full: the session then shows its
+    /// history from the recording, as after a restart (phase 09: a launch
+    /// kept every finished session's terminal, +6 MB each, until deleted).
+    /// A run not recorded in full keeps its terminal: it is the only copy.
+    func releaseTerminalIfUnshown(_ item: SessionItem) {
+        guard !item.hasTab, !item.isLive, item.recording.state == .complete, runtime.canDiscard(item.run) else {
+            return
+        }
+        runtime.discard(item.run)
     }
 
     /// Takes a session out of the panes it is shown in, choosing the next

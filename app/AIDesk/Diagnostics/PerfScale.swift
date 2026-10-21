@@ -36,6 +36,10 @@ final class PerfScale {
         var warmup: Duration = .seconds(60)
         var sample: Duration = .seconds(60)
         var cycles = 100
+        /// How a cycle ends: deleted (P-E) or archived with its scrollback
+        /// full (`--cycle-end archive`: what finished sessions kept in a
+        /// launch cost).
+        var archivesCycles = false
         /// The workday's length and its sample interval.
         var duration: Duration = .seconds(8 * 3600)
         var interval: Duration = .seconds(60)
@@ -46,7 +50,7 @@ final class PerfScale {
         var recordingLimitBytes: Int64?
 
         /// `--perf-scale <result.json> --scale-profile <p> --fixtures <dir>
-        /// [--warmup s] [--sample s] [--cycles n] [--duration s] [--interval s]
+        /// [--warmup s] [--sample s] [--cycles n] [--cycle-end delete|archive] [--duration s] [--interval s]
         /// [--samples file] [--recording-limit-mb n]`; nil without them.
         init?(arguments: [String]) {
             func value(_ name: String) -> String? {
@@ -62,6 +66,7 @@ final class PerfScale {
             if let seconds = value("--warmup").flatMap(Int.init) { warmup = .seconds(seconds) }
             if let seconds = value("--sample").flatMap(Int.init) { sample = .seconds(seconds) }
             if let count = value("--cycles").flatMap(Int.init) { cycles = count }
+            archivesCycles = value("--cycle-end") == "archive"
             if let seconds = value("--duration").flatMap(Int.init) { duration = .seconds(seconds) }
             if let seconds = value("--interval").flatMap(Int.init) { interval = .seconds(seconds) }
             samples = value("--samples").map { URL(filePath: $0) }

@@ -134,23 +134,39 @@ extension PerfScale {
         var samples: [[String: Any]] = [["cycle": 0, "snapshot": snapshot()]]
         let start = clock.now
         for cycle in 1...options.cycles {
-            let item = try startFixture("ticker.sh", ["0.1"], title: "cycle \(cycle)", in: project)
+            let archives = options.archivesCycles
+            // Archived cycles print 6000 lines: a full scrollback of 5000.
+            let item = try startFixture(
+                archives ? "burst.sh" : "ticker.sh", archives ? ["6000"] : ["0.1"], title: "cycle \(cycle)",
+                in: project)
             items.append(WeakBox(item))
             guard let terminal = model.runtime.terminal(for: item.run) else { throw PerfScaleError.missing("terminal") }
             terminals.append(WeakBox(terminal))
             model.activate(item)
             let begun = clock.now
-            while !terminal.view.visibleRowsText(0..<30).contains(where: { $0.hasPrefix("tick 3 ") }) {
-                guard clock.now - begun < .seconds(10) else { throw PerfScaleError.timeout("cycle output") }
+            let ready = archives ? "BURST-DONE 6000" : "tick 3 "
+            // The whole screen: a shown terminal has the window's grid, not 30 rows.
+            while !terminal.view.visibleRowsText(0..<terminal.size.rows).contains(where: { $0.contains(ready) }) {
+                guard clock.now - begun < .seconds(30) else {
+                    throw PerfScaleError.timeout("cycle output: \(terminal.view.visibleRowsText(0..<30).suffix(3))")
+                }
                 try await Task.sleep(for: .milliseconds(20))
             }
-            _ = await model.runtime.stop(item.run, mode: .graceful(timeout: .seconds(2), then: .standard))
+            if archives {
+                model.runtime.write([13], to: item.run)
+            } else {
+                _ = await model.runtime.stop(item.run, mode: .graceful(timeout: .seconds(2), then: .standard))
+            }
             while model.runtime.lifecycle(of: item.run)?.state.isFinal != true {
                 guard clock.now - begun < .seconds(20) else { throw PerfScaleError.timeout("cycle stop") }
                 try await Task.sleep(for: .milliseconds(20))
             }
             model.copyLifecycle(to: item)
-            guard model.delete(item) else { throw PerfScaleError.missing("deletable cycle \(cycle)") }
+            if archives {
+                guard model.archive(item) else { throw PerfScaleError.missing("archivable cycle \(cycle)") }
+            } else {
+                guard model.delete(item) else { throw PerfScaleError.missing("deletable cycle \(cycle)") }
+            }
             if cycle.isMultiple(of: 10) {
                 // Views and tasks let go of a deleted session on the next turns.
                 try await Task.sleep(for: .seconds(1))
@@ -163,6 +179,7 @@ extension PerfScale {
         }
         try await Task.sleep(for: .seconds(5))
         result["cycles"] = options.cycles
+        result["cycleEnd"] = options.archivesCycles ? "archive" : "delete"
         result["samples"] = samples
         result["settled"] = [
             "itemsAlive": items.filter { $0.value != nil }.count,

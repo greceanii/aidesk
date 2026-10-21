@@ -570,6 +570,8 @@ final class AppModel {
             followLeftovers(of: item)
             agentRunEnded(item, at: event.at.wall)
             finishRecording(of: item)
+            // A run that ended without a tab (closed while live).
+            releaseTerminalIfUnshown(item)
         }
         persistRun(item)
     }
