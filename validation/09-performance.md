@@ -2,6 +2,10 @@
 
 Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro (12 cores), 32 GB, macOS 15.7.4 (24G517); Xcode 26.3 (17C529), Swift 6.2.4, SDK 26.2, swift-format 6.2.3; SwiftTerm 1.99.0 (2dad6a1), GRDB 7.11.1. The Mac was busy with the user's own work during the measurements (PhpStorm, a VM; load averages are recorded with each run). Raw results stay in `app/build/perf-scale/`, `app/build/perf-smoke/` and `validation/09-performance/raw/` (not in Git).
 
+## Result
+
+DONE (2026-10-21). On the target Mac with 50 projects, 1000 saved sessions and 30 / 60 live fixture runs the app meets the budgets now in `PERFORMANCE.md`: start 282–303 ms, idle 0.04% of a core, far tab switch p95 48–82 ms (was 201–457 ms before the session index), popup key p95 32–51 ms, 60 hidden runs drain at full pace, 300 create / close cycles leave nothing. Soaks of 8, 4 and 3 hours: descriptors, threads, processes and the database flat; finished sessions no longer keep their terminals; the footprint reaches a plateau of ~155 MB after 2½–3 hours (a terminal's scrollback filling up and the allocator keeping freed memory — not a leak, accepted by the user, RISKS Q42). Against PhpStorm on the user's real sessions: the IDE itself 5.0 GB / 217% CPU, AIDesk 75 MB / 0.17%; the CLI side is the same programs in both. Five fixes (09.6), perf-smoke without regression, UI tests 34 / 34 and the Finder check by the user, closing `check.sh` green. Not covered: the rotation of recordings by the total limit in a soak (phase 05 tests cover it), a cold start with purged caches.
+
 ## Checks
 
 | ID | Check | Result | Evidence |
@@ -21,7 +25,7 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T11 | PhpStorm comparison | DONE — with the user's windows: PhpStorm itself 5.0 GB RSS / 217% CPU (not idle) against AIDesk 75 MB RSS (73 MB footprint) / 0.17%; a CLI session costs the same in both (the same binaries) | 09.11 |
 | T12 | UI tests | PASS — run by the user with the Automation Mode approval, 2026-10-21, on 564b3ee (app code of 1a2c8b5): 34 tests, 0 failures, 645 s | `validation/09-performance/raw/ui/test-ui-1.log` (local) |
 | T13 | Release from Finder with the user's data | PASS — confirmed by the user 2026-10-21 ("ok"): switching projects and tabs, Cmd+K search, the status bar's "N sessions running" | handoff step 5 |
-| T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
+| T14 | Closing checks (`Scripts/check.sh`) | PASS — 2026-10-21 (ended 21:10), load 10–14: lint clean, core 285 / 285, unit 228 / 228 (no crash), Debug and Release built. Before it: the run of 10-20 at load 59–60 was not valid (timing failures); the run of 10-21 20:57 (load 6–10) crashed the unit test process in `FileWatcher.deliver` (a use after free, phase 06 code) — fixed (09.6, 5th fix) — and failed two tests (`aProjectInsideALargerRepositoryFollowsTheWholeRepository`, `theSessionInFocusIsNotNotified`) that passed 3 of 3 alone and in the run after the fix | `validation/09-performance/raw/check-1.log`, `check-2.log`, `check-3.log` (local) |
 
 ## 09.1 — the perf-smoke log, phases 02–08
 
@@ -160,6 +164,7 @@ Findings by the areas the phase names:
 2. **The popup searches one text per session** (`SessionSearchFields.text`): the fields joined one a line, one localized search per word instead of six (a query word has no whitespace, so it never matches across fields; `aWordNeverMatchesAcrossTwoFields`).
 3. **Open-file limit raised at launch** (`FileLimit`, Q33).
 4. **A finished session off the tab row releases its terminal** (`AppModel.releaseTerminalIfUnshown`; 1a2c8b5): when a session whose run ended is archived or its tab closed, or its run ends while it has no tab, the terminal (grid and scrollback) is discarded once the run's recording is complete; the session then shows its history from the recording, as a session restored after a restart does. A run not recorded in full keeps its terminal (the only copy of its output). Found by the night soak; `perf-scale.sh e --cycle-end archive`, 40 archived sessions with a full scrollback each: footprint 36 → 290 MB before, 35 → 65–82 MB after (`PersistenceTests.aFinishedSessionOffTheTabRowReleasesItsTerminal`, red → green).
+5. **The file watcher's stream no longer reaches a freed watcher** (`FileWatcher.Target`; found by the closing `check.sh`, phase 06 code): the FSEvents stream held the watcher unretained, so a callback already running on the stream's queue when the watcher was released (every test model; in the app at quit) used freed memory — the unit test process crashed in `deliver`. The stream now retains a small target that holds the watcher weakly; a late callback finds nothing. `FileWatcherLifetimeTests.aWatcherReleasedWhileItsEventsArriveDoesNotCrash` (200 watchers released while files are written): heap-use-after-free under Address Sanitizer before, 3 of 3 clean after.
 
 Effect (perf-scale b; the A/B with the harness commit c107b89 built separately, both covered by the user's windows, load 6.4–9.1; and the clean run after the fix):
 

@@ -1,7 +1,7 @@
 # Phase 09 handoff — scale, resources and optimization
 
 Updated: 2026-10-21
-Status: IN_PROGRESS
+Status: DONE
 Phase file: [phases/09-performance.md](../phases/09-performance.md)
 Phase start commit: 7de2839 (branch `phase-09`, created from `main` fast-forwarded to `origin/main` 7de2839, the merge of PR #11 with phase 08)
 Last commit: see `git log`
@@ -26,7 +26,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.9 | DONE | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5), `soak-20261021-113336` (3 h, heap snapshots); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, the footprint still grows 2½–3 h to a lower plateau (~155 MB). Heap snapshots: live objects +3.3 MB/h until a talking terminal's scrollback is full, the rest freed memory the allocator keeps; not a leak (RISKS Q42). The footprint drift of the first hours accepted by the user (2026-10-21) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
 | 09.11 | DONE | `Scripts/process-tree-cost.py`; report 09.11; raw `raw/phpstorm/` | With the user's windows 2026-10-21: PhpStorm (the user's real working set of 20 terminal sessions, kept by the user's decision) 5.0 GB / 217% CPU for the IDE itself against AIDesk from Finder 75 MB / 0.17%; the CLI side the same programs; IDE features AIDesk lacks listed |
-| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the closing checks on a quiet Mac |
+| 09.12 | DONE | `validation/09-performance.md` (Result, T14) | Closing `check.sh` green after the 5th fix (the file watcher's use after free, found by the check); phase diff reviewed |
 
 ## Environment
 
@@ -39,14 +39,14 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - **Measurement harness** (`app/AIDesk/Diagnostics/`): `PerfScale` (`--perf-scale <result> --scale-profile a|b|d|e|workday`, with `--data-root`): P-A (1000 saved sessions: idle, the popup typed key by key and its opening, the store search, switches to saved sessions), P-B / P-C (30 fixture PTYs: the per-run ramp, hidden / visible output, near / far switches, the popup over 1030 sessions, the split), P-D (60 PTYs with a recorded stream: descriptors, hooks, disk, drain, a hidden million-line burst), P-E (create / run / close cycles with weak references to the deleted objects); `PerfWorkday` (the 8-hour working profile, samples as JSON lines); `PerfProbe` (the popup's filtered query, only while measuring), `ProcessCounters` (footprint, wakeups, disk writes, threads, descriptors, the file limit), `Heartbeat` (main-thread lateness). `PerfSmoke` profile v2 (`--saved n`: 1000 saved sessions in 50 projects beside the fixtures).
 - **Scripts:** `perf-scale.sh` + `perf-report.py`, `perf-soak.sh` (caffeinate bound to the app, outside sampler, watchdog, `--heap-every` snapshots of the app's heap) + `perf-soak-analyze.py`, `process-tree-cost.py` (read-only app / CLI split of a process tree), `trace-summary.py` (Time Profiler exports), `perf-smoke.sh --profile v1|v2`. Fixture `workday-agent.sh`.
-- **Fixes:** RISKS Q41 (a run ending right after its start kept no start / end facts: the runtime's start for an already exited process, `AppModel.showsState`), Q33 (`FileLimit`: soft limit 10240 at launch, inherited by runs), the switch and popup cost with 1000 sessions (`SessionIndex`, the one-text search, the status bar's own count view).
+- **Fixes:** RISKS Q41 (a run ending right after its start kept no start / end facts: the runtime's start for an already exited process, `AppModel.showsState`), Q33 (`FileLimit`: soft limit 10240 at launch, inherited by runs), the switch and popup cost with 1000 sessions (`SessionIndex`, the one-text search, the status bar's own count view). The file watcher's FSEvents stream retains a target that holds the watcher weakly (a callback running while the watcher was released used freed memory; found by the closing `check.sh`, `FileWatcherLifetimeTests`).
 - **Tests:** Q37 / Q40 timing tests relaxed (burst, watcher storm, Git watcher, hidden document); new `aProgramThatExitsAtOnceStillStarted`, `aLateStartEventDoesNotShowTheEndBeforeItsFacts`, `aRunInheritsTheAppsOpenFileLimit`, `FileLimitTests`, `aWordNeverMatchesAcrossTwoFields`.
 - **Documents:** `PERFORMANCE.md` (budgets, perf-smoke threshold and profile v2), RISKS (Q02, Q05, Q06, Q27, Q28 closed, Q33 closed, Q36, Q37 closed, Q40 closed, Q41 new), ACCEPTANCE (A14 met, A21, A22 met, A23, A27 partial), `START-HERE.md` (the threshold reference), `validation/perf-smoke.md` header.
 - **Contract changes (as `app/AGENTS.md` asks):** `PTYSessionRuntime.init(…, identity:)` (the process facts reader, for tests), `heldCounts`; `AppModel.init(…, runtime:)`, `sessionIndex`, `static showsState(_:handling:)`; `SessionSearchFields.text` replaces the private `texts`.
 
 ## Not implemented
 
-- The 8-hour soak (09.9), the PhpStorm comparison (09.11), the phase 09 perf-smoke rows, the UI tests and the Finder launch wait for the user (below).
+- The rotation of recordings by the total limit was not exercised by a soak (the workday deletes old sessions with their recordings; phase 05 tests cover the rotation).
 - No cold start with purged file caches (needs `sudo purge`); the start is measured after a fresh build.
 - The popup still reads every session's fields per key (it searches all of them): 32–51 ms p95, within budget.
 - Threads grow by two per live run (SwiftTerm's process I/O); 128 threads at 60 runs — measured, not changed.
@@ -68,7 +68,7 @@ Routine decisions of this phase (reversible, with their reasons): timing tests r
 
 ## Checks
 
-`validation/09-performance.md`: T01 PASS (5 of 5 full unit runs after the fixes). Lint clean; core tests of the new code; unit 226 passed (after 87ff86d). Measurements: perf-scale a × 4, b × 3 full (+ 4 short A/B with c107b89 and 2 profiled), d × 3, e × 3 (one of 300 cycles), perf-store × 1, soak 15 min × 2, Time Profiler × 4. Commands:
+`validation/09-performance.md`: T01 PASS (5 of 5 full unit runs after the fixes). Lint clean; core tests of the new code; unit 226 passed (after 87ff86d). Closing `Scripts/check.sh` (2026-10-21 21:10, load 10–14): lint clean, core 285 / 285, unit 228 / 228, Debug and Release built (T14). UI tests 34 / 34 (the user). `FileWatcherLifetimeTests` under Address Sanitizer: red before the 5th fix, 3 of 3 green after. Measurements: perf-scale a × 4, b × 3 full (+ 4 short A/B with c107b89 and 2 profiled), d × 3, e × 3 (one of 300 cycles), perf-store × 1, soak 15 min × 2, Time Profiler × 4. Commands:
 
 ```sh
 cd app
@@ -133,7 +133,7 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). The user accepted its footprint drift (2026-10-21). The PhpStorm comparison is done (report 09.11). The UI tests passed (34 of 34, run by the user). The Finder check confirmed by the user. Every manual check is done. Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
+Phase 09 is DONE. The user pushes `phase-09` and opens the PR. Next ready phase: 10 (recovery and lifecycle). Scratchpad A/B worktrees of this phase removed.
 
 ## Completion criteria
 

@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-20. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — IN_PROGRESS (branch `phase-09`, waits for the user's checks). Next ready: 10.**
+Updated: 2026-10-21. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — DONE (scale, resources, soaks; branch `phase-09`, not pushed). Next ready: 10.**
 
 ## Paths and environment
 
@@ -34,7 +34,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 06 | [Tree, file search, editor](phases/06-files-editor.md) | 03 | DONE | [handoff](handoffs/06-files-editor.md), [report](validation/06-files-editor.md) | 1 / 2 |
 | 07 | [Git, worktree, diff](phases/07-git-worktrees.md) | 06 | DONE | [handoff](handoffs/07-git-worktrees.md), [report](validation/07-git-worktrees.md) | 1 / 1 |
 | 08 | [Task timeline, dates, resume](phases/08-timeline-history.md) | 04, 05 | DONE | [handoff](handoffs/08-timeline-history.md), [report](validation/08-timeline-history.md) | 1 / 1 |
-| 09 | [Scale and performance](phases/09-performance.md) | 05, 06, 07, 08 | IN_PROGRESS | [handoff](handoffs/09-performance.md) | — |
+| 09 | [Scale and performance](phases/09-performance.md) | 05, 06, 07, 08 | DONE | [handoff](handoffs/09-performance.md), [report](validation/09-performance.md) | 1 / 2 |
 | 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | TODO | — | — |
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | TODO | — | — |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
@@ -43,6 +43,7 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
+- 2026-10-21 (21:10), phase 09 — **DONE** (branch `phase-09`, not pushed). The closing `check.sh` found a use after free in the file watcher (phase 06 code: an FSEvents callback reaching a released watcher crashed the unit test process) — fixed with a test that fails under Address Sanitizer before; then lint, core 285, unit 228, Debug and Release green (load 10–14). Every manual check done by the user (soaks, PhpStorm comparison, UI tests 34 / 34, Finder). Report — `validation/09-performance.md`, handoff — `handoffs/09-performance.md`. Next ready: 10.
 - 2026-10-21 (evening), phase 09 — the UI tests passed, run by the user (34 tests, 0 failures, 645 s). Waits for: the Finder check, the closing checks on a quiet Mac.
 - 2026-10-21 (15:30), phase 09 — the PhpStorm comparison done with the user's windows (09.11): PhpStorm itself 5.0 GB RSS / 217% CPU (not idle, 20 terminal sessions) against AIDesk from Finder 75 MB / 0.17% CPU (4 sessions); the CLI side the same programs in both (a fresh Claude Code or Codex session with MCP 200–370 MB). Waits for: the UI tests, the Finder check, the closing checks on a quiet Mac.
 - 2026-10-21 (afternoon), phase 09 — the user accepted the soak budget's footprint drift of the first hours (RISKS Q42 closed); 09.9 DONE. **IN_PROGRESS, waits for the user.** The 3-hour soak with heap snapshots (11:33–14:34) explained RISKS Q42: the app's live objects grow +3.3 MB/h, mostly a talking terminal filling its 5000-line scrollback (bounded); the rest of the footprint growth is freed memory the allocator keeps after the peaks (the 1 MB editor file); not a leak. Waits for: the PhpStorm comparison, the UI tests, the Finder check, the closing checks on a quiet Mac.

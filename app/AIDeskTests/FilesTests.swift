@@ -3,6 +3,7 @@ import AIDeskSyntax
 import AppKit
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 
 @testable import AIDesk
@@ -816,5 +817,36 @@ struct FilesTests {
             }
             return false
         }
+    }
+}
+
+/// The FSEvents stream outlives its watcher by a moment: a callback already
+/// running on the stream's queue when the watcher goes away must not reach
+/// the freed watcher (phase 09: a crash in `deliver` in the full unit run).
+@Suite(.serialized)
+struct FileWatcherLifetimeTests {
+    @Test func aWatcherReleasedWhileItsEventsArriveDoesNotCrash() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "aidesk-watcher-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let writing = Atomic<Bool>(true)
+        let writer = Thread {
+            var index = 0
+            while writing.load(ordering: .relaxed) {
+                let file = folder.appending(path: "f\(index % 50).txt")
+                try? Data("\(index)".utf8).write(to: file)
+                index += 1
+            }
+        }
+        writer.start()
+        defer { writing.store(false, ordering: .relaxed) }
+        for round in 0..<200 {
+            var watcher: FileWatcher? = FileWatcher(latency: 0, coalescing: .milliseconds(1)) { _ in }
+            watcher?.watch([folder.path])
+            try await Task.sleep(for: .milliseconds(2 + round % 5))
+            watcher = nil
+        }
+        // Callbacks scheduled before the last release still run.
+        try await Task.sleep(for: .milliseconds(100))
     }
 }
