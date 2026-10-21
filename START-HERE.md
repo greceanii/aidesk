@@ -13,7 +13,7 @@ This is the only place with the general rules for starting, running and finishin
 2. `phases/NN-*.md` of the selected phase and the inputs it lists.
 3. `handoffs/` of its hard dependencies and `handoffs/NN-*.md` if the phase has already been started.
 4. The instructions inside `app/` (`app/AGENTS.md`, `app/docs/BUILD.md`) after phase 01.
-5. `DESIGN-SYSTEM.md` for every phase that adds or changes UI: colours, sizes and fonts come only from its tokens (ADR-010).
+5. `DESIGN-SYSTEM.md` for every phase that adds or changes UI: colours, sizes and fonts come only from its tokens (ADR-010). Once phase 15 is DONE, also `design/system/README.md`: the values live only in `design/system/tokens.json`; a phase that changes it publishes the design system artifact again (ADR-012).
 
 Do not reconstruct decisions from conversation memory. Sources of truth: user requirements → accepted ADRs → current code and check results → plan. The mockup defines behaviour and layout but does not prove that features are implemented.
 

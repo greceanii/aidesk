@@ -2,6 +2,8 @@
 
 The visual style of AIDesk follows the **Islands** theme of the JetBrains IDEs (the default look of the IntelliJ Platform since 2025.3), in a light and a dark variant. The behaviour stays native macOS. Decision and alternatives — [ADR-010](decisions/ADR-010-design-system.md); implementation — [phase 14](phases/14-design-system.md).
 
+Phase 15 ([ADR-012](decisions/ADR-012-product-design.md)) replaces this look with an own design system: its values move to `design/system/tokens.json` and this document becomes the engineering contract. Until phase 15 is DONE the tables below stay the source of truth.
+
 This document is the source of truth for colours, geometry and type. The code keeps every value in one place (`DesignTokens`), and a unit test compares that code with the tables below, so the two cannot drift apart. A change of a value starts here.
 
 ## Principles

@@ -1,6 +1,6 @@
 # Interface specification
 
-Main reference for layout and behaviour: `prototypes/agent-desk-tabs-standalone.html`. Screenshots: `prototypes/screenshots/`. Older variants in `prototypes/source/` are a history of decisions, not a competing specification. The visual style — colours, light and dark themes, islands, radii, type, the terminal palette — is defined by [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) (JetBrains Islands, ADR-010), not by the mockup; from phase 14 the project header sits in the top bar of the window.
+Main reference for layout and behaviour: `prototypes/agent-desk-tabs-standalone.html`. Screenshots: `prototypes/screenshots/`. Older variants in `prototypes/source/` are a history of decisions, not a competing specification. The visual style — colours, light and dark themes, islands, radii, type, the terminal palette — is defined by [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) (JetBrains Islands, ADR-010); phase 15 replaces it with an own design system and makes the prototype the user approves (`design/prototype/`) the visual reference, while the behaviour stays in this document (ADR-012), not by the mockup; from phase 14 the project header sits in the top bar of the window.
 
 The "Message the agent…" field under the terminal in the mockup is part of the terminal imitation. The app has **no separate input field**: the user types straight into the CLI terminal (R06, `CLI-INTEGRATION.md`). Time markers inside the terminal area of the mockup are also only a demonstration.
 

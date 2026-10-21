@@ -1,7 +1,7 @@
 # ADR-010 — Design system: JetBrains Islands look, light and dark
 
 Date: 2026-10-15
-Status: accepted 2026-10-15 — Islands look with native macOS controls
+Status: accepted 2026-10-15 — Islands look with native macOS controls; superseded in part by [ADR-012](ADR-012-product-design.md) on 2026-10-21 (the look gives way to an own design system in phase 15; the themes, native controls, one Swift place for values and the token test stay)
 Phase: 14
 
 ## Context and requirement

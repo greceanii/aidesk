@@ -20,9 +20,10 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + personal beta | Acceptance and a real working day |
 | 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
 | 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
+| 15 | [product-design](phases/15-product-design.md) | 4–7 | Own design system and prototype as claude.ai artifacts kept in `design/`, the app restyled to them (recommended right after 09, before 10) |
 | 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
 
-Total scope of 00–11: 23–40 days, plus 1–2 days for phase 13 and 2–3 days for phase 14. Soak runs without constant manual work but needs calendar time. Phase 12 and a long-lived helper (ADR-002) may extend the time. If ADR-008 chooses a fork of a ready-made product, phases 01–03 are revised before 01 starts.
+Total scope of 00–11: 23–40 days, plus 1–2 days for phase 13, 2–3 days for phase 14 and 4–7 days for phase 15. Soak runs without constant manual work but needs calendar time. Phase 12 and a long-lived helper (ADR-002) may extend the time. If ADR-008 chooses a fork of a ready-made product, phases 01–03 are revised before 01 starts.
 
 ## Dependency graph
 
@@ -42,6 +43,7 @@ graph LR
   P06 --> P09
   P07 --> P09
   P08 --> P09
+  P09 --> P15[15 product design]
   P05 --> P10[10 recovery]
   P08 --> P10
   P09 --> P11[11 beta]
@@ -54,9 +56,10 @@ graph LR
 - 14 (design system) depends only on 03; it is recommended before 04 so that later UI uses the tokens from the start (ADR-010).
 - 08 (timeline) needs events from 04 and the store from 05.
 - 09 (performance) measures finished functionality: 05–08.
+- 15 (product design) needs the finished and measured functionality of 03–09; it is recommended right after 09 and before 10, so that the recovery UI (10) and the beta (11) use the final look (ADR-012).
 - 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
 
 ## Checkpoints
 
@@ -66,6 +69,7 @@ graph LR
 - **After 04:** the main pain is solved — it is visible which agent is waiting for a reply, across all projects; macOS notifications. Early dogfooding if the user wishes (projects and sessions are not yet saved between launches).
 - **After 05:** full dogfooding on a limited set of projects: history, list recovery, an honest Quit policy.
 - **After 08:** a functionally complete personal MVP; statuses need not be equally detailed for all CLIs, but they are reliable.
+- **After 15:** the app has its own design system and matches the prototype the user approved, in both themes; the private artifacts show the current design.
 - **After 10:** a personal beta candidate after load and crash checks.
 - **After 11:** user acceptance; only then distribution.
 
