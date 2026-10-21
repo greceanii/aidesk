@@ -14,8 +14,8 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T06 | Start with 1000 sessions (`perf-store.sh`) | PASS (282–303 ms) | 09.4 |
 | T07 | Profiles (Time Profiler) | DONE | 09.5 |
 | T08 | Soak: script and 15-minute runs | PASS (2 runs) | 09.9 |
-| T09 | Soak: 8 hours | NOT_RUN — the user's night run | handoff |
-| T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | NOT_RUN — needs ~45 minutes with the Mac unused (three attempts today ran with the window covered) | handoff |
+| T09 | Soak: 8 hours | DONE — flat descriptors / threads / processes / database, 0 refused hooks; footprint grew 4 h to a plateau: cause found and fixed (09.6 fix 4); the rotation by the limit not exercised | 09.9 |
+| T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | PASS — rows 1a2c8b5 v1 and v2 recorded; no regression attributable to phase 09 | 09.10 |
 | T11 | PhpStorm comparison | NOT_RUN — the user's windows | handoff |
 | T12 | UI tests | NOT_RUN — needs the user's Automation Mode approval | handoff |
 | T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
@@ -157,6 +157,7 @@ Findings by the areas the phase names:
 1. **Sessions indexed by project and ID** (`AppModel.sessionIndex`, `SessionIndex`; 87ff86d). `tabs(of:)`, `sessions(of:)`, `session(_:)` and `liveSessionCount(of:)` read the index; they still read `sessions` so views follow changes of the list, but a view now reads only its project's sessions. The status bar's "N sessions running" is a view of its own, so a switch does not count all sessions again.
 2. **The popup searches one text per session** (`SessionSearchFields.text`): the fields joined one a line, one localized search per word instead of six (a query word has no whitespace, so it never matches across fields; `aWordNeverMatchesAcrossTwoFields`).
 3. **Open-file limit raised at launch** (`FileLimit`, Q33).
+4. **A finished session off the tab row releases its terminal** (`AppModel.releaseTerminalIfUnshown`; 1a2c8b5): when a session whose run ended is archived or its tab closed, or its run ends while it has no tab, the terminal (grid and scrollback) is discarded once the run's recording is complete; the session then shows its history from the recording, as a session restored after a restart does. A run not recorded in full keeps its terminal (the only copy of its output). Found by the night soak; `perf-scale.sh e --cycle-end archive`, 40 archived sessions with a full scrollback each: footprint 36 → 290 MB before, 35 → 65–82 MB after (`PersistenceTests.aFinishedSessionOffTheTabRowReleasesItsTerminal`, red → green).
 
 Effect (perf-scale b; the A/B with the harness commit c107b89 built separately, both covered by the user's windows, load 6.4–9.1; and the clean run after the fix):
 
@@ -187,4 +188,35 @@ No steady growth of retained objects, descriptors, threads or runtime entries; z
 - run 1 found two problems of the script, fixed: the samples waited for actions of up to three minutes (gaps of 182 s), and the default 64 MB limit would never rotate in a night (the workday records 3–4 MB an hour; now 8 MB);
 - run 2: 17 samples exactly 60 s apart, every action done (7 switches, 2 popups, timeline, editor, Changes, an agent replaced, a short shell), 10 live runs throughout, 180 hook messages, 0 refused, 0 zombies inside the app, 28 descriptors after the stop; app CPU mean 2.0% (p95 7.1%), descendants 0.2%, wakeups 28/s (10/s of them the soak's own heartbeat), disk writes 17 KB/s; the 1 MB PHP file: footprint 110 → 180 MB while shown highlighted, 120 MB after it was closed (Q36); 15 minutes cannot tell the warm-up from a drift: the night run does.
 
-The 8-hour run waits for the user (handoff, "Running and manual checks").
+### The night run (8 hours)
+
+`Scripts/perf-soak.sh --duration 8h` started by the user, 2026-10-20 21:33 → 2026-10-21 05:34, on e52e7af…b6524fe (the code before the terminal release below); folder `validation/09-performance/raw/soak-20261020-213200` (local). The Mac stayed busy with the user's VM, PhpStorm and Chrome all night (load 12–38).
+
+- **Ran as planned:** 8.00 h, 482 samples 60–61 s apart, every action on schedule (240 switches, 48 popups, 32 timelines, 24 editor cycles with the 1 MB PHP file, 16 Changes tabs, 16 agents replaced, 32 short-lived shells), 10–11 live runs throughout, 5210 hook messages and 0 refused, 0 zombies inside the app (at most 4 short-lived `aidesk-hook` children of the agents' shells seen from outside, reaped), every run stopped at the end, 21 descriptors after the stop.
+- **Flat (drift after the 15-minute warm-up):** descriptors +0.04/h (81–95), threads +0.03/h (24–30), descendants 10, their RSS +0.06 MB/h, `lsof` rows −0.2/h, the database 3.1 → 6.0 MB (+0.16 MB/h), the data folder +1.1 MB/h.
+- **CPU and wakeups:** app median 2.25% of a core (mean 2.71, p95 7.3, max 11.5), descendants 0.25%; wakeups median 15/s (10/s of them the soak's own 100 ms heartbeat); disk writes 23.5 KB/s.
+- **Recordings:** at most 9.3 MB on disk with the limit at 8 MB; the index held 6.2 MB at the end (closed segments compressed; the open segments of the live runs are on disk uncompressed and never removed while recording). The total limit never had to remove anything: the workday deletes archived sessions beyond six, and their recordings go with them. **The rotation by the limit was therefore not exercised by the soak** (it is covered by the phase 05 recording tests).
+- **Footprint — a finding:** it grew for the first four hours (hourly medians 127, 137, 155, 169, 179 MB; +13.6 MB/h from 0:15 to 4:00) and then held (179, 170, 173, 166 MB; −2.1 MB/h from 4:00 to 8:00); overall +5.9 MB/h. Four hours is when the workday reaches its steady state of six archived agent sessions. `perf-scale.sh e --cycle-end archive` confirmed the cause: **every finished session kept its terminal (the grid and up to 5000 lines) until it was deleted** — 40 archived sessions took the footprint from 36 to 290 MB, ~6.3 MB each. In real use the archive is not capped, so the memory grew with the number of sessions finished in a launch. Fixed (09.6, 4th fix): the same 40 cycles now hold 65–82 MB.
+- **Main thread:** median of the per-minute worst lateness 30.5 ms; 204 ticks later than 100 ms in 8 hours, 97 of them in the minutes of a popup opening (the popup over 1016 sessions, its opening measured 79–101 ms on a quiet Mac), the worst 750 ms at load ~38.
+- **RISKS Q36:** 24 cycles of the 1 MB PHP file shown highlighted for 2 minutes: +26…+70 MB while shown (mean +52 MB), back to within −20…+11 MB of the level before once closed (mean +3.7 MB); no step left behind across the night.
+
+
+## 09.10 — perf-smoke rows, the revised threshold and profile
+
+Run 2026-10-21 05:50–06:35 while the user was away (the user's VM, PhpStorm and Chrome kept running: load 6–29), each run under `caffeinate -d -i` so the display stayed on. Only runs with the window visible at the start and the end of the sample count.
+
+| Run | Profile | Window | CPU | Switch p50 / p95 | Footprint | 5 busy agents (during) | Large output not recorded / recorded |
+|---|---|---|---|---|---|---|---|
+| phase 09 1a2c8b5 #1 | v1 | visible | 10.28% | 25.1 / 28.9 ms | 99.6 MB | 5.57% | 3.68 / 3.45 s |
+| phase 08 7de2839 #1 | v1 | covered at the end | — | — | — | — | — |
+| phase 09 #2 (recorded) | v1 | visible | 8.51% | 21.2 / 34.2 ms | 101.9 MB | 5.00% | 3.67 / 3.42 s |
+| phase 08 #2 | v1 | visible | 9.99% | 25.1 / 30.0 ms | 100.8 MB | 11.26% | 4.53 / 5.84 s |
+| phase 09 (recorded) | v2 | visible | 10.45% | 57.3 / 80.2 ms | 124.5 MB | 7.90% | 5.65 / — s |
+| phase 09, profiler attached 15 s | v2 | visible | 9.16% | 21.5 / 30.2 ms | 124.6 MB | — | — |
+| phase 09 | v2 | covered | (invalid) | | | | |
+
+Against the phase 08 code run beside it: CPU −15…+3%, switch p95 −4…+14% (+4 ms), footprint ±1% — within the threshold; busy agents half the CPU (the session index: every hook and title change re-renders the tab row and sidebar, which no longer read all sessions), the hidden large output 25–40% faster. Against the phase 08 row 05f6b6b (CPU 7.05%, p95 22.0 ms) the CPU is +21% and p95 +55%, which the phase 08 code reproduces today (9.99%, 30.0 ms): the Mac's state. The v2 series starts at 1a2c8b5 (two valid runs: p95 30–80 ms, footprint 124.5 MB = v1 + 23 MB of metadata for 1000 sessions).
+
+`perf-scale.sh b` repeated after the terminal release (06:20, visible, load 6–8): visible output 8.68%, near switch p50 / p95 19.7 / 32.1 ms, far 43.2 / 48.2 ms, popup opening 89.1 ms, key 16.7 / 36.1 ms, split tab switch 20.4 / 26.0 ms, main thread worst 7.6 ms — the best run of the phase.
+
+Threshold and profile, revised (`PERFORMANCE.md`, "perf-smoke"): the footprint instead of RSS, the switch p95 judged with at least two frames (17 ms), a row valid only with the window visible, A/B when the Mac is busy; profile v2 with 1000 saved sessions.

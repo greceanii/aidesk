@@ -1,11 +1,11 @@
 # Phase 09 handoff — scale, resources and optimization
 
-Updated: 2026-10-20
+Updated: 2026-10-21
 Status: IN_PROGRESS
 Phase file: [phases/09-performance.md](../phases/09-performance.md)
 Phase start commit: 7de2839 (branch `phase-09`, created from `main` fast-forwarded to `origin/main` 7de2839, the merge of PR #11 with phase 08)
 Last commit: see `git log`
-Actual effort: sessions — 1, days — 1 (2026-10-20)
+Actual effort: sessions — 1, days — 2 (2026-10-20, 2026-10-21; the night soak between)
 
 ## Phase steps
 
@@ -20,13 +20,13 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.3 | DONE | report 09.3 | Release like Finder, 1280 × 760 on the primary Retina screen, scrollback 5000, footprint / RSS / CPU / wakeups / disk / main-thread method, process tree |
 | 09.4 | DONE | report 09.4 | Start 282–303 ms with 1000 sessions; idle 0.04%; popup key p95 32–51 ms, opening 79–101 ms; far / near switch p95 82 / 46 ms (visible); 0.47 MB, 6 fds, 2 threads per hidden run |
 | 09.5 | DONE | report 09.5; traces in `validation/09-performance/raw/traces/` | O(all sessions) work in view bodies (tab row, popup) found; hooks, titles, I/O cheap |
-| 09.6 | DONE | 87ff86d | Sessions indexed by project and ID, the popup's one-text search, the open-file limit; far switch p95 201–457 → 65–82 ms; tests and perf-scale repeated |
+| 09.6 | DONE | 87ff86d, 1a2c8b5 | Sessions indexed by project and ID, the popup's one-text search, the open-file limit; a finished session off the tab row releases its terminal (found by the soak: 40 archived 290 → 65–82 MB); tests and perf-scale repeated |
 | 09.7 | DONE | report 09.4 (P-B, P-C), 09.7 (P-D) | 30 PTYs + split and 60 PTYs; hidden runs drain at the fixture's own pace |
 | 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
-| 09.9 | IN_PROGRESS — waits for the night soak | script e52e7af; short runs `soak-short-1`, `soak-short-2` | Two 15-minute runs passed and their analysis works; the 8-hour run is the user's (below) |
-| 09.10 | IN_PROGRESS | `PERFORMANCE.md` budgets, perf-smoke profile v2 and threshold | Budgets written from the measurements; the soak's drift bound waits for the night run; the phase 09 perf-smoke rows (v1 A/B against 05f6b6b / 7de2839, and the first v2 row) wait for a window of ~45 min with the Mac unused |
+| 09.9 | DONE (one decision open) | soak `soak-20261020-213200`; report 09.9 | 8-hour night run analysed: flat descriptors / threads / processes / database; footprint plateau caused by kept terminals — fixed. Open: re-run the soak on the fixed code (the user decides) |
+| 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
 | 09.11 | TODO — waits for the user | `Scripts/process-tree-cost.py` | Read-only comparison with PhpStorm (below) |
-| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Summary written for 09.1–09.9; the soak, perf-smoke and the PhpStorm comparison follow |
+| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the PhpStorm comparison and the closing checks on a quiet Mac |
 
 ## Environment
 
@@ -97,9 +97,9 @@ How to see that it runs: `tail -f <output folder>/external.jsonl` prints one lin
 
 In the morning tell me "soak done" (or what happened); I analyse RAM, disk and CPU drift and the rotation and continue.
 
-### 2. perf-smoke rows of phase 09 (09.10) — ~45 minutes with the Mac unused
+### 2. perf-smoke rows of phase 09 (09.10) — done
 
-Not a manual check, a condition: the window must stay visible and the Mac quiet. Tell me "ready to measure" when you can leave the Mac for about 45 minutes (now or in the morning); I run the interleaved A/B with the phase 08 code (profile v1, comparable with 05f6b6b) and record the first v2 row.
+Run on 2026-10-21 05:50–06:35 while the user was away (report 09.10).
 
 ### 3. PhpStorm comparison (09.11) — read-only, waits for the user
 
@@ -121,11 +121,11 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-**Checkpoint: waits for the night soak.** The user runs `Scripts/perf-soak.sh --duration 8h` tonight (step 1 above). In the morning: `python3 -I app/Scripts/perf-soak-analyze.py validation/09-performance/raw/soak-<time>` — RAM / descriptors / threads drift after the warm-up, CPU and wakeups, disk and the recordings' rotation (8 MB limit), Q36's 24 editor cycles — then the soak row of the budgets in `PERFORMANCE.md`, A23, the report's 09.9. Also waiting: the perf-smoke rows (step 2), the PhpStorm comparison (step 3), the UI tests (step 4), the Finder check (step 5). Then the closing checks (`Scripts/check.sh`), the phase diff review, STATUS DONE if everything holds.
+The night soak is analysed (report 09.9) and its finding fixed (1a2c8b5). Waiting for the user: (a) the decision whether to re-run the soak on the fixed code (8 h, or 4 h — the workday reaches its steady state in about four hours): `cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 8h` (or `4h`), same conditions as step 1; (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
 
 ## Completion criteria
 
 - [x] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac. — P-A, P-B, P-C (report 09.4, 09.6).
-- [ ] There is a long soak, not only a one-minute snapshot. — the script and two 15-minute runs; the 8-hour run waits for the user.
+- [x] There is a long soak, not only a one-minute snapshot. — 8-hour workday soak (report 09.9); its footprint finding fixed; a re-run on the fixed code is the user's decision.
 - [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split (PhpStorm comparison) waits for the user.
-- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted); the soak bound and the perf-smoke rows follow.
+- [x] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's defect fixed.
