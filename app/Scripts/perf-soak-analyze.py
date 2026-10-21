@@ -7,6 +7,7 @@ Prints a plain-text summary; nothing is written.
 """
 import json
 import pathlib
+import re
 import statistics
 import sys
 
@@ -125,3 +126,51 @@ if external:
     if idle:
         print(f"  top idle wakeups (per 2 s sample): mean {statistics.fmean(idle):.0f}, max {max(idle):.0f}")
     print(f"  zombies max {max(r.get('zombies', 0) for r in external)}")
+
+
+def heap_classes(path):
+    """Classes of a `heap -s` snapshot: name → (count, bytes), and the total."""
+    classes, total = {}, None
+    for row in path.read_text(errors="replace").splitlines():
+        if row.startswith("All zones:") and "bytes)" in row:
+            total = int(row.split("(")[1].split()[0])
+        parts = row.split()
+        if len(parts) >= 4 and parts[0].isdigit() and parts[1].isdigit():
+            # COUNT BYTES AVG CLASS_NAME  TYPE  BINARY: columns apart by two spaces or more.
+            name = re.split(r"\s{2,}", row.split(None, 3)[3].strip())[0]
+            count, size = classes.get(name, (0, 0))
+            classes[name] = (count + int(parts[0]), size + int(parts[1]))
+    return classes, total
+
+
+def footprint_categories(path):
+    """Dirty bytes by category of a `footprint` snapshot."""
+    units = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}
+    categories = {}
+    for row in path.read_text(errors="replace").splitlines():
+        parts = row.split()
+        if len(parts) >= 8 and parts[1] in units and parts[0].replace(".", "").isdigit():
+            categories[" ".join(parts[7:])] = float(parts[0]) * units[parts[1]]
+    return categories
+
+
+heaps = sorted((folder / "heap").glob("heap-*.txt"))
+if len(heaps) >= 2:
+    first, last = heap_classes(heaps[0]), heap_classes(heaps[-1])
+    t0, t1 = int(heaps[0].stem.split("-")[1]), int(heaps[-1].stem.split("-")[1])
+    print()
+    print(f"heap ({len(heaps)} snapshots), min {t0 // 60} → min {t1 // 60}: "
+          f"malloced {first[1] / 1048576:.1f} → {last[1] / 1048576:.1f} MB" if first[1] and last[1] else "heap: no totals")
+    growth = sorted(((last[0].get(n, (0, 0))[1] - first[0].get(n, (0, 0))[1], n)
+                     for n in set(first[0]) | set(last[0])), reverse=True)
+    for size, name in growth[:15]:
+        c0, b0 = first[0].get(name, (0, 0))
+        c1, b1 = last[0].get(name, (0, 0))
+        print(f"  {size / 1048576:+8.2f} MB  {c0:>8d} → {c1:<8d} objects  {name}")
+    feet = sorted((folder / "heap").glob("footprint-*.txt"))
+    if len(feet) >= 2:
+        f0, f1 = footprint_categories(feet[0]), footprint_categories(feet[-1])
+        print("footprint by category (dirty), first → last:")
+        for name in sorted(set(f0) | set(f1), key=lambda n: f1.get(n, 0) - f0.get(n, 0), reverse=True)[:8]:
+            print(f"  {(f1.get(name, 0) - f0.get(name, 0)) / 1048576:+8.2f} MB  "
+                  f"{f0.get(name, 0) / 1048576:7.1f} → {f1.get(name, 0) / 1048576:7.1f} MB  {name}")

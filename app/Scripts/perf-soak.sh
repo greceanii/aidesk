@@ -11,8 +11,12 @@
 # there 20 minutes after the end, and runs the analysis.
 #
 # Usage: Scripts/perf-soak.sh [--duration 8h|15m|<seconds>] [--interval s]
-#                            [--recording-limit-mb n] [--out dir]
-#   defaults: 8h, 60 s, 8 MB, validation/09-performance/raw/soak-<time>/
+#                            [--recording-limit-mb n] [--heap-every s] [--out dir]
+#   defaults: 8h, 60 s, 8 MB, no heap snapshots, validation/09-performance/raw/soak-<time>/
+# --heap-every takes a snapshot of the app's heap (`heap -s` on a corpse fork,
+# classes and sizes only) and its footprint by category (`footprint`) into
+# heap/ every s seconds, from the first sample on; the analysis compares the
+# first and the last.
 # The recordings' limit is lowered from the 2 GB default so that their
 # rotation happens within the night (the workday records ~3–4 MB an hour).
 # Everything stays in the output folder (not in Git): result.json,
@@ -21,12 +25,13 @@
 set -euo pipefail
 source "${0:A:h}/common.sh"
 repo=${app_dir:h}
-duration=8h; interval=60; limit=8; out=""
+duration=8h; interval=60; limit=8; heap_every=0; out=""
 while (( $# )); do
   case $1 in
     --duration) duration=$2; shift 2 ;;
     --interval) interval=$2; shift 2 ;;
     --recording-limit-mb) limit=$2; shift 2 ;;
+    --heap-every) heap_every=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -53,7 +58,7 @@ if [[ ! -d "$out/data/fixtures/infra/.git" ]]; then
 fi
 
 app=$("${0:A:h}/build.sh" Release | tail -1)
-echo "perf-soak: $duration ($seconds s), samples every $interval s, recordings limit $limit MB"
+echo "perf-soak: $duration ($seconds s), samples every $interval s, recordings limit $limit MB, heap every ${heap_every} s (0: none)"
 echo "output: $out"
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
@@ -77,10 +82,11 @@ echo "app pid $pid; started $(date '+%Y-%m-%d %H:%M:%S'), ends about $(date -v+$
 /usr/bin/caffeinate -dims -w "$pid" &
 
 # Outside samples, one line every interval, until the app is gone.
-/usr/bin/python3 -I - "$pid" "$interval" "$out" > "$out/external.jsonl" <<'PY' &
+/usr/bin/python3 -I - "$pid" "$interval" "$out" "$heap_every" > "$out/external.jsonl" <<'PY' &
 import json, subprocess, sys, time, os
-pid, interval, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+pid, interval, out, heap_every = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
 start = time.time()
+last_heap = None
 def tree():
     rows = subprocess.run(["/bin/ps", "-A", "-o", "pid=,ppid=,rss=,time=,state=,comm="],
                           capture_output=True, text=True).stdout.splitlines()
@@ -127,6 +133,13 @@ while True:
     line["lsofRows"] = max(0, len(lsof.splitlines()) - 1)
     du = subprocess.run(["/usr/bin/du", "-sk", os.path.join(out, "data")], capture_output=True, text=True).stdout
     line["dataMB"] = round(int(du.split()[0]) / 1024, 1) if du else -1
+    if heap_every and (last_heap is None or line["t"] - last_heap >= heap_every):
+        last_heap = line["t"]
+        os.makedirs(os.path.join(out, "heap"), exist_ok=True)
+        for tool, args in [("heap", ["/usr/bin/heap", "-s", "-q", "--forkCorpse", str(pid)]),
+                           ("footprint", ["/usr/bin/footprint", str(pid)])]:
+            with open(os.path.join(out, "heap", f"{tool}-{line['t']:06d}.txt"), "w") as handle:
+                subprocess.run(args, stdout=handle, stderr=subprocess.STDOUT)
     print(json.dumps(line), flush=True)
     time.sleep(max(1, interval - 4))
 PY

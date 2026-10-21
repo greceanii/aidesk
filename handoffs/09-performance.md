@@ -23,7 +23,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.6 | DONE | 87ff86d, 1a2c8b5 | Sessions indexed by project and ID, the popup's one-text search, the open-file limit; a finished session off the tab row releases its terminal (found by the soak: 40 archived 290 → 65–82 MB); tests and perf-scale repeated |
 | 09.7 | DONE | report 09.4 (P-B, P-C), 09.7 (P-D) | 30 PTYs + split and 60 PTYs; hidden runs drain at the fixture's own pace |
 | 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
-| 09.9 | DONE (one decision open) | soak `soak-20261020-213200`; report 09.9 | 8-hour night run analysed: flat descriptors / threads / processes / database; footprint plateau caused by kept terminals — fixed. Open: re-run the soak on the fixed code (the user decides) |
+| 09.9 | IN_PROGRESS — one decision open | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, everything else flat, the footprint still grows 2½–3 h to a lower plateau (~155 MB) — cause open (RISKS Q42). Open: a soak with heap snapshots, or accepting Q42 as bounded (the user decides) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
 | 09.11 | TODO — waits for the user | `Scripts/process-tree-cost.py` | Read-only comparison with PhpStorm (below) |
 | 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the PhpStorm comparison and the closing checks on a quiet Mac |
@@ -38,7 +38,7 @@ Source of truth for resuming: the next session continues from the first step tha
 ## Implemented
 
 - **Measurement harness** (`app/AIDesk/Diagnostics/`): `PerfScale` (`--perf-scale <result> --scale-profile a|b|d|e|workday`, with `--data-root`): P-A (1000 saved sessions: idle, the popup typed key by key and its opening, the store search, switches to saved sessions), P-B / P-C (30 fixture PTYs: the per-run ramp, hidden / visible output, near / far switches, the popup over 1030 sessions, the split), P-D (60 PTYs with a recorded stream: descriptors, hooks, disk, drain, a hidden million-line burst), P-E (create / run / close cycles with weak references to the deleted objects); `PerfWorkday` (the 8-hour working profile, samples as JSON lines); `PerfProbe` (the popup's filtered query, only while measuring), `ProcessCounters` (footprint, wakeups, disk writes, threads, descriptors, the file limit), `Heartbeat` (main-thread lateness). `PerfSmoke` profile v2 (`--saved n`: 1000 saved sessions in 50 projects beside the fixtures).
-- **Scripts:** `perf-scale.sh` + `perf-report.py`, `perf-soak.sh` (caffeinate bound to the app, outside sampler, watchdog) + `perf-soak-analyze.py`, `process-tree-cost.py` (read-only app / CLI split of a process tree), `trace-summary.py` (Time Profiler exports), `perf-smoke.sh --profile v1|v2`. Fixture `workday-agent.sh`.
+- **Scripts:** `perf-scale.sh` + `perf-report.py`, `perf-soak.sh` (caffeinate bound to the app, outside sampler, watchdog, `--heap-every` snapshots of the app's heap) + `perf-soak-analyze.py`, `process-tree-cost.py` (read-only app / CLI split of a process tree), `trace-summary.py` (Time Profiler exports), `perf-smoke.sh --profile v1|v2`. Fixture `workday-agent.sh`.
 - **Fixes:** RISKS Q41 (a run ending right after its start kept no start / end facts: the runtime's start for an already exited process, `AppModel.showsState`), Q33 (`FileLimit`: soft limit 10240 at launch, inherited by runs), the switch and popup cost with 1000 sessions (`SessionIndex`, the one-text search, the status bar's own count view).
 - **Tests:** Q37 / Q40 timing tests relaxed (burst, watcher storm, Git watcher, hidden document); new `aProgramThatExitsAtOnceStillStarted`, `aLateStartEventDoesNotShowTheEndBeforeItsFacts`, `aRunInheritsTheAppsOpenFileLimit`, `FileLimitTests`, `aWordNeverMatchesAcrossTwoFields`.
 - **Documents:** `PERFORMANCE.md` (budgets, perf-smoke threshold and profile v2), RISKS (Q02, Q05, Q06, Q27, Q28 closed, Q33 closed, Q36, Q37 closed, Q40 closed, Q41 new), ACCEPTANCE (A14 met, A21, A22 met, A23, A27 partial), `START-HERE.md` (the threshold reference), `validation/perf-smoke.md` header.
@@ -97,6 +97,12 @@ How to see that it runs: `tail -f <output folder>/external.jsonl` prints one lin
 
 In the morning tell me "soak done" (or what happened); I analyse RAM, disk and CPU drift and the rotation and continue.
 
+Done: the night run 2026-10-20/21 (8 h) and the re-run on 1a2c8b5 2026-10-21 07:23–11:24 (4 h), both started by the user. Proposed next (RISKS Q42), same conditions, about 3 h 5 min — the plateau comes after 2½–3 h; a heap snapshot every 30 minutes (each pauses nothing: it reads a corpse fork):
+
+```sh
+cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 3h --heap-every 1800
+```
+
 ### 2. perf-smoke rows of phase 09 (09.10) — done
 
 Run on 2026-10-21 05:50–06:35 while the user was away (report 09.10).
@@ -121,11 +127,11 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-The night soak is analysed (report 09.9) and its finding fixed (1a2c8b5). Waiting for the user: (a) the decision whether to re-run the soak on the fixed code (8 h, or 4 h — the workday reaches its steady state in about four hours): `cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 8h` (or `4h`), same conditions as step 1; (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
+The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). Waiting for the user: (a) the decision on RISKS Q42 — a 3-hour soak with heap snapshots (`cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 3h --heap-every 1800`, same conditions as step 1; then I compare the heap by class and fix the cause if it is ours), or accept the plateau as bounded; (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
 
 ## Completion criteria
 
 - [x] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac. — P-A, P-B, P-C (report 09.4, 09.6).
-- [x] There is a long soak, not only a one-minute snapshot. — 8-hour workday soak (report 09.9); its footprint finding fixed; a re-run on the fixed code is the user's decision.
+- [x] There is a long soak, not only a one-minute snapshot. — 8-hour workday soak and a 4-hour re-run on the fix (report 09.9).
 - [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split (PhpStorm comparison) waits for the user.
-- [x] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's defect fixed.
+- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's kept terminals fixed; open: the soak budget's footprint drift (RISKS Q42, bounded at ~155 MB) — analysed with heap snapshots or accepted by the user.
