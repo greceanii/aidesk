@@ -1,0 +1,90 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-10-21T19:20:00Z"
+  },
+  "title": "AIDesk — prototype",
+  "launch": {
+    "view": "canvas",
+    "page": "directions"
+  },
+  "pages": [
+    {
+      "id": "directions",
+      "name": "Directions"
+    }
+  ],
+  "boards": {
+    "Direction-A.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction A · Refined Islands — light, dark",
+      "page": "directions"
+    },
+    "Direction-B.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction B · Graphite — light, dark",
+      "page": "directions"
+    },
+    "Direction-C.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction C · Studio — light, dark",
+      "page": "directions"
+    }
+  },
+  "order": [
+    "Direction-A.dc.html",
+    "Direction-B.dc.html",
+    "Direction-C.dc.html"
+  ],
+  "notes": {
+    "directions": {
+      "x": 0,
+      "y": -300,
+      "text": "Directions — choose one or a mix",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "directions"
+    },
+    "dir-a": {
+      "x": 0,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction A · Refined Islands\n\nKeeps: the Islands frame, 10 pt islands, pill tabs with a border, the IDE density (24 pt rows, 28 pt tabs), the blue accent, SF Pro and SF Mono 13, the IDE terminal palette.\n\nChanges: softer black text, every text level ≥ 4.5:1 on islands and the frame (Islands' dark text-secondary was 3.9:1), a 6 pt gap, one warm-to-cool agent state scale shared by tabs, rows and the status bar, banners with a darker warning text.\n\nContrast (WCAG): light: island/frame 1.23:1, text 17.8 / 7.6 / 5.8:1 on islands (≥ 4.7 on the frame), agent dots ≥ 3.5:1, terminal 21.0:1; dark: island/frame 1.21:1, text 13.1 / 7.3 / 6.2:1 on islands (≥ 5.1 on the frame), agent dots ≥ 4.5:1, terminal 9.5:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    },
+    "dir-b": {
+      "x": 1520,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction B · Graphite\n\nKeeps: the islands on a frame, the layout, SF Pro and SF Mono 13.\n\nChanges: colour only for the agents: a graphite ink accent (native controls take the graphite tint), neutral selection, tabs joined to the terminal below them like folder tabs on an inset row, full-width square rows, a compact density (22 pt rows, 36 pt top bar, 4 pt gaps, 8 pt islands), a deeper dark terminal and its own ANSI palette.\n\nContrast (WCAG): light: island/frame 1.23:1, text 18.7 / 8.1 / 5.7:1 on islands (≥ 4.6 on the frame), agent dots ≥ 3.8:1, terminal 18.7:1; dark: island/frame 1.19:1, text 15.2 / 8.0 / 5.9:1 on islands (≥ 5.0 on the frame), agent dots ≥ 4.7:1, terminal 13.4:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    },
+    "dir-c": {
+      "x": 3040,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction C · Studio\n\nKeeps: the islands on a frame, the layout, SF Pro for the UI and native controls.\n\nChanges: warm neutrals, a teal accent apart from the blue of a working agent, roomy geometry (14 pt islands, 8 pt gaps, 28 pt rows, 44 pt top bar), capsule tabs without a border, inset rounded rows, JetBrains Mono 13 in the terminal (SIL OFL 1.1, would be bundled; SF Mono is the fallback), a warm terminal palette.\n\nContrast (WCAG): light: island/frame 1.23:1, text 17.0 / 7.8 / 6.0:1 on islands (≥ 4.9 on the frame), agent dots ≥ 3.6:1, terminal 15.9:1; dark: island/frame 1.21:1, text 14.1 / 7.8 / 6.0:1 on islands (≥ 4.9 on the frame), agent dots ≥ 5.0:1, terminal 12.1:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    }
+  },
+  "designSystems": []
+}
