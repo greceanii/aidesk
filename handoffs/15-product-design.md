@@ -15,7 +15,7 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 15.1 | DONE | this handoff, "Artifact types read (15.1)" | The Artifact tool works with the user's account; both types' instructions and references read; the AI Mail example read as data |
 | 15.2 | DONE | `design/INVENTORY.md`; report T02 (38 "before" pictures) | |
-| 15.3 | TODO | | Gate 1 — the user chooses the direction |
+| 15.3 | IN_PROGRESS | c8f80a7; prototype version `1792610432-deeb`; report T03 | **Gate 1: waiting for the user** — three directions published on the Directions page |
 | 15.4 | TODO | | |
 | 15.5 | TODO | | |
 | 15.6 | TODO | | |
@@ -74,9 +74,24 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 - `design/INVENTORY.md` (15.2): screens and states of phases 03–09, components with their Swift types, tokens and where they are used.
 - `app/Scripts/test.sh`: `snapshots` writes to `AIDESK_SNAPSHOT_DIR` when it is set.
 
+- `design/scripts/contrast.py` (the contrast of every pair the token notes name), `same_files.py` (the repository against a read-back), `directions.py` (the boards of 15.3); `design/README.md` (the folders, the links, the publishing steps).
+- 15.3: the private Design artifact "AIDesk — prototype" (https://claude.ai/artifact/W6R4QiBFGVRPx15Cj4VBRQ) with the page "Directions": three boards, each the main window in the light and the dark theme with invented fixture data (projects `lumen-shop`, `harbor-api`, `quill-cms`, `atlas-billing`, `orbit-docs`, `sandbox`; paths `~/work/…`), and a note per direction with what it keeps, what it changes and its contrast numbers:
+  - **A · Refined Islands** — the phase 14 look sharpened: islands 10 pt, gap 6 pt, pill tabs with a border, IDE density, blue accent, SF Pro / SF Mono 13, the IDE terminal palette; every text level ≥ 4.5:1 on islands and the frame.
+  - **B · Graphite** — colour only for the agents: graphite ink accent (native controls graphite), neutral selection, folder tabs joined to the terminal, full-width square rows, compact (22 pt rows, 36 pt top bar, 4 pt gaps, 8 pt islands), a deeper dark terminal with its own palette.
+  - **C · Studio** — warm neutrals, teal accent, roomy (14 pt islands, 8 pt gaps, 28 pt rows, 44 pt top bar), capsule tabs, inset rounded rows, JetBrains Mono 13 in the terminal (SIL OFL 1.1, would be bundled with `SOURCES.md` and hash checks; SF Mono the fallback), a warm terminal palette.
+
+  All three keep native macOS controls; custom-drawn controls are not proposed (the user may ask for them at the gate).
+
 ## Not implemented
 
-Everything from 15.3 on.
+Everything from 15.4 on; 15.3 waits for gate 1.
+
+## Checkpoint (gate 1, 2026-10-21)
+
+- Done: 15.1, 15.2; 15.3 published (prototype version `1792610432-deeb`, read back and equal to `design/prototype/` — report T03).
+- Waiting for: the user's choice of a direction (A, B, C or a mix), and whether a bundled terminal font (C) is wanted. The answer goes into ADR-012 ("Phase 15 record") with the date.
+- After the answer: 15.4 — the design system in `design/system/` from the chosen direction, published as the private "AIDesk" Design System artifact.
+- Publishing note: `file_path` is published at its path relative to `root`, so a publish runs from a scratch copy with the `project/` level (`design/README.md`, "Publishing"); the first publish from `design/prototype` left a stray root `canvas.json`, removed in the next version.
 
 ## Decisions
 
@@ -93,7 +108,7 @@ Nothing yet.
 
 ## Next actions
 
-15.2: finish the "before" pictures, then 15.3 (the directions and gate 1).
+Gate 1: the user chooses the direction (see "Checkpoint"). Independent work while waiting: the snapshot set's fixture data replaced with invented names (for 15.12), the token test's JSON reading.
 
 ## Completion criteria
 

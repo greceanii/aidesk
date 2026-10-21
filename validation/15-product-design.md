@@ -9,6 +9,7 @@ Raw data: `validation/15-product-design/raw/` (outside Git): the "before" pictur
 |---|---|---|---|---|
 | T01 | 15.1: `Artifact list scope:"types"`; `read` of both types' `SKILL.md` and references; `read` of the AI Mail system and canvas files (data only) | The tool works with the user's account; the file layout of both types recorded | Both types listed and read; AI Mail read without writing or commenting; layout in the handoff | PASS |
 | T02 | 15.2: `AIDESK_SNAPSHOT_DIR=validation/15-product-design/raw/before Scripts/test.sh snapshots` on 29d13b6 (+ the directory option) | The "before" set of the current app in both themes | "Test run with 7 tests in 1 suite passed after 97.586 seconds"; 38 pictures (19 states × light / dark), listed below | PASS |
+| T03 | 15.3: `python3 design/scripts/directions.py`; local render of the three boards with headless Chrome (own files, before publishing); create the private Design artifact "AIDesk — prototype" and publish `design/prototype/` (version `1792610432-deeb`); read back and `same_files.py` | Three directions, each in both themes, with fixture data only; the published files equal the repository | Boards render (JetBrains Mono's ligatures turned off in C after the look); `4 repository files, 4 published files, 0 differences` | PASS |
 
 ## 15.2 Inventory and the "before" set
 
@@ -17,3 +18,15 @@ Raw data: `validation/15-product-design/raw/` (outside Git): the "before" pictur
 The "before" pictures (`raw/before/<name>-light.png`, `<name>-dark.png`, 2560 × 1520 px at 2× for the window ones): `main`, `minimum`, `split`, `split-minimum`, `popup-all`, `popup-search`, `attention`, `attention-popup`, `history`, `history-ended-split`, `history-interrupted`, `files-editor`, `files-conflict`, `files-search`, `git-diff`, `timeline`, `timeline-history`, `no-project`, `problem-banner`.
 
 States of phases 04–08 the snapshot set does not draw (they exist in the app, the prototype draws them in 15.5): the "+ Session" menu with worktrees, the worktree sheet, the Changes tab, a folder without Git / gone, the timeline's details and note composer, Settings, the Quit dialog, the macOS notification.
+
+## 15.3 Directions
+
+`design/scripts/directions.py` prints the numbers the canvas notes quote (WCAG 2, `contrast.py`):
+
+| Direction | Light | Dark |
+|---|---|---|
+| A · Refined Islands | island / frame 1.23:1; text 17.8 / 7.6 / 5.8:1 on islands, ≥ 4.7:1 on the frame; agent dots ≥ 3.5:1; terminal 21.0:1 | 1.21:1; 13.1 / 7.3 / 6.2:1, ≥ 5.1:1; ≥ 4.5:1; 9.5:1 |
+| B · Graphite | 1.23:1; 18.7 / 8.1 / 5.7:1, ≥ 4.6:1; ≥ 3.8:1; 18.7:1 | 1.19:1; 15.2 / 8.0 / 5.9:1, ≥ 5.0:1; ≥ 4.7:1; 13.4:1 |
+| C · Studio | 1.23:1; 17.0 / 7.8 / 6.0:1, ≥ 4.9:1; ≥ 3.6:1; 15.9:1 | 1.21:1; 14.1 / 7.8 / 6.0:1, ≥ 4.9:1; ≥ 5.0:1; 12.1:1 |
+
+The phase 14 Islands values for comparison: island / frame 1.20:1 light, 1.18:1 dark; its dark `textSecondary` 3.9:1 on islands. In every direction the third text level on a selected row in the dark theme is below 4.5:1 (4.0–4.1:1), so a selected row draws its secondary text in the second level.

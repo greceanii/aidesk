@@ -73,6 +73,17 @@ Unknown until phase 15:
 - whether any JetBrains value remains;
 - the exact component list after the inventory.
 
+## Phase 15 record
+
+The artifacts (private to the user's account, not shared):
+
+- "AIDesk — prototype" (Design) — https://claude.ai/artifact/W6R4QiBFGVRPx15Cj4VBRQ, created 2026-10-21; the Directions page published as version `1792610432-deeb`.
+- "AIDesk" (Design System) — created at step 15.4.
+
+Gate 1 — the direction (15.3): **waiting for the user.** Three directions on the Directions page: A "Refined Islands", B "Graphite", C "Studio" (`design/prototype/Direction-*.dc.html`, `design/scripts/directions.py`).
+
+Gate 2 — the frozen design (15.7): not reached.
+
 ## Evidence
 
 - The user's answers on 2026-10-21 (this conversation, recorded in `STATUS.md`).
