@@ -20,7 +20,7 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | PASS — rows 1a2c8b5 v1 and v2 recorded; no regression attributable to phase 09 | 09.10 |
 | T11 | PhpStorm comparison | DONE — with the user's windows: PhpStorm itself 5.0 GB RSS / 217% CPU (not idle) against AIDesk 75 MB RSS (73 MB footprint) / 0.17%; a CLI session costs the same in both (the same binaries) | 09.11 |
 | T12 | UI tests | PASS — run by the user with the Automation Mode approval, 2026-10-21, on 564b3ee (app code of 1a2c8b5): 34 tests, 0 failures, 645 s | `validation/09-performance/raw/ui/test-ui-1.log` (local) |
-| T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
+| T13 | Release from Finder with the user's data | PASS — confirmed by the user 2026-10-21 ("ok"): switching projects and tabs, Cmd+K search, the status bar's "N sessions running" | handoff step 5 |
 | T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
 
 ## 09.1 — the perf-smoke log, phases 02–08
