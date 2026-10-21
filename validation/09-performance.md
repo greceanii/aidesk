@@ -18,7 +18,7 @@ Branch `phase-09` from `main` = `origin/main` 7de2839. Target Mac: Apple M2 Pro 
 | T15 | Soak re-run on 1a2c8b5: 4 hours | DONE — the fix holds (the runtime keeps 10 runs, not 11 → 16), descriptors / threads / processes / database flat; the footprint still grows for 2½–3 h (+9.6 MB/h, night +13.6) to a lower plateau (~155 MB, −2.2 MB/h in the last hour) while resident memory falls; the cause of the rest not identified (RISKS Q42); the rotation still not exercised | 09.9 |
 | T16 | Soak with heap snapshots: 3 hours (RISKS Q42) | DONE — the app's live objects grow +3.3 MB/h after the first half hour, mostly the server log's terminal filling its 5000-line scrollback (bounded); the rest of the footprint growth is freed memory the allocator keeps (malloc dirty +27 MB against +6.4 MB allocated); no class of the app's own objects grows with the sessions; the footprint drift of the first hours accepted by the user | 09.9 |
 | T10 | perf-smoke rows (v1 A/B with 05f6b6b / 7de2839, first v2 row) | PASS — rows 1a2c8b5 v1 and v2 recorded; no regression attributable to phase 09 | 09.10 |
-| T11 | PhpStorm comparison | IN PROGRESS — the PhpStorm side measured (the user's real working set, by the user's decision); the AIDesk side waits for the user | 09.11 |
+| T11 | PhpStorm comparison | DONE — with the user's windows: PhpStorm itself 5.0 GB RSS / 217% CPU (not idle) against AIDesk 75 MB RSS (73 MB footprint) / 0.17%; a CLI session costs the same in both (the same binaries) | 09.11 |
 | T12 | UI tests | NOT_RUN — needs the user's Automation Mode approval | handoff |
 | T13 | Release from Finder with the user's data | NOT_RUN — the user's check | handoff |
 | T14 | Closing checks (`Scripts/check.sh`) | NOT VALID YET — run at 21:20 at load 59–60 (the user's PhpStorm, a VM, Chrome): lint clean, core 285 passed, Debug built; unit 10 timing failures in 9 tests, 272 s instead of 60 (the burst test's main-thread gap 5.2 s); the last unit run on a usable Mac (after 87ff86d) passed 226 of 226. To repeat when the Mac is quiet | `validation/09-performance/raw/check-1.log`, `raw/unit/failed-check-1.log` |
@@ -243,7 +243,26 @@ No steady growth of retained objects, descriptors, threads or runtime entries; z
 
 Per terminal session (60 s, a second pass): a Claude Code session with its MCP servers median 186 MB RSS (51–850 MB; a few long-running ones hold most), median 1.0% CPU, 5 processes; a Codex session median 16 MB, 0.02%. PhpStorm's own CPU was not idle (216% over the two minutes, the main process 40% at the end): indexing or inspections were running; its RSS of the main process alone was 2.9–4.3 GB between passes. The Tailwind language server is started by the IDE, not by a CLI, and counts as the IDE's cost although `process-tree-cost.py` files it under `node`.
 
-The AIDesk side (the same per-session split, the app from Finder) waits for the user.
+**AIDesk, 2026-10-21 15:22–15:27, the Release build started from Finder by the user**, two of the user's projects, one Claude Code and one Codex session in each (fresh, idle at their prompt). Load 12–25 (PhpStorm with its 20 sessions still open).
+
+| Side (120 s) | Processes | RSS | CPU, % of a core |
+|---|---|---|---|
+| AIDesk itself (one process: the UI and the PTY runtime; no helper) | 1 | 74.8 MB (footprint 73 MB) | 0.17 |
+| Command-line side: Claude Code | 2 | 268 MB | 2.25 |
+| — MCP servers | 16 | 701 MB | 0.66 |
+| — Codex | 2 | 199 MB | 0.47 |
+| — `node`, other | 6 | 102 MB | 0.04 |
+| Command-line side, total | 26 | 1270 MB | 3.42 |
+
+Per session (60 s): Claude Code 240 and 363 MB, 4 processes (3 MCP), 0.8–0.9% CPU; Codex 370 and 372 MB, 9 processes (5 MCP), 0.15–0.42%. AIDesk starts the CLI as the session's leader (no shell in between for an agent session).
+
+**What the numbers say:**
+
+- **The app side** is where the two differ: PhpStorm itself held 5.0 GB resident and used 217% of a core over two minutes (indexing or inspections were running, so this is not its idle cost), its main process alone 2.9–4.3 GB; AIDesk held 75 MB and used 0.17%. The IDE's Tailwind language server (489 MB, 64 processes) adds to PhpStorm's side. PhpStorm hosted 20 sessions and AIDesk 4; AIDesk's measured cost per further live session is ~0.5 MB of its footprint, 6 descriptors and 2 threads (P-B, 09.4), so 20 sessions would add ~10 MB to it.
+- **The command-line side** is the same programs in both apps and costs what the CLI and its MCP servers cost: 200–370 MB for a fresh Claude Code or Codex session with this user's MCP configuration. The per-session medians in PhpStorm (Claude Code 186 MB, Codex 16 MB) are lower because those sessions had been idle for hours and the system had compressed their memory (resident size does not count compressed pages), not because of the host. Moving sessions from PhpStorm to AIDesk does not change this side.
+- **The saving** therefore comes from not keeping the IDE open for the agents: here ~4.9 GB of resident memory and the IDE's background CPU, if PhpStorm is closed — not from the CLIs. With PhpStorm open for coding anyway, AIDesk adds ~75 MB and ~0.2% of a core on top.
+
+**What PhpStorm has and AIDesk does not** (AIDesk's scope, phases 06–07 "Out of scope"): code intelligence (indexing, PHP completion, navigation, refactoring, inspections, LSP and language servers such as Tailwind); a debugger (Xdebug) and run configurations; editing beyond a highlighted editor of up to 1 Mi characters without semantic analysis or folding; Git beyond status, diff and worktrees (no stage / commit / push / merge, no conflict resolution); database tools, an HTTP client, a test runner UI, Docker and deployment tools, local history and plugins. AIDesk is a place for agent sessions next to the IDE, not a replacement for it.
 
 ## 09.10 — perf-smoke rows, the revised threshold and profile
 

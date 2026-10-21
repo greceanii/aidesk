@@ -25,8 +25,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
 | 09.9 | DONE | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5), `soak-20261021-113336` (3 h, heap snapshots); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, the footprint still grows 2½–3 h to a lower plateau (~155 MB). Heap snapshots: live objects +3.3 MB/h until a talking terminal's scrollback is full, the rest freed memory the allocator keeps; not a leak (RISKS Q42). The footprint drift of the first hours accepted by the user (2026-10-21) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
-| 09.11 | IN_PROGRESS — waits for the user | `Scripts/process-tree-cost.py`; report 09.11 | PhpStorm side measured 2026-10-21 (the user's real working set of 20 terminal sessions, kept by the user's decision; CLI compared per session); the AIDesk side waits for "AIDesk ready" |
-| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the PhpStorm comparison and the closing checks on a quiet Mac |
+| 09.11 | DONE | `Scripts/process-tree-cost.py`; report 09.11; raw `raw/phpstorm/` | With the user's windows 2026-10-21: PhpStorm (the user's real working set of 20 terminal sessions, kept by the user's decision) 5.0 GB / 217% CPU for the IDE itself against AIDesk from Finder 75 MB / 0.17%; the CLI side the same programs; IDE features AIDesk lacks listed |
+| 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the UI tests, the Finder check and the closing checks on a quiet Mac |
 
 ## Environment
 
@@ -129,11 +129,11 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). The user accepted its footprint drift (2026-10-21). Waiting for the user: (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
+The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). The user accepted its footprint drift (2026-10-21). The PhpStorm comparison is done (report 09.11). Waiting for the user: (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
 
 ## Completion criteria
 
 - [x] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac. — P-A, P-B, P-C (report 09.4, 09.6).
 - [x] There is a long soak, not only a one-minute snapshot. — 8-hour workday soak and a 4-hour re-run on the fix (report 09.9).
-- [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split (PhpStorm comparison) waits for the user.
+- [x] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split with PhpStorm done (report 09.11).
 - [x] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's kept terminals fixed; the soak budget's footprint drift of the first hours (RISKS Q42: analysed, not a leak, bounded at ~155 MB) accepted by the user on 2026-10-21.
