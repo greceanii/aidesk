@@ -25,7 +25,7 @@ Each phase may take several sessions: its context lives in files and Git; the pr
 | [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | General rules for agents in this project |
 | [PRODUCT.md](PRODUCT.md) | User requirements, boundaries and priorities |
 | [UX.md](UX.md) | Interface behaviour, hotkeys, close policy, notifications |
-| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Visual style: JetBrains Islands look, light and dark themes, tokens, terminal palette |
+| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Visual style: JetBrains Islands look, light and dark themes, tokens, terminal palette; from phase 15 the engineering contract of the own design system in `design/` (ADR-012) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, processes, data flows, storage |
 | [DATA-MODEL.md](DATA-MODEL.md) | Entities, events, states and migrations |
 | [CLI-INTEGRATION.md](CLI-INTEGRATION.md) | Real terminals, CLI flags, hooks, terminal signals, time |
@@ -35,7 +35,7 @@ Each phase may take several sessions: its context lives in files and Git; the pr
 | [RISKS.md](RISKS.md) | Open decisions and technical risks |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Verifiable acceptance of requirements |
 | [SOURCES.md](SOURCES.md) | Official sources and ready-made products for comparison |
-| `phases/` | Phase assignments 00–14: goal, steps with IDs, checks, criteria |
+| `phases/` | Phase assignments 00–15: goal, steps with IDs, checks, criteria |
 | `prompts/`, `.claude/commands/` | The single phase launch assignment |
 | `handoffs/` | Template and phase reports with the step table |
 | `decisions/` | Register of architecture decisions, ADRs and template |

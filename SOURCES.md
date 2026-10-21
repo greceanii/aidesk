@@ -23,6 +23,7 @@ The selection was prepared on 2026-10-09. Library and CLI documentation changes:
 - [Supporting Islands theme — IntelliJ Platform Plugin SDK](https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html): the `Island.*` keys, arc and gap conversion, the recommended contrast between islands and the window background.
 - [Islands theme announcement](https://blog.jetbrains.com/platform/2025/09/islands-theme-the-new-look-coming-to-jetbrains-ides/), [Islands becomes the default](https://blog.jetbrains.com/platform/2025/12/meet-the-islands-theme-the-new-default-look-for-jetbrains-ides/): the design intent.
 - [NSAppearance — Apple](https://developer.apple.com/documentation/appkit/nsappearance): light / dark appearance and dynamic colours.
+- Phase 15 (ADR-012): the file format of the claude.ai Design System and Design artifact types (their `SKILL.md` and `artifact-type/reference/`, read through the Artifact tool), and the user's AI Mail design system and prototype as a worked example of that format (private artifacts, links in ADR-012). No AI Mail values, texts or components are copied.
 
 ## Terminal engine
 
