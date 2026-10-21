@@ -7,7 +7,8 @@
 #         password or Touch ID to enable Automation Mode for UI testing;
 #         without it the runner fails with "Timed out while enabling automation mode".
 #   snapshots  pictures of the window in both themes (SnapshotTests),
-#         written to validation/14-design-system/raw/snapshots/ (not in Git)
+#         written to validation/14-design-system/raw/snapshots/ (not in Git),
+#         or to AIDESK_SNAPSHOT_DIR when it is set
 #   cli-theme  the real Claude Code / Codex in the light and the dark theme
 #         and a live switch (RealCLIThemeTests, phase 14): one short paid
 #         request per CLI and theme; pictures and contrast measurements in
@@ -49,7 +50,7 @@ for suite in $suites; do
       grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
       ;;
     snapshots)
-      shots="${app_dir:h}/validation/14-design-system/raw/snapshots"
+      shots="${AIDESK_SNAPSHOT_DIR:-${app_dir:h}/validation/14-design-system/raw/snapshots}"
       TEST_RUNNER_AIDESK_SNAPSHOTS="$shots" \
         run_xcodebuild test-snapshots test "${xcode_flags[@]}" -only-testing:AIDeskTests/SnapshotTests
       grep -E 'Test run with' "$build_dir/logs/test-snapshots.log" | sed 's/\x1b\[[0-9;]*m//g'

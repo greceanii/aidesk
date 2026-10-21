@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-21. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — DONE (scale, resources, soaks; branch `phase-09`, not pushed). Next ready: 15 (product design, recommended next), 10.**
+Updated: 2026-10-21. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — DONE (scale, resources, soaks; branch `phase-09`, not pushed). Phase 15 — IN_PROGRESS (product design; branch `phase-15`, not pushed). Next ready: 10.**
 
 ## Paths and environment
 
@@ -35,7 +35,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 07 | [Git, worktree, diff](phases/07-git-worktrees.md) | 06 | DONE | [handoff](handoffs/07-git-worktrees.md), [report](validation/07-git-worktrees.md) | 1 / 1 |
 | 08 | [Task timeline, dates, resume](phases/08-timeline-history.md) | 04, 05 | DONE | [handoff](handoffs/08-timeline-history.md), [report](validation/08-timeline-history.md) | 1 / 1 |
 | 09 | [Scale and performance](phases/09-performance.md) | 05, 06, 07, 08 | DONE | [handoff](handoffs/09-performance.md), [report](validation/09-performance.md) | 1 / 2 |
-| 15 | [Product design: own design system, prototype, redesign](phases/15-product-design.md) | 09 | TODO | — | — |
+| 15 | [Product design: own design system, prototype, redesign](phases/15-product-design.md) | 09 | IN_PROGRESS | [handoff](handoffs/15-product-design.md), [report](validation/15-product-design.md) | 1 / 1 |
 | 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | TODO | — | — |
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | TODO | — | — |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
@@ -44,6 +44,7 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
+- 2026-10-21 (22:30), phase 15 — **IN_PROGRESS** (branch `phase-15` from `main` fast-forwarded to `origin/main` 29d13b6, not pushed). 15.1: the claude.ai Design System and Design types read (releases in the handoff), the AI Mail example read as data; 15.2: `design/INVENTORY.md` and the "before" pictures (38). Next: the directions and gate 1 (15.3).
 - 2026-10-21, plan change (user request): new phase 15 — product design. AIDesk gets its own design system and a prototype of every screen, made in the format of the claude.ai Design System and Design artifact types after the user's AI Mail example, then the app is restyled to them (ADR-012). The user's decisions: the format and the process with an own style evolved from the phase 14 Islands look; design and implementation in one phase with three user gates (direction, frozen design, app against the prototype); the repository (`design/`) is the source of truth and the private artifacts are published from it; right after 09 and before 10, so that the recovery UI (10) and the beta (11) use the final look. ADR-010 is superseded in part (the look); A36 added.
 - 2026-10-21 (21:10), phase 09 — **DONE** (branch `phase-09`, not pushed). The closing `check.sh` found a use after free in the file watcher (phase 06 code: an FSEvents callback reaching a released watcher crashed the unit test process) — fixed with a test that fails under Address Sanitizer before; then lint, core 285, unit 228, Debug and Release green (load 10–14). Every manual check done by the user (soaks, PhpStorm comparison, UI tests 34 / 34, Finder). Report — `validation/09-performance.md`, handoff — `handoffs/09-performance.md`. Next ready: 10.
 - 2026-10-21 (evening), phase 09 — the UI tests passed, run by the user (34 tests, 0 failures, 645 s). Waits for: the Finder check, the closing checks on a quiet Mac.
