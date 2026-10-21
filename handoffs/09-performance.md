@@ -23,7 +23,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 09.6 | DONE | 87ff86d, 1a2c8b5 | Sessions indexed by project and ID, the popup's one-text search, the open-file limit; a finished session off the tab row releases its terminal (found by the soak: 40 archived 290 → 65–82 MB); tests and perf-scale repeated |
 | 09.7 | DONE | report 09.4 (P-B, P-C), 09.7 (P-D) | 30 PTYs + split and 60 PTYs; hidden runs drain at the fixture's own pace |
 | 09.8 | DONE | report 09.8 | 100, 100 and 300 cycles: no growth; footprint plateau |
-| 09.9 | IN_PROGRESS — one decision open | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, everything else flat, the footprint still grows 2½–3 h to a lower plateau (~155 MB) — cause open (RISKS Q42). Open: a soak with heap snapshots, or accepting Q42 as bounded (the user decides) |
+| 09.9 | IN_PROGRESS — one decision open | soaks `soak-20261020-213200` (8 h), `soak-20261021-072339` (4 h on 1a2c8b5), `soak-20261021-113336` (3 h, heap snapshots); report 09.9 | Night run: flat descriptors / threads / processes / database, footprint plateau, partly the kept terminals — fixed. Re-run on the fix: the runtime keeps only the live runs, the footprint still grows 2½–3 h to a lower plateau (~155 MB). Heap snapshots: live objects +3.3 MB/h until a talking terminal's scrollback is full, the rest freed memory the allocator keeps; not a leak (RISKS Q42). Open: the user accepts the footprint drift of the first hours, or asks for the mitigation (giving freed memory back after a large document closes) |
 | 09.10 | DONE | rows 1a2c8b5 v1 / v2 in `validation/perf-smoke.md`; `PERFORMANCE.md` | A/B with 7de2839: no regression; budgets incl. the soak row; threshold and profile v2 |
 | 09.11 | TODO — waits for the user | `Scripts/process-tree-cost.py` | Read-only comparison with PhpStorm (below) |
 | 09.12 | IN_PROGRESS | `validation/09-performance.md` | Waits for the PhpStorm comparison and the closing checks on a quiet Mac |
@@ -97,7 +97,7 @@ How to see that it runs: `tail -f <output folder>/external.jsonl` prints one lin
 
 In the morning tell me "soak done" (or what happened); I analyse RAM, disk and CPU drift and the rotation and continue.
 
-Done: the night run 2026-10-20/21 (8 h) and the re-run on 1a2c8b5 2026-10-21 07:23–11:24 (4 h), both started by the user. Proposed next (RISKS Q42), same conditions, about 3 h 5 min — the plateau comes after 2½–3 h; a heap snapshot every 30 minutes (each pauses nothing: it reads a corpse fork):
+Done: the night run 2026-10-20/21 (8 h) and the re-run on 1a2c8b5 2026-10-21 07:23–11:24 (4 h), both started by the user. Also done: the 3-hour run with heap snapshots 2026-10-21 11:33–14:34 (RISKS Q42 analysed). Its command, for a repeat (a snapshot reads a corpse fork; it holds the app's main thread up to ~0.3 s):
 
 ```sh
 cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 3h --heap-every 1800
@@ -127,11 +127,11 @@ Start the Release app from Finder as in step 3.4 with your usual projects: switc
 
 ## Next actions
 
-The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). Waiting for the user: (a) the decision on RISKS Q42 — a 3-hour soak with heap snapshots (`cd /Users/macbook/Sites/aidesk/app && Scripts/perf-soak.sh --duration 3h --heap-every 1800`, same conditions as step 1; then I compare the heap by class and fix the cause if it is ours), or accept the plateau as bounded; (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
+The night soak and the 4-hour re-run on 1a2c8b5 are analysed (report 09.9). The 3-hour soak with heap snapshots explained RISKS Q42 (not a leak: a scrollback filling to its 5000 lines and freed memory the allocator keeps). Waiting for the user: (a) accept the soak budget's footprint drift of the first hours, or ask for the mitigation (giving freed memory back after a large document closes; then a soak again); (b) the PhpStorm comparison (step 3); (c) the UI tests (step 4); (d) the Finder check (step 5). Then the closing `Scripts/check.sh` on a quiet Mac (the run of 2026-10-20 21:20 at load 60 is not valid), the phase diff review, the report's summary and STATUS DONE if everything holds.
 
 ## Completion criteria
 
 - [x] The 30 PTY / 1000 metadata scenario passed and was measured on the target Mac. — P-A, P-B, P-C (report 09.4, 09.6).
 - [x] There is a long soak, not only a one-minute snapshot. — 8-hour workday soak and a 4-hour re-run on the fix (report 09.9).
 - [ ] The app / runtime / CLI costs are separated; the RAM policy does not depend on the full archive size. — app and descendants apart in every run, the RAM policy in `PERFORMANCE.md`; the real-CLI split (PhpStorm comparison) waits for the user.
-- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's kept terminals fixed; open: the soak budget's footprint drift (RISKS Q42, bounded at ~155 MB) — analysed with heap snapshots or accepted by the user.
+- [ ] The preliminary latency / CPU goals are met or the deviations are explicitly accepted; the phase is not DONE with an unanalysed critical defect. — met and replaced by budgets (Q27 accepted), perf-smoke A/B clean, the soak's kept terminals fixed; open: the soak budget's footprint drift of the first hours (RISKS Q42: analysed, not a leak, bounded at ~155 MB) — waits for the user's acceptance or the mitigation.
