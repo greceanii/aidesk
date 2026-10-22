@@ -1,6 +1,6 @@
 The terminal: SF Mono at the user's size (12 by default, the `terminal` style) in the island, in the theme's palette.
 
-Swift: `TerminalHostView`, `TerminalContainerView`, `TerminalPalette`.
+Swift: `TerminalHostView`, `TerminalContainerView`, `TerminalPalette`; the font size `TerminalFontSetting`.
 
 - `terminal-background` equals the island, `terminal-foreground` the default text (≥ 7:1), `terminal-cursor`, `terminal-selection` with the selected text in `terminal-foreground`; ANSI 0–15 are `ansi-0` … `ansi-15` (the IDE's Reworked terminal). 256-colour and truecolor output is the program's own.
 - A theme switch installs the new palette in every live terminal and notifies programs that asked (`CSI ? 2031 h`); nothing restarts.

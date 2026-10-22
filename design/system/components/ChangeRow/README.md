@@ -1,6 +1,6 @@
 A row of the Changes tab: the status letter and the name in the file status colour, the folder, a rename's old name.
 
-Swift: `ChangeRow`, `ChangesHeader`.
+Swift: `ChangeRow`, `ChangesHeader`; grouped by directory `ChangeTree`, `ChangeFolderRow`, the View Options menu `ViewOptionsButton`, the choice per project `ChangesGrouping`.
 
 | Kind | Letter | Token |
 |---|---|---|

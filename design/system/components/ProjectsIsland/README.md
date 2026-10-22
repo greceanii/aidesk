@@ -1,6 +1,6 @@
 The projects island: the top island of the left column, with search, pinned projects, groups, the other projects and Add Project.
 
-Swift: `ProjectSidebar`, rows `ProjectRow`.
+Swift: `ProjectSidebar`, rows `ProjectRow` and `WorktreeRow`, the ring `ActivityRing`; the worktrees from `WorktreeLists`.
 
 - Takes the left column's width (`sidebar-width` 240) and every height above the Attention island; the `island-gap` between them resizes both.
 - Order: `SearchButton` (⌘K), Pinned, the groups (each folds with its chevron and shows its count), Projects. Only the list scrolls; search stays on top and Add Project… stays at the bottom under a `separator` line.

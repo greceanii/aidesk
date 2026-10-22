@@ -1,6 +1,6 @@
 The Attention island: the bottom island of the left column, listing the sessions of every project that need the user.
 
-Swift: rows `AttentionRow`.
+Swift: `AttentionIsland`, rows `AttentionRow`; `LeftColumn` stacks it under the projects island.
 
 - Height `attention-island-height` 200 by default, under the projects island; the `island-gap` between them resizes it. Its list scrolls; the header stays.
 - A session is listed when it waits for permission or an answer, finished, failed, sent a terminal signal or was marked; oldest first. The header shows the count.

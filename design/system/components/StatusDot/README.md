@@ -1,6 +1,6 @@
 A session's state: a filled dot for what the agent reported (a hook or a terminal signal), a ring for what only the process says, and an outer ring when the session needs the user.
 
-Swift: `StatusDot`, `SessionIndicator.color`.
+Swift: `StatusDot`, `SessionIndicator.color`; the activity ring `ActivityRing`.
 
 | State | Dot | Token |
 |---|---|---|
