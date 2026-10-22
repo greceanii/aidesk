@@ -118,7 +118,7 @@ struct TabButton: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .foregroundStyle(DesignTokens.textPrimary)
-                    .opacity(isActive ? 1 : DesignTokens.unselectedTabTitleOpacity)
+                    .opacity(isActive ? 1 : DesignTokens.tabUnselectedTitleOpacity)
                 if isInSecondPane {
                     Image(systemName: "rectangle.righthalf.filled")
                         .imageScale(.small)

@@ -23,8 +23,10 @@ struct IslandLayoutTests {
         // The side panel gives way first, down to its minimum, then the sidebar.
         #expect(layout.sidePanel == IslandLayout.sidePanelRange.lowerBound)
         #expect(layout.sidebar == 1000 - gap * 4 - IslandLayout.workspaceMinimum - 220)
-        let defaults = IslandLayout(width: 1000, sidebar: 240, sidePanel: 260)
-        #expect(defaults.sidebar == 240 && defaults.sidePanel == 260 && defaults.workspace == 480)
+        // The default widths with the 6 pt gaps of phase 15 need 1004 pt: the side panel gives 4 pt.
+        let defaults = IslandLayout(
+            width: 1000, sidebar: DesignTokens.sidebarWidth, sidePanel: DesignTokens.sidePanelWidth)
+        #expect(defaults.sidebar == 240 && defaults.sidePanel == 256 && defaults.workspace == 480)
     }
 
     @Test func aWideWindowKeepsTheChosenWidths() {

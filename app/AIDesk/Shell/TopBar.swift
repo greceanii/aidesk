@@ -103,7 +103,7 @@ struct ProjectTitle: View {
         let folder = context?.root ?? project.rootPath
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(project.name)
-                .font(DesignTokens.projectNameFont)
+                .font(DesignTokens.bodyStrongFont)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)

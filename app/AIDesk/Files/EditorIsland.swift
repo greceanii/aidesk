@@ -89,7 +89,7 @@ private struct FileTab: View {
             Text(document.fileName)
                 .lineLimit(1)
                 .foregroundStyle(DesignTokens.textPrimary)
-                .opacity(isSelected ? 1 : DesignTokens.unselectedTabTitleOpacity)
+                .opacity(isSelected ? 1 : DesignTokens.tabUnselectedTitleOpacity)
             if document.isDirty && !isHovered {
                 Circle()
                     .fill(DesignTokens.accent)

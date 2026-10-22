@@ -167,7 +167,7 @@ struct NoProjectView: View {
                 .font(DesignTokens.emptyStateIconFont)
                 .foregroundStyle(DesignTokens.textMuted)
             Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
-                .font(DesignTokens.emptyStateTitleFont)
+                .font(DesignTokens.emptyTitleFont)
                 .foregroundStyle(DesignTokens.textPrimary)
             Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
                 .foregroundStyle(DesignTokens.textMuted)

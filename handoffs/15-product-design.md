@@ -20,7 +20,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.5 | DONE | 384cd77, prototype version `1792639036-5b27`; report T05 | 28 boards on the page "Screens" (8 groups), each with a light / dark switch, mounting `AIDesk.*`; the system installed as `ds/aidesk` (system version `1792639001-347e`) |
 | 15.6 | DONE | review rounds in "Review (15.6)" | The user said the design edits are done (2026-10-22); both artifacts equal the repository |
 | 15.7 | DONE | 9133454 (the worktree text); the 15.7 documents commit | Gate 2 decided by the user on 2026-10-22: frozen at system `1792642630-690a`, prototype `1792642082-6c5e`; the three new functions built in this phase; the tree lists every worktree, also made in an IDE |
-| 15.8 | TODO | | |
+| 15.8 | DONE | the 15.8 commit | `DesignTokens` = `tokens.json` (94 colours, 40 metrics, 11 type styles, 1 opacity); `AccentColor` light / dark; `tokens.json` a resource of `AIDeskTests`; `DesignTokensTests` compares every token in both appearances and checks the 110 named contrast pairs; no font bundled |
 | 15.9 | TODO | | |
 | 15.10 | TODO | | |
 | 15.11 | TODO | | |
@@ -85,6 +85,12 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 - 15.4: `design/system/` — `tokens.json` (direction A; Swift names are the kebab names in camel case), `README.md` (brand book), `components/bundle.js` / `bundle.css` / `index.d.ts` (`window.AIDesk`, 36 components: native controls drawn as stand-ins), a README and a preview per component, the cover, `design-system.json`; `design/scripts/tokens_css.py`. Published as the private Design System artifact "AIDesk" (https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak). Values changed against the direction board while writing the tokens (contrast): dark `accent` `#3871E1` (white on it 4.55:1 for native buttons), `control-border` darker (3:1), light `status-neutral` `#7C8088` (3:1 on the frame), dark `file-status-deleted` `#878B93` (3:1 on a selected row).
 
 - 15.5: `design/prototype/` — 28 boards (`design/scripts/prototype.py` writes them once; afterwards the files are the source, a page edit is taken into the file): window (main with a talking agent, split, minimum 1000 × 680, panels hidden), popups (All 24, ⌘K, + Session with worktrees), attention (section, banner, rings, badges; notification), history and resume (history, interrupted + resumed, refused), files (tree and read-only editor, Find File, unsaved, conflict, large file), Git (Changes and diff, no Git, folder gone, worktree chip and sheet), timeline (rows and details, search and a note), the rest (Settings, View → Appearance, first launch, Quit dialog, store problem). Texts follow the app's strings; data invented (`lumen-shop`, `harbor-api`, `quill-cms`, `atlas-billing`, `orbit-docs`, `sandbox`, `~/work/…`). The system got three data props for canvases (`ListRow.dot`, `PaneHeader.chip`, `PaneHeader.pickerLabel`): an `x-import` attribute cannot carry a React node.
+
+## 15.8 notes
+
+- Renamed by the kebab → camel rule: `projectNameFont` → `bodyStrongFont`, `emptyStateTitleFont(Size)` → `emptyTitleFont(Size)`, `emptyStateIconSize` → `emptyStateIcon`, `unselectedTabTitleOpacity` → `tabUnselectedTitleOpacity`. New: spacing steps, `treeIndent`, `barHeight`, `iconButtonSize`, the dot and badge sizes, the default column widths, `attentionIslandHeight`, the window minimum, the terminal size limits, the strokes, `secondaryStrongFont`, `lineNumberFontSize`, `markFontSize`.
+- Values that change what the app draws: 41 colours (the direction A palette), the island gap 5 → 6, the terminal font 13 → 12, the dark accent unchanged but the light one `#2E6BE6`. With 6 pt gaps the default widths (240 + 260 + 480) need 1004 pt: at the minimum window the side panel gives 4 pt (`IslandLayoutTests` updated; the board "1.3 Minimum size" draws 476 for the workspace — a difference for 15.12).
+- The first full unit run had one failure outside the tokens, `AttentionTests.oneTurnGivesOneNotification` (a 300 ms coalescing window under the full suite's load); it passed when run again with its suite. Watched in 15.13.
 
 ## Not implemented
 

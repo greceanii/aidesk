@@ -41,7 +41,7 @@ struct WorktreeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("New Session in a Worktree")
-                .font(DesignTokens.emptyStateTitleFont)
+                .font(DesignTokens.emptyTitleFont)
                 .foregroundStyle(DesignTokens.textPrimary)
             Text("\(project.name) · \(project.rootPath.abbreviatingHome)")
                 .font(DesignTokens.secondaryFont)

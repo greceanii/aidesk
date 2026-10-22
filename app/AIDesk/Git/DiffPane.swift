@@ -18,7 +18,7 @@ struct DiffTab: View {
             Text("\(diff.fileName) · \(diff.group.title)")
                 .lineLimit(1)
                 .foregroundStyle(DesignTokens.textPrimary)
-                .opacity(isSelected ? 1 : DesignTokens.unselectedTabTitleOpacity)
+                .opacity(isSelected ? 1 : DesignTokens.tabUnselectedTitleOpacity)
             Button {
                 model.closeDiff()
             } label: {

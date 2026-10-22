@@ -58,7 +58,7 @@ struct SessionListPopup: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(title)
-                    .font(DesignTokens.projectNameFont)
+                    .font(DesignTokens.bodyStrongFont)
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                 Spacer()
