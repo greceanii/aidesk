@@ -1,0 +1,15 @@
+<!-- @dsCard group="Native controls" height=210 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SettingsGroup — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { style: { width: 420 } }, h(A.SettingsGroup, { title: 'Agent events', rows: [{ label: 'Claude Code hooks', toggle: true }, { label: 'Codex hooks', toggle: true }] }), h('div', { style: { height: 12 } }), h(A.SettingsGroup, { title: 'Terminal history', rows: [{ label: 'Total limit', value: '2 GB' }, { label: 'Used now', value: '184 MB' }] })))
+);
+</script>
+</body>
+</html>

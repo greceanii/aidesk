@@ -1,0 +1,149 @@
+import type * as React from 'react';
+
+/** SF Symbol names the app uses; the prototype draws stand-ins of the same names. */
+export type IconName = string;
+export type Agent = 'shell' | 'claude' | 'codex';
+/** A session's state (phase 04): filled = the agent reported it, ring = the process alone. */
+export type SessionState = 'working' | 'waiting' | 'finished' | 'turnFailed' | 'idle' | 'running' | 'launchFailed' | 'ended';
+export type FeedbackKind = 'info' | 'warning' | 'error' | 'success';
+export type TimelineCategory = 'session' | 'run' | 'input' | 'output' | 'task' | 'agent' | 'attention' | 'history' | 'resume' | 'reattach' | 'note' | 'other';
+export type ChangeKind = 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked' | 'conflict' | 'copied' | 'typeChanged';
+/** A piece of coloured text: `c` is a syntax kind (`keyword`…), `tN` an ANSI text colour or `bN` an ANSI background. */
+export type Segment = string | { t: string; c?: string; b?: boolean; cursor?: boolean; sel?: boolean; style?: React.CSSProperties };
+
+export interface IconProps { name: IconName; size?: number; label?: string; className?: string; style?: React.CSSProperties }
+export declare function Icon(props: IconProps): React.ReactElement;
+
+export interface WindowProps { theme?: 'light' | 'dark'; inactive?: boolean; width?: number; height?: number; label?: string; children?: React.ReactNode; style?: React.CSSProperties }
+export declare function Window(props: WindowProps): React.ReactElement;
+
+export interface TopBarProps {
+  project?: string; folder?: string; branch?: string; environment?: string; missing?: boolean;
+  attention?: { kind?: FeedbackKind; text: string }; sidebar?: boolean; split?: boolean; sidePanel?: boolean; fullScreen?: boolean;
+}
+export declare function TopBar(props: TopBarProps): React.ReactElement;
+
+export interface StatusBarProps { left?: React.ReactNode; dot?: SessionState; state?: React.ReactNode; right?: React.ReactNode }
+export declare function StatusBar(props: StatusBarProps): React.ReactElement;
+
+export interface IslandProps { as?: string; label?: string; className?: string; style?: React.CSSProperties; children?: React.ReactNode }
+export declare function Island(props: IslandProps): React.ReactElement;
+
+export interface IconButtonProps { icon: IconName; label: string; text?: string; menu?: boolean; on?: boolean; small?: boolean; hover?: boolean; pressed?: boolean; disabled?: boolean; size?: number }
+export declare function IconButton(props: IconButtonProps): React.ReactElement;
+
+export interface StatusDotProps { state: SessionState; unread?: boolean }
+export declare function StatusDot(props: StatusDotProps): React.ReactElement;
+
+export interface AttentionBadgeProps { count: number; kind?: FeedbackKind }
+export declare function AttentionBadge(props: AttentionBadgeProps): React.ReactElement;
+
+export interface ChipProps { kind?: FeedbackKind; children: React.ReactNode }
+export declare function Chip(props: ChipProps): React.ReactElement;
+
+export interface BannerAction { label: string; prominent?: boolean; disabled?: boolean }
+export interface BannerProps { kind?: FeedbackKind; icon?: IconName; title?: React.ReactNode; actions?: Array<string | BannerAction>; compact?: boolean; link?: string; children?: React.ReactNode; style?: React.CSSProperties }
+export declare function Banner(props: BannerProps): React.ReactElement;
+
+export interface TabRowProps { count: number; scrollBack?: boolean; scrollForward?: boolean; children?: React.ReactNode }
+export declare function TabRow(props: TabRowProps): React.ReactElement;
+
+export interface TabProps {
+  title: string; agent?: Agent; mark?: string; icon?: IconName; state?: SessionState; unread?: boolean;
+  selected?: boolean; inactive?: boolean; hover?: boolean; inSecondPane?: boolean;
+  /** A file tab: no state dot; true draws the accent dot of unsaved changes. */
+  dirty?: boolean; closable?: boolean;
+}
+export declare function Tab(props: TabProps): React.ReactElement;
+
+export interface PaneHeaderProps { title: string; folder?: string; state?: SessionState; stateText?: string; unread?: boolean; process?: string; chips?: React.ReactNode; picker?: React.ReactNode; focused?: boolean }
+export declare function PaneHeader(props: PaneHeaderProps): React.ReactElement;
+
+export interface SectionHeaderProps { chevron?: boolean; open?: boolean; count?: number; children: React.ReactNode }
+export declare function SectionHeader(props: SectionHeaderProps): React.ReactElement;
+
+export interface ListRowProps { title: React.ReactNode; detail?: React.ReactNode; end?: React.ReactNode; icon?: IconName; lead?: React.ReactNode; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
+export declare function ListRow(props: ListRowProps): React.ReactElement;
+
+export interface SearchButtonProps { label?: string }
+export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
+
+export interface PopupProps { label?: string; width?: number; style?: React.CSSProperties; children?: React.ReactNode }
+export declare function Popup(props: PopupProps): React.ReactElement;
+
+export interface SessionRowProps { title: string; agent: Agent; state: SessionState; unread?: boolean; environment: string; stateText?: string; time: string; note?: string; selected?: boolean }
+export declare function SessionRow(props: SessionRowProps): React.ReactElement;
+
+export interface TreeRowProps { name: string; kind: 'folder' | 'file'; depth?: number; open?: boolean; selected?: boolean; dim?: boolean; link?: 'link' | 'back'; note?: string; warning?: string }
+export declare function TreeRow(props: TreeRowProps): React.ReactElement;
+
+export interface ChangeRowProps { name: string; kind: ChangeKind; folder?: string; oldName?: string; selected?: boolean }
+export declare function ChangeRow(props: ChangeRowProps): React.ReactElement;
+
+export interface EditorBarProps { path: string; mode?: 'read-only' | 'editing' | 'unsaved' | 'diff'; actions?: Array<string | BannerAction> }
+export declare function EditorBar(props: EditorBarProps): React.ReactElement;
+
+export interface CodeViewProps { lines: Segment[][]; start?: number; caretLine?: number; caret?: boolean; readOnly?: boolean; label?: string; style?: React.CSSProperties }
+export declare function CodeView(props: CodeViewProps): React.ReactElement;
+
+export interface DiffLine { kind?: 'ctx' | 'add' | 'del' | 'mod' | 'hunk'; old?: number; new?: number; text?: string; segments?: Segment[] }
+export interface DiffViewProps { lines: DiffLine[]; style?: React.CSSProperties }
+export declare function DiffView(props: DiffViewProps): React.ReactElement;
+
+export interface EditorStatusProps { items: string[] }
+export declare function EditorStatus(props: EditorStatusProps): React.ReactElement;
+
+export type TerminalLine = Segment[] | { segs: Segment[]; bg?: string };
+export interface TerminalProps { lines: TerminalLine[]; label?: string; style?: React.CSSProperties }
+export declare function Terminal(props: TerminalProps): React.ReactElement;
+
+export interface TimelineRowProps { category: TimelineCategory; title: string; detail?: string; source: string; time: string; warning?: string; selected?: boolean }
+export declare function TimelineRow(props: TimelineRowProps): React.ReactElement;
+
+export interface DayHeaderProps { children: React.ReactNode }
+export declare function DayHeader(props: DayHeaderProps): React.ReactElement;
+
+export interface FactsProps { items: Array<[string, React.ReactNode]> }
+export declare function Facts(props: FactsProps): React.ReactElement;
+
+export interface ButtonProps { prominent?: boolean; small?: boolean; disabled?: boolean; icon?: IconName; style?: React.CSSProperties; children: React.ReactNode }
+export declare function Button(props: ButtonProps): React.ReactElement;
+
+export interface SegmentedControlProps { options: string[]; value?: number; label?: string; style?: React.CSSProperties }
+export declare function SegmentedControl(props: SegmentedControlProps): React.ReactElement;
+
+export interface FieldProps { label?: string; value?: string; placeholder?: string; hint?: string; error?: string; search?: boolean; shortcut?: string; focused?: boolean; style?: React.CSSProperties }
+export declare function Field(props: FieldProps): React.ReactElement;
+
+export interface SwitchProps { on?: boolean; label: string }
+export declare function Switch(props: SwitchProps): React.ReactElement;
+
+export interface SettingsRow { label: string; toggle?: boolean; value?: React.ReactNode }
+export interface SettingsGroupProps { title?: string; rows: SettingsRow[] }
+export declare function SettingsGroup(props: SettingsGroupProps): React.ReactElement;
+
+export interface MenuItem { label: string; shortcut?: string; disabled?: boolean; hover?: boolean; submenu?: boolean }
+export interface MenuProps { sections: Array<{ title?: string; items: MenuItem[] }>; style?: React.CSSProperties }
+export declare function Menu(props: MenuProps): React.ReactElement;
+
+export interface DialogProps { title: string; message?: string; icon?: IconName; buttons: Array<string | { label: string; prominent?: boolean }> }
+export declare function Dialog(props: DialogProps): React.ReactElement;
+
+export interface NotificationProps { title: string; body: string }
+export declare function Notification(props: NotificationProps): React.ReactElement;
+
+declare global {
+  interface Window {
+    AIDesk: {
+      Icon: typeof Icon; Window: typeof Window; TopBar: typeof TopBar; StatusBar: typeof StatusBar; Island: typeof Island;
+      IconButton: typeof IconButton; StatusDot: typeof StatusDot; AttentionBadge: typeof AttentionBadge; Chip: typeof Chip;
+      Banner: typeof Banner; TabRow: typeof TabRow; Tab: typeof Tab; PaneHeader: typeof PaneHeader; SectionHeader: typeof SectionHeader;
+      ListRow: typeof ListRow; SearchButton: typeof SearchButton; Popup: typeof Popup; SessionRow: typeof SessionRow;
+      TreeRow: typeof TreeRow; ChangeRow: typeof ChangeRow; EditorBar: typeof EditorBar; CodeView: typeof CodeView;
+      DiffView: typeof DiffView; EditorStatus: typeof EditorStatus; Terminal: typeof Terminal; TimelineRow: typeof TimelineRow;
+      DayHeader: typeof DayHeader; Facts: typeof Facts; Button: typeof Button; SegmentedControl: typeof SegmentedControl;
+      Field: typeof Field; Switch: typeof Switch; SettingsGroup: typeof SettingsGroup; Menu: typeof Menu; Dialog: typeof Dialog;
+      Notification: typeof Notification;
+    };
+  }
+}

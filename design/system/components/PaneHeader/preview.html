@@ -1,0 +1,16 @@
+<!-- @dsCard group="Navigation" height=110 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PaneHeader — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h(A.Island, null, h(A.PaneHeader, { title: 'Claude Code · Checkout totals', folder: '~/work/lumen-shop', state: 'working', stateText: 'working · 3m 12s' }),
+    h(A.PaneHeader, { title: 'Codex · Refund webhook', folder: '~/work/lumen-shop', state: 'idle', focused: true, chips: h(A.Chip, { kind: 'info' }, 'Resumed') }),
+    h(A.PaneHeader, { title: 'Claude Code · Price rounding', state: 'ended', stateText: 'exited', process: 'code 0', chips: h(A.Chip, { kind: 'info' }, 'History') }))
+);
+</script>
+</body>
+</html>

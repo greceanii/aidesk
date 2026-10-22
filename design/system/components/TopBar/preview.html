@@ -1,0 +1,16 @@
+<!-- @dsCard group="Layout" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TopBar — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-stack' },
+    h('div', { className: 'ad-window', style: { borderRadius: 8 } }, h(A.TopBar, { project: 'lumen-shop', folder: '~/work/lumen-shop', branch: 'main', attention: { kind: 'warning', text: 'Codex in lumen-shop is waiting for permission' } })),
+    h('div', { className: 'ad-window', style: { borderRadius: 8 } }, h(A.TopBar, { project: 'lumen-shop', environment: 'Worktree · fix-cart', folder: '~/work/lumen-shop.worktrees/fix-cart', branch: 'fix/cart', split: true })))
+);
+</script>
+</body>
+</html>

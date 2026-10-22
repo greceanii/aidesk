@@ -1,0 +1,15 @@
+<!-- @dsCard group="States" height=60 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AttentionBadge — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { className: 'ad-hrow' }, h(A.AttentionBadge, { count: 1, kind: 'warning' }), h(A.AttentionBadge, { count: 2, kind: 'error' }), h(A.AttentionBadge, { count: 3, kind: 'success' }), h(A.AttentionBadge, { count: 12, kind: 'info' })))
+);
+</script>
+</body>
+</html>

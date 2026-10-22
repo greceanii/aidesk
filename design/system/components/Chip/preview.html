@@ -1,0 +1,15 @@
+<!-- @dsCard group="Feedback" height=60 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Chip — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { className: 'ad-hrow' }, h(A.Chip, { kind: 'info' }, 'History'), h(A.Chip, { kind: 'info' }, 'Resumed'), h(A.Chip, { kind: 'info' }, 'Worktree · fix-cart'), h(A.Chip, { kind: 'warning' }, 'Editing · unsaved'), h(A.Chip, { kind: 'error' }, 'Failed'), h(A.Chip, { kind: 'success' }, 'Saved')))
+);
+</script>
+</body>
+</html>

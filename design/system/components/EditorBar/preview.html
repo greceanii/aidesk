@@ -1,0 +1,14 @@
+<!-- @dsCard group="Files and Git" height=110 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>EditorBar — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h(A.Island, null, h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'read-only', actions: ['Edit'] }), h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'unsaved', actions: ['Revert', { label: 'Save', prominent: true }, 'Done'] }), h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'diff', actions: ['Open File'] }))
+);
+</script>
+</body>
+</html>

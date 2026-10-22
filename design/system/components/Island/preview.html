@@ -1,0 +1,15 @@
+<!-- @dsCard group="Layout" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Island — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-window', style: { height: 200, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
+    h(A.Island, { style: { width: 160 } }), h(A.Island, { style: { flex: 1 } }), h('div', { className: 'ad-column', style: { width: 160 } }, h(A.Island, { style: { flex: 1 } }), h(A.Island, { style: { flex: 1 } }))))
+);
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!-- @dsCard group="Files and Git" height=200 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DiffView — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h(A.Island, null, h(A.DiffView, { lines: [
+    { kind: 'hunk', text: '@@ -54,7 +54,7 @@ final class Totals' },
+    { old: 56, new: 56, text: '        $sum = $this->subtotal() - $this->discount();' },
+    { old: 57, kind: 'del', segments: ['        ', { t: 'return', c: 'keyword' }, ' round($sum, ', { t: '2', c: 'number' }, ');'] },
+    { new: 57, kind: 'add', segments: ['        ', { t: 'return', c: 'keyword' }, ' Money::round($sum, $this->', { t: 'currency', c: 'property' }, ');'] },
+    { old: 58, new: 58, text: '    }' }] }))
+);
+</script>
+</body>
+</html>
