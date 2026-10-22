@@ -15,8 +15,8 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 15.1 | DONE | this handoff, "Artifact types read (15.1)" | The Artifact tool works with the user's account; both types' instructions and references read; the AI Mail example read as data |
 | 15.2 | DONE | `design/INVENTORY.md`; report T02 (38 "before" pictures) | |
-| 15.3 | IN_PROGRESS | c8f80a7; prototype version `1792610432-deeb`; report T03 | **Gate 1: waiting for the user** — three directions published on the Directions page |
-| 15.4 | TODO | | |
+| 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
+| 15.4 | IN_PROGRESS | | |
 | 15.5 | TODO | | |
 | 15.6 | TODO | | |
 | 15.7 | TODO | | Gate 2 — the user freezes the design |
@@ -84,7 +84,7 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 
 ## Not implemented
 
-Everything from 15.4 on; 15.3 waits for gate 1.
+Everything from 15.4 on.
 
 ## Checkpoint (gate 1, 2026-10-21)
 
@@ -94,6 +94,8 @@ Everything from 15.4 on; 15.3 waits for gate 1.
 - Publishing note: `file_path` is published at its path relative to `root`, so a publish runs from a scratch copy with the `project/` level (`design/README.md`, "Publishing"); the first publish from `design/prototype` left a stray root `canvas.json`, removed in the next version.
 
 ## Decisions
+
+- **Gate 1 (2026-10-22, the user: "1 A, 2 да"):** direction A "Refined Islands"; native controls stay native. Before recording it the prototype was compared with the repository: a newer version `1792636067-28d0` existed (a release of the type's own files), its `project/` files equal to `design/prototype/` (no edit by the user); no comment threads.
 
 - ADR-012 (accepted 2026-10-21): the format, the style goal, the scope, the source of truth and the place in the plan. The three gates are the user's.
 - The user's rules for this phase (2026-10-21, the start of this session): exactly two private artifacts ("AIDesk" Design System, "AIDesk — prototype" Design), not shared, not pinned, nothing else published; the AI Mail artifacts only read; the repository is the source of truth (compare before every change, take the user's page edits with their own commit or ask, never `force`); comments read and answered with `ArtifactComments`; fixture data only in the prototype; rendering the boards for 15.12 allowed, pictures in `validation/15-product-design/raw/`; fonts: system ones need nothing, a bundled one only under OFL or a similar free licence with `SOURCES.md` and hash checks, else ask; behaviour, keyboard, focus, accessibility identifiers and labels unchanged; native controls stay native unless the user decides otherwise at 15.3; real CLIs only in fixture directories, no model requests, config checksums before and after; manual checks and the gates never marked done without the user.
