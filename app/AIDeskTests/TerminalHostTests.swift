@@ -84,6 +84,16 @@ struct TerminalHostTests {
         #expect(surface.view.frame.size == inner(shown))
     }
 
+    /// The margin (phase 15) is the terminal's background in the container's theme.
+    @Test func theMarginFollowsTheTheme() throws {
+        let container = TerminalContainerView()
+        for dark in [false, true, false] {
+            container.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            let color = try #require(container.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)))
+            #expect(color.rgba == DesignTokens.terminalBackground.value(dark: dark), "dark: \(dark)")
+        }
+    }
+
     @Test func detachKeepsTheViewWithItsSurface() {
         let surface = TerminalSurface()
         let container = TerminalContainerView()

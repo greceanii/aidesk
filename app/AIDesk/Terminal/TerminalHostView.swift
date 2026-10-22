@@ -101,6 +101,7 @@ final class TerminalContainerView: NSView {
         layer?.cornerCurve = .continuous
         layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         layer?.masksToBounds = true
+        paintMargin()
     }
 
     /// A container has no size of its own until SwiftUI lays it out.
@@ -172,15 +173,15 @@ final class TerminalContainerView: NSView {
     }
 
     /// The margin is the terminal's background, in the current theme.
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = DesignTokens.terminalBackground.nsColor.cgColor
-    }
-
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        needsDisplay = true
+        paintMargin()
+    }
+
+    private func paintMargin() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = DesignTokens.terminalBackground.nsColor.cgColor
+        }
     }
 
     /// "attached" while a surface's view is shown here, "empty" otherwise,

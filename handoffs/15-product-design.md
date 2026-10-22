@@ -181,6 +181,8 @@ Second round (the user, 2026-10-22, with a screenshot):
 5. "I hid some worktrees and cannot find them" — the project row shows an eye with their number; a click shows them dimmed with an eye that unhides each (`HiddenWorktreesToggle`, `hiddenWorktreeCount`).
 6. "the session does not stretch over the free room; add margins at the edges" — margins added (`TerminalContainerView.margin`: 8 pt at the sides, 6 pt top and bottom, on the terminal background). The empty room in the screenshot is a **history**: a recording drawn as the CLI printed it at the width of its pane then (narrower, and at 13 pt); a recording cannot be laid out again for a wider pane. A live or resumed session fills the width. Answered to the user.
 
+The user's UI test run on 3dd1761: 33 of 34 — `IslandsUITests.testTheTopBarMovesAndZoomsTheWindow` failed twice (dragging the top bar 60 pt moved the window about 90 pt). Bisected in a scratchpad worktree: passes on 45e8fd0 and fbe87d1, fails on 3dd1761. Cause: the terminal container drew its margin through `wantsUpdateLayer`, which changed how AppKit dragged the window from the top bar. Fixed by painting the layer's background on appearance changes instead; `TerminalHostTests.theMarginFollowsTheTheme`; `IslandsUITests` 4 of 4 again.
+
 ## Checkpoint (gate 3, 2026-10-22)
 
 - Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.
