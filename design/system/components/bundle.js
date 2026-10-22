@@ -238,12 +238,31 @@
   }
 
   /* ---------- The left column: the projects island and the Attention island ---------- */
-  function projectRow(p, key) {
+  function disclosure(has, open) {
+    return h('span', { className: 'ad-disclosure' }, has ? h(Icon, { name: open ? 'chevron.down' : 'chevron.right', size: 10 }) : null);
+  }
+  function worktreeRow(w, key) {
+    var icon = w.missing ? 'folder.badge.questionmark' : (w.main ? 'folder' : 'arrow.triangle.branch');
     return h(ListRow, {
-      key: key, icon: p.missing ? 'folder.badge.questionmark' : (p.pinned ? 'pin.fill' : 'folder'),
-      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: p.badge,
-      selected: p.selected, inactive: p.inactive, hover: p.hover
+      key: key, lead: h('span', { className: 'ad-row-tree is-child' }, h(Icon, { name: icon, size: 14 })),
+      title: w.branch, detail: w.missing ? 'folder not found' : w.detail, badge: w.badge,
+      selected: w.selected, inactive: w.inactive, hover: w.hover
     });
+  }
+  /* A project's row; with worktrees, its main folder and each worktree follow it as a tree. */
+  function projectRow(p, key) {
+    var wts = p.worktrees || [], has = wts.length > 0, open = has && p.open !== false;
+    var icon = p.missing ? 'folder.badge.questionmark' : (p.pinned ? 'pin.fill' : 'folder');
+    var rows = [h(ListRow, {
+      key: key, lead: h('span', { className: 'ad-row-tree' }, disclosure(has, open), h(Icon, { name: icon, size: 14 })),
+      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge,
+      selected: p.selected, inactive: p.inactive, hover: p.hover
+    })];
+    if (open) {
+      rows.push(worktreeRow(Object.assign({ branch: 'main' }, p.main, { main: true }), key + '-main'));
+      wts.forEach(function (w, i) { rows.push(worktreeRow(w, key + '-w' + i)); });
+    }
+    return rows;
   }
   function ProjectsIsland(props) {
     var pinned = props.pinned || [], groups = props.groups || [], projects = props.projects || [];
@@ -272,7 +291,7 @@
       items.length ? h('div', { className: 'ad-island-scroll' }, items.map(function (s, i) {
         return h(ListRow, {
           key: i, dot: s.state, unread: s.unread, title: s.title, end: s.time, selected: s.selected, hover: s.hover,
-          detail: [s.project, s.reason || STATE_WORDS[s.state]].filter(Boolean).join(' · ')
+          detail: [s.project ? s.project + (s.worktree ? ' › ' + s.worktree : '') : null, s.reason || STATE_WORDS[s.state]].filter(Boolean).join(' · ')
         });
       })) : h('div', { className: 'ad-attention-empty' }, props.emptyText || 'No session needs you'));
   }

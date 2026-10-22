@@ -77,14 +77,19 @@ export declare function ListRow(props: ListRowProps): React.ReactElement;
 export interface SearchButtonProps { label?: string }
 export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
 
-/** A project in the projects island. `missing`: its folder is gone. */
-export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
+/** A checkout of a project: its main folder or a git worktree made from AIDesk. `missing`: its folder is gone. */
+export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
+/** A project in the projects island. `missing`: its folder is gone.
+ *  With `worktrees`, the row folds (`open`, default true) and lists the main folder (`main`, branch "main" by default) and each worktree under it;
+ *  `detail` and `badge` are then the project's totals, the badge shown only while folded. */
+export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean;
+  main?: Partial<WorktreeItem>; worktrees?: WorktreeItem[]; open?: boolean }
 export interface ProjectGroup { title: string; open?: boolean; projects: ProjectItem[] }
 export interface ProjectsIslandProps { search?: boolean; pinned?: ProjectItem[]; groups?: ProjectGroup[]; projects?: ProjectItem[]; addProject?: boolean; style?: React.CSSProperties }
 export declare function ProjectsIsland(props: ProjectsIslandProps): React.ReactElement;
 
 /** A session that needs the user. `reason` replaces the state's words ("needs permission", "needs an answer"). */
-export interface AttentionItem { title: string; project?: string; state: SessionState; reason?: string; time?: string; unread?: boolean; selected?: boolean; hover?: boolean }
+export interface AttentionItem { title: string; project?: string; /** The worktree the session runs in: "lumen-shop › fix-cart". */ worktree?: string; state: SessionState; reason?: string; time?: string; unread?: boolean; selected?: boolean; hover?: boolean }
 export interface AttentionIslandProps { items?: AttentionItem[]; emptyText?: string; style?: React.CSSProperties }
 export declare function AttentionIsland(props: AttentionIslandProps): React.ReactElement;
 

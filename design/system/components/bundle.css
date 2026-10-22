@@ -152,6 +152,9 @@
 /* The left column: projects over Attention */
 .ad-projects { flex: 1; }
 .ad-attention { flex: none; height: var(--attention-island-height); }
+.ad-row-tree { display: flex; align-items: center; gap: var(--space-4); }
+.ad-row-tree.is-child { padding-left: calc(10px + var(--space-4) + var(--tree-indent, 14px)); }
+.ad-disclosure { width: 10px; display: inline-flex; justify-content: center; }
 .ad-island-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
 .ad-island-footer { flex: none; border-top: var(--stroke-hairline, 1px) solid var(--separator); padding: var(--space-4) 0; }
 .ad-attention-empty { padding: var(--space-4) var(--space-12) var(--space-12); font-size: 11px; line-height: 14px; color: var(--text-secondary); }
