@@ -99,6 +99,11 @@ Everything from 15.6 on (the review loop runs).
 | — | A page edit of the system, version `1792640198-0cd1` (lastChange 03:36 "via Claude Code": another session, not this one) | Taken into `design/system/` as is: components `ProjectsIsland` and `AttentionIsland` (the left column's two islands as components), `bundle.*`, `index.d.ts`, the Island / Window cards, README wording; contrast still 220 / 220 | 2e7e776 |
 | 2 (open) | The user on `ProjectsIsland` (thread `3d84f750…`, 2026-10-22): when a project has worktrees (also created in the IDE), show a tree under the project — the main folder and each worktree — with their activity | **Waiting for the user:** the auto-reply asked five questions (row text, what activity is, the project row's summary, expanded or folded, a missing / prunable worktree); and a scope question in the chat — this is a new function (listing worktrees not attached in AIDesk means reading `git worktree list` for projects in the sidebar), out of phase 15's scope unless the user moves it in | — |
 
+| — | Page edit `1792640733-681d` (03:45): the worktree tree in `ProjectsIsland` (main folder and worktrees made from AIDesk, each with its activity and badge; the badge of a project only while folded), worktree names in Attention rows | Taken as is | d19f05f |
+| 3 (open) | The user on `ProjectsIsland` (thread `2d48af2e…`, 03:49): mark a project whose sessions have work under way (a loading sign or similar) | This session made a pulsing dot (569c122) while the page side made an activity ring; the publish was refused (a newer version), and the page's version `1792641068-4b3a` was taken instead of this session's (7651c63). The thread asks the user to pick a spinner, a pulsing dot or a count: waiting | 569c122, 7651c63 |
+
+Two writers work on the system: this session from the repository and the comment auto-replies on the page. Rule kept: a refused publish is never forced; the page's newer version is taken into the repository with its own commit. The prototype's boards are brought to the left-column components once the review settles.
+
 Before round 1 both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
 
 ## Checkpoint (gate 2, 2026-10-22)
