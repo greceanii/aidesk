@@ -237,6 +237,7 @@ extension AppModel {
             gitCommonDirectory: location.commonDirectory, worktreeBranch: location.readHead()?.branchName)
         workspaces[workspace.id] = workspace
         persistence.save(workspace)
+        worktreeLists.reload(project, git: git)
         return workspace
     }
 
@@ -263,6 +264,12 @@ extension AppModel {
     func environmentName(of workspaceID: WorkspaceID) -> String {
         guard let workspace = workspaces[workspaceID], workspace.kind == .worktree else { return "Shared folder" }
         return "Worktree · " + (workspace.workingDirectory as NSString).lastPathComponent
+    }
+
+    /// The folder name of a worktree ("fix-cart"); nil for the shared folder.
+    func worktreeFolderName(of workspaceID: WorkspaceID) -> String? {
+        guard let workspace = workspaces[workspaceID], workspace.kind == .worktree else { return nil }
+        return (workspace.workingDirectory as NSString).lastPathComponent
     }
 
     /// The worktree's name for the session search (`SessionSearchFields`).

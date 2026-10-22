@@ -147,4 +147,16 @@ struct AppearanceSettingTests {
         #expect(titles == ["System", "Light", "Dark"])
         #expect(appearance.items.filter { $0.state == .on }.count == 1)
     }
+
+    /// The left column (phase 15): the Attention island keeps its height
+    /// within its range and leaves the projects island its minimum.
+    @Test func theLeftColumnSharesItsHeight() {
+        let tall = IslandLayout.leftColumnHeights(height: 800, attention: DesignTokens.attentionIslandHeight)
+        #expect(tall.attention == 200 && tall.projects + tall.attention + DesignTokens.islandGap == 800)
+        let short = IslandLayout.leftColumnHeights(height: 300, attention: 500)
+        #expect(short.projects == IslandLayout.projectsMinimum)
+        #expect(IslandLayout.leftColumnHeights(height: 800, attention: 10).attention == IslandLayout.attentionMinimum)
+        // Dragging the gap down by 50 makes the Attention island 50 shorter.
+        #expect(IslandLayout.attentionHeight(height: 800, from: 200, by: 50) == 150)
+    }
 }

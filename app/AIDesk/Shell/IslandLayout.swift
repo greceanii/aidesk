@@ -98,6 +98,27 @@ extension IslandLayout {
     }
 }
 
+extension IslandLayout {
+    /// The shortest projects island and the shortest Attention island
+    /// (its header and one row) in the left column (phase 15).
+    static let projectsMinimum: CGFloat = 160
+    static let attentionMinimum: CGFloat = 72
+
+    /// The heights of the projects island and the Attention island under it
+    /// in a left column of `height`; `attention` is the height the user chose.
+    static func leftColumnHeights(height: CGFloat, attention: CGFloat) -> (projects: CGFloat, attention: CGFloat) {
+        let room = height - DesignTokens.islandGap
+        let attention = attention.clamped(to: attentionMinimum...max(attentionMinimum, room - projectsMinimum))
+        return (max(0, room - attention), attention)
+    }
+
+    /// The Attention island's height after the gap above it was dragged
+    /// `delta` points (down makes it shorter).
+    static func attentionHeight(height: CGFloat, from start: CGFloat, by delta: CGFloat) -> CGFloat {
+        leftColumnHeights(height: height, attention: start - delta).attention
+    }
+}
+
 extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self {
         min(max(self, range.lowerBound), range.upperBound)

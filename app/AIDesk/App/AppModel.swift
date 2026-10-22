@@ -66,6 +66,9 @@ final class AppModel {
     /// The Git state of each workspace shown so far (`AppModel+Git.swift`);
     /// only the shown one ever runs Git.
     var gitStates: [WorkspaceID: WorkspaceGit] = [:]
+    /// The worktrees of the shown project's repository, for the projects
+    /// island's tree (phase 15, `WorktreeTree.swift`).
+    let worktreeLists = WorktreeLists()
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -230,6 +233,7 @@ final class AppModel {
         persistNavigation()
         keepShownHistories()
         updateFiles()
+        updateWorktreeList()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the

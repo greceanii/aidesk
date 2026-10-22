@@ -30,21 +30,21 @@ struct SnapshotTests {
         let model = AppModel()
         // Loaded, as in the app: "Add Project" waits for the list.
         await model.loadProjects()
-        let radar = model.addProject(directory: NSTemporaryDirectory()).id
-        model.projects.rename(radar, to: "AI Radar")
-        model.projects.setPinned(radar, true)
-        let stars = model.projects.add(directory: "/private/tmp/aidesk-snapshots/stars").id
-        model.projects.rename(stars, to: "STARS.MD")
-        model.projects.setGroup(stars, "Clients")
+        let lumen = model.addProject(directory: NSTemporaryDirectory()).id
+        model.projects.rename(lumen, to: "lumen-shop")
+        model.projects.setPinned(lumen, true)
+        let harbor = model.projects.add(directory: "/private/tmp/aidesk-snapshots/harbor").id
+        model.projects.rename(harbor, to: "harbor-api")
+        model.projects.setGroup(harbor, "Clients")
         let lab = model.projects.add(directory: "/private/tmp/aidesk-snapshots/lab").id
         model.projects.rename(lab, to: "Laboratory project with a very long name that does not fit")
         var runs: [SessionItem] = []
         runs.append(
-            try model.addResolvedSession(title: "Billing", in: radar) {
+            try model.addResolvedSession(title: "Billing", in: lumen) {
                 FixtureLaunch.zsh("ansi-colors.sh", run: $0)
             })
         runs.append(
-            try model.addResolvedSession(title: "API review", in: radar) {
+            try model.addResolvedSession(title: "API review", in: lumen) {
                 FixtureLaunch.zsh("ticker.sh", ["0.5"], run: $0)
             })
         let titles = [
@@ -54,11 +54,11 @@ struct SnapshotTests {
         for number in 0..<22 {
             model.addRecord(
                 title: titles[number % titles.count] + (number >= titles.count ? " \(number)" : ""),
-                provider: number.isMultiple(of: 3) ? .codex : .claude, in: radar, visibility: .visible)
+                provider: number.isMultiple(of: 3) ? .codex : .claude, in: lumen, visibility: .visible)
         }
         for number in 1...1000 {
             model.addRecord(
-                title: "Record \(number)", provider: .shell, in: radar,
+                title: "Record \(number)", provider: .shell, in: lumen,
                 visibility: number.isMultiple(of: 4) ? .archived : .hidden)
         }
         model.activate(runs[0])
@@ -197,7 +197,7 @@ struct SnapshotTests {
         let theme = dark ? "dark" : "light"
         let root = URL(filePath: "/tmp/aidesk-snap-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
-        for name in ["radar", "stars"] {
+        for name in ["lumen", "harbor"] {
             try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)
         }
         let model = AppModel(agentEventsRoot: root)
@@ -206,10 +206,10 @@ struct SnapshotTests {
             model.hub.stop()
         }
         await model.loadProjects()
-        let radar = model.addProject(directory: root.appending(path: "radar").path).id
-        model.projects.rename(radar, to: "AI Radar")
-        let stars = model.addProject(directory: root.appending(path: "stars").path).id
-        model.projects.rename(stars, to: "STARS.MD")
+        let lumen = model.addProject(directory: root.appending(path: "lumen").path).id
+        model.projects.rename(lumen, to: "lumen-shop")
+        let harbor = model.addProject(directory: root.appending(path: "harbor").path).id
+        model.projects.rename(harbor, to: "harbor-api")
         func agent(_ title: String, _ provider: SessionProvider, in project: ProjectID) throws -> SessionItem {
             let actions = root.appending(path: "agents").appending(path: title).path
             let environment = model.hub.endpoint?.environment ?? [:]
@@ -225,13 +225,13 @@ struct SnapshotTests {
             }
         }
         let plays: [(String, SessionProvider, ProjectID, [String])] = [
-            ("Billing webhook", .claude, radar, ["hook UserPromptSubmit"]),
-            ("Migration review", .claude, radar, ["hook UserPromptSubmit", "hook PermissionRequest"]),
-            ("Release notes", .codex, radar, ["hook UserPromptSubmit", "hook Stop"]),
-            ("Flaky test", .claude, radar, ["hook UserPromptSubmit", "hook StopFailure"]),
-            ("Ready", .claude, radar, ["hook SessionStart"]),
-            ("Dev server", .shell, radar, []),
-            ("Checkout", .codex, stars, ["hook UserPromptSubmit", "hook PermissionRequest"]),
+            ("Billing webhook", .claude, lumen, ["hook UserPromptSubmit"]),
+            ("Migration review", .claude, lumen, ["hook UserPromptSubmit", "hook PermissionRequest"]),
+            ("Release notes", .codex, lumen, ["hook UserPromptSubmit", "hook Stop"]),
+            ("Flaky test", .claude, lumen, ["hook UserPromptSubmit", "hook StopFailure"]),
+            ("Ready", .claude, lumen, ["hook SessionStart"]),
+            ("Dev server", .shell, lumen, []),
+            ("Checkout", .codex, harbor, ["hook UserPromptSubmit", "hook PermissionRequest"]),
         ]
         var items: [SessionItem] = []
         for (title, provider, project, lines) in plays {
@@ -254,7 +254,7 @@ struct SnapshotTests {
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "attention-\(theme)")
         try await render(
-            IslandPopupChrome { SessionListPopup(model: model, scope: .project(radar)) }.padding(20),
+            IslandPopupChrome { SessionListPopup(model: model, scope: .project(lumen)) }.padding(20),
             model: model, size: NSSize(width: 660, height: 360), dark: dark, name: "attention-popup-\(theme)",
             chrome: false)
         await stop(model)
@@ -272,7 +272,7 @@ struct SnapshotTests {
             try? FileManager.default.removeItem(at: root)
         }
         let paths = AppPaths(root: root.appending(path: "data"), caches: root.appending(path: "caches"))
-        let folder = root.appending(path: "AI Radar")
+        let folder = root.appending(path: "lumen-shop")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func launch() throws -> AppModel {
             let model = AppModel(
@@ -286,7 +286,7 @@ struct SnapshotTests {
         let first = try launch()
         await first.loadProjects()
         let project = first.addProject(directory: folder.path).id
-        first.projects.rename(project, to: "AI Radar")
+        first.projects.rename(project, to: "lumen-shop")
         let agent = try first.addResolvedSession(title: "Billing webhook", in: project, provider: .claude) {
             FixtureLaunch.zsh("ansi-colors.sh", in: folder.path, run: $0)
         }
@@ -333,7 +333,7 @@ struct SnapshotTests {
     @Test(arguments: [false, true])
     func filesAndEditor(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
-        let fixture = try FileFixtures.project(named: "AI Radar")
+        let fixture = try FileFixtures.project(named: "lumen-shop")
         defer {
             NSApp.appearance = nil
             try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent())
@@ -341,7 +341,7 @@ struct SnapshotTests {
         let model = AppModel()
         await model.loadProjects()
         let project = model.addProject(directory: fixture.path).id
-        model.projects.rename(project, to: "AI Radar")
+        model.projects.rename(project, to: "lumen-shop")
         let shell = try model.addResolvedSession(title: "Billing", in: project) {
             FixtureLaunch.zsh("ansi-colors.sh", in: fixture.path, run: $0)
         }
@@ -379,7 +379,7 @@ struct SnapshotTests {
     @Test(arguments: [false, true])
     func gitChangesAndDiff(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
-        let repo = try await GitRepoFixture(name: "AI Radar")
+        let repo = try await GitRepoFixture(name: "lumen-shop")
         defer {
             NSApp.appearance = nil
             repo.remove()
@@ -388,7 +388,7 @@ struct SnapshotTests {
             try repo.write(path, text)
         }
         try await repo.commitAll()
-        let worktree = repo.sibling("AI Radar.worktrees/fix-billing")
+        let worktree = repo.sibling("lumen-shop.worktrees/fix-cart")
         try await repo.run("worktree", "add", "-q", "-b", "fix/billing", worktree)
         let controller = (FileFixtures.files[FileFixtures.controller] ?? "")
             .replacingOccurrences(of: "->latest()", with: "->latest('paid_at')")
@@ -402,7 +402,7 @@ struct SnapshotTests {
         let model = AppModel(gitTool: repo.tool)
         await model.loadProjects()
         let project = model.addProject(directory: repo.root)
-        model.projects.rename(project.id, to: "AI Radar")
+        model.projects.rename(project.id, to: "lumen-shop")
         let workspace = try await model.attachWorktree(at: worktree, to: project).get()
         let shell = try model.addResolvedSession(title: "Billing fix", in: project.id, workspace: workspace.id) {
             FixtureLaunch.zsh("ansi-colors.sh", in: worktree, run: $0)
@@ -429,7 +429,7 @@ struct SnapshotTests {
         let theme = dark ? "dark" : "light"
         let root = URL(filePath: "/tmp/aidesk-snap-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
-        let project = root.appending(path: "radar")
+        let project = root.appending(path: "lumen")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         let paths = AppPaths(root: root.appending(path: "data"), caches: root.appending(path: "caches"))
         let model = AppModel(
@@ -439,12 +439,12 @@ struct SnapshotTests {
             model.hub.stop()
         }
         await model.loadProjects()
-        let radar = model.addProject(directory: project.path).id
-        model.projects.rename(radar, to: "AI Radar")
+        let lumen = model.addProject(directory: project.path).id
+        model.projects.rename(lumen, to: "lumen-shop")
         let actions = root.appending(path: "agents/Billing")
         try FileManager.default.createDirectory(at: actions, withIntermediateDirectories: true)
         let environment = model.hub.endpoint?.environment ?? [:]
-        let agent = try model.addResolvedSession(title: "Billing webhook", in: radar, provider: .claude) { run in
+        let agent = try model.addResolvedSession(title: "Billing webhook", in: lumen, provider: .claude) { run in
             ResolvedLaunch(
                 executable: "/bin/zsh",
                 arguments: ["-f", FixturePaths.fixture("agent-events.sh"), actions.path, "claude"],
@@ -479,7 +479,7 @@ struct SnapshotTests {
             name: "timeline-\(theme)")
 
         // An ended run: its row opens the recording at that moment.
-        let ticker = try model.addResolvedSession(title: "Dev server", in: radar) {
+        let ticker = try model.addResolvedSession(title: "Dev server", in: lumen) {
             FixtureLaunch.zsh("ticker.sh", ["0.1"], in: project.path, run: $0)
         }
         model.activate(ticker)

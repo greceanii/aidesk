@@ -86,14 +86,25 @@ import Testing
             metadata: ["event": "SessionStart", "providerSession": "абв-✳"])
     }
 
+    /// A layout saved before phase 15 has no Attention height: it still
+    /// loads, with the default height.
+    @Test func aLayoutWithoutTheAttentionHeightLoads() throws {
+        let json =
+            #"{"isSidebarVisible":true,"sidebarWidth":300,"isSidePanelVisible":false,"#
+            + #""isSidePanelVisibleInSplit":false,"sidePanelWidth":280,"splitFraction":0.5}"#
+        let layout = try JSONDecoder().decode(WindowLayout.self, from: Data(json.utf8))
+        #expect(layout.sidebarWidth == 300 && layout.sidePanelWidth == 280 && !layout.isSidePanelVisible)
+        #expect(layout.attentionHeight == 200)
+    }
+
     @Test func everyEntityRoundTripsWithUnicodeAndLongPaths() async throws {
         let store = try SQLiteSessionStore(url: url)
         let long = "/Users/someone/" + String(repeating: "очень длинная папка/", count: 12) + "проект"
         let item = sample(path: long)
         try await save(item, in: store)
         let layout = WindowLayout(
-            isSidebarVisible: false, sidebarWidth: 312.5, isSidePanelVisible: true, isSidePanelVisibleInSplit: true,
-            sidePanelWidth: 300, splitFraction: 0.375)
+            isSidebarVisible: false, sidebarWidth: 312.5, attentionHeight: 260, isSidePanelVisible: true,
+            isSidePanelVisibleInSplit: true, sidePanelWidth: 300, splitFraction: 0.375)
         try await store.save(layout)
         let view = ProjectView(
             projectID: item.project.id, activeSession: item.session.id, secondarySession: nil, isSplitOpen: true)

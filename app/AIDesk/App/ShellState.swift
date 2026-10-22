@@ -57,10 +57,14 @@ final class ShellState {
     }
     /// The widths the user dragged the islands to (`IslandLayout`), saved
     /// with the panels' visibility (phase 05).
-    var sidebarWidth: CGFloat = 240 {
+    var sidebarWidth: CGFloat = DesignTokens.sidebarWidth {
         didSet { onLayoutChange?() }
     }
-    var sidePanelWidth: CGFloat = 260 {
+    var sidePanelWidth: CGFloat = DesignTokens.sidePanelWidth {
+        didSet { onLayoutChange?() }
+    }
+    /// The Attention island's height under the projects island (phase 15).
+    var attentionHeight: CGFloat = DesignTokens.attentionIslandHeight {
         didSet { onLayoutChange?() }
     }
     /// The left pane's share of a split.
@@ -128,13 +132,15 @@ final class ShellState {
     var layout: WindowLayout {
         get {
             WindowLayout(
-                isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, isSidePanelVisible: isSidePanelVisible,
+                isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, attentionHeight: attentionHeight,
+                isSidePanelVisible: isSidePanelVisible,
                 isSidePanelVisibleInSplit: isSidePanelVisibleInSplit, sidePanelWidth: sidePanelWidth,
                 splitFraction: splitFraction)
         }
         set {
             isSidebarVisible = newValue.isSidebarVisible
             sidebarWidth = newValue.sidebarWidth
+            attentionHeight = newValue.attentionHeight
             isSidePanelVisible = newValue.isSidePanelVisible
             isSidePanelVisibleInSplit = newValue.isSidePanelVisibleInSplit
             sidePanelWidth = newValue.sidePanelWidth

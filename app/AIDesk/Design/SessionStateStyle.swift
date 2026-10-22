@@ -40,19 +40,19 @@ struct StatusDot: View {
     let indicator: SessionIndicator
     var isUnread = false
 
-    static let size: CGFloat = 7
+    static let size = DesignTokens.statusDotSize
     /// The outer ring's diameter; the dot always takes this much room, so a
     /// tab does not move when the ring appears.
-    static let frame: CGFloat = 13
+    static let frame = DesignTokens.statusDotFrame
 
     var body: some View {
         let color = indicator.color
         ZStack {
             if isUnread {
-                Circle().strokeBorder(color, lineWidth: 1.5)
+                Circle().strokeBorder(color, lineWidth: DesignTokens.strokeAttention)
             }
             Circle()
-                .strokeBorder(color, lineWidth: indicator.isFilled ? 0 : 1.2)
+                .strokeBorder(color, lineWidth: indicator.isFilled ? 0 : DesignTokens.strokeRing)
                 .background(Circle().fill(indicator.isFilled ? AnyShapeStyle(color) : AnyShapeStyle(.clear)))
                 .frame(width: Self.size, height: Self.size)
         }
@@ -69,16 +69,54 @@ struct AttentionBadge: View {
 
     var body: some View {
         Text(verbatim: "\(count)")
-            .font(DesignTokens.secondaryFont.weight(.semibold))
+            .font(DesignTokens.secondaryStrongFont)
+            .monospacedDigit()
             .foregroundStyle(DesignTokens.textPrimary)
-            .padding(.horizontal, 5)
-            .frame(minWidth: 18, minHeight: 16)
+            .padding(.horizontal, DesignTokens.space4)
+            .frame(minWidth: DesignTokens.badgeMinWidth, minHeight: DesignTokens.badgeHeight)
             .background {
                 RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
                     .fill(kind.background)
                 RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
-                    .strokeBorder(kind.border, lineWidth: 1)
+                    .strokeBorder(kind.border, lineWidth: DesignTokens.strokeHairline)
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Work under way in a project or a worktree (phase 15, `ProjectsIsland`):
+/// a ring with a gap that turns once in 0.9 s while a session works. With
+/// Reduce Motion it is the still `working` dot. It only repeats the row's
+/// words ("3 running"); its accessible label is "Agents working".
+struct ActivityRing: View {
+    static let diameter: CGFloat = 10
+    static let period = 0.9
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isTurning = false
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                Circle()
+                    .fill(DesignTokens.statusBrand)
+                    .frame(width: DesignTokens.statusDotSize, height: DesignTokens.statusDotSize)
+            } else {
+                Circle()
+                    .trim(from: 0, to: 0.75)
+                    .stroke(DesignTokens.statusBrand, lineWidth: DesignTokens.strokeAttention)
+                    .rotationEffect(.degrees(isTurning ? 360 : 0))
+                    .animation(
+                        isTurning ? .linear(duration: Self.period).repeatForever(autoreverses: false) : nil,
+                        value: isTurning
+                    )
+                    .padding(DesignTokens.strokeAttention / 2)
+                    .onAppear { isTurning = true }
+                    .onDisappear { isTurning = false }
+            }
+        }
+        .frame(width: Self.diameter, height: Self.diameter)
+        .accessibilityElement()
+        .accessibilityLabel("Agents working")
+        .accessibilityIdentifier("activity-ring")
     }
 }

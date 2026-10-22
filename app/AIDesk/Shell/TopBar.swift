@@ -53,7 +53,7 @@ struct TopBar: View {
 }
 
 /// The oldest session that needs the user and is not on screen (`UX.md`:
-/// "Claude in AI Radar is waiting for a reply · Open"), in the feedback
+/// "Claude in lumen-shop is waiting for a reply · Open"), in the feedback
 /// colours of its reason. "Open" shows it; ⇧⌘U walks the whole queue.
 struct AttentionBanner: View {
     let model: AppModel
