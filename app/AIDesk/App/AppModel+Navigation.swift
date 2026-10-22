@@ -111,6 +111,7 @@ extension AppModel {
             secondarySessionByProject[project] = previous != item.id ? previous : nil
         }
         activeSessionByProject[project] = item.id
+        chosenWorkspaceByProject[project] = item.session.workspaceID
         if selectedProjectID != project {
             selectedProjectID = project
             projects.markOpened(project)

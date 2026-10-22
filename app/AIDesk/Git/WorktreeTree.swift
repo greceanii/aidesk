@@ -163,15 +163,55 @@ extension AppModel {
         return sessions(of: project).filter { $0.session.workspaceID == workspace }
     }
 
-    /// A tree row was chosen: its project, and its most recent session.
-    /// Nothing is attached or started.
+    /// A tree row was chosen: the window switches to that environment —
+    /// its most recent session, or, with none, the environment itself with
+    /// the offer to start one there. A worktree made outside AIDesk is
+    /// attached first (AIDesk's record only; Git is not changed). Nothing starts.
     func show(_ entry: WorktreeEntry, in project: ProjectID) {
-        let candidates = sessions(of: entry, in: project).filter { $0.visibility != .archived }
+        guard !entry.isMissing else {
+            selectProject(project)
+            return
+        }
+        if let workspace = entry.workspace {
+            switchEnvironment(to: workspace, in: project)
+            return
+        }
+        guard let owner = projects.project(project) else { return }
+        Task {
+            if case .success(let workspace) = await attachWorktree(at: entry.id, to: owner) {
+                switchEnvironment(to: workspace.id, in: project)
+            }
+        }
+    }
+
+    /// Shows the environment's most recent session, or the environment alone.
+    func switchEnvironment(to workspace: WorkspaceID, in project: ProjectID) {
+        let candidates = sessions(of: project).filter { $0.session.workspaceID == workspace && $0.hasTab }
         if let latest = candidates.max(by: { $0.lastActivity.date < $1.lastActivity.date }) {
             activate(latest)
-        } else {
-            selectProject(project)
+            return
         }
+        defer { navigationChanged() }
+        chosenWorkspaceByProject[project] = workspace
+        activeSessionByProject[project] = nil
+        if selectedProjectID != project {
+            selectedProjectID = project
+            projects.markOpened(project)
+        }
+        shell.focusedPane = .primary
+    }
+
+    /// The environment the window shows for the selected project.
+    var currentWorkspaceID: WorkspaceID? { files?.workspace }
+
+    /// The environment chosen in the tree while no session of the project
+    /// is shown: the main folder or a worktree.
+    func chosenEnvironment(of project: ProjectID) -> Workspace? {
+        guard activeSession(of: project) == nil,
+            let workspace = chosenWorkspaceByProject[project].flatMap({ workspaces[$0] }),
+            workspace.projectID == project
+        else { return nil }
+        return workspace
     }
 
     /// The selected project's list follows the navigation (`navigationChanged`).

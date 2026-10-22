@@ -69,6 +69,14 @@ extension AppModel {
                 workspace: item.session.workspaceID, root: canonicalFolder(folder ?? item.workingDirectory),
                 kind: workspace?.kind ?? .shared, projectName: project.name)
         }
+        // A worktree chosen in the tree, with no session of its own shown.
+        if let chosen = chosenWorkspaceByProject[project.id].flatMap({ workspaces[$0] }),
+            chosen.projectID == project.id, chosen.kind == .worktree
+        {
+            return FilesContext(
+                workspace: chosen.id, root: canonicalFolder(chosen.workingDirectory), kind: .worktree,
+                projectName: project.name)
+        }
         return FilesContext(
             workspace: sharedWorkspace(of: project), root: canonicalFolder(project.rootPath), kind: .shared,
             projectName: project.name)

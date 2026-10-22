@@ -65,10 +65,14 @@ struct ProjectSidebar: View {
     @ViewBuilder private func projectRows(_ project: Project) -> some View {
         let entries = model.worktreeEntries(of: project.id)
         let isCurrent = project.id == model.currentProjectID
-        let shownWorkspace = isCurrent ? model.activeSession?.session.workspaceID : nil
+        // The environment the window shows: the active session's, or the one chosen in the tree.
+        let shownWorkspace = isCurrent ? model.currentWorkspaceID : nil
         let isFolded = foldedTrees.contains(project.id)
+        // The current project is always marked; with its tree open the
+        // shown environment's row has the selection and the project row
+        // the quieter inactive colour.
         ProjectRow(
-            model: model, project: project, isSelected: isCurrent && (entries.isEmpty || isFolded),
+            model: model, project: project, isSelected: isCurrent,
             tree: entries.isEmpty ? nil : !isFolded
         ) {
             if foldedTrees.contains(project.id) {
@@ -203,7 +207,9 @@ struct ProjectRow: View {
             .padding(.horizontal, DesignTokens.space8)
             .padding(.vertical, DesignTokens.space4)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
-            .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .background(
+                RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey && tree != true)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

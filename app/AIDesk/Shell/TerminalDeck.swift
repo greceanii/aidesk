@@ -185,15 +185,19 @@ struct EmptyPane: View {
 
     var body: some View {
         let total = model.sessions(of: project.id).count
+        // An environment chosen in the projects island (phase 15): sessions start there.
+        let environment = role == .primary ? model.chosenEnvironment(of: project.id) : nil
         VStack(spacing: 10) {
-            Text(message(total: total))
+            Text(environment.map(Self.message(for:)) ?? message(total: total))
                 .foregroundStyle(DesignTokens.textMuted)
                 .multilineTextAlignment(.center)
             HStack {
                 ForEach(SessionProvider.allCases, id: \.self) { provider in
-                    Button(provider.displayName) { model.newSession(provider, in: project.id, pane: role) }
-                        .accessibilityIdentifier(
-                            role == .primary ? "new-\(provider.rawValue)" : "new-\(provider.rawValue).secondary")
+                    Button(provider.displayName) {
+                        model.newSession(provider, in: project.id, workspace: environment?.id, pane: role)
+                    }
+                    .accessibilityIdentifier(
+                        role == .primary ? "new-\(provider.rawValue)" : "new-\(provider.rawValue).secondary")
                 }
             }
             if total > 0 {
@@ -204,6 +208,13 @@ struct EmptyPane: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private static func message(for environment: Workspace) -> String {
+        let name =
+            environment.kind == .worktree
+            ? (environment.workingDirectory as NSString).lastPathComponent : "the main folder"
+        return "No session in \(name) yet. Start one in its folder:"
     }
 
     private func message(total: Int) -> String {

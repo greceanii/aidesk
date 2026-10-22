@@ -22,8 +22,10 @@ struct AppCommands: Commands {
         let _ = model.keepOpenMainWindow(openWindow)
         CommandGroup(replacing: .newItem) {
             Button("New Session") {
+                // The current tab's environment, or the one chosen in the tree (phase 15).
                 model.newSession(
-                    model.currentSession?.provider ?? .shell, workspace: model.currentSession?.session.workspaceID)
+                    model.currentSession?.provider ?? .shell,
+                    workspace: model.currentSession?.session.workspaceID ?? model.currentWorkspaceID)
             }
             .keyboardShortcut("t", modifiers: .command)
             .disabled(

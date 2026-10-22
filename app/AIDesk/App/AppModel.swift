@@ -126,6 +126,11 @@ final class AppModel {
     /// The session each project shows in its main pane, kept while another
     /// project is selected (03.7).
     var activeSessionByProject: [ProjectID: SessionID] = [:]
+    /// The environment each project shows (phase 15): the main folder or a
+    /// worktree chosen in the projects island's tree, else the active
+    /// session's. With no session of its own there, the main pane offers to
+    /// start one in it.
+    var chosenWorkspaceByProject: [ProjectID: WorkspaceID] = [:]
     /// Projects with the split open, and the session of each one's second pane.
     var splitProjects: Set<ProjectID> = []
     var secondarySessionByProject: [ProjectID: SessionID] = [:]

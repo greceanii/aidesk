@@ -273,6 +273,37 @@ struct GitWorkspaceTests {
         #expect(try await setup.repo.run("worktree", "list", "--porcelain").contains("prunable"))
     }
 
+    /// Gate 3 (the user, 2026-10-22): choosing a worktree row switches the
+    /// window to it — attached on the way if made outside AIDesk, nothing
+    /// started, Git unchanged; the project row stays marked; ⌘T and the
+    /// empty pane start in it.
+    @Test func choosingATreeRowSwitchesToItsEnvironment() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        let before = setup.repo.gitDirectoryDigest()
+        let review = try #require(model.worktreeEntries(of: project).first { $0.name == "review" })
+        model.show(review, in: project)
+        #expect(await eventually { model.worktrees(of: project).count == 1 }, "attached on the way")
+        let attached = try #require(model.worktrees(of: project).first)
+        #expect(await eventually { model.files?.workspace == attached.id })
+        #expect(model.activeSession == nil, "nothing started, no other environment's session shown")
+        #expect(model.chosenEnvironment(of: project)?.id == attached.id)
+        #expect(model.currentWorkspaceID == attached.id)
+        #expect(model.runsStarted == 1)
+        #expect(setup.repo.gitDirectoryDigest() == before, "Git was changed")
+        // A session started now is in the worktree.
+        let started = try #require(model.newSession(.shell, workspace: model.currentWorkspaceID))
+        #expect(started.session.workspaceID == attached.id)
+        // The main folder's row shows its session again.
+        let main = try #require(model.worktreeEntries(of: project).first { $0.isMain })
+        model.show(main, in: project)
+        #expect(model.activeSession?.id == setup.shared.id)
+        #expect(model.files?.workspace == setup.shared.session.workspaceID)
+    }
+
     /// Another project shown: the first one's list is kept and nothing more is read for it.
     @Test func aProjectNotShownReadsNothing() async throws {
         let setup = try await setUp()
