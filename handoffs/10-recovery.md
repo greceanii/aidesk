@@ -14,16 +14,16 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 10.1 | DONE | 58c0927 | ADR-002 phase 10 record (base mode, one AIDesk per data directory), ADR-013 (save as you type, drafts), PRODUCT, RISKS Q34 / Q10 / Q44 (accepted) |
-| 10.2 | IN_PROGRESS | 91925d6 | Q34 done: `DataDirectoryLock` (flock, kernel-released), `AlreadyRunning`, `Scripts/test.sh recovery` second-copy PASS (mutation without the lock FAILS). Left: Quit cancel / confirm and window close re-checked in the UI tests run; the manual second Release copy from Finder beside Debug |
-| 10.3 | IN_PROGRESS | 91925d6, d7cf89c | `recovery` kill-ui-children / kill-ui-restart PASS (fixtures). Left: real CLIs kill UI → restart → resume (paid, one short request per provider — ask the user first) |
+| 10.2 | IN_PROGRESS | 91925d6, 264d62d | Q34 closed by T02–T04 (report). Quit / window close: the phase 02 / 05 UI tests (`LaunchSmokeTests`, `PersistenceUITests`) and `FilesUITests` (Quit asks nothing once written) — to run by the user (Automation Mode); manual M3 (a second Release copy from Finder beside Debug) |
+| 10.3 | IN_PROGRESS | 91925d6, d7cf89c, 264d62d | T05 PASS (fixtures, whole processes). Left: T20 `Scripts/test.sh cli-kill` (paid: one short request per provider — waits for the user's go); manual M7 (a macOS restart) |
 | 10.4 | SKIPPED | ADR-002 | Base mode chosen by the user (2026-10-13, confirmed 2026-10-22): no helper, no reattach; A30 does not apply |
-| 10.5 | IN_PROGRESS | 6fdae5d | Torn / cut WAL tail on crash copies PASS; interrupted migration = phase 05 `aFailedMigrationRollsBackAsAWhole`; segment tail = `reconciliationRepairsTheTailOfARunTheAppLost`. Left: list them in the report |
-| 10.6 | IN_PROGRESS | 6fdae5d, 7727ed5 | Disk full on hdiutil images (core: save, draft, recording, SQLite; app: `DiskFullTests`) PASS; denied writes PASS. Left: missing archive referenced (phase 05 test), report |
-| 10.7 | IN_PROGRESS | 6fdae5d, 87605af | `DraftStore`, restore banner, `AutosaveTests.aDraftComesBackAfterACrash…` PASS; UI test `testAConflictLeftAtACrashComesBackAsADraft` written, not run (Automation Mode). Left: UI run, manual check, cost measurement |
-| 10.8 | IN_PROGRESS | d7cf89c | Wake handler + `WakeTests` PASS; `recovery` events-after-restart PASS; clock / zone / CLI crash / folder gone = earlier tests (list in report). Left: manual sleep / wake and macOS restart |
+| 10.5 | DONE | 6fdae5d | T07, T11 |
+| 10.6 | DONE | 6fdae5d, 7727ed5 | T08–T11 |
+| 10.7 | IN_PROGRESS | 6fdae5d, 87605af | T12, T13 PASS. Left: the UI test `testAConflictLeftAtACrashComesBackAsADraft` (Automation Mode), manual M5 |
+| 10.8 | IN_PROGRESS | d7cf89c | T06, T15, T16 PASS. Left: manual M6 (sleep / wake with live sessions) |
 | 10.9 | DONE | 12581cf | Help → Export Diagnostics…; `DiagnosticReportTests`, `DiagnosticsExportTests` (fixture secrets) PASS |
-| 10.10 | TODO | | perf-smoke + a typing measurement (CPU, disk writes a minute, Git / tree updates) |
-| 10.11 | IN_PROGRESS | 87605af | Implemented; `AutosaveTests` 8 PASS (mutation of the own-write filter FAILS); `FilesUITests` rewritten, not run. Left: design boards + publish (ADR-012), UX / DATA-MODEL / ARCHITECTURE / BUILD docs, UI tests by the user, manual check |
+| 10.10 | IN_PROGRESS | 264d62d | T18 typing PASS (no load at idle, +0.1–0.7% while typing, no tree / Git storm). perf-smoke A/B running |
+| 10.11 | IN_PROGRESS | 87605af, 4da4528, 264d62d | T13, T14 PASS; boards and system published (T22). Left: `FilesUITests` run by the user, manual M4 |
 
 ## Environment
 
@@ -58,21 +58,30 @@ See the step table. Unit 260+ and core tests green at 87605af (full unit run); l
 
 ## Checks
 
-Report: `validation/10-recovery.md` (started with the first check).
+Report: `validation/10-recovery.md` (T01–T23).
 
 ## Running and manual checks
 
-Nothing yet.
+Commands from `app/`: `Scripts/check.sh`; `Scripts/test.sh recovery` (whole app copies on temporary data: second copy, kill -9, restart, events after it); `Scripts/perf-typing.sh [--control]`; `Scripts/test.sh cli-kill` (paid, opt-in); `Scripts/test.sh ui` (Automation Mode). Fixture project for M4 / M5: `/private/tmp/aidesk-fixtures/phase-10/autosave-demo` (a Git repository with a Git home of its own beside it). The manual checks are below.
 
-## Next actions (checkpoint 2026-10-22, session stopped at the usage limit)
+## Manual checks for the user
 
-1. Full `Scripts/check.sh` on 7727ed5.
-2. Design: boards for the editor without Edit / Done (status "Saving… / Saved / Not saved — …"), the recovered-draft banner, the second-copy alert, disk full / write denied / archive missing, the diagnostics export, Settings → Editor; publish both artifacts by ADR-012 (compare first, no force).
-3. Docs: `UX.md` (Files), `DATA-MODEL.md` (drafts), `ARCHITECTURE.md` (data files: `AIDesk.lock`, `drafts/`), `app/docs/BUILD.md` (`test.sh recovery`, `--already-running-quietly`), `TESTING.md`, a recovery runbook.
-4. 10.10: perf-smoke on the phase 15 screen (A/B if busy) and a typing measurement.
-5. Tell the user, then the paid real-CLI kill → restart → resume (one short request per provider).
-6. Stop for the user's manual checks: UI tests (Automation Mode), sleep / wake, macOS restart, second Release copy beside Debug, draft after a forced quit, autosave + agent conflict on a fixture copy, `.app` from Finder.
-7. `validation/10-recovery.md`, `ACCEPTANCE.md` (A10, A11, A13, A24, A25; A30 not applicable), STATUS, final commit.
+Nothing here is marked done without your answer. Your daily AIDesk (pid 40397) runs from `app/build/DerivedData/Build/Products/Release/AIDesk.app`, which the phase rebuilt: quit it (⌘Q) before M2 and start the new build. **No database migration in this phase** (drafts are files, the lock is a file): the new build opens your `metadata.sqlite` as it is, nothing to copy for Q38; an older build still opens it.
+
+- **M1 · UI tests.** `cd /Users/macbook/Sites/aidesk/app && Scripts/test.sh ui`, approve Automation Mode. Expected: "Executed 36 tests, with 0 failures" (34 before; `FilesUITests` now has two tests × two themes).
+- **M2 · The Release app from Finder.** `cd app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. Expected: your projects and sessions as before (histories, nothing started); Help → Export Diagnostics… saves a text file with versions and counters only (look at it: no names, no paths).
+- **M3 · A second copy.** With the Release app from M2 running, double-click `app/build/DerivedData/Build/Products/Debug/AIDesk.app` in Finder (`open -R build/DerivedData/Build/Products/Debug/AIDesk.app`). Expected: the alert "AIDesk is already running", Switch to AIDesk brings the Release window to the front, the Debug copy quits; the Release copy's sessions keep running and nothing in it is marked interrupted.
+- **M4 · Save as you type and an agent's change** (fixture copy, not a real project): in AIDesk add the project `/private/tmp/aidesk-fixtures/phase-10/autosave-demo`, open `src/Billing/Invoice.php` from the tree — it is editable at once, no Edit. Type a comment, stop typing: within ~1.5 s the status line says "Saved hh:mm:ss" (`cat /private/tmp/aidesk-fixtures/phase-10/autosave-demo/src/Billing/Invoice.php` in a terminal shows it). Then type again and, within a second, in a Shell session of that project run `printf '// agent\n' >> src/Billing/Invoice.php`. Expected: the banner "The file changed on disk", the status "Not saved — the file changed on disk", the file keeps the agent's line and no autosave writes over it; Reload from Disk or Overwrite decides. The Changes tab shows the file changed, the tree does not flicker.
+- **M5 · A draft after a forced quit.** In the same project make the conflict of M4 again (do not choose), then Force Quit AIDesk (⌥⌘⎋ → AIDesk → Force Quit; your other live sessions end with it — do it when none matters). Start AIDesk from Finder again. Expected: the file reopens with "Unsaved changes recovered · the file changed since"; Restore Changes gives the conflict banner (your text in the editor, the agent's in the file); Overwrite or Reload from Disk.
+- **M6 · Sleep and wake.** With a Shell session running `while true; do date; sleep 5; done` and an idle Claude Code session, put the Mac to sleep (Apple menu → Sleep) for at least a minute, then wake it. Expected: both sessions alive (the dates continue, Claude answers), no session shown interrupted, an open file still in sync.
+- **M7 · A macOS restart.** With live sessions, restart macOS: AIDesk asks "N sessions are still running" — Stop and Quit lets the restart go on (Cancel stops it). After the restart open AIDesk: the sessions come back as histories, nothing starts, Resume is offered for the agents.
+
+Also waiting for your go: **T20, the real CLIs** — `cd app && Scripts/test.sh cli-kill` sends one short request to Claude Code and one to Codex (a reply of one word) in `/private/tmp/aidesk-fixtures/phase-00/proj-a`, plays a kill of the app, restarts and resumes both in that folder; no global configuration changes.
+
+## Next actions
+
+1. The perf-smoke A/B (T19) result into the report and `validation/perf-smoke.md`.
+2. Your answers to M1–M7 and the go for T20; then `ACCEPTANCE.md` (A10, A11, A13, A24, A25; A30 not applicable), STATUS, the final commit.
 
 ## Completion criteria
 
