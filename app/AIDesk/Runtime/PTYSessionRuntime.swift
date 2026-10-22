@@ -69,6 +69,14 @@ final class PTYSessionRuntime: SessionRuntime {
         }
     }
 
+    /// The terminal font size of every terminal (phase 15).
+    var fontSize = DesignTokens.terminalFontSize {
+        didSet {
+            guard fontSize != oldValue else { return }
+            for entry in entries.values { entry.terminal.setFontSize(fontSize) }
+        }
+    }
+
     init(
         processTree: any ProcessTreeController = DarwinProcessTreeController(),
         time: any TimeSource = SystemTimeSource(),
@@ -105,7 +113,8 @@ final class PTYSessionRuntime: SessionRuntime {
         // changes to the directory again and fails if it is gone.
         try LoginShellLaunchProfileResolver.checkWorkingDirectory(launch.workingDirectory)
         let terminal = RunTerminal(
-            run: run, size: size, optionAsMeta: optionAsMeta, palette: palette, recorder: recorder)
+            run: run, size: size, optionAsMeta: optionAsMeta, palette: palette, fontSize: fontSize,
+            recorder: recorder)
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
         apply(.launchRequested, to: run)

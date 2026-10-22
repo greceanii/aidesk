@@ -706,6 +706,67 @@ struct WorktreeCreationTests {
     }
 }
 
+// MARK: Phase 15 (gate 3) Removing a worktree and creating a branch
+
+struct WorktreeRemovalAndBranchTests {
+    /// A clean worktree is removed with its folder and record; its branch
+    /// stays. One with changes is refused by Git and stays as it was.
+    @Test func aCleanWorktreeIsRemovedAndAChangedOneIsRefused() async throws {
+        let fixture = try await GitFixture()
+        _ = try fixture.write("a.txt", "a\n")
+        try await fixture.commit()
+        let clean = fixture.sibling("clean wt")
+        let changed = fixture.sibling("changed wt")
+        try await fixture.run("worktree", "add", "-q", "-b", "clean", clean)
+        try await fixture.run("worktree", "add", "-q", "-b", "changed", changed)
+        _ = try fixture.write("a.txt", "edited\n", in: changed)
+        let service = fixture.service()
+        let location = try #require(try await service.location(of: fixture.root))
+
+        try await service.removeWorktree(at: clean, in: location)
+        #expect(!FileManager.default.fileExists(atPath: clean))
+        var paths = try await service.worktrees(of: location).map(\.path)
+        #expect(paths.count == 2)
+        #expect(try await service.localBranches(of: location).contains("clean"), "the branch stays")
+
+        await #expect(throws: GitProblem.self) { try await service.removeWorktree(at: changed, in: location) }
+        #expect(FileManager.default.fileExists(atPath: changed + "/a.txt"))
+        paths = try await service.worktrees(of: location).map(\.path)
+        #expect(paths.count == 2)
+        // The main work tree is never removed.
+        await #expect(throws: GitProblem.self) { try await service.removeWorktree(at: fixture.root, in: location) }
+        #expect(FileManager.default.fileExists(atPath: fixture.root + "/a.txt"))
+    }
+
+    @Test func aBranchIsCreatedSwitchedToOrNotAndBadNamesAreRefused() async throws {
+        let fixture = try await GitFixture()
+        try fixture.write("a.txt", "a\n")
+        try await fixture.commit()
+        let service = fixture.service()
+        let location = try #require(try await service.location(of: fixture.root))
+
+        try await service.createBranch("feature/kept", from: "main", switching: false, at: location)
+        #expect(location.readHead() == .branch("main"), "not switched")
+        try await service.createBranch("feature/ünï", from: "main", switching: true, at: location)
+        #expect(location.readHead() == .branch("feature/ünï"))
+        #expect(try await service.localBranches(of: location).contains("feature/kept"))
+
+        let before = try fixture.gitDirectoryDigest()
+        let refused: [(String, String, WorktreeRefusal)] = [
+            ("feature/kept", "main", .branchExists("feature/kept")),
+            ("bad..name", "main", .invalidBranchName("bad..name")),
+            ("-x", "main", .invalidBranchName("-x")), ("", "main", .noBranch),
+            ("fine", "nowhere", .baseMissing("nowhere")),
+        ]
+        for (name, base, refusal) in refused {
+            await #expect(throws: WorktreeCreationError.refused([refusal])) {
+                try await service.createBranch(name, from: base, switching: true, at: location)
+            }
+        }
+        #expect(try fixture.gitDirectoryDigest() == before)
+    }
+}
+
 // MARK: 07.10 Reading never changes the repository
 
 struct GitReadOnlyTests {

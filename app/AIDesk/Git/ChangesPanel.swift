@@ -18,6 +18,8 @@ struct ChangesPanel: View {
                     Rectangle().fill(DesignTokens.separator).frame(height: 1)
                     ChangesBody(model: model, git: git)
                 }
+                // A short state (no Git, a banner) keeps the panel's full height.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 Text("Choose a project to see its changes.")
                     .foregroundStyle(DesignTokens.textMuted)
@@ -62,16 +64,17 @@ private struct ChangesHeader: View {
                 git.refreshNow()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .frame(width: 22, height: 22)
+                    .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
             }
             .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
             .help("Read the status again (it also follows file changes by itself)")
             .accessibilityLabel("Refresh Changes")
             .accessibilityIdentifier("changes-refresh")
+            ViewOptionsButton(model: model)
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.horizontal, DesignTokens.space10)
+        .padding(.top, DesignTokens.space8)
+        .padding(.bottom, DesignTokens.space6)
     }
 
     /// "⎇ main · ↑2 ↓1 · 12 changes".
@@ -88,6 +91,39 @@ private struct ChangesHeader: View {
     }
 }
 
+/// View Options (phase 15): Group By → Directory, kept per project. No
+/// shortcut: ⌃P belongs to the shell and Claude Code.
+private struct ViewOptionsButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let project = model.currentProjectID
+        let isGrouped = model.changesGrouping.isGrouped(project)
+        Menu {
+            Section("Group By") {
+                Toggle(
+                    "Directory",
+                    isOn: Binding(
+                        get: { isGrouped },
+                        set: { isOn in project.map { model.changesGrouping.setGrouped($0, isOn) } }))
+            }
+        } label: {
+            Image(systemName: "eye")
+                .foregroundStyle(isGrouped ? DesignTokens.accent : DesignTokens.textMuted)
+                .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
+        }
+        .menuStyle(.button)
+        .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius, isOn: isGrouped))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(project == nil)
+        .help("View Options")
+        .accessibilityLabel("View Options")
+        .accessibilityValue(isGrouped ? "grouped by directory" : "flat")
+        .accessibilityIdentifier("changes-view-options")
+    }
+}
+
 private struct ChangesBody: View {
     let model: AppModel
     let git: WorkspaceGit
@@ -99,7 +135,10 @@ private struct ChangesBody: View {
         case .gitMissing:
             note(GitProblem.gitNotFound.description)
         case .noRepository:
-            note("This folder is not in a Git repository.")
+            banner(
+                .info, "This folder is not in a Git repository.",
+                "Changes and diffs appear when the folder is in a Git repository. AIDesk never runs git init.",
+                id: "changes-no-repository")
         case .folderMissing:
             banner(
                 .warning, "The folder is gone",
@@ -139,28 +178,35 @@ private struct ChangesBody: View {
 
     private func banner(_ kind: FeedbackKind, _ title: String, _ detail: String, id: String) -> some View {
         FeedbackBanner(kind: kind) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(DesignTokens.secondaryFont.weight(.semibold))
-                    .foregroundStyle(DesignTokens.textPrimary)
-                Text(detail)
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+            HStack(alignment: .top, spacing: DesignTokens.space6) {
+                Image(systemName: kind.symbol)
+                    .foregroundStyle(kind.foreground)
+                VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                    Text(title)
+                        .font(DesignTokens.secondaryStrongFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                    Text(detail)
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(8)
+        .padding(DesignTokens.space8)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
 }
 
 /// The groups and their rows; a group with nothing in it is left out.
+/// Grouped by directory, each group's files sit in a folder tree.
 private struct ChangesList: View {
     let model: AppModel
     let status: GitStatus
+    /// Folded folders, as "group/path".
+    @State private var folded: Set<String> = []
 
     var body: some View {
         if status.isClean {
@@ -177,19 +223,28 @@ private struct ChangesList: View {
                         let changes = status.changes(in: group)
                         if !changes.isEmpty {
                             Text("\(group.title) · \(changes.count)")
-                                .font(DesignTokens.secondaryFont.weight(.semibold))
+                                .font(DesignTokens.secondaryStrongFont)
                                 .foregroundStyle(DesignTokens.textMuted)
-                                .padding(.horizontal, 6)
-                                .padding(.top, 8)
-                                .padding(.bottom, 2)
+                                .padding(.horizontal, DesignTokens.space6)
+                                .padding(.top, DesignTokens.space8)
+                                .padding(.bottom, DesignTokens.space2)
                                 .accessibilityIdentifier("changes-group-\(group.rawValue)")
-                            ForEach(changes, id: \.path) { change in
-                                ChangeRow(
-                                    change: change, group: group,
-                                    isSelected: open?.path == change.path && open?.group == group
-                                )
-                                .onTapGesture { model.openDiff(change, in: group) }
-                                .contextMenu { ChangeActions(model: model, change: change, group: group) }
+                            if isGrouped {
+                                ForEach(ChangeTree(changes).rows(folded: folded(in: group))) { item in
+                                    switch item {
+                                    case .folder(let folder, let depth):
+                                        ChangeFolderRow(
+                                            folder: folder, depth: depth,
+                                            isOpen: !folded.contains(key(group, folder.path))
+                                        ) { toggle(group, folder.path) }
+                                    case .change(let change, let depth):
+                                        changeRow(change, group: group, open: open, depth: depth)
+                                    }
+                                }
+                            } else {
+                                ForEach(changes, id: \.path) { change in
+                                    changeRow(change, group: group, open: open, depth: nil)
+                                }
                             }
                         }
                     }
@@ -206,6 +261,74 @@ private struct ChangesList: View {
             .accessibilityIdentifier("changes-list")
         }
     }
+
+    private var isGrouped: Bool { model.changesGrouping.isGrouped(model.currentProjectID) }
+
+    private func changeRow(_ change: GitChange, group: GitChangeGroup, open: DiffDocument.Key?, depth: Int?)
+        -> some View
+    {
+        ChangeRow(
+            change: change, group: group, isSelected: open?.path == change.path && open?.group == group, depth: depth
+        )
+        .onTapGesture { model.openDiff(change, in: group) }
+        .contextMenu { ChangeActions(model: model, change: change, group: group) }
+    }
+
+    private func key(_ group: GitChangeGroup, _ path: String) -> String { group.rawValue + "/" + path }
+
+    private func folded(in group: GitChangeGroup) -> Set<String> {
+        let prefix = group.rawValue + "/"
+        return Set(folded.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
+    }
+
+    private func toggle(_ group: GitChangeGroup, _ path: String) {
+        let key = key(group, path)
+        if folded.contains(key) { folded.remove(key) } else { folded.insert(key) }
+    }
+}
+
+/// A folder of the grouped Changes list: chevron, folder, its joined name
+/// and how many changes it holds; a click folds it.
+private struct ChangeFolderRow: View {
+    let folder: ChangeTree.Folder
+    let depth: Int
+    let isOpen: Bool
+    let toggle: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: DesignTokens.space4) {
+            Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                .font(DesignTokens.disclosureFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .frame(width: DesignTokens.space10)
+            Image(systemName: "folder")
+                .foregroundStyle(DesignTokens.textLink)
+                .imageScale(.small)
+            Text(folder.name)
+                .foregroundStyle(DesignTokens.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(verbatim: "\(folder.count)")
+                .font(DesignTokens.secondaryFont)
+                .monospacedDigit()
+                .foregroundStyle(DesignTokens.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, DesignTokens.space6 + CGFloat(depth) * DesignTokens.treeIndent)
+        .padding(.trailing, DesignTokens.space6)
+        .frame(height: DesignTokens.rowHeight)
+        .background(RowBackground(isSelected: false, isHovered: isHovered))
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .onTapGesture(perform: toggle)
+        .help(folder.path)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("change-folder-row")
+        .accessibilityLabel(folder.path)
+        .accessibilityValue("\(folder.count) changes, \(isOpen ? "open" : "folded")")
+    }
 }
 
 /// "M  BillingController.php  src/Http" in the status colour.
@@ -213,6 +336,8 @@ private struct ChangeRow: View {
     let change: GitChange
     let group: GitChangeGroup
     let isSelected: Bool
+    /// The tree level when grouped by directory: the folder is then left out.
+    var depth: Int?
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
@@ -220,7 +345,8 @@ private struct ChangeRow: View {
 
     var body: some View {
         content
-            .padding(.horizontal, 6)
+            .padding(.leading, DesignTokens.space6 + CGFloat(depth.map { $0 + 1 } ?? 0) * DesignTokens.treeIndent)
+            .padding(.trailing, DesignTokens.space6)
             .frame(height: DesignTokens.rowHeight)
             .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
             .contentShape(Rectangle())
@@ -236,11 +362,11 @@ private struct ChangeRow: View {
     private var content: some View {
         let colour: ThemeColor = DesignTokens.fileStatusColor(for: kind)
         let folder = (change.path as NSString).deletingLastPathComponent
-        return HStack(spacing: 6) {
+        return HStack(spacing: DesignTokens.space6) {
             Text(Self.letter(kind))
                 .font(DesignTokens.markFont.weight(.semibold))
                 .foregroundStyle(colour)
-                .frame(width: 12)
+                .frame(width: DesignTokens.space12)
             Text(change.fileName)
                 .foregroundStyle(colour)
                 .strikethrough(kind == .deleted)
@@ -252,11 +378,13 @@ private struct ChangeRow: View {
                     .foregroundStyle(DesignTokens.textMuted)
                     .lineLimit(1)
             }
-            Text(folder)
-                .font(DesignTokens.secondaryFont)
-                .foregroundStyle(DesignTokens.textMuted)
-                .lineLimit(1)
-                .truncationMode(.head)
+            if depth == nil {
+                Text(folder)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
             Spacer(minLength: 0)
         }
     }

@@ -179,6 +179,31 @@ extension RuntimeTests {
                 shown.view.terminalStateSnapshot().visibleRows == outside.view.terminalStateSnapshot().visibleRows)
         }
 
+        /// A font size chosen while a page replays (PR 14 review): the page
+        /// is replayed at the size it started with, so its recorded grid
+        /// sizes hold, then shown at the new size, as if the size changed
+        /// after the replay.
+        @Test func aFontChangeDuringAReplayIsKept() async throws {
+            var loaded = TranscriptReader.load(segments: [], in: base, tailBytes: nil)
+            loaded.records =
+                (0..<200).map { .output(Data("line \($0)\r\n".utf8), at: .now) }
+                + [.size(TerminalSize(columns: 72, rows: 20), at: .now), .output(Data("END".utf8), at: .now)]
+            let run = RunIdentity.make()
+            let changed = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false), fontSize: 12)
+            let replay = Task { await changed.replay(loaded, batchBytes: 1) }
+            for _ in 0..<20 { await Task.yield() }
+            #expect(changed.page == nil, "the size changes before the replay is done")
+            changed.fontSize = 16
+            await replay.value
+            let after = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false), fontSize: 12)
+            await after.replay(loaded)
+            after.fontSize = 16
+            #expect(changed.view.font.pointSize == 16)
+            #expect(changed.view.terminalDimensions.cols == after.view.terminalDimensions.cols)
+            #expect(changed.view.terminalDimensions.rows == after.view.terminalDimensions.rows)
+            #expect(changed.text == after.text)
+        }
+
         /// A recording the app may not write: the run is not affected.
         @Test func aDeniedRecordingLeavesTheRunWorking() async throws {
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)

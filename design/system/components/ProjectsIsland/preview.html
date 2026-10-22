@@ -1,0 +1,25 @@
+<!-- @dsCard group="Left column" height=560 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ProjectsIsland — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-window', style: { width: 252, height: 530, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
+    h(A.ProjectsIsland, {
+      pinned: [{ name: 'lumen-shop', detail: '6 sessions · 3 running', working: true, badge: { count: 2, kind: 'warning' },
+        main: { detail: '4 sessions · 2 running', working: true, badge: { count: 1, kind: 'warning' } },
+        hiddenCount: 1, showHidden: true,
+        worktrees: [{ branch: 'fix-cart', detail: '2 sessions · 1 waiting', badge: { count: 1, kind: 'warning' }, selected: true },
+          { branch: 'old-api', detail: 'no sessions', hidden: true }, { branch: 'spike-search', detail: 'no sessions', removing: true }] }],
+      groups: [{ title: 'Client work', projects: [
+        { name: 'harbor-api', detail: '4 sessions · 1 running', working: true, badge: { count: 1, kind: 'warning' }, open: false, worktrees: [{ branch: 'search-v2' }] },
+        { name: 'quill-cms', detail: '2 sessions · 1 finished', badge: { count: 1, kind: 'success' } }] }],
+      projects: [{ name: 'orbit-docs', missing: true }]
+    })))
+);
+</script>
+</body>
+</html>

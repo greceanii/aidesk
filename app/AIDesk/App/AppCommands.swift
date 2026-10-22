@@ -22,8 +22,10 @@ struct AppCommands: Commands {
         let _ = model.keepOpenMainWindow(openWindow)
         CommandGroup(replacing: .newItem) {
             Button("New Session") {
+                // The current tab's environment, or the one chosen in the tree (phase 15).
                 model.newSession(
-                    model.currentSession?.provider ?? .shell, workspace: model.currentSession?.session.workspaceID)
+                    model.currentSession?.provider ?? .shell,
+                    workspace: model.currentSession?.session.workspaceID ?? model.currentWorkspaceID)
             }
             .keyboardShortcut("t", modifiers: .command)
             .disabled(
@@ -128,6 +130,17 @@ struct AppCommands: Commands {
                     Text(mode.title).tag(mode)
                 }
             }
+            // The terminal font size (phase 15); ⌘= also makes it bigger
+            // (`AppDelegate`), as ⌘+ is typed with Shift on most layouts.
+            Button("Bigger") { model.terminalFont.bigger() }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(!model.terminalFont.canGrow)
+            Button("Smaller") { model.terminalFont.smaller() }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!model.terminalFont.canShrink)
+            Button("Actual Size") { model.terminalFont.actualSize() }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(model.terminalFont.isActualSize)
             Divider()
         }
         CommandMenu("Terminal") {

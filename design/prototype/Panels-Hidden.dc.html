@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1.4 Projects and side panel hidden</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/aidesk/tokens.css">
+<link rel="stylesheet" href="ds/aidesk/components/bundle.css">
+<script src="ds/aidesk/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}a{color:var(--text-link)}a:hover{color:var(--text-link)}</style>
+</helmet>
+<div data-theme="{{theme}}" class="ad-root" style="position: relative; width: 1440px; height: 900px"><x-import component-from-global-scope="AIDesk.Window" width="{{v3}}" height="{{v4}}"><x-import component-from-global-scope="AIDesk.TopBar" sidebar="{{no}}" side-panel="{{no}}" project="lumen-shop" folder="~/work/lumen-shop" branch="main"></x-import><div class="ad-window-body"><section class="ad-island" aria-label="Workspace" style="flex: 1"><x-import component-from-global-scope="AIDesk.TabRow" count="{{v2}}" scroll-back="{{yes}}"><x-import component-from-global-scope="AIDesk.Tab" agent="claude" title="Checkout totals" state="working" selected="{{yes}}"></x-import><x-import component-from-global-scope="AIDesk.Tab" agent="codex" title="Fix flaky invoice test" state="waiting" unread="{{yes}}"></x-import><x-import component-from-global-scope="AIDesk.Tab" agent="shell" title="Dev server" state="running"></x-import><x-import component-from-global-scope="AIDesk.Tab" agent="claude" title="Price rounding" state="finished"></x-import><x-import component-from-global-scope="AIDesk.Tab" agent="codex" title="Refund webhook" state="idle"></x-import><x-import component-from-global-scope="AIDesk.Tab" agent="claude" title="Migrate coupons" state="turnFailed"></x-import></x-import><x-import component-from-global-scope="AIDesk.PaneHeader" title="Claude Code · Checkout totals" folder="~/work/lumen-shop" state="working" state-text="working · 3m 12s"></x-import><x-import component-from-global-scope="AIDesk.Terminal" lines="{{v0}}" style="{{v1}}"></x-import></section></div><x-import component-from-global-scope="AIDesk.StatusBar" left="Claude Code · ~/work/lumen-shop" dot="working" state="working · 3m 12s" right="5 sessions running"></x-import></x-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+const VALUES = {"v0":[[{"t":"> ","c":"t8"},"Make the cart total use the new rounding rules and update the tests."],[],[{"t":"● ","c":"t2"},"I'll check how the totals are computed first."],[],[{"t":"● ","c":"t2"},{"t":"Read","b":true},"(src/Cart/Totals.php)"],[{"t":"  ⎿  Read 142 lines","c":"t8"}],[],[{"t":"● ","c":"t2"},{"t":"Update","b":true},"(src/Cart/Totals.php)"],[{"t":"  ⎿  Updated src/Cart/Totals.php with 1 addition and 1 removal","c":"t8"}],[{"t":"       56","c":"t8"},"        $sum = $this->subtotal() - $this->discount();"],{"segs":[{"t":"       57 -","c":"t1"},"      return round($sum, 2);"],"bg":"diff-deleted-background"},{"segs":[{"t":"       57 +","c":"t2"},"      return Money::round($sum, $this->currency);"],"bg":"diff-inserted-background"},[{"t":"       58","c":"t8"},"    }"],[],[{"t":"● ","c":"t2"},{"t":"Bash","b":true},"(vendor/bin/phpunit tests/Cart)"],[{"t":"  ⎿  ","c":"t8"},{"t":"OK (48 tests, 131 assertions)","c":"t2"}],[],[{"t":"✻ Checking the coupon path… ","c":"t5"},{"t":"(3m 12s · esc to interrupt)","c":"t8"}],[],[{"t":"────────────────────────────────────────────────────────────────────────────────────────────────","c":"t8"}],[{"t":"> ","c":"t8"},{"t":" ","cursor":true}],[{"t":"────────────────────────────────────────────────────────────────────────────────────────────────","c":"t8"}],[{"t":"  ⏵⏵ accept edits on (shift+tab to cycle)","c":"t8"}]],"v1":{"flex":1},"v2":24,"v3":1440,"v4":900};
+class Component extends DCLogic {
+renderVals() {
+return Object.assign({ theme: this.props.theme ?? 'light', yes: true, no: false }, VALUES);
+}
+}
+</script>
+</body>
+</html>

@@ -5,53 +5,110 @@ import SwiftUI
 /// and the projects without a group. Selecting a project shows its tabs; it
 /// never starts or stops a session (03.7).
 ///
-/// An island with the IDE's list rows (14.8): no vibrant sidebar material,
-/// a rounded selection inset from the island's edge, a hover fill.
+/// The top island of the left column (phase 15, `ProjectsIsland`): list
+/// rows with a rounded selection inset from the island's edge, a hover
+/// fill; a project with other worktrees has a tree of them. The sessions
+/// that need the user are in the Attention island under it.
 struct ProjectSidebar: View {
     let model: AppModel
     @State private var collapsedGroups: Set<String> = []
+    /// Projects whose worktree tree is folded.
+    @State private var foldedTrees: Set<ProjectID> = []
+    /// The "Hidden" group is folded unless opened.
+    @State private var showsHiddenProjects = false
 
     var body: some View {
         VStack(spacing: 0) {
             SearchEverythingButton(model: model)
-                .padding([.horizontal, .top], 8)
-                .padding(.bottom, 6)
+                .padding([.horizontal, .top], DesignTokens.space8)
+                .padding(.bottom, DesignTokens.space6)
             if let problem = model.persistence.problem {
                 ProblemBanner(text: problem) { model.persistence.problem = nil }
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 6)
+                    .padding(.horizontal, DesignTokens.space8)
+                    .padding(.bottom, DesignTokens.space6)
             }
             if let problem = model.projects.problem {
                 ProblemBanner(text: problem) { model.projects.problem = nil }
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 6)
+                    .padding(.horizontal, DesignTokens.space8)
+                    .padding(.bottom, DesignTokens.space6)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if !model.attention.items.isEmpty {
-                        SectionHeader(title: "Attention", isCollapsible: false, isExpanded: true) {}
-                        ForEach(model.attention.items, id: \.session) { entry in
-                            if let item = model.session(entry.session) {
-                                AttentionRow(model: model, item: item, entry: entry)
+                    if model.projects.isLoaded, model.projects.projects.isEmpty {
+                        SectionHeader(title: "Projects")
+                        Text("No projects yet.")
+                            .font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textSecondary)
+                            .padding(.horizontal, DesignTokens.space12)
+                    }
+                    let hidden = model.sidebarVisibility.hiddenProjects
+                    ForEach(model.projects.sections) { section in
+                        let shown = section.projects.filter { !hidden.contains($0.id) }
+                        if !shown.isEmpty {
+                            SectionHeader(
+                                title: section.title, count: isGroup(section) ? shown.count : nil,
+                                isCollapsible: isGroup(section), isExpanded: isExpanded(section)
+                            ) { toggle(section) }
+                            if isExpanded(section) {
+                                ForEach(shown) { project in
+                                    projectRows(project)
+                                }
                             }
                         }
                     }
-                    ForEach(model.projects.sections) { section in
+                    // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
+                    let hiddenProjects = ProjectSection.sidebarOrder(of: model.projects.projects)
+                        .filter(hidden.contains).compactMap(model.projects.project)
+                    if !hiddenProjects.isEmpty {
                         SectionHeader(
-                            title: section.title, isCollapsible: isGroup(section), isExpanded: isExpanded(section)
-                        ) { toggle(section) }
-                        if isExpanded(section) {
-                            ForEach(section.projects) { project in
-                                ProjectRow(
-                                    model: model, project: project, isSelected: project.id == model.currentProjectID)
+                            title: "Hidden", count: hiddenProjects.count, isCollapsible: true,
+                            isExpanded: showsHiddenProjects
+                        ) { showsHiddenProjects.toggle() }
+                        if showsHiddenProjects {
+                            ForEach(hiddenProjects) { project in
+                                projectRows(project)
                             }
                         }
                     }
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, DesignTokens.space6)
             }
             .accessibilityIdentifier("projects")
             SidebarFooter(model: model)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(DesignTokens.separator).frame(height: DesignTokens.strokeHairline)
+                }
+        }
+    }
+
+    /// A project's row and, unfolded, its worktree tree.
+    @ViewBuilder private func projectRows(_ project: Project) -> some View {
+        let entries = model.worktreeEntries(of: project.id)
+        let isCurrent = project.id == model.currentProjectID
+        // The environment the window shows: the active session's, or the one chosen in the tree.
+        let shownWorkspace = isCurrent ? model.currentWorkspaceID : nil
+        let isFolded = foldedTrees.contains(project.id)
+        // The current project is always marked; with its tree open the
+        // shown environment's row has the selection and the project row
+        // the quieter inactive colour.
+        ProjectRow(
+            model: model, project: project, isSelected: isCurrent,
+            tree: entries.isEmpty ? nil : !isFolded
+        ) {
+            if foldedTrees.contains(project.id) {
+                foldedTrees.remove(project.id)
+            } else {
+                foldedTrees.insert(project.id)
+            }
+        }
+        if !entries.isEmpty, !isFolded {
+            // Read once for the whole tree, not once per row.
+            let attention = model.attentionItems(in: project.id)
+            ForEach(entries) { entry in
+                WorktreeRow(
+                    model: model, project: project.id, entry: entry, projectAttention: attention,
+                    isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+            }
         }
     }
 
@@ -72,29 +129,37 @@ struct ProjectSidebar: View {
     }
 }
 
-/// "Pinned", a group's name, or "Projects".
-private struct SectionHeader: View {
+/// "Pinned", a group's name with its count, "Projects", or "Attention" with
+/// its count (`SectionHeader` of the system).
+struct SectionHeader: View {
     let title: String
-    let isCollapsible: Bool
-    let isExpanded: Bool
-    let toggle: () -> Void
+    var count: Int?
+    var isCollapsible = false
+    var isExpanded = true
+    var toggle: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DesignTokens.space4) {
             if isCollapsible {
                 Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                     .font(DesignTokens.disclosureFont)
-                    .frame(width: 10)
+                    .frame(width: DesignTokens.space10)
             }
             Text(title)
                 .lineLimit(1)
                 .help(title)
+            if let count {
+                Text(verbatim: "\(count)")
+                    .font(DesignTokens.secondaryFont)
+                    .monospacedDigit()
+                    .foregroundStyle(DesignTokens.textSecondary)
+            }
         }
-        .font(DesignTokens.secondaryFont.weight(.semibold))
+        .font(DesignTokens.secondaryStrongFont)
         .foregroundStyle(DesignTokens.textMuted)
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.horizontal, DesignTokens.space12)
+        .padding(.top, DesignTokens.space10)
+        .padding(.bottom, DesignTokens.space4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { if isCollapsible { toggle() } }
@@ -106,54 +171,81 @@ private struct SectionHeader: View {
 /// One project: its name, its sessions and how many run (03.11), and how
 /// many of its sessions need the user (phase 04), in the colours of the most
 /// urgent reason. The second line follows the mockup; the row is at least
-/// `rowHeight` high.
+/// `rowHeight` high. While a session works, the activity ring follows the
+/// name (phase 15). A project with other worktrees has a chevron that folds
+/// its tree; its badge shows only while folded, as the rows count them.
 struct ProjectRow: View {
     let model: AppModel
     let project: Project
     let isSelected: Bool
+    /// Nil without a worktree tree; true while the tree is unfolded.
+    var tree: Bool?
+    var toggleTree: () -> Void = {}
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
     var body: some View {
-        let total = model.sessions(of: project.id).count
+        let sessions = model.sessions(of: project.id)
+        let total = sessions.count
         let live = model.liveSessionCount(of: project.id)
         let attention = model.attentionItems(in: project.id)
+        let isWorking = sessions.contains { $0.indicator == .working }
         Button {
             model.selectProject(project.id)
         } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                HStack(spacing: DesignTokens.space6) {
+                    if let tree {
+                        Image(systemName: tree ? "chevron.down" : "chevron.right")
+                            .font(DesignTokens.disclosureFont)
+                            .foregroundStyle(DesignTokens.textMuted)
+                            .frame(width: DesignTokens.space10)
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: toggleTree)
+                            .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                    }
                     Image(systemName: project.isFavorite ? "pin.fill" : "folder")
                         .foregroundStyle(DesignTokens.textMuted)
                         .imageScale(.small)
-                        .frame(width: 14)
+                        .frame(width: DesignTokens.space16)
                     Text(project.name)
                         .foregroundStyle(DesignTokens.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    if let urgent = attention.first {
+                    if isWorking { ActivityRing() }
+                    Spacer(minLength: DesignTokens.space4)
+                    let hiddenWorktrees = model.hiddenWorktreeCount(of: project.id)
+                    if hiddenWorktrees > 0 {
+                        HiddenWorktreesToggle(model: model, project: project.id, count: hiddenWorktrees)
+                    }
+                    if tree != true, let urgent = attention.first {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
                 }
                 Text(summary(total: total, live: live))
                     .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
+                    .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
-                    .padding(.leading, 20)
+                    .padding(
+                        .leading, DesignTokens.space16 + DesignTokens.space6 + (tree == nil ? 0 : DesignTokens.space16))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
+            .padding(.horizontal, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
-            .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .background(
+                RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey && tree != true)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help("\(project.name)\n\(project.rootPath)")
-        .contextMenu { ProjectActions(model: model, project: project) }
+        .contextMenu {
+            ProjectActions(model: model, project: project)
+            SidebarVisibilityActions(model: model, project: project.id)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
         .accessibilityLabel(project.name)
@@ -162,6 +254,10 @@ struct ProjectRow: View {
     }
 
     private func summary(total: Int, live: Int, attention: Int = 0) -> String {
+        Self.summary(total: total, live: live, attention: attention)
+    }
+
+    static func summary(total: Int, live: Int, attention: Int = 0) -> String {
         guard total > 0 else { return "no sessions" }
         let sessions = total == 1 ? "1 session" : "\(total) sessions"
         var text = live > 0 ? "\(sessions) · \(live) running" : sessions
@@ -170,7 +266,198 @@ struct ProjectRow: View {
     }
 }
 
-/// A session that needs the user, in the Attention section: every project's,
+/// The project row's sign of hidden worktrees (gate 3): an eye with their
+/// number; a click shows them in the tree for now, or leaves them out again.
+struct HiddenWorktreesToggle: View {
+    let model: AppModel
+    let project: ProjectID
+    let count: Int
+
+    var body: some View {
+        let shown = model.sidebarVisibility.showsHiddenWorktrees.contains(project)
+        HStack(spacing: DesignTokens.space2) {
+            Image(systemName: shown ? "eye" : "eye.slash")
+            Text(verbatim: "\(count)").monospacedDigit()
+        }
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(shown ? DesignTokens.textLink : DesignTokens.textSecondary)
+        .padding(.horizontal, DesignTokens.space4)
+        .frame(height: DesignTokens.badgeHeight)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if shown {
+                model.sidebarVisibility.showsHiddenWorktrees.remove(project)
+            } else {
+                model.sidebarVisibility.showsHiddenWorktrees.insert(project)
+            }
+        }
+        .help(
+            shown
+                ? "Leave out the hidden worktrees"
+                : "\(count == 1 ? "1 hidden worktree" : "\(count) hidden worktrees") — show them"
+        )
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(shown ? "Leave out hidden worktrees" : "Show hidden worktrees")
+        .accessibilityValue("\(count)")
+        .accessibilityIdentifier("hidden-worktrees")
+    }
+}
+
+/// Hide or show a project, and its hidden worktrees (phase 15, gate 3).
+struct SidebarVisibilityActions: View {
+    let model: AppModel
+    let project: ProjectID
+
+    var body: some View {
+        let visibility = model.sidebarVisibility
+        let hiddenWorktrees = visibility.hiddenWorktrees[project]?.count ?? 0
+        if hiddenWorktrees > 0 {
+            let shown = visibility.showsHiddenWorktrees.contains(project)
+            Button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
+                if shown {
+                    visibility.showsHiddenWorktrees.remove(project)
+                } else {
+                    visibility.showsHiddenWorktrees.insert(project)
+                }
+            }
+        }
+        Divider()
+        let hidden = visibility.isHidden(project)
+        Button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+    }
+}
+
+/// A row of a project's worktree tree (phase 15): the main folder or a
+/// worktree, with its own sessions, activity and badge. Choosing it shows
+/// its most recent session; nothing is attached or started.
+struct WorktreeRow: View {
+    let model: AppModel
+    let project: ProjectID
+    let entry: WorktreeEntry
+    /// The project's attention items, most urgent first.
+    let projectAttention: [AttentionItem]
+    let isSelected: Bool
+    @State private var isHovered = false
+    @Environment(\.appearsActive) private var windowIsKey
+
+    var body: some View {
+        let sessions = model.sessions(of: entry, in: project)
+        let live = sessions.reduce(0) { $0 + ($1.isLive ? 1 : 0) }
+        let ids = Set(sessions.map(\.id))
+        let attention = projectAttention.filter { ids.contains($0.session) }
+        let isWorking = sessions.contains { $0.indicator == .working }
+        let isRemoving = model.worktreeLists.removing.contains(entry.id)
+        let isHidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: project)
+        let summary =
+            isRemoving
+            ? "removing…"
+            : entry.isMissing ? "folder not found" : ProjectRow.summary(total: sessions.count, live: live)
+        Button {
+            model.show(entry, in: project)
+        } label: {
+            VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                HStack(spacing: DesignTokens.space6) {
+                    Image(systemName: !entry.isWorktree ? "folder" : isHidden ? "eye.slash" : "arrow.triangle.branch")
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .imageScale(.small)
+                        .frame(width: DesignTokens.space16)
+                    Text(entry.name)
+                        .foregroundStyle(
+                            entry.isMissing || isHidden ? DesignTokens.textSecondary : DesignTokens.textPrimary
+                        )
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if isWorking { ActivityRing() }
+                    Spacer(minLength: DesignTokens.space4)
+                    if isRemoving {
+                        ProgressView().controlSize(.mini)
+                    } else if isHidden {
+                        // A hidden worktree shown for now: one click brings it back.
+                        Image(systemName: "eye")
+                            .foregroundStyle(DesignTokens.textLink)
+                            .imageScale(.small)
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.sidebarVisibility.setHidden(worktree: entry.id, in: project, false) }
+                            .help("Unhide")
+                            .accessibilityLabel("Unhide")
+                    } else if let urgent = attention.first {
+                        AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
+                    }
+                }
+                Text(summary)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
+                    .lineLimit(1)
+                    .padding(.leading, DesignTokens.space16 + DesignTokens.space6)
+            }
+            .padding(.leading, DesignTokens.space8 + DesignTokens.treeIndent + DesignTokens.space6)
+            .padding(.trailing, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .opacity(isRemoving ? 0.5 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isRemoving)
+        .padding(.horizontal, DesignTokens.rowSelectionInset)
+        .onHover { isHovered = $0 }
+        .help(isHidden ? "\(entry.id)\nHidden from the tree" : entry.id)
+        .contextMenu { WorktreeActions(model: model, target: WorktreeTarget(project: project, entry: entry)) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("worktree-row")
+        .accessibilityLabel(
+            entry.isMain
+                ? "\(entry.name), main folder"
+                : entry.isProjectFolder
+                    ? "\(entry.name), project folder" : "\(entry.name), \(isHidden ? "hidden worktree" : "worktree")"
+        )
+        .accessibilityValue(
+            attention.isEmpty
+                ? summary : "\(summary) · \(attention.count) need\(attention.count == 1 ? "s" : "") attention"
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The bottom island of the left column (phase 15, `AttentionIsland`): the
+/// sessions of every project that need the user, oldest first, with the
+/// count in its header (`UX.md`, "Attention and notifications").
+struct AttentionIsland: View {
+    let model: AppModel
+
+    var body: some View {
+        let items = model.attention.items
+        VStack(spacing: 0) {
+            SectionHeader(title: "Attention", count: items.count)
+                .padding(.bottom, DesignTokens.space2)
+            if items.isEmpty {
+                Text("No session needs you")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
+                    .padding(.horizontal, DesignTokens.space12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(items, id: \.session) { entry in
+                            if let item = model.session(entry.session) {
+                                AttentionRow(model: model, item: item, entry: entry)
+                            }
+                        }
+                    }
+                    .padding(.bottom, DesignTokens.space6)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("attention-island")
+    }
+}
+
+/// A session that needs the user, in the Attention island: every project's,
 /// oldest first (`UX.md`, "Attention and notifications"). A click opens it.
 struct AttentionRow: View {
     let model: AppModel
@@ -181,6 +468,8 @@ struct AttentionRow: View {
 
     var body: some View {
         let project = model.projects.project(item.projectID)?.name ?? ""
+        // A session in a worktree names it: "lumen-shop › fix-cart".
+        let place = model.worktreeFolderName(of: item.session.workspaceID).map { "\(project) › \($0)" } ?? project
         let reason = entry.reason.phrase(detail: item.agentStatus.detail)
         let short =
             entry.reason == .inputRequired || entry.reason == .taskCompleted
@@ -188,33 +477,34 @@ struct AttentionRow: View {
         Button {
             model.open(item)
         } label: {
-            HStack(alignment: .top, spacing: 6) {
+            HStack(alignment: .top, spacing: DesignTokens.space6) {
                 StatusDot(indicator: item.indicator, isUnread: true)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
+                    .padding(.top, DesignTokens.space2)
+                VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                    HStack(spacing: DesignTokens.space4) {
                         Text(item.title)
                             .foregroundStyle(DesignTokens.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        Spacer(minLength: 4)
+                        Spacer(minLength: DesignTokens.space4)
                         Text(Self.format.short(entry.since, now: model.time.now().wall))
                             .font(DesignTokens.secondaryFont)
-                            .foregroundStyle(DesignTokens.textMuted)
+                            .monospacedDigit()
+                            .foregroundStyle(DesignTokens.textSecondary)
                             .lineLimit(1)
                             .fixedSize()
                             .help(Self.format.full(entry.since))
                     }
-                    Text(verbatim: "\(project) · \(short)")
+                    Text(verbatim: "\(place) · \(short)")
                         .font(DesignTokens.secondaryFont)
-                        .foregroundStyle(DesignTokens.textMuted)
+                        .foregroundStyle(DesignTokens.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help("\(item.provider.displayName) in \(project) \(reason)")
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
+            .padding(.horizontal, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
             .background(RowBackground(isSelected: false, isHovered: isHovered))
             .contentShape(Rectangle())
@@ -242,17 +532,17 @@ struct SearchEverythingButton: View {
         Button {
             model.shell.toggleSessionList(.everything)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: DesignTokens.space6) {
                 Image(systemName: "magnifyingglass")
                 Text("Search")
                 Spacer()
                 Text("⌘K").foregroundStyle(DesignTokens.textSecondary)
             }
             .foregroundStyle(DesignTokens.textMuted)
-            .padding(.horizontal, 8)
-            .frame(height: 26)
+            .padding(.horizontal, DesignTokens.space8)
+            .frame(height: DesignTokens.iconButtonSize + DesignTokens.space6)
             .background {
-                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: DesignTokens.tabRadius, style: .continuous)
                     .fill(isHovered ? DesignTokens.hoverBackground : DesignTokens.insetBackground)
             }
             .contentShape(Rectangle())
@@ -276,9 +566,9 @@ struct SidebarFooter: View {
             Button {
                 ProjectPicker.addProject(to: model)
             } label: {
-                Label("Add Project", systemImage: "plus")
-                    .padding(.horizontal, 6)
-                    .frame(height: 24)
+                Label("Add Project…", systemImage: "folder.badge.plus")
+                    .padding(.horizontal, DesignTokens.space6)
+                    .frame(height: DesignTokens.rowHeight)
             }
             .buttonStyle(HoverButtonStyle())
             .help("Add a project folder")
@@ -287,9 +577,10 @@ struct SidebarFooter: View {
             .disabled(!model.projects.isLoaded)
             Spacer()
         }
-        .font(DesignTokens.secondaryFont)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .font(DesignTokens.bodyFont)
+        .foregroundStyle(DesignTokens.textPrimary)
+        .padding(.horizontal, DesignTokens.space6)
+        .padding(.vertical, DesignTokens.space4)
     }
 }
 

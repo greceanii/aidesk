@@ -101,6 +101,7 @@ final class TerminalContainerView: NSView {
         layer?.cornerCurve = .continuous
         layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         layer?.masksToBounds = true
+        paintMargin()
     }
 
     /// A container has no size of its own until SwiftUI lays it out.
@@ -123,7 +124,7 @@ final class TerminalContainerView: NSView {
         // its PTY). A container that is not laid out yet leaves the view at its
         // own size, so the grid changes once, to the real size.
         if !bounds.isEmpty {
-            view.frame = bounds
+            view.frame = contentFrame
         }
         addSubview(view)
         self.surface = surface
@@ -155,7 +156,32 @@ final class TerminalContainerView: NSView {
     /// a collapsed pane, leaves the terminal at its last grid.
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         guard let attachedView, attachedView.superview === self, !bounds.isEmpty else { return }
-        attachedView.frame = bounds
+        attachedView.frame = contentFrame
+    }
+
+    /// The terminal's room: the container less a margin (phase 15, the
+    /// user's request at gate 3), `space8` at the sides and `space6` at the
+    /// top and bottom, on the terminal's own background.
+    static let margin = NSEdgeInsets(
+        top: DesignTokens.space6, left: DesignTokens.space8, bottom: DesignTokens.space6, right: DesignTokens.space8)
+
+    var contentFrame: NSRect {
+        let margin = Self.margin
+        return NSRect(
+            x: margin.left, y: margin.bottom, width: max(0, bounds.width - margin.left - margin.right),
+            height: max(0, bounds.height - margin.top - margin.bottom))
+    }
+
+    /// The margin is the terminal's background, in the current theme.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        paintMargin()
+    }
+
+    private func paintMargin() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = DesignTokens.terminalBackground.nsColor.cgColor
+        }
     }
 
     /// "attached" while a surface's view is shown here, "empty" otherwise,

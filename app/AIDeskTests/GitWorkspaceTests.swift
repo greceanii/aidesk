@@ -227,6 +227,289 @@ struct GitWorkspaceTests {
         #expect(model.worktrees(of: setup.project.id).isEmpty)
     }
 
+    // MARK: Phase 15 The worktree tree
+
+    /// The projects island's tree lists every worktree of the repository,
+    /// also those made outside AIDesk; a new one appears when Git's
+    /// `worktrees` folder changes; reading attaches nothing.
+    @Test func theTreeListsEveryWorktreeAlsoMadeOutsideAIDesk() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        var entries = model.worktreeEntries(of: project)
+        #expect(entries.map(\.name) == ["main", "fix/cart", "review"])
+        #expect(entries.first?.isMain == true)
+        #expect(entries.first?.workspace == setup.shared.session.workspaceID)
+        // Listed, not attached: no workspace, no session, nothing in the "+ Session" menu.
+        #expect(entries.dropFirst().allSatisfy { $0.workspace == nil })
+        #expect(model.worktrees(of: project).isEmpty)
+        #expect(model.sessions(of: entries[0], in: project).map(\.id) == [setup.shared.id])
+
+        // Attached and with a session, the row counts it; choosing the row shows it.
+        let first = try await attach(setup.first, setup)
+        let inFirst = try session(in: first, setup)
+        #expect(await eventually { model.worktreeEntries(of: project)[1].workspace == first.id })
+        entries = model.worktreeEntries(of: project)
+        #expect(model.sessions(of: entries[1], in: project).map(\.id) == [inFirst.id])
+        model.activate(setup.shared)
+        model.show(entries[1], in: project)
+        #expect(model.activeSession?.id == inFirst.id)
+        model.show(entries[0], in: project)
+        #expect(model.activeSession?.id == setup.shared.id)
+
+        // `git worktree add` in a terminal: the tree follows without a click.
+        let third = setup.repo.sibling("shop.worktrees/docs")
+        try await setup.repo.run("worktree", "add", "-q", "-b", "docs", third)
+        #expect(await eventually { model.worktreeEntries(of: project).map(\.name).contains("docs") })
+        #expect(model.worktrees(of: project).map(\.id) == [first.id], "nothing attached by listing")
+
+        // A worktree whose folder was deleted is listed as missing; nothing is pruned.
+        try FileManager.default.removeItem(atPath: setup.second)
+        model.worktreeLists.reload(setup.project, git: model.git)
+        #expect(
+            await eventually { model.worktreeEntries(of: project).first { $0.name == "review" }?.isMissing == true })
+        #expect(try await setup.repo.run("worktree", "list", "--porcelain").contains("prunable"))
+    }
+
+    /// Gate 3 (the user, 2026-10-22): choosing a worktree row switches the
+    /// window to it — attached on the way if made outside AIDesk, nothing
+    /// started, Git unchanged; the project row stays marked; ⌘T and the
+    /// empty pane start in it.
+    @Test func choosingATreeRowSwitchesToItsEnvironment() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        let before = setup.repo.gitDirectoryDigest()
+        let review = try #require(model.worktreeEntries(of: project).first { $0.name == "review" })
+        model.show(review, in: project)
+        #expect(await eventually { model.worktrees(of: project).count == 1 }, "attached on the way")
+        let attached = try #require(model.worktrees(of: project).first)
+        #expect(await eventually { model.files?.workspace == attached.id })
+        #expect(model.activeSession == nil, "nothing started, no other environment's session shown")
+        #expect(model.chosenEnvironment(of: project)?.id == attached.id)
+        #expect(model.currentWorkspaceID == attached.id)
+        #expect(model.runsStarted == 1)
+        #expect(setup.repo.gitDirectoryDigest() == before, "Git was changed")
+        // A session started now is in the worktree.
+        let started = try #require(model.newSession(.shell, workspace: model.currentWorkspaceID))
+        #expect(started.session.workspaceID == attached.id)
+        // The main folder's row shows its session again.
+        let main = try #require(model.worktreeEntries(of: project).first { $0.isMain })
+        model.show(main, in: project)
+        #expect(model.activeSession?.id == setup.shared.id)
+        #expect(model.files?.workspace == setup.shared.session.workspaceID)
+    }
+
+    /// Gate 3 (the user, 2026-10-22): the worktree menu. Hide leaves the
+    /// tree and comes back with "Show Hidden Worktrees"; a new branch from a
+    /// row is created and switched to in its folder; Remove Worktree waits
+    /// for a running session, then `git worktree remove` deletes the clean
+    /// worktree, archives its sessions and the row leaves the tree, while a
+    /// worktree with changes is refused by Git and stays.
+    @Test func theWorktreeMenuHidesBranchesAndRemoves() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        func entry(_ name: String) -> WorktreeEntry? { model.worktreeEntries(of: project).first { $0.name == name } }
+
+        // Hide and show again.
+        let review = try #require(entry("review"))
+        model.sidebarVisibility.setHidden(worktree: review.id, in: project, true)
+        #expect(entry("review") == nil)
+        #expect(model.hiddenWorktreeCount(of: project) == 1, "the project row shows the hidden one")
+        model.sidebarVisibility.showsHiddenWorktrees.insert(project)
+        #expect(entry("review") != nil)
+        model.sidebarVisibility.showsHiddenWorktrees.remove(project)
+        model.sidebarVisibility.setHidden(worktree: review.id, in: project, false)
+
+        // A new branch from "review", switched to in its folder.
+        let problem = await model.createBranch(
+            "review-next", from: WorktreeTarget(project: project, entry: review), switching: true)
+        #expect(problem == nil, "\(problem ?? "")")
+        #expect(await eventually { entry("review-next") != nil }, "\(model.worktreeEntries(of: project).map(\.name))")
+
+        // Remove: refused while its session runs, then done.
+        let first = try await attach(setup.first, setup)
+        let inFirst = try session(in: first, setup)
+        #expect(await eventually { entry("fix/cart")?.workspace == first.id })
+        let target = WorktreeTarget(project: project, entry: try #require(entry("fix/cart")))
+        #expect(model.removalBlocker(of: target) != nil, "a running session blocks the removal")
+        #expect(await model.removeWorktree(target) != nil)
+        #expect(FileManager.default.fileExists(atPath: setup.first))
+        _ = await model.runtime.stop(
+            inFirst.run, mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        #expect(await eventually { !inFirst.isLive })
+        // While Git removes it, its row says so.
+        // The folder is marked before the first wait for Git, so one turn of
+        // the main actor shows it; polling can miss a removal faster than a poll.
+        let removal = Task { await model.removeWorktree(target) }
+        var marked = false
+        for _ in 0..<50 where !marked {
+            await Task.yield()
+            marked = model.worktreeLists.removing.contains(target.entry.id)
+        }
+        #expect(marked)
+        #expect(await removal.value == nil)
+        #expect(model.worktreeLists.removing.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: setup.first))
+        #expect(inFirst.visibility == .archived, "its session is archived and keeps its history")
+        #expect(await eventually { entry("fix/cart") == nil })
+        #expect(try await setup.repo.run("branch", "--list", "fix/cart").contains("fix/cart"), "the branch stays")
+
+        // A worktree with changes is refused by Git and stays.
+        try setup.repo.write("notes.txt", "draft\n", in: setup.second)
+        let changed = WorktreeTarget(project: project, entry: try #require(entry("review-next")))
+        #expect(await model.removeWorktree(changed) != nil)
+        #expect(FileManager.default.fileExists(atPath: setup.second + "/notes.txt"))
+    }
+
+    /// Another project shown: the first one's list is kept and nothing more is read for it.
+    @Test func aProjectNotShownReadsNothing() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        #expect(await eventually { model.worktreeEntries(of: setup.project.id).count == 3 })
+        let other = try FixturePaths.makeTemporaryDirectory(named: "plain")
+        defer { try? FileManager.default.removeItem(at: other) }
+        _ = model.addProject(directory: other.path)
+        #expect(await eventually { model.worktreeLists.reads == 2 })
+        let reads = model.worktreeLists.reads
+        try await setup.repo.run("worktree", "add", "-q", "-b", "docs", setup.repo.sibling("shop.worktrees/docs"))
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(model.worktreeLists.reads == reads, "a project not shown is not read")
+        #expect(model.worktreeEntries(of: setup.project.id).count == 3, "its last list is kept")
+    }
+
+    // MARK: Phase 15 The worktree tree, after the review of PR 14
+
+    /// A branch switched in a terminal reaches the row, and a branch made
+    /// from a row that still showed the old one is refused, not made from it.
+    @Test func aBranchSwitchedInATerminalReachesTheRow() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        let stale = try #require(model.worktreeEntries(of: project).first { $0.name == "review" })
+        try await setup.repo.run("switch", "-q", "-c", "renamed", in: setup.second)
+        #expect(
+            await eventually { model.worktreeEntries(of: project).contains { $0.branch == "renamed" } },
+            "\(model.worktreeEntries(of: project).map(\.name))")
+        let problem = await model.createBranch(
+            "from-stale", from: WorktreeTarget(project: project, entry: stale), switching: true)
+        #expect(problem != nil)
+        #expect(try await setup.repo.run("branch", "--list", "from-stale").isEmpty, "nothing was created")
+    }
+
+    /// The watch follows Git's `worktrees` folder as it comes and goes: the
+    /// first worktree, a second, the last one removed, and a new one after.
+    @Test func theWatchFollowsTheWorktreesFolderComingAndGoing() async throws {
+        let repo = try await GitRepoFixture(name: "watch")
+        defer { repo.remove() }
+        try repo.write("README.md", "# Watch\n")
+        try await repo.commitAll()
+        let model = AppModel(gitTool: repo.tool)
+        defer { model.fileWatcher?.stop() }
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root).id
+        #expect(await eventually { model.worktreeLists.reads > 0 })
+        func names() -> [String] { model.worktreeEntries(of: project).map(\.name) }
+        try await repo.run("worktree", "add", "-q", "-b", "first", repo.sibling("first"))
+        #expect(await eventually { names().contains("first") })
+        try await repo.run("worktree", "add", "-q", "-b", "second", repo.sibling("second"))
+        #expect(await eventually { names().contains("second") }, "\(names())")
+        try await repo.run("worktree", "remove", repo.sibling("first"))
+        try await repo.run("worktree", "remove", repo.sibling("second"))
+        #expect(await eventually { names().isEmpty }, "\(names())")
+        try await repo.run("worktree", "add", "-q", "-b", "third", repo.sibling("third"))
+        #expect(await eventually { names().contains("third") }, "\(names())")
+    }
+
+    /// A reload right after the project is shown (a worktree attached) does
+    /// not leave the project unwatched.
+    @Test func aReloadRightAfterShowingStillWatches() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        model.worktreeLists.reload(setup.project, git: model.git)
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        try await setup.repo.run("worktree", "add", "-q", "-b", "docs", setup.repo.sibling("shop.worktrees/docs"))
+        #expect(await eventually { model.worktreeEntries(of: project).contains { $0.name == "docs" } })
+    }
+
+    /// A project added at a linked worktree: its own row is that folder,
+    /// with its sessions, and cannot be removed; the repository's main
+    /// folder is a row of its own that shows that folder.
+    @Test func aProjectAtALinkedWorktreeKnowsItsOwnFolder() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let linked = model.addProject(directory: setup.first)
+        let inLinked = try model.addResolvedSession(title: "linked", in: linked.id) {
+            FixtureLaunch.zsh("silent.sh", in: setup.first, run: $0)
+        }
+        model.selectProject(linked.id)
+        #expect(await eventually { model.worktreeEntries(of: linked.id).count == 3 })
+        let entries = model.worktreeEntries(of: linked.id)
+        let own = try #require(entries.first { $0.isProjectFolder })
+        #expect(GitPaths.same(own.id, GitPaths.canonical(setup.first)))
+        #expect(!own.isMain && !own.isWorktree)
+        #expect(model.sessions(of: own, in: linked.id).map(\.id) == [inLinked.id])
+        #expect(model.removalBlocker(of: WorktreeTarget(project: linked.id, entry: own)) != nil)
+        let main = try #require(entries.first { $0.isMain })
+        #expect(main.workspace == nil, "the main folder is not the project's shared folder")
+        model.show(main, in: linked.id)
+        #expect(await eventually { GitPaths.same(model.files?.root ?? "", main.id) })
+        #expect(model.files?.workspace != model.workspaceIDs[linked.id])
+    }
+
+    /// A worktree is removed from one project's tree while another project
+    /// added at it runs a session there: refused, the folder stays.
+    @Test func removalLooksAtEveryProjectInTheFolder() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        let linked = model.addProject(directory: setup.second)
+        _ = try model.addResolvedSession(title: "linked", in: linked.id) {
+            FixtureLaunch.zsh("silent.sh", in: setup.second, run: $0)
+        }
+        model.selectProject(project)
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        let review = try #require(model.worktreeEntries(of: project).first { $0.name == "review" })
+        let target = WorktreeTarget(project: project, entry: review)
+        #expect(model.removalBlocker(of: target) != nil)
+        #expect(await model.removeWorktree(target) != nil)
+        #expect(FileManager.default.fileExists(atPath: setup.second))
+    }
+
+    /// No session starts in a worktree while Git removes it; a removed
+    /// worktree is not remembered as hidden.
+    @Test func aWorktreeBeingRemovedStartsNothingAndIsForgotten() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        let first = try await attach(setup.first, setup)
+        model.worktreeLists.removing.insert(GitPaths.canonical(setup.first))
+        #expect(model.newSession(.shell, in: project, workspace: first.id) == nil)
+        model.worktreeLists.removing.removeAll()
+
+        #expect(await eventually { model.worktreeEntries(of: project).count == 3 })
+        let review = try #require(model.worktreeEntries(of: project).first { $0.name == "review" })
+        model.sidebarVisibility.setHidden(worktree: review.id, in: project, true)
+        #expect(await model.removeWorktree(WorktreeTarget(project: project, entry: review)) == nil)
+        #expect(!model.sidebarVisibility.isHidden(worktree: review.id, in: project))
+        #expect(model.hiddenWorktreeCount(of: project) == 0)
+    }
+
     // MARK: Deleted outside the app
 
     /// The folder of an open worktree is deleted by another program: the

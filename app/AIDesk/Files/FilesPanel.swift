@@ -81,7 +81,7 @@ private struct FileSearchBox: View {
                 model.shell.terminalFocusRequest += 1
             }
         )
-        .frame(height: 24)
+        .frame(height: DesignTokens.rowHeight)
         .onChange(of: search.query) { model.shell.fileSearchHighlight = 0 }
     }
 }

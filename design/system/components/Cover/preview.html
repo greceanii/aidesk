@@ -1,0 +1,67 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIDesk</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--window-background); color: var(--text-primary); font-family: var(--font-ui); overflow: hidden; }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; }
+  .island { fill: var(--island-background); rx: var(--island-radius); }
+  .tab { fill: var(--tab-selected-background); stroke: var(--tab-selected-border); stroke-width: 1; rx: var(--tab-radius); }
+  .accent { fill: var(--accent); rx: var(--control-radius); }
+  .ink { fill: var(--text-primary); rx: var(--control-radius); }
+  .line { fill: var(--text-secondary); rx: 2px; }
+  .working { fill: var(--status-brand); } .waiting { fill: var(--status-warning); }
+  .finished { fill: var(--status-success); } .failed { fill: var(--status-error); }
+  .ring { fill: none; stroke: var(--status-warning); stroke-width: 1.5; }
+  .words { position: absolute; left: 32px; bottom: 32px; max-width: 440px; }
+  .name { margin: 0; font-size: 112px; line-height: .92; font-weight: 600; letter-spacing: -0.03em; }
+  .tag { margin: 12px 0 0 4px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<svg class="art" viewBox="0 0 480 288" width="480" height="288" aria-hidden="true">
+<!--
+  blocks      three islands on the frame (island-background, 112×236, 236×236, 96×236), the selected tab (tab-selected-background), an accent bar 20 tall, an ink bar — the frame itself is the ground
+  arrangement the islands layout of the window, cut off at the right and bottom edge, island-gap 6 between them, a tab row and output lines inside the middle island
+  pattern     "geometric, modular, dense UI → tiles cut by the radius tokens": the islands and the tab pills, plus the agent state dots (status-dot-size 7) down the projects island — colour spent only on the agents, as the system does
+  scales      island-radius 10, tab-radius 6, control-radius 4, island-gap 6, space-12 / space-16 insets, dots 7 in a 13 frame
+-->
+<rect class="island" x="12" y="24" width="112" height="276" rx="10"/>
+<rect class="island" x="130" y="24" width="236" height="276" rx="10"/>
+<rect class="island" x="372" y="24" width="120" height="276" rx="10"/>
+<circle class="working" cx="30" cy="48" r="3.5"/>
+<circle class="waiting" cx="30" cy="70" r="3.5"/><circle class="ring" cx="30" cy="70" r="6.5"/>
+<circle class="finished" cx="30" cy="92" r="3.5"/>
+<circle class="failed" cx="30" cy="114" r="3.5"/>
+<rect class="line" x="44" y="45" width="56" height="6" rx="2"/>
+<rect class="line" x="44" y="67" width="44" height="6" rx="2"/>
+<rect class="line" x="44" y="89" width="64" height="6" rx="2"/>
+<rect class="line" x="44" y="111" width="36" height="6" rx="2"/>
+<rect class="tab" x="140" y="34" width="84" height="22" rx="6"/>
+<circle class="working" cx="152" cy="45" r="3.5"/>
+<rect class="line" x="162" y="42" width="52" height="6" rx="2"/>
+<rect class="line" x="236" y="42" width="40" height="6" rx="2"/>
+<rect class="line" x="288" y="42" width="48" height="6" rx="2"/>
+<rect class="accent" x="146" y="78" width="140" height="20" rx="4"/>
+<rect class="ink" x="146" y="106" width="196" height="8" rx="4"/>
+<rect class="ink" x="146" y="122" width="150" height="8" rx="4"/>
+<rect class="ink" x="146" y="138" width="176" height="8" rx="4"/>
+<rect class="line" x="146" y="162" width="120" height="6" rx="2"/>
+<rect class="line" x="146" y="176" width="88" height="6" rx="2"/>
+<rect class="line" x="388" y="45" width="60" height="6" rx="2"/>
+<rect class="line" x="400" y="61" width="72" height="6" rx="2"/>
+<rect class="line" x="412" y="77" width="52" height="6" rx="2"/>
+<rect class="line" x="412" y="93" width="64" height="6" rx="2"/>
+</svg>
+<div class="words">
+<h1 class="name">AIDesk</h1>
+<p class="tag">Every agent in view, in its own island.</p>
+</div>
+</div>
+</body>
+</html>

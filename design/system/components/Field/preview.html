@@ -1,0 +1,15 @@
+<!-- @dsCard group="Native controls" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Field — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { className: 'ad-stack', style: { width: 300 } }, h(A.Field, { search: true, placeholder: 'Find File', shortcut: '⌘P' }), h(A.Field, { label: 'Branch', value: 'fix/cart-rounding' }), h(A.Field, { label: 'Folder', value: '~/work/lumen-shop.worktrees/main', error: 'The folder is already a worktree.' })))
+);
+</script>
+</body>
+</html>

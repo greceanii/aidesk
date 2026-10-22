@@ -1,3 +1,4 @@
+import AIDeskCore
 import AppKit
 import Foundation
 import Testing
@@ -23,8 +24,10 @@ struct IslandLayoutTests {
         // The side panel gives way first, down to its minimum, then the sidebar.
         #expect(layout.sidePanel == IslandLayout.sidePanelRange.lowerBound)
         #expect(layout.sidebar == 1000 - gap * 4 - IslandLayout.workspaceMinimum - 220)
-        let defaults = IslandLayout(width: 1000, sidebar: 240, sidePanel: 260)
-        #expect(defaults.sidebar == 240 && defaults.sidePanel == 260 && defaults.workspace == 480)
+        // The default widths with the 6 pt gaps of phase 15 need 1004 pt: the side panel gives 4 pt.
+        let defaults = IslandLayout(
+            width: 1000, sidebar: DesignTokens.sidebarWidth, sidePanel: DesignTokens.sidePanelWidth)
+        #expect(defaults.sidebar == 240 && defaults.sidePanel == 256 && defaults.workspace == 480)
     }
 
     @Test func aWideWindowKeepsTheChosenWidths() {
@@ -144,5 +147,34 @@ struct AppearanceSettingTests {
         let titles = appearance.items.map(\.title)
         #expect(titles == ["System", "Light", "Dark"])
         #expect(appearance.items.filter { $0.state == .on }.count == 1)
+    }
+
+    /// The left column (phase 15): the Attention island keeps its height
+    /// within its range and leaves the projects island its minimum.
+    @Test func theLeftColumnSharesItsHeight() {
+        let tall = IslandLayout.leftColumnHeights(height: 800, attention: DesignTokens.attentionIslandHeight)
+        #expect(tall.attention == 200 && tall.projects + tall.attention + DesignTokens.islandGap == 800)
+        let short = IslandLayout.leftColumnHeights(height: 300, attention: 500)
+        #expect(short.projects == IslandLayout.projectsMinimum)
+        #expect(IslandLayout.leftColumnHeights(height: 800, attention: 10).attention == IslandLayout.attentionMinimum)
+        // Dragging the gap down by 50 makes the Attention island 50 shorter.
+        #expect(IslandLayout.attentionHeight(height: 800, from: 200, by: 50) == 150)
+    }
+
+    /// Hidden projects and worktrees are kept for the next launch (phase 15, gate 3).
+    @Test func hiddenProjectsAndWorktreesAreKept() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "aidesk-hidden-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let project = ProjectID(UUID())
+        let visibility = SidebarVisibility(store: FilePreferenceStore(url: url))
+        visibility.setHidden(project, true)
+        visibility.setHidden(worktree: "/work/shop.worktrees/old", in: project, true)
+        let again = SidebarVisibility(store: FilePreferenceStore(url: url))
+        #expect(again.isHidden(project))
+        #expect(again.isHidden(worktree: "/work/shop.worktrees/old", in: project))
+        again.setHidden(project, false)
+        again.setHidden(worktree: "/work/shop.worktrees/old", in: project, false)
+        let third = SidebarVisibility(store: FilePreferenceStore(url: url))
+        #expect(!third.isHidden(project) && third.hiddenWorktrees.isEmpty)
     }
 }

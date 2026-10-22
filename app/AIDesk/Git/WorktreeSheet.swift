@@ -41,7 +41,7 @@ struct WorktreeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("New Session in a Worktree")
-                .font(DesignTokens.emptyStateTitleFont)
+                .font(DesignTokens.emptyTitleFont)
                 .foregroundStyle(DesignTokens.textPrimary)
             Text("\(project.name) · \(project.rootPath.abbreviatingHome)")
                 .font(DesignTokens.secondaryFont)
@@ -270,6 +270,14 @@ struct WorktreeSheet: View {
     }
 
     private func load() async {
+        // Opened from a tree row's "New Worktree from …" (phase 15): a new
+        // branch from that branch.
+        if let preset = model.shell.worktreeSheetBase {
+            model.shell.worktreeSheetBase = nil
+            mode = .new
+            newBranch = true
+            base = preset
+        }
         switch await model.worktreeCandidates(of: project) {
         case .success(let list):
             candidates = list

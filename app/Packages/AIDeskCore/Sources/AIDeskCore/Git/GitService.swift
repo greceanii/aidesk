@@ -3,10 +3,13 @@ import Foundation
 /// Git for the workspaces of AIDesk (phase 07), run as a subprocess with
 /// separate arguments (`GitTool`).
 ///
-/// Reading only, plus one write the user asks for explicitly: creating a
-/// worktree. The service never stages, commits, pushes, checks out, resets,
-/// stashes, fetches, cleans, prunes or removes anything (user decision
-/// 2026-10-20, `PRODUCT.md`), and never passes `--force`.
+/// Reading only, plus the writes the user asks for explicitly, each from its
+/// own command: creating a worktree (phase 07), and since phase 15 (the
+/// user's decision at gate 3, 2026-10-22) removing a worktree with
+/// `git worktree remove` and creating a branch, switched to or not. The
+/// service never stages, commits, pushes, resets, stashes, fetches, cleans
+/// or prunes (user decision 2026-10-20, `PRODUCT.md`), and never passes
+/// `--force`: Git itself refuses to remove a worktree with changes.
 public protocol GitService: Sendable {
     /// Where `folder` is in Git, or nil when it is in no repository.
     func location(of folder: String) async throws(GitProblem) -> GitLocation?
@@ -29,6 +32,29 @@ public protocol GitService: Sendable {
     /// worktree's location. Refusals are thrown as `.refused`.
     func createWorktree(_ creation: WorktreeCreation, in location: GitLocation) async throws(WorktreeCreationError)
         -> GitLocation
+
+    /// `git worktree remove <path>` from the repository of `location`,
+    /// without `--force`: Git refuses a worktree with modified or untracked
+    /// files, a locked one and the main work tree, and says why.
+    func removeWorktree(at path: String, in location: GitLocation) async throws(GitProblem)
+
+    /// A new branch `name` from `base`: `git switch -c` in the work tree of
+    /// `location` when `switching`, else `git branch`. Refusals are thrown
+    /// as `.refused`.
+    func createBranch(_ name: String, from base: String, switching: Bool, at location: GitLocation)
+        async throws(WorktreeCreationError)
+}
+
+extension GitService {
+    public func removeWorktree(at path: String, in location: GitLocation) async throws(GitProblem) {
+        throw .notARepository
+    }
+
+    public func createBranch(_ name: String, from base: String, switching: Bool, at location: GitLocation)
+        async throws(WorktreeCreationError)
+    {
+        throw .git(.notARepository)
+    }
 }
 
 public enum WorktreeCreationError: Error, Hashable, Sendable, CustomStringConvertible {
@@ -199,6 +225,42 @@ public struct CommandLineGit: GitService {
                 throw WorktreeCreationError.git(.notARepository)
             }
             return created
+        } catch let error as WorktreeCreationError {
+            throw error
+        } catch let problem as GitProblem {
+            throw .git(problem)
+        } catch {
+            throw .git(.launchFailed("\(error)"))
+        }
+    }
+
+    public func removeWorktree(at path: String, in location: GitLocation) async throws(GitProblem) {
+        _ = try await tool.checked(
+            ["worktree", "remove", "--end-of-options", path], in: location.topLevel, timeout: .seconds(120))
+    }
+
+    public func createBranch(_ name: String, from base: String, switching: Bool, at location: GitLocation)
+        async throws(WorktreeCreationError)
+    {
+        do {
+            let top = location.topLevel
+            let check = try await tool.run(["check-ref-format", "--branch", name], in: top)
+            guard check.exitCode == 0, !name.hasPrefix("-"), !name.isEmpty else {
+                throw WorktreeCreationError.refused([name.isEmpty ? .noBranch : .invalidBranchName(name)])
+            }
+            if try await localBranches(of: location).contains(name) {
+                throw WorktreeCreationError.refused([.branchExists(name)])
+            }
+            let resolved = try await tool.run(
+                ["rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}"], in: top)
+            guard resolved.exitCode == 0, !base.isEmpty else {
+                throw WorktreeCreationError.refused([.baseMissing(base)])
+            }
+            let arguments = switching ? ["switch", "-c", name, base] : ["branch", name, base]
+            let output = try await tool.run(arguments, in: top, timeout: .seconds(120))
+            guard output.exitCode == 0 else {
+                throw WorktreeCreationError.git(.failed(command: arguments[0], message: output.firstErrorLine))
+            }
         } catch let error as WorktreeCreationError {
             throw error
         } catch let problem as GitProblem {

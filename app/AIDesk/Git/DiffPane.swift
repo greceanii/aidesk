@@ -18,7 +18,7 @@ struct DiffTab: View {
             Text("\(diff.fileName) · \(diff.group.title)")
                 .lineLimit(1)
                 .foregroundStyle(DesignTokens.textPrimary)
-                .opacity(isSelected ? 1 : DesignTokens.unselectedTabTitleOpacity)
+                .opacity(isSelected ? 1 : DesignTokens.tabUnselectedTitleOpacity)
             Button {
                 model.closeDiff()
             } label: {
@@ -109,7 +109,7 @@ struct DiffPane: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .frame(width: 24, height: 22)
+            .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
             .modifier(HoverBackground(radius: DesignTokens.controlRadius))
             .help("Diff actions")
             .accessibilityLabel("Diff Actions")
@@ -118,7 +118,7 @@ struct DiffPane: View {
         .controlSize(.small)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .frame(minHeight: 30)
+        .frame(minHeight: DesignTokens.barHeight)
         .separatorBelow()
     }
 

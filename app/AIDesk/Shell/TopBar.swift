@@ -53,7 +53,7 @@ struct TopBar: View {
 }
 
 /// The oldest session that needs the user and is not on screen (`UX.md`:
-/// "Claude in AI Radar is waiting for a reply · Open"), in the feedback
+/// "Claude in lumen-shop is waiting for a reply · Open"), in the feedback
 /// colours of its reason. "Open" shows it; ⇧⌘U walks the whole queue.
 struct AttentionBanner: View {
     let model: AppModel
@@ -103,7 +103,7 @@ struct ProjectTitle: View {
         let folder = context?.root ?? project.rootPath
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(project.name)
-                .font(DesignTokens.projectNameFont)
+                .font(DesignTokens.bodyStrongFont)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -156,7 +156,9 @@ struct HeaderToggle: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 28, height: 26)
+                .frame(
+                    width: DesignTokens.iconButtonSize + DesignTokens.space6,
+                    height: DesignTokens.iconButtonSize + DesignTokens.space4)
         }
         .buttonStyle(HoverButtonStyle(isOn: isOn))
         .help(label)

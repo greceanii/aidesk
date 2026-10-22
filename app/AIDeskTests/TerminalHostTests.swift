@@ -69,13 +69,29 @@ struct TerminalHostTests {
         container.attach(surface)
         #expect(surface.view.frame.size == shown)
 
+        // The view fills the container less its margin (phase 15).
+        let margin = TerminalContainerView.margin
+        func inner(_ size: NSSize) -> NSSize {
+            NSSize(width: size.width - margin.left - margin.right, height: size.height - margin.top - margin.bottom)
+        }
         let laidOut = NSSize(width: 800, height: 500)
         container.setFrameSize(laidOut)
-        #expect(surface.view.frame.size == laidOut)
+        #expect(surface.view.frame.size == inner(laidOut))
+        #expect(surface.view.frame.origin == NSPoint(x: margin.left, y: margin.bottom))
         container.setFrameSize(.zero)
-        #expect(surface.view.frame.size == laidOut)
+        #expect(surface.view.frame.size == inner(laidOut))
         container.setFrameSize(shown)
-        #expect(surface.view.frame.size == shown)
+        #expect(surface.view.frame.size == inner(shown))
+    }
+
+    /// The margin (phase 15) is the terminal's background in the container's theme.
+    @Test func theMarginFollowsTheTheme() throws {
+        let container = TerminalContainerView()
+        for dark in [false, true, false] {
+            container.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            let color = try #require(container.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)))
+            #expect(color.rgba == DesignTokens.terminalBackground.value(dark: dark), "dark: \(dark)")
+        }
     }
 
     @Test func detachKeepsTheViewWithItsSurface() {

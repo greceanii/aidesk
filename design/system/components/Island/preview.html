@@ -1,0 +1,25 @@
+<!-- @dsCard group="Layout" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Island — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-window', style: { height: 280, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
+    h('div', { className: 'ad-column', style: { width: 210 } },
+      h(A.Island, { style: { flex: 1 } },
+        h(A.SectionHeader, null, 'Projects'),
+        h(A.ListRow, { icon: 'folder', title: 'lumen-shop', badge: { count: 1, kind: 'warning' }, selected: true }),
+        h(A.ListRow, { icon: 'folder', title: 'harbor-api' })),
+      h(A.Island, { style: { height: 128 } },
+        h(A.SectionHeader, { count: 2 }, 'Attention'),
+        h(A.ListRow, { dot: 'waiting', title: 'Fix flaky invoice test', detail: 'lumen-shop · needs input', end: '14:21' }),
+        h(A.ListRow, { dot: 'finished', title: 'Checkout totals', detail: 'lumen-shop · finished', end: '14:08' }))),
+    h('div', { className: 'ad-column', style: { flex: 1 } }, h(A.Island, { style: { height: 70 } }), h(A.Island, { style: { flex: 1 } })),
+    h(A.Island, { style: { width: 140 } })))
+);
+</script>
+</body>
+</html>

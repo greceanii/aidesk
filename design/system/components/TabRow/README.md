@@ -1,0 +1,6 @@
+The one row of a project's session tabs: scroll arrows, the tabs, "All N" (⌘E) and "+" (⌘T).
+
+Swift: `TabStrip`, `ScrollArrow`, `AllSessionsButton`.
+
+- `tab-row-height` 36 pt, a `separator` line under it; the row never wraps, arrows and horizontal scroll reach the rest, "All N" is always there.
+- In a split the left island keeps the row; the second pane has its session picker in the pane header.

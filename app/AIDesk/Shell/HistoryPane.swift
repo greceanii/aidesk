@@ -107,13 +107,13 @@ struct RunBanner: View {
     var body: some View {
         let problems = problems
         FeedbackBanner(kind: problems.isEmpty ? .info : .warning) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: DesignTokens.space8) {
                 Image(systemName: mode == .history ? "clock.arrow.circlepath" : "stop.circle")
                     .accessibilityHidden(true)
                     .foregroundStyle(problems.isEmpty ? DesignTokens.textLink : DesignTokens.textWarning)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: DesignTokens.space2) {
                     Text(title)
-                        .font(DesignTokens.secondaryFont.weight(.semibold))
+                        .font(DesignTokens.secondaryStrongFont)
                         .foregroundStyle(DesignTokens.textPrimary)
                         .accessibilityIdentifier("run-banner-title")
                     Text(detail)
@@ -126,13 +126,15 @@ struct RunBanner: View {
                             .foregroundStyle(DesignTokens.textWarning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // The actions under the facts (phase 15, `Banner`), the main one first.
+                    actions
+                        .padding(.top, DesignTokens.space4)
                 }
                 .textSelection(.enabled)
-                Spacer(minLength: 8)
-                actions
+                Spacer(minLength: 0)
             }
         }
-        .padding(8)
+        .padding(DesignTokens.space8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("run-banner")
         .task(id: item.run) { folderIsGone = await item.checkFolderIsGone() }
@@ -140,7 +142,19 @@ struct RunBanner: View {
 
     @ViewBuilder
     private var actions: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DesignTokens.space6) {
+            if isOwnRun {
+                if model.canResume(item), !folderIsGone {
+                    Button("Resume \(item.provider.displayName)") { model.startNewRun(item, resuming: true) }
+                        .buttonStyle(.borderedProminent)
+                        .help(resumeHelp)
+                        .accessibilityIdentifier("resume-session")
+                }
+                Button("New Run") { model.startNewRun(item, resuming: false) }
+                    .help(newRunHelp)
+                    .disabled(item.isLive || folderIsGone)
+                    .accessibilityIdentifier("new-run")
+            }
             if let history, let page = history.page, page.hasEarlierOutput || page.hasLaterOutput {
                 Button("Earlier Output") {
                     Task { await model.loadHistory(history, of: item, page: .earlier) }
@@ -163,18 +177,6 @@ struct RunBanner: View {
                 }
                 .help("Closes this history; the session's own run is shown again")
                 .accessibilityIdentifier("close-history")
-            }
-            if isOwnRun {
-                if model.canResume(item), !folderIsGone {
-                    Button("Resume \(item.provider.displayName)") { model.startNewRun(item, resuming: true) }
-                        .buttonStyle(.borderedProminent)
-                        .help(resumeHelp)
-                        .accessibilityIdentifier("resume-session")
-                }
-                Button("New Run") { model.startNewRun(item, resuming: false) }
-                    .help(newRunHelp)
-                    .disabled(item.isLive || folderIsGone)
-                    .accessibilityIdentifier("new-run")
             }
         }
         .controlSize(.small)

@@ -26,7 +26,7 @@ struct AIDeskApp: App {
         Settings {
             SettingsView(
                 settings: appDelegate.model.attentionSettings, recordings: appDelegate.model.recordingSettings,
-                persistence: appDelegate.model.persistence)
+                persistence: appDelegate.model.persistence, terminalFont: appDelegate.model.terminalFont)
         }
     }
 }

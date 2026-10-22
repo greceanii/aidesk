@@ -57,10 +57,14 @@ final class ShellState {
     }
     /// The widths the user dragged the islands to (`IslandLayout`), saved
     /// with the panels' visibility (phase 05).
-    var sidebarWidth: CGFloat = 240 {
+    var sidebarWidth: CGFloat = DesignTokens.sidebarWidth {
         didSet { onLayoutChange?() }
     }
-    var sidePanelWidth: CGFloat = 260 {
+    var sidePanelWidth: CGFloat = DesignTokens.sidePanelWidth {
+        didSet { onLayoutChange?() }
+    }
+    /// The Attention island's height under the projects island (phase 15).
+    var attentionHeight: CGFloat = DesignTokens.attentionIslandHeight {
         didSet { onLayoutChange?() }
     }
     /// The left pane's share of a split.
@@ -88,6 +92,15 @@ final class ShellState {
     var revertingDocument: TextDocument?
     /// The project whose "New Session in Worktree" sheet is open (phase 07).
     var worktreeSheet: ProjectID?
+    /// The base branch the sheet starts a new worktree from, when the
+    /// worktree menu opened it (phase 15).
+    var worktreeSheetBase: String?
+    /// The worktree whose removal is being asked about (phase 15).
+    var removingWorktree: WorktreeTarget?
+    /// The tree row a new branch starts from (phase 15).
+    var branchingFrom: WorktreeTarget?
+    /// What a worktree action could not do, shown once.
+    var worktreeActionProblem: String?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
@@ -128,13 +141,15 @@ final class ShellState {
     var layout: WindowLayout {
         get {
             WindowLayout(
-                isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, isSidePanelVisible: isSidePanelVisible,
+                isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, attentionHeight: attentionHeight,
+                isSidePanelVisible: isSidePanelVisible,
                 isSidePanelVisibleInSplit: isSidePanelVisibleInSplit, sidePanelWidth: sidePanelWidth,
                 splitFraction: splitFraction)
         }
         set {
             isSidebarVisible = newValue.isSidebarVisible
             sidebarWidth = newValue.sidebarWidth
+            attentionHeight = newValue.attentionHeight
             isSidePanelVisible = newValue.isSidePanelVisible
             isSidePanelVisibleInSplit = newValue.isSidePanelVisibleInSplit
             sidePanelWidth = newValue.sidePanelWidth

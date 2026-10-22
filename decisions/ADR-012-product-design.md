@@ -1,7 +1,7 @@
 # ADR-012 — Product design: own design system and prototype as claude.ai artifacts kept in the repository
 
 Date: 2026-10-21
-Status: accepted 2026-10-21 for the format, the style goal, the scope, the source of truth and the place in the plan. Phase 15 records the chosen direction (gate 1) and the frozen design (gate 2) here.
+Status: accepted 2026-10-21 for the format, the style goal, the scope, the source of truth and the place in the plan; direction chosen (gate 1), design frozen (gate 2) and the app confirmed against it (gate 3) on 2026-10-22, recorded below. Phase 15 DONE.
 Phase: 15
 
 ## Context and requirement
@@ -72,6 +72,32 @@ Unknown until phase 15:
 - whether a font is bundled, and with which licence;
 - whether any JetBrains value remains;
 - the exact component list after the inventory.
+
+## Phase 15 record
+
+The artifacts (private to the user's account, not shared):
+
+- "AIDesk — prototype" (Design) — https://claude.ai/artifact/W6R4QiBFGVRPx15Cj4VBRQ, created 2026-10-21; the Directions page published as version `1792610432-deeb`.
+- "AIDesk" (Design System) — https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak, created 2026-10-22; direction A published as version `1792638395-62c3` (type release `1792632348-7c2b`).
+
+Gate 1 — the direction (15.3): **decided by the user on 2026-10-22: direction A "Refined Islands"; native controls stay native.** The three directions stay on the Directions page as the record (`design/prototype/Direction-*.dc.html`, `design/scripts/directions.py`): A "Refined Islands", B "Graphite", C "Studio". Consequences: no bundled font (SF Pro and SF Mono, system fonts); the island against the frame keeps at least the phase 14 contrast (1.23:1 light, 1.21:1 dark in A); the terminal keeps the IDE's Reworked palette; JetBrains values remain in the terminal, editor, syntax and diff colours (attributed in `SOURCES.md`).
+
+Gate 2 — the frozen design (15.7): **frozen by the user on 2026-10-22** ("1 да"): the system "AIDesk" version `1792642630-690a` and the prototype "AIDesk — prototype" version `1792642082-6c5e` (29 boards on the page "Screens"; its installed system copy is `1792642054-4ce8`, which differs from `690a` only in the `ProjectsIsland` text and the index). Both were read back equal to `design/` (report, 15.6).
+
+Scope change at gate 2 (the user, 2026-10-22: "2 можешь сразу в фазе 15 делать", "3 давай и созданные в IDE"). The review added three functions; they are built in phase 15 (15.10, 15.11), not in a later phase:
+
+- **The worktree tree in the projects island.** A project with worktrees shows a tree under it: the main folder and every worktree of the repository, each with its sessions' activity, also the worktrees made outside AIDesk (an IDE, `git worktree add` in a terminal). AIDesk reads the list (`git worktree list --porcelain -z`, the phase 07 parser) when the project is opened or shown and when its `.git/worktrees` folder changes; a project that is not shown keeps the list of its last read, so a closed project costs nothing. Listing a worktree does not attach it or start anything in it.
+- **Changes grouped by directory:** the Changes tab's View Options → Group By → Directory, kept per project; flat by default.
+- **The terminal font size as a setting:** View → Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0 and Settings → Terminal; 10–20 pt, 12 by default (was a fixed 13); one size for every terminal, applied live like a theme switch (same PID and RunID; the grid changes and the program gets the new size).
+
+The decision keeps "native controls stay native" and the themes of ADR-010; ADR-010 is marked superseded in part with this record.
+
+Gate 3 (15.13), the user's review of the app on 2026-10-22, before the confirmation:
+
+- choosing a project with worktrees did not mark it, and choosing a main-folder or worktree row did not switch to it: now the current project is always marked, the shown environment's row has the selection, and a row switches the window to its environment (a worktree made outside AIDesk is attached on the way, nothing starts);
+- a menu on the rows (the user's choices): New Session Here, New Branch from the row's branch (switched to or not), New Worktree from it, Show in Finder, Copy Path, Copy Branch Name, Hide (worktrees, kept per project), Remove Worktree… with `git worktree remove` and a confirmation; Hide Project moves a project to a folded "Hidden" group. **Removing a worktree and creating a branch change the rule of 2026-10-20** that AIDesk writes nothing to Git but `git worktree add` (`PRODUCT.md`): both are explicit menu actions, never `--force`; Git refuses a worktree with changes. The phase 07 rule "AIDesk never prunes" stays.
+
+Gate 3 — the app against the prototype (15.13): **confirmed by the user on 2026-10-22** ("Подтверждаю"; "gate 3 => Direction A": the app follows the chosen direction A), after two rounds of remarks fixed in the app (the list in the handoff, "Gate 3 review"). The user accepted the seven differences kept on purpose (`validation/15-product-design.md`, "15.12"): the popup's title, Close and footer; the short times with the exact one in the tooltip; the longer Settings explanations; the side panel and "Nothing running" at the first launch; the 256 pt side panel at the minimum window; the second pane's Close and picker; one side panel width for every tab. Published again from the final repository state (15.14), read back equal: the system `1792680073-2e16`, the prototype `1792680104-734a` (30 screen boards, the new 6.5 "Worktree menu · hidden worktrees · removing"; its installed system copy `1792680073-2e16`).
 
 ## Evidence
 

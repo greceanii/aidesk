@@ -32,20 +32,21 @@ final class RunTerminal: TerminalAdapter {
     private let delegateProxy = TerminalDelegateProxy()
     private var oscObservation: TerminalOscObservation?
     private var signalStreams: [UUID: AsyncStream<TimedTerminalSignal>.Continuation] = [:]
-    private let geometry: Geometry
+    private var geometry: Geometry
     /// Signals the consumers did not take before newer ones replaced them.
     private(set) var droppedSignals = 0
 
     init(
         run: RunIdentity, size: TerminalSize, optionAsMeta: Bool, palette: TerminalPalette,
-        recorder: TranscriptRecorder? = nil
+        fontSize: CGFloat = DesignTokens.terminalFontSize, recorder: TranscriptRecorder? = nil
     ) {
         self.run = run
         self.recorder = recorder
         var options = TerminalOptions.default
         options.scrollback = Self.scrollbackLines
         view = PTYTerminalView(
-            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont, options: options)
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont(size: fontSize),
+            options: options)
         view.optionAsMetaKey = optionAsMeta
         palette.install(in: view, notify: false)
         surface = TerminalSurface(view: view)
@@ -101,6 +102,20 @@ final class RunTerminal: TerminalAdapter {
     func resize(to size: TerminalSize) {
         guard view.window == nil else { return }
         view.setFrameSize(geometry.frameSize(for: size))
+    }
+
+    /// The terminal font size changed (phase 15): the same process, modes
+    /// and output; the grid follows the frame and the program gets the new size.
+    func setFontSize(_ size: CGFloat) {
+        guard view.font.pointSize != size else { return }
+        // Measured on a terminal of its own: measuring resets a terminal's modes.
+        var options = TerminalOptions.default
+        options.scrollback = 0
+        let scratch = TerminalView(
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont(size: size),
+            options: options)
+        geometry = Geometry.measure(scratch, size: self.size)
+        TerminalFontSetting.change(view, to: size)
     }
 
     /// Ctrl+C as the terminal would send it for the key: the kitty encoding

@@ -1,0 +1,15 @@
+<!-- @dsCard group="Lists" height=60 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SectionHeader — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', null, h(A.SectionHeader, null, 'Attention'), h(A.SectionHeader, { chevron: true }, 'Clients'), h(A.SectionHeader, { chevron: true, open: false }, 'Archive'), h(A.SectionHeader, { count: 3 }, 'Changes')))
+);
+</script>
+</body>
+</html>

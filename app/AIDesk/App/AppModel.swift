@@ -47,6 +47,10 @@ final class AppModel {
     /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
     let attention = AttentionModel()
     let attentionSettings: AttentionSettings
+    /// The terminal font size (phase 15).
+    let terminalFont: TerminalFontSetting
+    /// Hidden projects and worktrees of the projects island (phase 15).
+    let sidebarVisibility: SidebarVisibility
     /// The recordings' total limit (phase 05).
     let recordingSettings: RecordingSettings
     /// Open files of every workspace (phase 06, `AppModel+Files.swift`).
@@ -66,6 +70,11 @@ final class AppModel {
     /// The Git state of each workspace shown so far (`AppModel+Git.swift`);
     /// only the shown one ever runs Git.
     var gitStates: [WorkspaceID: WorkspaceGit] = [:]
+    /// The worktrees of the shown project's repository, for the projects
+    /// island's tree (phase 15, `WorktreeTree.swift`).
+    let worktreeLists = WorktreeLists()
+    /// The projects whose Changes tab is grouped by directory (phase 15).
+    var changesGrouping: ChangesGrouping
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -119,6 +128,11 @@ final class AppModel {
     /// The session each project shows in its main pane, kept while another
     /// project is selected (03.7).
     var activeSessionByProject: [ProjectID: SessionID] = [:]
+    /// The environment each project shows (phase 15): the main folder or a
+    /// worktree chosen in the projects island's tree, else the active
+    /// session's. With no session of its own there, the main pane offers to
+    /// start one in it.
+    var chosenWorkspaceByProject: [ProjectID: WorkspaceID] = [:]
     /// Projects with the split open, and the session of each one's second pane.
     var splitProjects: Set<ProjectID> = []
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
@@ -155,6 +169,9 @@ final class AppModel {
         recordingSettings: RecordingSettings = RecordingSettings(store: nil), ids: any IDSource = RandomIDSource(),
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
+        terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
+        sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
+        changesGrouping: ChangesGrouping = ChangesGrouping(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
         runtime: PTYSessionRuntime? = nil
@@ -162,6 +179,9 @@ final class AppModel {
         self.diagnostics = diagnostics
         self.appearance = appearance
         self.attentionSettings = attentionSettings
+        self.terminalFont = terminalFont
+        self.sidebarVisibility = sidebarVisibility
+        self.changesGrouping = changesGrouping
         self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids
@@ -196,6 +216,8 @@ final class AppModel {
         self.optionAsMeta = optionAsMeta
         self.runtime.optionAsMeta = optionAsMeta
         appearance.onThemeChange = { [weak self] dark in self?.themeChanged(dark: dark) }
+        self.runtime.fontSize = terminalFont.size
+        terminalFont.onChange = { [weak self] size in self?.terminalFontChanged(size) }
         let events = self.runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {
@@ -230,6 +252,7 @@ final class AppModel {
         persistNavigation()
         keepShownHistories()
         updateFiles()
+        updateWorktreeList()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the
@@ -252,7 +275,8 @@ final class AppModel {
     ///
     /// `workspace` is a worktree attached to the project (phase 07); the
     /// session then starts in its folder. Without one it starts in the
-    /// project's shared folder. Nil for a worktree whose folder is gone.
+    /// project's shared folder. Nil for a worktree whose folder is gone or
+    /// is being removed.
     @discardableResult
     func newSession(
         _ provider: SessionProvider, in projectID: ProjectID? = nil, workspace: WorkspaceID? = nil,
@@ -262,6 +286,7 @@ final class AppModel {
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
         let environment = workspace.flatMap { workspaces[$0] }.flatMap { $0.projectID == project.id ? $0 : nil }
         if isMissingWorktree(environment?.id) { return nil }
+        if isBeingRemoved(environment?.workingDirectory ?? project.rootPath) { return nil }
         let session = makeSession(
             provider, title: Self.defaultTitle(provider), in: project.id, workspace: environment?.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
@@ -547,6 +572,7 @@ final class AppModel {
         // Its view and every write waiting go to the queue before its delete.
         persistence.projectRemoved(id)
         projects.remove(id)
+        sidebarVisibility.forget(id)
         return true
     }
 

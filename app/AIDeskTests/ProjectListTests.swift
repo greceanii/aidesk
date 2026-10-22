@@ -12,11 +12,11 @@ import Testing
 struct ProjectListTests {
     @Test func addingADirectoryTwiceKeepsOneProject() {
         let model = AppModel()
-        let first = model.addProject(directory: "/private/tmp/aidesk-list/air radar/")
-        let again = model.addProject(directory: "/private/tmp/aidesk-list/air radar")
+        let first = model.addProject(directory: "/private/tmp/aidesk-list/air lumen/")
+        let again = model.addProject(directory: "/private/tmp/aidesk-list/air lumen")
         #expect(first.id == again.id)
-        #expect(first.name == "air radar")
-        #expect(first.rootPath == "/private/tmp/aidesk-list/air radar")
+        #expect(first.name == "air lumen")
+        #expect(first.rootPath == "/private/tmp/aidesk-list/air lumen")
         #expect(model.projects.projects.count == 1)
         #expect(model.selectedProjectID == first.id)
         #expect(model.selectedProject?.lastOpenedAt != nil)
@@ -29,36 +29,36 @@ struct ProjectListTests {
         let url = directory.appending(path: "metadata.sqlite")
         let first = AppModel(store: try SQLiteSessionStore(url: url))
         await first.loadProjects()
-        let radar = first.addProject(directory: "/private/tmp/aidesk-list/radar").id
-        let stars = first.addProject(directory: "/private/tmp/aidesk-list/stars").id
-        first.projects.rename(radar, to: "AI Radar")
-        first.projects.setPinned(radar, true)
-        first.projects.setGroup(stars, "Clients")
-        first.projects.setGroup(stars, "Clients 2")
-        _ = first.addRecord(title: "a record", provider: .claude, in: radar, visibility: .visible)
-        first.selectProject(radar)
+        let lumen = first.addProject(directory: "/private/tmp/aidesk-list/lumen").id
+        let harbor = first.addProject(directory: "/private/tmp/aidesk-list/harbor").id
+        first.projects.rename(lumen, to: "lumen-shop")
+        first.projects.setPinned(lumen, true)
+        first.projects.setGroup(harbor, "Clients")
+        first.projects.setGroup(harbor, "Clients 2")
+        _ = first.addRecord(title: "a record", provider: .claude, in: lumen, visibility: .visible)
+        first.selectProject(lumen)
         await first.persistence.flush()
         #expect(!first.projects.isWriting)
 
         let second = AppModel(store: try SQLiteSessionStore(url: url))
         await second.loadProjects()
         let loaded = second.projects.projects
-        #expect(loaded.map(\.name) == ["AI Radar", "stars"])
+        #expect(loaded.map(\.name) == ["lumen-shop", "harbor"])
         #expect(loaded.first?.isFavorite == true)
         #expect(loaded.last?.group == "Clients 2")
-        #expect(second.selectedProjectID == radar, "the project opened last is selected")
+        #expect(second.selectedProjectID == lumen, "the project opened last is selected")
         // An older snapshot queued earlier never overwrites the time it was opened.
         let saved = try #require(loaded.first?.lastOpenedAt)
-        let opened = try #require(first.projects.project(radar)?.lastOpenedAt)
+        let opened = try #require(first.projects.project(lumen)?.lastOpenedAt)
         #expect(abs(saved.timeIntervalSince(opened)) < 0.002, "the database keeps milliseconds")
         #expect(second.sessions.map(\.title) == ["a record"])
         #expect(second.projects.sections.map(\.title) == ["Pinned", "Clients 2"])
 
-        second.removeProject(stars)
+        second.removeProject(harbor)
         await second.persistence.flush()
         let third = AppModel(store: try SQLiteSessionStore(url: url))
         await third.loadProjects()
-        #expect(third.projects.projects.map(\.id) == [radar])
+        #expect(third.projects.projects.map(\.id) == [lumen])
     }
 
     /// Switching through projects keeps their order, and switches faster

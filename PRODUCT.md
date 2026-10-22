@@ -24,7 +24,7 @@ Besides terminals, the user looks at the structure, files, search, Git and diff;
 | R10 | The full date and time help to recall when and what was run in a session | P0 |
 | R11 | Moderate resource usage; the app in the background creates no constant load | P0 |
 | R12 | File search, viewing changes and Git diff | P1 |
-| R13 | A light and a dark theme; an own design system evolved from the JetBrains Islands look, with a prototype of every screen approved by the user (2026-10-21, ADR-012; until phase 15 the Islands look of ADR-010) | P1 |
+| R13 | A light and a dark theme; an own design system ("Refined Islands", evolved from the JetBrains Islands look) with a prototype of every screen, frozen by the user on 2026-10-22 (ADR-012; values in `design/system/tokens.json`, contract in `DESIGN-SYSTEM.md`) | P1 |
 
 ## Proposed behaviour adopted as a working basis
 
@@ -59,7 +59,7 @@ A mobile / Windows / Linux version, a server, accounts, cloud sync, an own IDE w
 
 - Build our own app, fork an open-source product (cmux) or take a ready-made one (Conductor, Superset)? Decided in phase 00 from the comparison results (ADR-008).
 - Keep running processes after a full Quit or a UI crash? Proposal: a personal MVP with explicit termination on Quit; after a crash — provider resume (`claude --resume` with a preset `--session-id`, `codex resume`), which keeps the agent context; keeping live processes after Quit is a separate agreed mode (ADR-002). Do not end anything without a warning about live processes.
-- ~~Is a commit from the interface needed?~~ **Decided 2026-10-20 (user, before phase 07): no.** AIDesk only shows the changes and their diff; the agents or the user commit in the terminal. The app never changes the Git state (no stage, commit, push, checkout, reset, stash, fetch, gc) except creating or attaching a worktree by an explicit user action (07.4). A commit from the UI would be a separate change of scope with an ADR.
+- ~~Is a commit from the interface needed?~~ **Decided 2026-10-20 (user, before phase 07): no.** AIDesk only shows the changes and their diff; the agents or the user commit in the terminal. The app never changes the Git state (no stage, commit, push, checkout, reset, stash, fetch, gc) except creating or attaching a worktree by an explicit user action (07.4). **Extended 2026-10-22 (user, gate 3 of phase 15, ADR-012):** from the worktree menu of the projects island, after a confirmation, removing a worktree with `git worktree remove` (never `--force`: Git refuses one with changes; the branch stays), and creating a branch from a row's branch, switched to in that folder or not. A commit from the UI would be a separate change of scope with an ADR.
 - How detailed should search inside the terminal history be? MVP: metadata + limited search of the current terminal; a full index of archives is a separate extension.
 - What is the minimum macOS and is an Intel build needed? Check the target Mac.
 - Is a separate shell profile / different project environments needed? Start with the installed shell and an explicitly chosen cwd; do not invent automatic Docker management.

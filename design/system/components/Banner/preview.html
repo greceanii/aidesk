@@ -1,0 +1,19 @@
+<!-- @dsCard group="Feedback" height=330 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Banner — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { className: 'ad-stack', style: { width: 560 } },
+      h(A.Banner, { kind: 'info', title: 'History · read-only output of an earlier run', actions: [{ label: 'Resume Claude Code', prominent: true }, 'New Run', 'Earlier Output'] }, 'Started 21 Oct 2026 at 14:02:10 · ended 14:31:44 · exited normally · 1.2 MB recorded'),
+      h(A.Banner, { kind: 'warning', title: 'The file changed on disk', actions: ['Reload from Disk', 'Overwrite'] }, 'Your edits are kept here. Reload from Disk discards them; Overwrite writes yours over the new version.'),
+      h(A.Banner, { kind: 'error', title: 'The project list could not be saved' }, 'The disk is full. AIDesk keeps the list in memory and tries again when you change it.'),
+      h(A.Banner, { kind: 'warning', compact: true, icon: 'bell.fill', link: 'Open' }, 'Codex in lumen-shop is waiting for permission')))
+);
+</script>
+</body>
+</html>

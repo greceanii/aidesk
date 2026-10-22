@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>8.3 First launch · no projects</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/aidesk/tokens.css">
+<link rel="stylesheet" href="ds/aidesk/components/bundle.css">
+<script src="ds/aidesk/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}a{color:var(--text-link)}a:hover{color:var(--text-link)}</style>
+</helmet>
+<div data-theme="{{theme}}" class="ad-root" style="position: relative; width: 1440px; height: 900px"><x-import component-from-global-scope="AIDesk.Window" width="{{v4}}" height="{{v5}}"><x-import component-from-global-scope="AIDesk.TopBar" side-panel="{{no}}"></x-import><div class="ad-window-body"><div class="ad-column" style="width: var(--sidebar-width); flex: none"><nav class="ad-island" aria-label="Projects" style="flex: 1"><x-import component-from-global-scope="AIDesk.SearchButton"></x-import><x-import component-from-global-scope="AIDesk.SectionHeader">Projects</x-import><div class="ad-secondary ad-faint" style="padding: 4px 14px">No projects yet.</div><div style="flex: 1"></div><x-import component-from-global-scope="AIDesk.ListRow" title="Add Project" icon="plus" style="{{v2}}"></x-import></nav><x-import component-from-global-scope="AIDesk.AttentionIsland" style="flex: none; display: flex; flex-direction: column" items="{{v3}}"></x-import></div><section class="ad-island" aria-label="Workspace" style="flex: 1; align-items: center; justify-content: center; gap: 10px"><x-import component-from-global-scope="AIDesk.Icon" name="folder.badge.plus" size="{{v0}}" style="{{v1}}"></x-import><div class="empty-title" style="font-size: 15px; line-height: 20px">Add a project folder to start</div><div class="ad-muted">Sessions start in the project's folder: a shell, Claude Code or Codex.</div><div class="ad-native" style="margin-top: 6px"><x-import component-from-global-scope="AIDesk.Button" prominent="{{yes}}">Add Project…</x-import></div></section></div><x-import component-from-global-scope="AIDesk.StatusBar" right="No sessions"></x-import></x-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+const VALUES = {"v0":40,"v1":{"color":"var(--text-muted)"},"v2":{"marginBottom":6},"v3":[],"v4":1440,"v5":900};
+class Component extends DCLogic {
+renderVals() {
+return Object.assign({ theme: this.props.theme ?? 'light', yes: true, no: false }, VALUES);
+}
+}
+</script>
+</body>
+</html>

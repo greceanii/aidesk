@@ -1,17 +1,23 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [snapshots] [cli] [cli-theme] [cli-attention] [cli-resume]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
 #         password or Touch ID to enable Automation Mode for UI testing;
 #         without it the runner fails with "Timed out while enabling automation mode".
 #   snapshots  pictures of the window in both themes (SnapshotTests),
-#         written to validation/14-design-system/raw/snapshots/ (not in Git)
+#         written to validation/14-design-system/raw/snapshots/ (not in Git),
+#         or to AIDESK_SNAPSHOT_DIR when it is set
 #   cli-theme  the real Claude Code / Codex in the light and the dark theme
 #         and a live switch (RealCLIThemeTests, phase 14): one short paid
 #         request per CLI and theme; pictures and contrast measurements in
 #         validation/14-design-system/raw/cli/ (not in Git). Never part of the default run.
+#   cli-look  the real Claude Code / Codex in the design system's terminal
+#         (RealCLILookTests, phase 15) without a model request: started, a
+#         draft typed and never sent, a live theme switch and a font size
+#         change; pictures and measurements in validation/15-product-design/raw/cli/
+#         (not in Git). Never part of the default run.
 #   cli-attention  the real Claude Code / Codex attention smoke (RealCLIAttentionTests,
 #         phase 04): one short paid turn per CLI that asks for a permission and
 #         finishes, through the app's hooks and event socket; screens, OSC codes
@@ -49,7 +55,7 @@ for suite in $suites; do
       grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
       ;;
     snapshots)
-      shots="${app_dir:h}/validation/14-design-system/raw/snapshots"
+      shots="${AIDESK_SNAPSHOT_DIR:-${app_dir:h}/validation/14-design-system/raw/snapshots}"
       TEST_RUNNER_AIDESK_SNAPSHOTS="$shots" \
         run_xcodebuild test-snapshots test "${xcode_flags[@]}" -only-testing:AIDeskTests/SnapshotTests
       grep -E 'Test run with' "$build_dir/logs/test-snapshots.log" | sed 's/\x1b\[[0-9;]*m//g'
@@ -59,6 +65,11 @@ for suite in $suites; do
       TEST_RUNNER_AIDESK_REAL_CLI_THEME=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
         run_xcodebuild test-cli-theme test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIThemeTests
       grep -E 'Test run with|REAL-CLI|  row ' "$build_dir/logs/test-cli-theme.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
+    cli-look)
+      TEST_RUNNER_AIDESK_REAL_CLI_LOOK=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
+        run_xcodebuild test-cli-look test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLILookTests
+      grep -E 'Test run with|REAL-CLI|  row ' "$build_dir/logs/test-cli-look.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     cli-attention)
       TEST_RUNNER_AIDESK_REAL_CLI_ATTENTION=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \

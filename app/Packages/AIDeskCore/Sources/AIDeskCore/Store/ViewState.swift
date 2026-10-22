@@ -3,6 +3,8 @@
 public struct WindowLayout: Hashable, Sendable, Codable {
     public var isSidebarVisible: Bool
     public var sidebarWidth: Double
+    /// The Attention island's height under the projects island (phase 15).
+    public var attentionHeight: Double
     public var isSidePanelVisible: Bool
     public var isSidePanelVisibleInSplit: Bool
     public var sidePanelWidth: Double
@@ -10,15 +12,29 @@ public struct WindowLayout: Hashable, Sendable, Codable {
     public var splitFraction: Double
 
     public init(
-        isSidebarVisible: Bool = true, sidebarWidth: Double = 240, isSidePanelVisible: Bool = true,
-        isSidePanelVisibleInSplit: Bool = false, sidePanelWidth: Double = 260, splitFraction: Double = 0.5
+        isSidebarVisible: Bool = true, sidebarWidth: Double = 240, attentionHeight: Double = 200,
+        isSidePanelVisible: Bool = true, isSidePanelVisibleInSplit: Bool = false, sidePanelWidth: Double = 260,
+        splitFraction: Double = 0.5
     ) {
         self.isSidebarVisible = isSidebarVisible
         self.sidebarWidth = sidebarWidth
+        self.attentionHeight = attentionHeight
         self.isSidePanelVisible = isSidePanelVisible
         self.isSidePanelVisibleInSplit = isSidePanelVisibleInSplit
         self.sidePanelWidth = sidePanelWidth
         self.splitFraction = splitFraction
+    }
+
+    /// A layout saved before phase 15 has no Attention height: the default.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        isSidebarVisible = try container.decode(Bool.self, forKey: .isSidebarVisible)
+        sidebarWidth = try container.decode(Double.self, forKey: .sidebarWidth)
+        attentionHeight = try container.decodeIfPresent(Double.self, forKey: .attentionHeight) ?? 200
+        isSidePanelVisible = try container.decode(Bool.self, forKey: .isSidePanelVisible)
+        isSidePanelVisibleInSplit = try container.decode(Bool.self, forKey: .isSidePanelVisibleInSplit)
+        sidePanelWidth = try container.decode(Double.self, forKey: .sidePanelWidth)
+        splitFraction = try container.decode(Double.self, forKey: .splitFraction)
     }
 }
 

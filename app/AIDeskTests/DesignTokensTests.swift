@@ -7,12 +7,16 @@ import Testing
 
 @testable import AIDesk
 
-/// `DesignTokens` against the tables of `DESIGN-SYSTEM.md` (14.3) and the
-/// contrast thresholds of phase 14. A value changed on one side only fails
-/// here until the document and the code agree again.
+/// `DesignTokens` against `design/system/tokens.json` (15.8), which the build
+/// copies into this test bundle, and the contrast of every pair the tokens'
+/// usage notes name, with the thresholds of `design/scripts/contrast.py`. A
+/// value changed on one side only fails here until the two agree again.
 @MainActor
 struct DesignTokensTests {
-    /// The document, read from the repository this test was built from.
+    static let tokens = DesignTokenFile.load()
+
+    /// `DESIGN-SYSTEM.md`, read from the repository this test was built from:
+    /// its tables of code mappings (session states, timeline).
     static let document: DesignDocument = {
         let url = FixturePaths.appDirectory.deletingLastPathComponent().appending(path: "DESIGN-SYSTEM.md")
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
@@ -21,113 +25,82 @@ struct DesignTokensTests {
         return DesignDocument(text)
     }()
 
-    @Test func everyColourTokenMatchesTheDocument() {
-        let document = Self.document.colours(inSection: "## Colour tokens")
-        #expect(document.count == 42, "colour rows found in the document: \(document.count)")
-        expectSame(document, DesignTokens.colors)
-    }
-
-    @Test func theTerminalPaletteMatchesTheDocument() {
-        let section = "## Terminal palette"
-        expectSame(Self.document.colours(inSection: section), DesignTokens.terminalColors)
-        let ansi = Self.document.ansi(inSection: section)
-        #expect(ansi.count == 16)
-        #expect(DesignTokens.ansi.count == 16)
-        for (index, row) in ansi.enumerated() {
-            #expect(row.index == index)
-            #expect(DesignTokens.ansi[index].light.description == row.light, "ANSI \(index) light")
-            #expect(DesignTokens.ansi[index].dark.description == row.dark, "ANSI \(index) dark")
+    @Test func everyColourTokenMatchesTheFile() {
+        let file = Self.tokens.colours
+        #expect(file.count == 94, "colour tokens in tokens.json: \(file.count)")
+        let code = DesignTokens.allColors
+        #expect(Set(code.map(\.name)).count == code.count, "a colour is listed twice in DesignTokens")
+        #expect(Set(file.map(\.name)) == Set(code.map(\.name)), "colour names differ between tokens.json and the code")
+        let byName = Dictionary(uniqueKeysWithValues: code.map { ($0.name, $0) })
+        for row in file {
+            guard let token = byName[row.name] else { continue }
+            #expect(token.light.description == row.light, "\(row.name) light: file \(row.light), code \(token.light)")
+            #expect(token.dark.description == row.dark, "\(row.name) dark: file \(row.dark), code \(token.dark)")
+        }
+        for (index, color) in DesignTokens.ansi.enumerated() {
+            #expect(color.name == "ansi\(index)")
         }
     }
 
-    /// The editor and the syntax colours of phase 06 (06.11): both tables,
-    /// and one colour per token of the highlighter.
-    @Test func theEditorAndSyntaxColoursMatchTheDocument() {
-        let rows = Self.document.colours(inSection: "## Editor and syntax")
-        #expect(rows.count == 22, "editor and syntax rows found in the document: \(rows.count)")
-        expectSame(rows, DesignTokens.editorColors + DesignTokens.syntaxColors)
+    @Test func everyMetricMatchesTheFile() {
+        let file = Self.tokens.metrics
+        #expect(
+            Set(file.keys) == Set(DesignTokens.metrics.keys), "metric names differ between tokens.json and the code")
+        for (name, value) in file {
+            #expect(
+                DesignTokens.metrics[name] == value, "\(name): file \(value), code \(DesignTokens.metrics[name] ?? -1)")
+        }
+        #expect(Self.tokens.opacities == DesignTokens.opacities)
+    }
+
+    @Test func everyTypeStyleMatchesTheFile() {
+        let file = Self.tokens.typeStyles
+        #expect(
+            Set(file.keys) == Set(DesignTokens.typeStyles.keys), "type styles differ between tokens.json and the code")
+        for (name, style) in file {
+            let code = DesignTokens.typeStyles[name]
+            #expect(code?.size == style.size, "\(name) size: file \(style.size), code \(code?.size ?? -1)")
+            #expect(code?.semibold == style.semibold, "\(name) weight")
+        }
+        #expect(Self.tokens.fontFamilies == ["mono", "ui"], "system families only, nothing bundled")
+        #expect(DesignTokens.editorFont.isFixedPitch)
+        #expect(DesignTokens.lineNumberFont.pointSize == DesignTokens.lineNumberFontSize)
+        let font = DesignTokens.terminalFont
+        #expect(font.pointSize == DesignTokens.terminalFontSize)
+        #expect(font.isFixedPitch)
+        // The system monospaced font is SF Mono under its private name.
+        #expect(font == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), "\(font.fontName)")
+        #expect(font.fontName.contains("Monospaced") || font.fontName.hasPrefix("SFMono"), "\(font.fontName)")
+    }
+
+    /// One colour per token of the highlighter, and one per change kind.
+    @Test func syntaxAndFileStatusTokensCoverTheirKinds() {
         #expect(Set(DesignTokens.syntaxColors.map(\.name)).count == SyntaxToken.allCases.count)
         for token in SyntaxToken.allCases {
             #expect(
                 DesignTokens.syntaxColor(for: token).name == "syntax" + token.rawValue.prefix(1).uppercased()
                     + token.rawValue.dropFirst())
         }
-    }
-
-    /// The diff and file status colours of phase 07: the table, one colour
-    /// per change kind, and the readability of text on them.
-    @Test func theDiffAndFileStatusColoursMatchTheDocument() {
-        let rows = Self.document.colours(inSection: "## Git changes and diff")
-        #expect(rows.count == 10, "diff rows found in the document: \(rows.count)")
-        expectSame(rows, DesignTokens.diffColors + DesignTokens.fileStatusColors)
         let kinds: [GitChange.Kind] = [
             .added, .modified, .deleted, .renamed, .copied, .typeChanged, .untracked, .conflicted,
         ]
         #expect(Set(kinds.map { DesignTokens.fileStatusColor(for: $0).name }).count == 6)
-        for dark in [false, true] {
-            // The modified background is under line numbers only.
-            for background in DesignTokens.diffColors where background.name != "diffModifiedBackground" {
-                let ratio = Contrast.ratio(
-                    DesignTokens.editorForeground.value(dark: dark), background.value(dark: dark))
-                #expect(ratio >= 4.5, "editorForeground on \(background.name): \(ratio)")
-            }
-            for status in DesignTokens.fileStatusColors {
-                let ratio = Contrast.ratio(status.value(dark: dark), DesignTokens.islandBackground.value(dark: dark))
-                #expect(ratio >= 3, "\(status.name) on islandBackground: \(ratio)")
-            }
-        }
     }
 
-    @Test func theGeometryMatchesTheDocument() {
-        let code: [String: CGFloat] = [
-            "islandRadius": DesignTokens.islandRadius, "islandGap": DesignTokens.islandGap,
-            "controlRadius": DesignTokens.controlRadius, "tabHeight": DesignTokens.tabHeight,
-            "tabRadius": DesignTokens.tabRadius, "tabSpacing": DesignTokens.tabSpacing,
-            "tabRowHeight": DesignTokens.tabRowHeight, "rowHeight": DesignTokens.rowHeight,
-            "rowSelectionRadius": DesignTokens.rowSelectionRadius, "popupRadius": DesignTokens.popupRadius,
-            "topBarHeight": DesignTokens.topBarHeight, "statusBarHeight": DesignTokens.statusBarHeight,
-        ]
-        let rows = Self.document.geometry()
-        #expect(Set(rows.map(\.name)) == Set(code.keys), "geometry tokens differ")
-        for row in rows {
-            #expect(code[row.name] == row.value, "\(row.name): document \(row.value), code \(code[row.name] ?? -1)")
-        }
-        let inset = rows.first { $0.name == "rowSelectionRadius" }?.inset
-        #expect(inset == DesignTokens.rowSelectionInset)
-    }
-
-    @Test func theTypographyMatchesTheDocument() {
-        let text = Self.document.text
-        #expect(text.contains("Body \(Int(DesignTokens.bodyFontSize)) pt"))
-        #expect(text.contains("secondary rows \(Int(DesignTokens.secondaryFontSize)) pt"))
-        #expect(text.contains("SF Mono \(Int(DesignTokens.terminalFontSize)) pt"))
-        #expect(
-            text.contains(
-                "the empty window's title \(Int(DesignTokens.emptyStateTitleFontSize)) pt, "
-                    + "its icon \(Int(DesignTokens.emptyStateIconSize)) pt"))
-        #expect(text.contains("a group's chevron \(Int(DesignTokens.disclosureFontSize)) pt semibold"))
-        #expect(text.contains("the side panel's values \(Int(DesignTokens.factFontSize)) pt"))
-        #expect(text.contains("SF Mono \(Int(DesignTokens.editorFontSize)) pt as well (`editorFontSize`)"))
-        #expect(DesignTokens.editorFont.isFixedPitch)
-        let font = DesignTokens.terminalFont
-        #expect(font.pointSize == DesignTokens.terminalFontSize)
-        #expect(font.isFixedPitch)
-        // The system monospaced font is SF Mono under its private name.
-        #expect(font == NSFont.monospacedSystemFont(ofSize: 13, weight: .regular), "\(font.fontName)")
-        #expect(font.fontName.contains("Monospaced") || font.fontName.hasPrefix("SFMono"), "\(font.fontName)")
-    }
-
-    /// Native controls take the Islands blue through the app's accent colour.
+    /// Native controls take the accent through the app's accent colour, in
+    /// each appearance.
     @Test func theAccentColorAssetIsTheAccentToken() throws {
         let url = FixturePaths.appDirectory.appending(path: "AIDesk/Assets.xcassets/AccentColor.colorset/Contents.json")
         let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let colors = try #require(json["colors"] as? [[String: Any]])
-        #expect(colors.count == 1, "one value for every appearance")
-        let components = try #require((colors.first?["color"] as? [String: Any])?["components"] as? [String: String])
-        func byte(_ key: String) -> Int { Int(components[key]?.dropFirst(2) ?? "", radix: 16) ?? -1 }
-        let hex = String(format: "#%02X%02X%02X", byte("red"), byte("green"), byte("blue"))
-        #expect(hex == DesignTokens.accent.light.description)
-        #expect(hex == DesignTokens.accent.dark.description)
+        #expect(colors.count == 2, "a light and a dark value")
+        for entry in colors {
+            let isDark = (entry["appearances"] as? [[String: String]])?.contains { $0["value"] == "dark" } ?? false
+            let components = try #require((entry["color"] as? [String: Any])?["components"] as? [String: String])
+            func byte(_ key: String) -> Int { Int(components[key]?.dropFirst(2) ?? "", radix: 16) ?? -1 }
+            let hex = String(format: "#%02X%02X%02X", byte("red"), byte("green"), byte("blue"))
+            #expect(hex == DesignTokens.accent.value(dark: isDark).description, "dark: \(isDark)")
+        }
         #expect(Bundle.main.object(forInfoDictionaryKey: "NSAccentColorName") as? String == "AccentColor")
     }
 
@@ -138,9 +111,7 @@ struct DesignTokensTests {
         let appearance = try #require(NSAppearance(named: dark ? .darkAqua : .aqua))
         var environment = EnvironmentValues()
         environment.colorScheme = dark ? .dark : .light
-        for token in DesignTokens.colors + DesignTokens.terminalColors + DesignTokens.ansi + DesignTokens.editorColors
-            + DesignTokens.syntaxColors + DesignTokens.diffColors + DesignTokens.fileStatusColors
-        {
+        for token in DesignTokens.allColors {
             var resolved: NSColor?
             appearance.performAsCurrentDrawingAppearance { resolved = token.nsColor.usingColorSpace(.sRGB) }
             let color = try #require(resolved)
@@ -155,53 +126,35 @@ struct DesignTokensTests {
         }
     }
 
-    /// The contrast checks of phase 14 (WCAG 2 formula) in both themes. The
-    /// ANSI table is not checked: the IDE palette has low-contrast entries
-    /// (`DESIGN-SYSTEM.md`, known limitation).
+    /// Every pair the usage notes name, in both themes, with the code's
+    /// values: the same pairs and thresholds as `design/scripts/contrast.py`.
     @Test(arguments: [false, true])
-    func contrastMeetsThePhaseThresholds(dark: Bool) {
-        typealias T = DesignTokens
-        let pairs: [(ThemeColor, ThemeColor, Double)] =
-            [
-                (T.textPrimary, T.islandBackground, 4.5), (T.textPrimary, T.windowBackground, 4.5),
-                (T.textMuted, T.islandBackground, 4.5), (T.textMuted, T.windowBackground, 4.5),
-                (T.textSecondary, T.islandBackground, 3), (T.terminalForeground, T.terminalBackground, 7),
-                // The Islands Dark value; the SDK recommends 1.20:1.
-                (T.islandBackground, T.windowBackground, 1.18),
-                // The editor (phase 06); the line numbers are lower on purpose, as in the IDE.
-                (T.editorForeground, T.editorBackground, 7), (T.editorLineNumberCurrent, T.editorBackground, 4),
-                (T.editorForeground, T.editorSelection, 4.5),
-            ] + T.syntaxColors.map { ($0, T.editorBackground, 3) }
-        for (foreground, background, minimum) in pairs {
-            let ratio = Contrast.ratio(foreground.value(dark: dark), background.value(dark: dark))
-            // Ratios are quoted with two decimals: Islands Dark's 1.1795 is its 1.18:1.
+    func everyNamedPairMeetsItsThreshold(dark: Bool) throws {
+        let pairs = Self.tokens.contrastPairs
+        #expect(pairs.count == 110, "pairs named by the notes: \(pairs.count)")
+        let byName = Dictionary(uniqueKeysWithValues: DesignTokens.allColors.map { ($0.name, $0) })
+        for pair in pairs {
+            let foreground = try #require(byName[pair.foreground], "\(pair.foreground)")
+            let ground = try #require(byName[pair.ground], "\(pair.foreground) names \(pair.ground)")
+            let ratio = Contrast.ratio(foreground.value(dark: dark), over: ground.value(dark: dark))
+            guard !pair.belowOnPurpose else { continue }
             #expect(
-                (ratio * 100).rounded() / 100 >= minimum,
-                "\(foreground.name) on \(background.name): \(String(format: "%.2f", ratio)):1 < \(minimum):1")
+                ratio >= pair.minimum - 0.005,
+                "\(pair.foreground) on \(pair.ground) (\(pair.kind)): \(String(format: "%.2f", ratio)):1 < \(pair.minimum):1"
+            )
         }
     }
 
     @Test func contrastFormulaGivesKnownValues() {
         #expect(abs(Contrast.ratio(RGBA(hex: "#000000"), RGBA(hex: "#FFFFFF")) - 21) < 0.01)
         #expect(abs(Contrast.ratio(RGBA(hex: "#FFFFFF"), RGBA(hex: "#FFFFFF")) - 1) < 0.01)
-        // Islands Dark: islands against the window background, the documented 1.18:1.
         #expect(abs(Contrast.ratio(RGBA(hex: "#191A1C"), RGBA(hex: "#26282C")) - 1.18) < 0.005)
-    }
-
-    private func expectSame(_ document: [DesignDocument.ColourRow], _ tokens: [ThemeColor]) {
-        let code = Dictionary(uniqueKeysWithValues: tokens.map { ($0.name, $0) })
-        #expect(Set(document.map(\.name)) == Set(code.keys), "token names differ between the document and the code")
-        #expect(document.count == tokens.count, "a token is listed twice")
-        for row in document {
-            guard let token = code[row.name] else { continue }
-            #expect(
-                token.light.description == row.light, "\(row.name) light: document \(row.light), code \(token.light)")
-            #expect(token.dark.description == row.dark, "\(row.name) dark: document \(row.dark), code \(token.dark)")
-        }
+        // Half-transparent black is laid over white first: #7F7F7F, 4.00:1 (as `contrast.py`).
+        #expect(abs(Contrast.ratio(RGBA(hex: "#00000080"), over: RGBA(hex: "#FFFFFF")) - 4.00) < 0.01)
     }
 }
 
-/// The WCAG 2 contrast ratio of two opaque colours.
+/// The WCAG 2 contrast ratio of two colours.
 enum Contrast {
     static func ratio(_ first: RGBA, _ second: RGBA) -> Double {
         let (a, b) = (luminance(first), luminance(second))
@@ -214,6 +167,130 @@ enum Contrast {
         }
         return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
     }
+
+    /// The ratio of a colour with alpha laid over an opaque ground, rounded
+    /// to whole channel values as `contrast.py` does.
+    static func ratio(_ foreground: RGBA, over ground: RGBA) -> Double {
+        guard foreground.alpha < 1 else { return ratio(foreground, ground) }
+        func mix(_ top: Double, _ bottom: Double) -> String {
+            let value = (top * 255 * foreground.alpha + bottom * 255 * (1 - foreground.alpha)).rounded()
+            return String(format: "%02X", Int(value))
+        }
+        let laid = RGBA(
+            hex: "#" + mix(foreground.red, ground.red) + mix(foreground.green, ground.green)
+                + mix(foreground.blue, ground.blue))
+        return ratio(laid, ground)
+    }
+}
+
+/// `design/system/tokens.json` as the build copied it into the test bundle,
+/// with the Swift names of its tokens (kebab case → camel case).
+struct DesignTokenFile {
+    struct ColourRow {
+        let name: String
+        let light: String
+        let dark: String
+    }
+
+    struct ContrastPair {
+        let foreground: String
+        let ground: String
+        let kind: String
+        let minimum: Double
+        let belowOnPurpose: Bool
+    }
+
+    let colours: [ColourRow]
+    let metrics: [String: CGFloat]
+    let opacities: [String: Double]
+    let typeStyles: [String: (size: CGFloat, semibold: Bool)]
+    let fontFamilies: [String]
+    let contrastPairs: [ContrastPair]
+
+    private final class BundleMarker {}
+
+    static func load() -> DesignTokenFile {
+        guard let url = Bundle(for: BundleMarker.self).url(forResource: "tokens", withExtension: "json"),
+            let data = try? Data(contentsOf: url),
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { preconditionFailure("tokens.json is not in the test bundle") }
+        return DesignTokenFile(json)
+    }
+
+    static func swiftName(_ name: String) -> String {
+        let parts = name.split(separator: "-")
+        return parts.enumerated().map { $0.offset == 0 ? String($0.element) : $0.element.capitalized }.joined()
+    }
+
+    /// `"6px"` → 6.
+    static func points(_ value: Any?) -> CGFloat? {
+        guard let text = value as? String, text.hasSuffix("px"), let number = Double(text.dropLast(2)) else {
+            return nil
+        }
+        return CGFloat(number)
+    }
+
+    /// The thresholds of `contrast.py`.
+    static let thresholds: [String: Double] = [
+        "text": 4.5, "large text": 3, "mark": 3, "terminal text": 7, "ground": 1.18,
+    ]
+
+    init(_ json: [String: Any]) {
+        func tokens(_ group: String) -> [[String: Any]] {
+            (json[group] as? [String: Any])?["tokens"] as? [[String: Any]] ?? []
+        }
+        let colourTokens = tokens("color")
+        colours = colourTokens.compactMap { token in
+            guard let name = token["name"] as? String, let value = token["value"] as? [String: String],
+                let light = value["light"], let dark = value["dark"]
+            else { return nil }
+            return ColourRow(name: Self.swiftName(name), light: light.uppercased(), dark: dark.uppercased())
+        }
+        var metrics: [String: CGFloat] = [:]
+        for group in ["spacing", "radius", "size", "stroke"] {
+            for token in tokens(group) {
+                guard let name = token["name"] as? String, let value = Self.points(token["value"]) else { continue }
+                metrics[Self.swiftName(name)] = value
+            }
+        }
+        self.metrics = metrics
+        var opacities: [String: Double] = [:]
+        for token in tokens("opacity") {
+            guard let name = token["name"] as? String, let value = (token["value"] as? String).flatMap(Double.init)
+            else { continue }
+            opacities[Self.swiftName(name) + "Opacity"] = value
+        }
+        self.opacities = opacities
+        let type = json["type"] as? [String: Any] ?? [:]
+        var styles: [String: (size: CGFloat, semibold: Bool)] = [:]
+        for group in type["groups"] as? [[String: Any]] ?? [] {
+            for style in group["styles"] as? [[String: Any]] ?? [] {
+                guard let name = style["name"] as? String, let size = Self.points(style["fontSize"]) else { continue }
+                styles[Self.swiftName(name)] = (size, (style["fontWeight"] as? Int ?? 400) >= 600)
+            }
+        }
+        typeStyles = styles
+        fontFamilies = ((type["families"] as? [String: String]) ?? [:]).keys.sorted()
+        #expect((type["fonts"] as? [Any])?.isEmpty ?? true, "no bundled font")
+        // The sentences of `contrast.py`: "Text on `a`, `b` and `c`." and the like.
+        let sentence =
+            /(?<kind>Terminal text|Large text|Text|Mark|Ground) on (?<grounds>(?:`[A-Za-z0-9_.-]+`(?:, | and | or |,? and )?)+)(?<rest>[^.]*)\./
+        var pairs: [ContrastPair] = []
+        for token in colourTokens {
+            guard let name = token["name"] as? String, let usage = token["usage"] as? String else { continue }
+            for match in usage.matches(of: sentence) {
+                let kind = match.output.kind.lowercased()
+                let exempt = match.output.rest.contains("below on purpose")
+                for ground in match.output.grounds.matches(of: /`([A-Za-z0-9_.-]+)`/) {
+                    pairs.append(
+                        ContrastPair(
+                            foreground: Self.swiftName(name), ground: Self.swiftName(String(ground.output.1)),
+                            kind: kind, minimum: Self.thresholds[kind] ?? 99, belowOnPurpose: exempt))
+                }
+            }
+        }
+        contrastPairs = pairs
+    }
 }
 
 /// The tables of `DESIGN-SYSTEM.md`, read from its Markdown.
@@ -222,24 +299,6 @@ struct DesignDocument {
 
     init(_ text: String) {
         self.text = text
-    }
-
-    struct ColourRow {
-        let name: String
-        let light: String
-        let dark: String
-    }
-
-    struct AnsiRow {
-        let index: Int
-        let light: String
-        let dark: String
-    }
-
-    struct GeometryRow {
-        let name: String
-        let value: CGFloat
-        let inset: CGFloat?
     }
 
     /// The lines from a `## ` heading to the next one.
@@ -264,37 +323,5 @@ struct DesignDocument {
         guard cell.hasPrefix("`"), cell.hasSuffix("`"), cell.count > 2 else { return nil }
         let inner = cell.dropFirst().dropLast()
         return inner.contains("`") ? nil : String(inner)
-    }
-
-    /// Rows `| `token` | source | `#light` | `#dark` | … |` of a section.
-    func colours(inSection heading: String) -> [ColourRow] {
-        section(heading).compactMap { line in
-            guard let cells = Self.cells(line), cells.count >= 4, let name = Self.code(cells[0]),
-                let light = Self.code(cells[2]), let dark = Self.code(cells[3]), light.hasPrefix("#")
-            else { return nil }
-            return ColourRow(name: name, light: light, dark: dark)
-        }
-    }
-
-    /// Rows `| 0 black | source | `#light` | `#dark` |`.
-    func ansi(inSection heading: String) -> [AnsiRow] {
-        section(heading).compactMap { line in
-            guard let cells = Self.cells(line), cells.count == 4,
-                let index = cells[0].split(separator: " ").first.flatMap({ Int($0) }),
-                let light = Self.code(cells[2]), let dark = Self.code(cells[3])
-            else { return nil }
-            return AnsiRow(index: index, light: light, dark: dark)
-        }
-    }
-
-    /// Rows `| `token` | 10 pt … | source |` of "Geometry".
-    func geometry() -> [GeometryRow] {
-        section("## Geometry").compactMap { line in
-            guard let cells = Self.cells(line), cells.count == 3, let name = Self.code(cells[0]),
-                let match = cells[1].firstMatch(of: /^(\d+(?:\.\d+)?) pt/)
-            else { return nil }
-            let inset = cells[1].firstMatch(of: /inset (\d+) pt/).flatMap { Double($0.1) }.map { CGFloat($0) }
-            return GeometryRow(name: name, value: CGFloat(Double(match.1) ?? -1), inset: inset)
-        }
     }
 }

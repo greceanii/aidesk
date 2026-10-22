@@ -1,0 +1,19 @@
+<!-- @dsCard group="Lists" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ListRow — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { style: { width: 280 } },
+      h(A.ListRow, { lead: h(A.StatusDot, { state: 'waiting', unread: true }), title: 'Fix flaky invoice test', detail: 'lumen-shop · needs permission', end: '14:21' }),
+      h(A.ListRow, { icon: 'pin.fill', title: 'lumen-shop', detail: '6 sessions · 3 running', selected: true, badge: { count: 1, kind: 'warning' } }),
+      h(A.ListRow, { icon: 'folder', title: 'harbor-api', detail: '4 sessions · 1 running', hover: true }),
+      h(A.ListRow, { icon: 'folder', title: 'orbit-docs', detail: '2 sessions · 1 finished', selected: true, inactive: true, badge: { count: 1, kind: 'success' } })))
+);
+</script>
+</body>
+</html>

@@ -148,8 +148,15 @@ Stop at each gate and give the user the links and what to look at. Continue only
   - the minimum sizes of phases 03 and 14.
 
   A text changes only where the approved prototype changes it. Each such change is listed in the handoff with the UI test that reads it.
+
+  Added at gate 2 by the user's decision (2026-10-22, ADR-012; behaviour in `UX.md`), each with unit and UI tests:
+  - the left column as two islands, projects and Attention, resized by the gap between them;
+  - the worktree tree under a project: every worktree of its repository, also those made outside AIDesk, read with `git worktree list --porcelain -z` when the project is opened or shown and when its `.git/worktrees` folder changes; nothing read for projects that are not shown; nothing attached, started, removed or pruned;
+  - the activity ring of a project or worktree row with a working session, still with Reduce Motion;
+  - Changes grouped by directory (View Options → Group By → Directory, kept per project).
 - **15.11** Terminal:
   - the palette and the font of the system in both themes, with the live switch of phase 14 (same PID, RunID, grid and unfinished input);
+  - the terminal font size setting (added at gate 2): View → Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0 and Settings → Terminal, 10–20 pt, 12 by default, applied live to every terminal (same PID, RunID and unfinished input; the program gets the new size);
   - Claude Code and Codex readability measured again with the pixel method of phase 14 (RISKS Q29), in fixture directories;
   - the global CLI configuration is not changed (checksums before and after).
 - **15.12** Snapshots of every component and every prototype screen of the app in both themes (`Scripts/test.sh snapshots`).
@@ -211,6 +218,8 @@ Stop at each gate and give the user the links and what to look at. Continue only
 Related criteria: A36, A33. These must still hold: A04–A09, A12–A20, A31, and the behaviour part of A35 (System / Light / Dark, the live switch, the terminal palette following the theme). A36 replaces A35's "JetBrains Islands" look.
 
 ## Out of scope
+
+Changed by the user at gates 2 and 3 (ADR-012): the two-island left column, the worktree tree and its menu, Changes grouped by directory and the terminal font size setting were built in this phase.
 
 - New functions or changed behaviour.
 - Custom-drawn native controls (buttons, fields, checkboxes, scroll bars, menus, alerts), unless the user chooses them at gate 1. ADR-012 then records it, and the phase grows.

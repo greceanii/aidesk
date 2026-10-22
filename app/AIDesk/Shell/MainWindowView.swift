@@ -36,6 +36,7 @@ struct MainWindowView: View {
         .background(WindowFocusObserver(shell: model.shell))
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
+        .worktreeDialogs(model: model)
         .documentDialogs(model: model)
         .sheet(
             isPresented: Binding(
@@ -55,9 +56,8 @@ struct MainWindowView: View {
             sidePanel: sidePanelShown ? shell.sidePanelWidth : nil)
         return HStack(spacing: 0) {
             if let sidebar = layout.sidebar {
-                ProjectSidebar(model: model)
+                LeftColumn(model: model)
                     .frame(width: sidebar)
-                    .island()
                 ResizeGap(identifier: "resize-sidebar") {
                     dragStart = sidebar
                 } onDrag: { delta in
@@ -80,6 +80,34 @@ struct MainWindowView: View {
         .padding(.horizontal, DesignTokens.islandGap)
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The left column (phase 15): the projects island over the Attention
+/// island; the gap between them resizes both.
+struct LeftColumn: View {
+    let model: AppModel
+    @State private var dragStart: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            let heights = IslandLayout.leftColumnHeights(
+                height: proxy.size.height, attention: model.shell.attentionHeight)
+            VStack(spacing: 0) {
+                ProjectSidebar(model: model)
+                    .frame(height: heights.projects)
+                    .island()
+                ResizeGap(identifier: "resize-attention", axis: .vertical) {
+                    dragStart = heights.attention
+                } onDrag: { delta in
+                    model.shell.attentionHeight = IslandLayout.attentionHeight(
+                        height: proxy.size.height, from: dragStart, by: delta)
+                }
+                AttentionIsland(model: model)
+                    .frame(height: heights.attention)
+                    .island()
+            }
+        }
     }
 }
 
@@ -167,7 +195,7 @@ struct NoProjectView: View {
                 .font(DesignTokens.emptyStateIconFont)
                 .foregroundStyle(DesignTokens.textMuted)
             Text(model.projects.isLoaded ? "Add a project folder to start" : "Loading projects…")
-                .font(DesignTokens.emptyStateTitleFont)
+                .font(DesignTokens.emptyTitleFont)
                 .foregroundStyle(DesignTokens.textPrimary)
             Text("Sessions start in the project's folder: a shell, Claude Code or Codex.")
                 .foregroundStyle(DesignTokens.textMuted)

@@ -1,0 +1,34 @@
+<!-- @dsCard group="Terminal" height=380 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Terminal — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+var short = [
+  [{ t: '> ', c: 't8' }, 'Make the cart total use the new rounding rules.'],
+  [{ t: '● ', c: 't2' }, { t: 'Update', b: true }, '(src/Cart/Totals.php)'],
+  [{ t: '✻ Checking the coupon path… ', c: 't5' }, { t: '(3m 12s · esc to interrupt)', c: 't8' }]];
+function sized(pt) {
+  return h('div', { style: { flex: 1, minWidth: 0 } },
+    h('div', { className: 'ad-faint', style: { fontSize: 11, lineHeight: '14px', margin: '0 0 4px 2px' } }, pt + ' pt' + (pt === 12 ? ' · default' : '')),
+    h(A.Island, null, h(A.Terminal, { fontSize: pt, lines: short })));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', null,
+    h(A.Island, null, h(A.Terminal, { lines: [
+      [{ t: '> ', c: 't8' }, 'Make the cart total use the new rounding rules.'], [],
+      [{ t: '● ', c: 't2' }, { t: 'Update', b: true }, '(src/Cart/Totals.php)'],
+      [{ t: '  ⎿  Updated with 1 addition and 1 removal', c: 't8' }],
+      { segs: [{ t: '      57 -', c: 't1' }, '      return round($sum, 2);'], bg: 'diff-deleted-background' },
+      { segs: [{ t: '      57 +', c: 't2' }, '      return Money::round($sum, $this->currency);'], bg: 'diff-inserted-background' }, [],
+      [{ t: '✻ Checking the coupon path… ', c: 't5' }, { t: '(3m 12s · esc to interrupt)', c: 't8' }],
+      [{ t: '> ', c: 't8' }, { t: ' ', cursor: true }],
+      [0,1,2,3,4,5,6,7].map(function (i) { return { t: '  ' + i + ' ', c: 'b' + i + (i === 0 || i === 4 || i === 5 ? ' t15' : ' t0') }; }),
+      [8,9,10,11,12,13,14,15].map(function (i) { return { t: (i < 10 ? '  ' : ' ') + i + ' ', c: 'b' + i + (i === 8 ? ' t15' : ' t0') }; })] })),
+    h('div', { style: { display: 'flex', gap: 12, marginTop: 12 } }, sized(10), sized(12), sized(16)))
+);
+</script>
+</body>
+</html>

@@ -78,7 +78,7 @@ struct ScrollArrow: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 22, height: DesignTokens.tabHeight)
+                .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.tabHeight)
         }
         .buttonStyle(HoverButtonStyle())
         .disabled(!enabled)
@@ -118,7 +118,7 @@ struct TabButton: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .foregroundStyle(DesignTokens.textPrimary)
-                    .opacity(isActive ? 1 : DesignTokens.unselectedTabTitleOpacity)
+                    .opacity(isActive ? 1 : DesignTokens.tabUnselectedTitleOpacity)
                 if isInSecondPane {
                     Image(systemName: "rectangle.righthalf.filled")
                         .imageScale(.small)

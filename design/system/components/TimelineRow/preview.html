@@ -1,0 +1,20 @@
+<!-- @dsCard group="Timeline" height=250 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TimelineRow — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { style: { width: 300 } }, h(A.DayHeader, null, 'Wednesday, 21 October 2026 · GMT+3'),
+      h(A.TimelineRow, { category: 'task', title: 'Task started', detail: 'prompt submitted', source: 'hook · confirmed', time: '14:02:10' }),
+      h(A.TimelineRow, { category: 'input', title: 'Return pressed', source: 'AIDesk · confirmed', time: '14:02:10' }),
+      h(A.TimelineRow, { category: 'output', title: 'Output', detail: '14:02:11–14:05:20', source: 'AIDesk · confirmed', time: '14:02:11', selected: true }),
+      h(A.TimelineRow, { category: 'attention', title: 'Waiting for permission', detail: 'Bash(vendor/bin/phpunit)', source: 'hook · confirmed', time: '14:05:21', warning: 'Reported 40 s late' }),
+      h(A.TimelineRow, { category: 'note', title: 'Note', detail: 'Coupons still round half up — check with the shop', source: 'you · confirmed', time: '14:06:02' })))
+);
+</script>
+</body>
+</html>

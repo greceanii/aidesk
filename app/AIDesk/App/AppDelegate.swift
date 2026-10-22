@@ -25,6 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             recordingSettings: RecordingSettings(store: preferences),
             appearance: AppearanceSetting(store: preferences, forced: options.appearance),
             attentionSettings: AttentionSettings(store: preferences),
+            terminalFont: TerminalFontSetting(store: preferences),
+            sidebarVisibility: SidebarVisibility(store: preferences),
+            changesGrouping: ChangesGrouping(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
         if let problem = opened.problem { model.persistence.problem = problem }
@@ -115,8 +118,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
         // run in a local monitor before the engine sees the key (phase 02.6).
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            TerminalKeyRouting.route(event) ? nil : event
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] event in
+            // ⌘= is View → Bigger (⌘+) without Shift, while that item is
+            // enabled. A text field being typed in (Settings, a dialog, a
+            // search) gets the key as it would without the shortcut.
+            if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                event.charactersIgnoringModifiers == "=", model.terminalFont.canGrow,
+                (event.window?.firstResponder as? NSTextView)?.isFieldEditor != true
+            {
+                model.terminalFont.bigger()
+                return nil
+            }
+            return TerminalKeyRouting.route(event) ? nil : event
         }
         observeFocus()
     }

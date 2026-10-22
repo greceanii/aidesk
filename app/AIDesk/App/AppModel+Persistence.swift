@@ -213,7 +213,7 @@ extension AppModel {
     func history(for item: SessionItem, run: RunIdentity? = nil) -> HistoryTerminal {
         let run = run ?? item.run
         if let existing = histories[item.id], existing.run == run { return existing }
-        let history = HistoryTerminal(run: run, palette: runtime.palette)
+        let history = HistoryTerminal(run: run, palette: runtime.palette, fontSize: runtime.fontSize)
         histories[item.id] = history
         return history
     }
@@ -293,7 +293,7 @@ extension AppModel {
     /// a session whose run ended: always a new run, in the session's folder.
     /// The earlier run stays in the log, its recording on disk.
     func startNewRun(_ item: SessionItem, resuming: Bool) {
-        guard !item.isLive else { return }
+        guard !item.isLive, !isBeingRemoved(item.workingDirectory) else { return }
         let reference = resuming ? item.providerSessionRef : nil
         guard !resuming || reference != nil else { return }
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }
@@ -351,5 +351,12 @@ extension AppModel {
         let palette = TerminalPalette(isDark: dark)
         runtime.palette = palette
         for history in histories.values { history.palette = palette }
+    }
+
+    /// The terminal font size changed (phase 15): every terminal, hidden
+    /// ones and histories included, takes it at once; nothing restarts.
+    func terminalFontChanged(_ size: CGFloat) {
+        runtime.fontSize = size
+        for history in histories.values { history.fontSize = size }
     }
 }

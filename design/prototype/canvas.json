@@ -1,0 +1,436 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-10-21T19:20:00Z"
+  },
+  "title": "AIDesk — prototype",
+  "launch": {
+    "view": "canvas",
+    "page": "screens"
+  },
+  "pages": [
+    {
+      "id": "screens",
+      "name": "Screens"
+    },
+    {
+      "id": "directions",
+      "name": "Directions"
+    }
+  ],
+  "boards": {
+    "Direction-A.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction A · Refined Islands — light, dark",
+      "page": "directions"
+    },
+    "Direction-B.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction B · Graphite — light, dark",
+      "page": "directions"
+    },
+    "Direction-C.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1840,
+      "title": "Direction C · Studio — light, dark",
+      "page": "directions"
+    },
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.1 Main window · a talking agent",
+      "page": "screens"
+    },
+    "Split.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.2 Split · two sessions, the right pane focused",
+      "page": "screens"
+    },
+    "Minimum.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1000,
+      "h": 680,
+      "title": "1.3 Minimum size · 1000 × 680",
+      "page": "screens"
+    },
+    "Panels-Hidden.dc.html": {
+      "x": 4120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.4 Projects and side panel hidden",
+      "page": "screens"
+    },
+    "Popup-All.dc.html": {
+      "x": 0,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.1 All 24 (⌘E) · the project's sessions",
+      "page": "screens"
+    },
+    "Popup-Search.dc.html": {
+      "x": 1520,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.2 Search projects and sessions (⌘K)",
+      "page": "screens"
+    },
+    "New-Session-Menu.dc.html": {
+      "x": 3040,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.3 + Session · shared folder and worktrees",
+      "page": "screens"
+    },
+    "Attention.dc.html": {
+      "x": 0,
+      "y": 2560,
+      "w": 1440,
+      "h": 900,
+      "title": "3.1 Attention · section, banner, tab rings, project badges",
+      "page": "screens"
+    },
+    "Notification.dc.html": {
+      "x": 1520,
+      "y": 2560,
+      "w": 1440,
+      "h": 900,
+      "title": "3.2 macOS notification · AIDesk in the background",
+      "page": "screens"
+    },
+    "History.dc.html": {
+      "x": 0,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.1 History · read-only output of an earlier run",
+      "page": "screens"
+    },
+    "History-Interrupted.dc.html": {
+      "x": 1520,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.2 Interrupted run, and a resumed one beside it",
+      "page": "screens"
+    },
+    "Resume-Refused.dc.html": {
+      "x": 3040,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.3 Resume refused by the CLI",
+      "page": "screens"
+    },
+    "Files-Editor.dc.html": {
+      "x": 0,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.1 Tree and the editor, read-only",
+      "page": "screens"
+    },
+    "Find-File.dc.html": {
+      "x": 1520,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.2 Find File (⌘P)",
+      "page": "screens"
+    },
+    "Editor-Unsaved.dc.html": {
+      "x": 3040,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.3 Editing · unsaved",
+      "page": "screens"
+    },
+    "Editor-Conflict.dc.html": {
+      "x": 4560,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.4 The file changed on disk",
+      "page": "screens"
+    },
+    "Large-File.dc.html": {
+      "x": 6080,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.5 A large file without highlighting",
+      "page": "screens"
+    },
+    "Changes-Diff.dc.html": {
+      "x": 0,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.1 Changes tab and a diff",
+      "page": "screens"
+    },
+    "Changes-Grouped.dc.html": {
+      "x": 1520,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.1b Changes grouped by directory · view options",
+      "page": "screens"
+    },
+    "No-Git.dc.html": {
+      "x": 3040,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.2 A folder without Git",
+      "page": "screens"
+    },
+    "Folder-Gone.dc.html": {
+      "x": 4560,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.3 A worktree whose folder is gone",
+      "page": "screens"
+    },
+    "Worktree-Sheet.dc.html": {
+      "x": 6080,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.4 Worktree chip and New Session in Worktree…",
+      "page": "screens"
+    },
+    "Worktree-Menu.dc.html": {
+      "x": 7600,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.5 Worktree menu · hidden worktrees · removing",
+      "page": "screens"
+    },
+    "Timeline.dc.html": {
+      "x": 0,
+      "y": 7680,
+      "w": 1440,
+      "h": 900,
+      "title": "7.1 Timeline · summary, days, rows, task time",
+      "page": "screens"
+    },
+    "Timeline-Note.dc.html": {
+      "x": 1520,
+      "y": 7680,
+      "w": 1440,
+      "h": 900,
+      "title": "7.2 Timeline search and a note",
+      "page": "screens"
+    },
+    "Settings.dc.html": {
+      "x": 0,
+      "y": 8960,
+      "w": 720,
+      "h": 720,
+      "title": "8.1 Settings (⌘,)",
+      "page": "screens"
+    },
+    "Appearance-Menu.dc.html": {
+      "x": 800,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.2 View → Appearance",
+      "page": "screens"
+    },
+    "First-Launch.dc.html": {
+      "x": 2320,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.3 First launch · no projects",
+      "page": "screens"
+    },
+    "Quit-Dialog.dc.html": {
+      "x": 3840,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.4 Quit with live runs",
+      "page": "screens"
+    },
+    "Store-Problem.dc.html": {
+      "x": 5360,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.5 A store problem in the sidebar",
+      "page": "screens"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Direction-A.dc.html",
+    "Direction-B.dc.html",
+    "Direction-C.dc.html",
+    "Split.dc.html",
+    "Minimum.dc.html",
+    "Panels-Hidden.dc.html",
+    "Popup-All.dc.html",
+    "Popup-Search.dc.html",
+    "New-Session-Menu.dc.html",
+    "Attention.dc.html",
+    "Notification.dc.html",
+    "History.dc.html",
+    "History-Interrupted.dc.html",
+    "Resume-Refused.dc.html",
+    "Files-Editor.dc.html",
+    "Find-File.dc.html",
+    "Editor-Unsaved.dc.html",
+    "Editor-Conflict.dc.html",
+    "Large-File.dc.html",
+    "Changes-Diff.dc.html",
+    "Changes-Grouped.dc.html",
+    "No-Git.dc.html",
+    "Folder-Gone.dc.html",
+    "Worktree-Sheet.dc.html",
+    "Worktree-Menu.dc.html",
+    "Timeline.dc.html",
+    "Timeline-Note.dc.html",
+    "Settings.dc.html",
+    "Appearance-Menu.dc.html",
+    "First-Launch.dc.html",
+    "Quit-Dialog.dc.html",
+    "Store-Problem.dc.html"
+  ],
+  "notes": {
+    "directions": {
+      "x": 0,
+      "y": -300,
+      "text": "Directions — choose one or a mix",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "directions"
+    },
+    "dir-a": {
+      "x": 0,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction A · Refined Islands\n\nKeeps: the Islands frame, 10 pt islands, pill tabs with a border, the IDE density (24 pt rows, 28 pt tabs), the blue accent, SF Pro and SF Mono 13, the IDE terminal palette.\n\nChanges: softer black text, every text level ≥ 4.5:1 on islands and the frame (Islands' dark text-secondary was 3.9:1), a 6 pt gap, one warm-to-cool agent state scale shared by tabs, rows and the status bar, banners with a darker warning text.\n\nContrast (WCAG): light: island/frame 1.23:1, text 17.8 / 7.6 / 5.8:1 on islands (≥ 4.7 on the frame), agent dots ≥ 3.5:1, terminal 21.0:1; dark: island/frame 1.21:1, text 13.1 / 7.3 / 6.2:1 on islands (≥ 5.1 on the frame), agent dots ≥ 4.5:1, terminal 9.5:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    },
+    "dir-b": {
+      "x": 1520,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction B · Graphite\n\nKeeps: the islands on a frame, the layout, SF Pro and SF Mono 13.\n\nChanges: colour only for the agents: a graphite ink accent (native controls take the graphite tint), neutral selection, tabs joined to the terminal below them like folder tabs on an inset row, full-width square rows, a compact density (22 pt rows, 36 pt top bar, 4 pt gaps, 8 pt islands), a deeper dark terminal and its own ANSI palette.\n\nContrast (WCAG): light: island/frame 1.23:1, text 18.7 / 8.1 / 5.7:1 on islands (≥ 4.6 on the frame), agent dots ≥ 3.8:1, terminal 18.7:1; dark: island/frame 1.19:1, text 15.2 / 8.0 / 5.9:1 on islands (≥ 5.0 on the frame), agent dots ≥ 4.7:1, terminal 13.4:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    },
+    "dir-c": {
+      "x": 3040,
+      "y": 1920,
+      "w": 680,
+      "maxH": 720,
+      "text": "Direction C · Studio\n\nKeeps: the islands on a frame, the layout, SF Pro for the UI and native controls.\n\nChanges: warm neutrals, a teal accent apart from the blue of a working agent, roomy geometry (14 pt islands, 8 pt gaps, 28 pt rows, 44 pt top bar), capsule tabs without a border, inset rounded rows, JetBrains Mono 13 in the terminal (SIL OFL 1.1, would be bundled; SF Mono is the fallback), a warm terminal palette.\n\nContrast (WCAG): light: island/frame 1.23:1, text 17.0 / 7.8 / 6.0:1 on islands (≥ 4.9 on the frame), agent dots ≥ 3.6:1, terminal 15.9:1; dark: island/frame 1.21:1, text 14.1 / 7.8 / 6.0:1 on islands (≥ 4.9 on the frame), agent dots ≥ 5.0:1, terminal 12.1:1.",
+      "size": "m",
+      "fill": "gray",
+      "page": "directions"
+    },
+    "group-window": {
+      "x": 0,
+      "y": -260,
+      "text": "1 · Window",
+      "kind": "title1",
+      "maxW": 5560,
+      "page": "screens"
+    },
+    "group-popups": {
+      "x": 0,
+      "y": 1020,
+      "text": "2 · Popups",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "group-attention": {
+      "x": 0,
+      "y": 2300,
+      "text": "3 · Attention",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "screens"
+    },
+    "group-history": {
+      "x": 0,
+      "y": 3580,
+      "text": "4 · History and resume",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "group-files": {
+      "x": 0,
+      "y": 4860,
+      "text": "5 · Files and editor",
+      "kind": "title1",
+      "maxW": 7520,
+      "page": "screens"
+    },
+    "group-git": {
+      "x": 0,
+      "y": 6140,
+      "text": "6 · Git and worktrees",
+      "kind": "title1",
+      "maxW": 9040,
+      "page": "screens"
+    },
+    "group-timeline": {
+      "x": 0,
+      "y": 7420,
+      "text": "7 · Timeline",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "screens"
+    },
+    "group-rest": {
+      "x": 0,
+      "y": 8700,
+      "text": "8 · Settings, appearance, first launch, Quit, problems",
+      "kind": "title1",
+      "maxW": 6800,
+      "page": "screens"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "AIDesk",
+      "namespace": "aidesk",
+      "artifact": "https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak",
+      "version": "1792680073-2e16",
+      "copiedAt": "2026-10-22T14:41:32Z"
+    }
+  ]
+}

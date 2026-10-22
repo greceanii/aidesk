@@ -88,6 +88,101 @@ struct TerminalThemeTests {
         await finish(model)
     }
 
+    /// The terminal font size (phase 15): a change reaches every terminal,
+    /// shown and hidden, keeps the process, the run, the modes and the
+    /// unfinished input, and tells the program the new grid.
+    @Test func theFontSizeChangesLiveAndKeepsTheRun() async throws {
+        let (model, item, terminal) = try session { FixtureLaunch.interactiveShell(run: $0) }
+        let window = TestWindow()
+        window.show(terminal)
+        defer {
+            window.close()
+            Task { await finish(model) }
+        }
+        #expect(terminal.view.font.pointSize == DesignTokens.terminalFontSize)
+        #expect(await eventually { !terminal.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        // Bracketed paste on, as Claude Code and Codex turn it on, and input not sent yet.
+        // and the kitty keyboard protocol, as both CLIs ask for it.
+        model.runtime.write(Array("printf '\\033[?2004h\\033[>1u'; echo MODES-ON\r".utf8), to: item.run)
+        #expect(await eventually { terminal.lines.contains("MODES-ON") })
+        #expect(terminal.view.terminalStateSnapshot().bracketedPasteMode)
+        let keyboard = terminal.view.keyboardEnhancementFlags
+        #expect(!keyboard.isEmpty)
+        model.runtime.write(Array("echo kept-input".utf8), to: item.run)
+        #expect(await eventually { terminal.text.contains("echo kept-input") })
+        let leader = try #require(model.runtime.lifecycle(of: item.run)?.leader)
+        let before = terminal.size
+
+        model.terminalFont.select(16)
+        #expect(terminal.view.font.pointSize == 16)
+        #expect(terminal.size.columns < before.columns && terminal.size.rows < before.rows, "the grid follows the font")
+        #expect(terminal.view.terminalStateSnapshot().bracketedPasteMode, "bracketed paste was reset")
+        #expect(terminal.view.keyboardEnhancementFlags == keyboard, "the keyboard protocol was reset")
+        // Hidden, the next change still reaches it.
+        window.container.detach()
+        model.terminalFont.smaller()
+        #expect(terminal.view.font.pointSize == 15)
+        window.show(terminal)
+        #expect(model.runtime.lifecycle(of: item.run)?.leader == leader)
+        #expect(model.runtime.terminal(for: item.run) === terminal, "the terminal was recreated")
+        #expect(model.runsStarted == 1)
+
+        // The input is kept; the program sees the new grid.
+        model.runtime.write(Array("; stty size\r".utf8), to: item.run)
+        let size = terminal.size
+        #expect(await eventually { terminal.lines.contains("\(size.rows) \(size.columns)") }, "\(terminal.text)")
+        #expect(terminal.lines.contains("kept-input"))
+
+        // A new terminal starts at the chosen size; Actual Size goes back to 12.
+        let project = try #require(model.selectedProjectID)
+        let other = try model.addResolvedSession(title: "Second", in: project) {
+            FixtureLaunch.zsh("silent.sh", run: $0)
+        }
+        #expect(model.runtime.terminal(for: other.run)?.view.font.pointSize == 15)
+        model.terminalFont.actualSize()
+        #expect(terminal.view.font.pointSize == DesignTokens.terminalFontSize)
+        #expect(model.runtime.terminal(for: other.run)?.view.font.pointSize == DesignTokens.terminalFontSize)
+        await finish(model)
+    }
+
+    /// SwiftTerm's own font change soft-resets the terminal: application
+    /// cursor keys would go off under a running TUI. The app's change keeps
+    /// them: Up still arrives as ESC O A.
+    @Test func aFontChangeKeepsApplicationCursorKeys() async throws {
+        let (model, item, terminal) = try session {
+            FixtureLaunch.python("keybytes.py", ["--app-cursor"], run: $0)
+        }
+        let window = TestWindow()
+        window.show(terminal)
+        defer {
+            window.close()
+            Task { await finish(model) }
+        }
+        #expect(await eventually { terminal.text.contains("KEYBYTES-READY") })
+        model.terminalFont.bigger()
+        model.terminalFont.bigger()
+        try window.press(keyCode: 126, characters: "\u{F700}", ignoringModifiers: "\u{F700}", modifiers: .function)
+        let received = { terminal.lines.filter { $0.hasPrefix("RX ") }.joined(separator: " ") }
+        #expect(await eventually { received().contains("1b 4f 41") }, "got \(received())")
+        model.runtime.write(Array("QUIT".utf8), to: item.run)
+        await finish(model)
+    }
+
+    @Test func theFontSizeStaysInItsRangeAndIsKept() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "aidesk-font-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let setting = TerminalFontSetting(store: FilePreferenceStore(url: url))
+        #expect(setting.size == 12 && setting.isActualSize)
+        for _ in 0..<20 { setting.bigger() }
+        #expect(setting.size == DesignTokens.terminalFontSizeMax && !setting.canGrow)
+        for _ in 0..<20 { setting.smaller() }
+        #expect(setting.size == DesignTokens.terminalFontSizeMin && !setting.canShrink)
+        setting.select(14)
+        #expect(TerminalFontSetting(store: FilePreferenceStore(url: url)).size == 14, "kept for the next launch")
+        setting.select(99)
+        #expect(setting.size == 20)
+    }
+
     /// A program that subscribed with `CSI ? 2031 h` gets `CSI ? 997 ; 1 n`
     /// for dark and `2 n` for light; its OSC 10 / 11 / 4 queries then return
     /// the new foreground, background and ANSI colours, and `CSI ? 996 n`

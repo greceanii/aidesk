@@ -13,6 +13,7 @@
 		A1DE5C000000000000000043 /* AIDeskSyntax in Frameworks */ = {isa = PBXBuildFile; productRef = A1DE5C000000000000000042 /* AIDeskSyntax */; };
 		A1DE5C00000000000000003B /* aidesk-hook in Embed Hook Command */ = {isa = PBXBuildFile; fileRef = A1DE5C000000000000000032 /* aidesk-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A1DE5C00000000000000003F /* HookWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1DE5C00000000000000003E /* HookWire.swift */; };
+		A1DE5C000000000000000045 /* tokens.json in Resources */ = {isa = PBXBuildFile; fileRef = A1DE5C000000000000000044 /* tokens.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +60,7 @@
 		A1DE5C000000000000000009 /* AIDeskUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AIDeskUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1DE5C000000000000000032 /* aidesk-hook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "aidesk-hook"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1DE5C00000000000000003E /* HookWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HookWire.swift; path = Packages/AIDeskCore/Sources/AIDeskCore/Agents/HookWire.swift; sourceTree = "<group>"; };
+		A1DE5C000000000000000044 /* tokens.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = tokens.json; path = ../design/system/tokens.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -128,6 +130,7 @@
 				A1DE5C000000000000000006 /* AIDeskUITests */,
 				A1DE5C000000000000000033 /* AIDeskHook */,
 				A1DE5C00000000000000003E /* HookWire.swift */,
+				A1DE5C000000000000000044 /* tokens.json */,
 				A1DE5C000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -305,6 +308,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1DE5C000000000000000045 /* tokens.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

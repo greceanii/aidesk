@@ -1,0 +1,15 @@
+<!-- @dsCard group="Native controls" height=70 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SegmentedControl — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-preview-island' },
+    h('div', { style: { width: 300 } }, h(A.SegmentedControl, { label: 'Side panel', options: ['Files', 'Changes', 'Session', 'Timeline'], value: 0 })))
+);
+</script>
+</body>
+</html>
