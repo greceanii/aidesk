@@ -18,7 +18,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
 | 15.4 | DONE | d0563fc; system version `1792638395-62c3`; report T04 | 94 colour tokens (both themes, notes naming grounds), type, spacing, radius, size, stroke, opacity, shadow; brand book; 36 components; cover; contrast 220 pairs pass |
 | 15.5 | DONE | 384cd77, prototype version `1792639036-5b27`; report T05 | 28 boards on the page "Screens" (8 groups), each with a light / dark switch, mounting `AIDesk.*`; the system installed as `ds/aidesk` (system version `1792639001-347e`) |
-| 15.6 | IN_PROGRESS | 01c3c5a, d44f83a; system `1792639779-5000`, prototype `1792639807-c7bd`; report "15.6 Review" | Review loop: round 1 done (the left column split); waiting for more comments or the freeze |
+| 15.6 | DONE (waits for the freeze) | review rounds in "Review (15.6)"; candidate: system `1792642054-4ce8`, prototype `1792642082-6c5e` | The user said the design edits are done (2026-10-22); both artifacts equal the repository |
 | 15.7 | TODO | | Gate 2 — the user freezes the design |
 | 15.8 | TODO | | |
 | 15.9 | TODO | | |
@@ -103,11 +103,19 @@ Everything from 15.6 on (the review loop runs).
 | 4 (open) | The user on `ChangeRow` (thread `d8cb049a…`, 03:56): sorting of the Changes list by directory or not; screenshots to follow | Nothing changed yet: waiting for the screenshots (the auto-reply describes a "group by directory" toggle with a folder tree inside each group, flat otherwise) | — |
 | 3 | The user on `ProjectsIsland` (thread `2d48af2e…`, 03:49): mark a project whose sessions have work under way (a loading sign or similar) | This session made a pulsing dot (569c122) while the page side made an activity ring; the publish was refused (a newer version), and the page's version `1792641068-4b3a` was taken instead of this session's (7651c63). The page side resolved the thread with the ring ("a loading sign", as asked); a dot or a count stays possible on request | 569c122, 7651c63 |
 
+| — | Page edit `1792641711-ee9f` (04:02): Changes grouped by directory (View Options → Group By → Directory, kept per project; no ⌃P), the terminal font size as a setting (10–20 pt, default 12, View → Bigger / Smaller / Actual Size, Settings → Terminal), tokens `terminal-font-size-min` / `-max` | Taken as is (85dde44); this session fixed an empty terminal line's height (`min-height: 1lh`) | 85dde44, e94be06 |
+| — | The user (2026-10-22, chat): "the design edits are done, what next?" | The prototype brought to the reviewed system: the left column mounts `ProjectsIsland` / `AttentionIsland` (worktree tree under `lumen-shop`, activity ring, worktree names in Attention), a new board "6.1b Changes grouped by directory", View Options in the Changes tab, the font size in Settings and Bigger / Smaller / Actual Size in the View menu; 29 boards. Both artifacts read back in full: system `1792642054-4ce8` 83 / 83 files equal, prototype `1792642082-6c5e` 33 / 33 equal, installed copy equal. **This is the candidate for the freeze (gate 2).** | e94be06, prototype canvas install |
+
 Two writers work on the system: this session from the repository and the comment auto-replies on the page. Rule kept: a refused publish is never forced; the page's newer version is taken into the repository with its own commit. The prototype's boards are brought to the left-column components once the review settles.
 
 Before round 1 both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
 
-## Checkpoint (gate 2, 2026-10-22)
+## Checkpoint (gate 2, candidate ready)
+
+- Candidate: system `1792642054-4ce8`, prototype `1792642082-6c5e` (both equal to `design/` at e94be06 + the install record).
+- Waiting for the user: (1) an explicit freeze; (2) the scope of the three new functions the review added (worktree tree in the sidebar, Changes grouped by directory, terminal font size): phase 15 or a separate phase after it; (3) whether the tree also lists worktrees created outside AIDesk (`git worktree list`).
+
+## Checkpoint (gate 2, 2026-10-22, first)
 
 - Done: 15.1–15.5. Both artifacts published from the repository and read back equal: the system "AIDesk" `1792639001-347e`, the prototype "AIDesk — prototype" `1792639036-5b27` (report T04, T05).
 - Waiting for: the user's review of both artifacts (comments on the pages or in the chat) and the freeze of the design (15.7). Each comment is answered on its thread; a change goes into `design/` with a commit and is published again.

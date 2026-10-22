@@ -51,3 +51,5 @@ States the snapshot set of the app does not draw yet (they will be added for 15.
 ## 15.6 Review
 
 Round 1 (2026-10-22): the user's comment on the system — the left column split into the projects island and an Attention island. Checks: `contrast.py` 220 pairs pass; the six affected boards rendered locally in both themes; system `1792639779-5000` and prototype `1792639807-c7bd` read back: changed system files equal by SHA-256, `32 repository files, 32 published files, 0 differences`, the installed copy equal.
+
+Freeze candidate (2026-10-22): the system's page edits `681d`, `4b3a`, `ee9f` taken into the repository; the prototype's boards brought to them (29 boards); full read-back of both artifacts: `83 repository files, 83 published files, 0 differences` (system `1792642054-4ce8`), `33 repository files, 33 published files, 0 differences` (prototype `1792642082-6c5e`), the installed copy equal; `contrast.py` 220 / 220.
