@@ -219,6 +219,8 @@ Related criteria: A36, A33. These must still hold: A04–A09, A12–A20, A31, an
 
 ## Out of scope
 
+Changed by the user at gates 2 and 3 (ADR-012): the two-island left column, the worktree tree and its menu, Changes grouped by directory and the terminal font size setting were built in this phase.
+
 - New functions or changed behaviour.
 - Custom-drawn native controls (buttons, fields, checkboxes, scroll bars, menus, alerts), unless the user chooses them at gate 1. ADR-012 then records it, and the phase grows.
 - The app icon and a logo (phase 12), localisation, a high-contrast theme, user themes, a font setting.

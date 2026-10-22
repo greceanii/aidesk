@@ -21,7 +21,8 @@ Raw data: `validation/15-product-design/raw/` (outside Git): the "before" pictur
 | T12 | 15.13: `Scripts/check.sh` on c791ad5 + the perf-smoke row; `python3 design/scripts/contrast.py --quiet` | Lint, Core, unit, Debug and Release pass; every named pair passes | Lint clean; core "286 tests in 51 suites passed"; app "241 tests in 36 suites passed"; Debug and Release "BUILD SUCCEEDED"; "contrast: 220 pairs in 2 themes, 0 failed" | PASS |
 | T13 | 15.13: `Scripts/perf-smoke.sh --phase 15` (profile v2) interleaved with the phase 09 code 29d13b6 built separately (the Mac busy, load 5–16) | No regression above the `PERFORMANCE.md` threshold against the phase 09 v2 row; 10 theme switches with the live terminals leave no lasting CPU | Two valid runs per side (one more invalid, window covered): CPU +0…+6%, switch p95 −11…+6%, footprint in the same spread; theme switches 10.78% before / 10.73% after; row c791ad5 in `validation/perf-smoke.md` | PASS |
 | T14 | 15.13: the UI tests of phases 02–09 in both themes (`Scripts/test.sh ui`, run by the user with the Automation Mode approval, 2026-10-22, on 7aa9316) | Pass with unchanged queries | "Executed 34 tests, with 0 failures (0 unexpected) in 650.674 seconds" (the light classes and their Dark subclasses). After the gate 3 changes: the user's run on 3dd1761 33 of 34 (the top bar drag, fixed in b3870dd, see the handoff); then on b3870dd "Executed 34 tests, with 0 failures (0 unexpected) in 653.815 seconds" (run in this session with the user's Automation Mode approval still on) | PASS |
-| T15 | 15.13: the Release app from Finder, and gate 3 — the user compares it with the prototype in both themes | The user confirms, or each difference is fixed or accepted | **Waiting for the user** | — |
+| T15 | 15.13: the Release app from Finder, and gate 3 — the user compares it with the prototype in both themes | The user confirms, or each difference is fixed or accepted | Two rounds of the user's remarks fixed (worktree tree selection and switching, the worktree menu, hiding, the removal's progress, the terminal margin; handoff "Gate 3 review"); the Release app checked by the user ("1 проверил ок"); gate 3 confirmed on 2026-10-22, the seven differences of "15.12" accepted | PASS |
+| T16 | 15.14: both artifacts published again from the repository and read back: the system (12 changed files, `design-system.json` last) and the prototype (the new board 6.5, its installed system copy copied server side, `canvas.json` last); `same_files.py` and `cmp` | The published files equal `design/` | System `1792680073-2e16`: before the publish the live `1792642630-690a` equal to the published state (83 / 83, no page edit), after it the 12 changed files equal; prototype `1792680104-734a`: "34 repository files, 34 published files, 0 differences", installed `bundle.css`, `bundle.js`, `tokens.json` and `tokens.css` equal | PASS |
 
 ## 15.2 Inventory and the "before" set
 
@@ -97,7 +98,7 @@ Pictures (outside Git): the app `raw/after/` (25 states × light / dark), the bo
 | no-project, problem-banner, settings | 8.3 First launch, 8.5 Store problem, 8.1 Settings |
 | components | the StatusDot, AttentionBadge, Chip and Banner cards |
 
-Boards without an app picture, checked by the user at gate 3 in the Release app: 1.5 "+ Session" menu, 3.2 notification, 4.3 Resume refused, 5.5 large file, 6.3 folder gone, 8.2 View → Appearance menu, 8.4 Quit dialog (native menus, alerts and notifications cannot be drawn by the snapshot set).
+Boards without an app picture, compared by the user at gate 3 in the Release app (and 6.5 "Worktree menu", added at gate 3, with its native context menu): 1.5 "+ Session" menu, 3.2 notification, 4.3 Resume refused, 5.5 large file, 6.3 folder gone, 8.2 View → Appearance menu, 8.4 Quit dialog (native menus, alerts and notifications cannot be drawn by the snapshot set).
 
 Found and fixed in this step:
 
@@ -118,3 +119,14 @@ Differences kept on purpose (for gate 3):
 - Timeline: the side panel keeps its width (260 by default); the board draws it at 320.
 - Native switches and buttons draw grey in the pictures because the snapshot window is not key; in the app they take the accent.
 - The terminals show fixture output (`ansi-colors.sh`, `ticker.sh`), the boards an invented agent conversation.
+
+
+## Final checks (15.14)
+
+`Scripts/check.sh` on the final tree: lint clean, core "288 tests in 52 suites passed", app "245 tests in 36 suites passed", Debug and Release built; `python3 validation/validate_bundle.py`: no errors; `python3 design/scripts/contrast.py`: 220 pairs, 0 failed.
+
+## Result
+
+Phase 15 is DONE (2026-10-22). AIDesk has its own design system "Refined Islands" (`design/system/`, 94 colour tokens in two themes, 38 components) and a prototype of every screen (`design/prototype/`, 30 screen boards), both published as the user's private claude.ai artifacts and equal to the repository; the app follows them (`DesignTokens` from `tokens.json`, the restyled screens, the terminal's palette and font size setting), checked by the token and contrast tests, 50 app / board pairs, the UI tests in both themes, perf-smoke and the user's three gates. The review added functions the user asked for in this phase: the two-island left column, the worktree tree with its menu (new session, branch and worktree from a branch, hide, remove with `git worktree remove`), Changes grouped by directory, the terminal font size setting and margin.
+
+Limitations: Codex does not follow a live theme switch until restarted (RISKS Q29, unchanged); a history shows its recording at the width it was printed at; eight boards (the "+ Session" and View menus, the notification, the Quit dialog, Resume refused, a large file, a gone worktree folder, the worktree menu) have no app picture and were compared by the user in the Release app.

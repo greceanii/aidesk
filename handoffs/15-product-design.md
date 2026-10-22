@@ -1,7 +1,7 @@
 # Phase 15 handoff — product design: own design system, prototype and redesign
 
 Updated: 2026-10-22
-Status: IN_PROGRESS
+Status: DONE
 Phase file: [phases/15-product-design.md](../phases/15-product-design.md)
 Phase start commit: 29d13b6 (branch `phase-15`, created from `main` fast-forwarded to `origin/main` 29d13b6 — the merges of PR #12 with phase 09 and PR #13 with the plan of this phase)
 Last commit: see `git log`
@@ -25,8 +25,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.10 | DONE | 52e560e, 919f52a | The left column as two islands; the worktree tree (`WorktreeLists`: `git worktree list` for the shown project, `.git/worktrees` watched); Changes grouped by directory; the Settings → Terminal row |
 | 15.11 | DONE | 919f52a | The font size setting live in every terminal (`TerminalFontSetting.change`: SwiftTerm's own font change soft-resets the terminal — a mutation run showed application cursor keys lost; the zero-frame change keeps them). Real CLIs measured without a request (`cli-look`, report T10): readable as in phase 14, Codex's live-switch limitation unchanged (Q29); configs unchanged |
 | 15.12 | DONE | 0f04ba5; report T11, "15.12" | 50 pairs in `raw/compare/`; fixed: popup rows, run banner, no-Git banner, panel height, empty list text, the editor's first characters under the line numbers (phase 06 defect); kept differences listed for gate 3 |
-| 15.13 | IN_PROGRESS | report T12–T15 | Lint, unit, contrast, perf-smoke (A/B with 29d13b6) done; waiting for the user: the UI tests (Automation Mode), the Release app from Finder and gate 3 |
-| 15.14 | TODO | | |
+| 15.13 | DONE | report T12–T15 | Lint, unit, contrast, perf-smoke (A/B with 29d13b6), UI tests 34 of 34 in both themes, the Release app from Finder checked by the user, gate 3 confirmed by the user on 2026-10-22 with seven differences accepted |
+| 15.14 | DONE | report T16; the final commit | Both artifacts published again and read back equal (system `1792680073-2e16`, prototype `1792680104-734a` with board 6.5); `ARCHITECTURE.md`, `app/docs/BUILD.md`, `app/AGENTS.md`, `ACCEPTANCE.md` (A36 met, A35 behaviour part re-checked, A33 row), the report, `STATUS.md` |
 
 ## Environment
 
@@ -183,7 +183,11 @@ Second round (the user, 2026-10-22, with a screenshot):
 
 The user's UI test run on 3dd1761: 33 of 34 — `IslandsUITests.testTheTopBarMovesAndZoomsTheWindow` failed twice (dragging the top bar 60 pt moved the window about 90 pt). Bisected in a scratchpad worktree: passes on 45e8fd0 and fbe87d1, fails on 3dd1761. Cause: the terminal container drew its margin through `wantsUpdateLayer`, which changed how AppKit dragged the window from the top bar. Fixed by painting the layer's background on appearance changes instead; `TerminalHostTests.theMarginFollowsTheTheme`; `IslandsUITests` 4 of 4 again.
 
-## Checkpoint (gate 3, 2026-10-22)
+## Gate 3 decision (2026-10-22)
+
+The user: "1 проверил ок" (the Release app from Finder), the seven differences kept on purpose all accepted (AskUserQuestion: popup as is, "Today, 14:21", detailed Settings, the first launch as is, 256 pt, the split as is, one side panel width), gate 3 "Подтверждаю", and "gate 3 => Direction A" (the app follows direction A). Recorded in ADR-012. 15.14 then: the worktree tree's hidden and removing states and the eye of hidden worktrees added to the system (`ProjectsIsland`, `ListRow.trail`, `eye.slash`), board 6.5 "Worktree menu · hidden worktrees · removing" added to the prototype (`prototype.py`; the other 29 boards unchanged), both published and read back equal.
+
+## Checkpoint (gate 3, 2026-10-22) — decided, see "Gate 3 decision"
 
 - Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.
 - Done by the user: (1) `Scripts/test.sh ui` — 34 of 34 in both themes (T14). Waiting for the user: (2) the Release app from Finder; (3) gate 3 — the app against the prototype in both themes, starting from the differences kept on purpose (report, "15.12").
@@ -191,8 +195,14 @@ The user's UI test run on 3dd1761: 33 of 34 — `IslandsUITests.testTheTopBarMov
 
 ## Next actions
 
-15.8: `DesignTokens` from `design/system/tokens.json` (the JSON copied into the test bundle; the test compares every token in both appearances; the contrast test reads the pairs of `contrast.py`), then 15.9–15.12. The snapshot set's fixture data replaced with invented names (for 15.12).
+None in this phase. Next ready phase: 10 (`STATUS.md`). The branch `phase-15` is not pushed: the user pushes it and opens the PR.
 
 ## Completion criteria
 
-Not met yet (phase started).
+- [x] The user chose the direction and froze the design; the dates and the artifact versions are in ADR-012 (gates 1, 2 and 3 on 2026-10-22).
+- [x] The design system and the prototype are in `design/` in the two types' format and published as private artifacts equal to the repository files (T16).
+- [x] Every screen and state of phases 03–09 is in the prototype in both themes (30 screen boards, report T05, "15.12").
+- [x] `DesignTokens` equals `tokens.json`; the contrast checks and the lint pass (T07, T12).
+- [x] The app matches the prototype in both themes, confirmed by the user; behaviour, keyboard and accessibility unchanged except the listed text changes and the functions the user added at gates 2 and 3; the UI tests pass (T14, T15).
+- [x] The terminal uses the system's palette and font with the live switch; Claude Code and Codex readability is recorded (T10).
+- [x] perf-smoke is recorded and compared with phase 09 (T13).
