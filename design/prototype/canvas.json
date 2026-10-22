@@ -188,8 +188,16 @@
       "title": "6.1 Changes tab and a diff",
       "page": "screens"
     },
-    "No-Git.dc.html": {
+    "Changes-Grouped.dc.html": {
       "x": 1520,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.1b Changes grouped by directory · view options",
+      "page": "screens"
+    },
+    "No-Git.dc.html": {
+      "x": 3040,
       "y": 6400,
       "w": 1440,
       "h": 900,
@@ -197,7 +205,7 @@
       "page": "screens"
     },
     "Folder-Gone.dc.html": {
-      "x": 3040,
+      "x": 4560,
       "y": 6400,
       "w": 1440,
       "h": 900,
@@ -205,7 +213,7 @@
       "page": "screens"
     },
     "Worktree-Sheet.dc.html": {
-      "x": 4560,
+      "x": 6080,
       "y": 6400,
       "w": 1440,
       "h": 900,
@@ -232,7 +240,7 @@
       "x": 0,
       "y": 8960,
       "w": 720,
-      "h": 640,
+      "h": 720,
       "title": "8.1 Settings (⌘,)",
       "page": "screens"
     },
@@ -291,6 +299,7 @@
     "Editor-Conflict.dc.html",
     "Large-File.dc.html",
     "Changes-Diff.dc.html",
+    "Changes-Grouped.dc.html",
     "No-Git.dc.html",
     "Folder-Gone.dc.html",
     "Worktree-Sheet.dc.html",
@@ -386,7 +395,7 @@
       "y": 6140,
       "text": "6 · Git and worktrees",
       "kind": "title1",
-      "maxW": 6000,
+      "maxW": 7520,
       "page": "screens"
     },
     "group-timeline": {

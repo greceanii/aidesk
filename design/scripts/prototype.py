@@ -174,48 +174,74 @@ def attention_row(b, title, detail, time, state):
     return b.xi("ListRow", title=title, detail=detail, end=time, dot=state)
 
 
+def slot(b, comp, style="flex: 1; min-height: 0; display: flex; flex-direction: column", **props):
+    """A component that fills its slot: the `style` of an x-import places and sizes the slot."""
+    return b.xi(comp, style=style, **props)
+
+
+LUMEN = {"name": "lumen-shop", "detail": "6 sessions · 3 running", "working": True, "badge": {"count": 1, "kind": "warning"},
+         "main": {"detail": "4 sessions · 2 running", "working": True},
+         "worktrees": [{"branch": "fix-cart", "detail": "2 sessions · 1 waiting", "badge": {"count": 1, "kind": "warning"}}]}
+
+
+def projects_data(attention, selected):
+    busy = attention == "busy"
+    lumen = json_copy(LUMEN)
+    harbor = {"name": "harbor-api", "detail": "4 sessions · 1 running", "working": True}
+    quill = {"name": "quill-cms", "detail": "3 sessions · 1 running"}
+    if busy:
+        harbor["badge"] = {"count": 1, "kind": "error"}
+        quill["badge"] = {"count": 1, "kind": "info"}
+    orbit = {"name": "orbit-docs", "detail": "2 sessions · 1 finished", "badge": {"count": 1, "kind": "success"}}
+    data = {"pinned": [lumen, harbor],
+            "groups": [{"title": "Clients", "projects": [quill, {"name": "atlas-billing", "detail": "no sessions"}]}],
+            "projects": [orbit, {"name": "sandbox", "detail": "1 session"}]}
+    if attention is None:
+        for p in data["pinned"] + data["groups"][0]["projects"] + data["projects"]:
+            p.pop("badge", None)
+            p.pop("working", None)
+            for w in p.get("worktrees", []):
+                w.pop("badge", None)
+            if "main" in p:
+                p["main"].pop("working", None)
+    for p in data["pinned"] + data["groups"][0]["projects"] + data["projects"]:
+        if selected == p["name"]:
+            if "worktrees" in p:
+                p["main"]["selected"] = True
+            else:
+                p["selected"] = True
+        for w in p.get("worktrees", []):
+            if selected == p["name"] + "/" + w["branch"]:
+                w["selected"] = True
+    return data
+
+
+def json_copy(value):
+    return json.loads(json.dumps(value))
+
+
 def sidebar(b, selected="lumen-shop", attention="standard", problem=None, width="var(--sidebar-width)"):
     """The left column: the projects island on top, the Attention island under it."""
-    rows = [b.xi("SearchButton")]
-    projects = [
-        ("Pinned", None, [("lumen-shop", "6 sessions · 3 running", "pin.fill", ("warning", 1)), ("harbor-api", "4 sessions · 1 running", "pin.fill", ("error", 1) if attention == "busy" else None)]),
-        ("Clients", True, [("quill-cms", "3 sessions · 1 running", "folder", ("info", 1) if attention == "busy" else None), ("atlas-billing", "no sessions", "folder", None)]),
-        ("Projects", None, [("orbit-docs", "2 sessions · 1 finished", "folder", ("success", 1)), ("sandbox", "1 session", "folder", None)]),
-    ]
-    if attention is None:
-        projects = [(t, c, [(n, d, i, None) for n, d, i, _ in ps]) for t, c, ps in projects]
-    for title, chevron, items in projects:
-        rows.append(b.xi("SectionHeader", title, chevron=chevron))
-        for name, detail, icon, badge in items:
-            rows.append(b.xi("ListRow", title=name, detail=detail, icon=icon, selected=name == selected or None,
-                             badge={"count": badge[1], "kind": badge[0]} if badge else None))
-    if problem:
-        rows.append(f'<div style="padding: 8px 10px 0">{problem}</div>')
-    rows.append('<div style="flex: 1"></div>')
-    rows.append(b.xi("ListRow", title="Add Project", icon="plus", style={"marginBottom": 6}))
+    problem_html = f'<div style="flex: none">{problem}</div>' if problem else ""
     return (f'<div class="ad-column" style="width: {width}; flex: none">'
-            '<nav class="ad-island" aria-label="Projects" style="flex: 1">' + "".join(rows) + "</nav>"
-            + attention_island(b, attention) + "</div>")
+            + slot(b, "ProjectsIsland", **projects_data(attention, selected))
+            + problem_html + attention_island(b, attention) + "</div>")
 
 
 ATTENTION = {
-    "standard": [("Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"),
-                 ("Docs search", "orbit-docs · finished", "14:02", "finished")],
-    "busy": [("Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"),
-             ("Schema check", "harbor-api · turn failed", "14:24", "turnFailed"),
-             ("Docs search", "orbit-docs · finished", "14:02", "finished"),
-             ("Theme tokens", "quill-cms · marked by you", "13:50", "idle")],
+    "standard": [{"title": "Fix flaky invoice test", "project": "lumen-shop", "worktree": "fix-cart", "state": "waiting", "reason": "needs permission", "time": "14:21"},
+                 {"title": "Docs search", "project": "orbit-docs", "state": "finished", "time": "14:02"}],
+    "busy": [{"title": "Fix flaky invoice test", "project": "lumen-shop", "worktree": "fix-cart", "state": "waiting", "reason": "needs permission", "time": "14:21"},
+             {"title": "Schema check", "project": "harbor-api", "state": "turnFailed", "time": "14:24"},
+             {"title": "Docs search", "project": "orbit-docs", "state": "finished", "time": "14:02"},
+             {"title": "Theme tokens", "project": "quill-cms", "state": "idle", "reason": "marked by you", "time": "13:50"}],
 }
 
 
 def attention_island(b, attention):
     """Sessions that need the user, across every project, oldest first; one line when there are none."""
-    items = ATTENTION.get(attention or "", [])
-    body = "".join(attention_row(b, *item) for item in items) if items else (
-        '<div class="ad-secondary ad-faint" style="padding: 2px 14px">No session needs you. Sessions waiting for you, '
-        "finished or failed appear here.</div>")
-    return ('<section class="ad-island" aria-label="Attention" style="height: var(--attention-island-height); flex: none">'
-            + b.xi("SectionHeader", "Attention", count=len(items) if items else None) + body + "</section>")
+    return slot(b, "AttentionIsland", style="flex: none; display: flex; flex-direction: column",
+                items=ATTENTION.get(attention or "", []))
 
 
 def tab_row(b, tabs=None, count=24):
@@ -537,7 +563,8 @@ def changes_panel(b):
             + b.xi("SectionHeader", "Untracked", count=1) + b.xi("ChangeRow", kind="untracked", name="notes.md", folder=""))
     head = ('<div class="ad-hrow" style="padding: 0 12px 8px; gap: 6px"><span class="ad-secondary ad-muted">'
             + "main · ↑2 ↓0 · 6 changes</span>" + '<span class="ad-spacer"></span>'
-            + b.xi("IconButton", icon="arrow.clockwise", label="Refresh Changes", small=True) + "</div>")
+            + b.xi("IconButton", icon="arrow.clockwise", label="Refresh Changes", small=True)
+            + b.xi("IconButton", icon="eye", label="View Options", menu=True, small=True) + "</div>")
     return head + rows
 
 
@@ -575,6 +602,29 @@ def git_state_window(b, banner, top_props=None, header_folder=FOLDER, environmen
     return window(b, top_bar(b, **(top_props or {})), body, status_bar(b, left=f"Shell · {header_folder}", dot="running", state="running", right="1 session running"))
 
 
+@board("Changes-Grouped.dc.html", "6.1b Changes grouped by directory · view options", "git")
+def _changes_grouped(b):
+    rows = (b.xi("SectionHeader", "Conflicts", count=1) + b.xi("TreeRow", kind="folder", name="src/Orders", open=True)
+            + b.xi("ChangeRow", kind="conflict", name="Orders.php", depth=1)
+            + b.xi("SectionHeader", "Staged", count=1) + b.xi("TreeRow", kind="folder", name="src/Money", open=True)
+            + b.xi("ChangeRow", kind="added", name="Money.php", depth=1)
+            + b.xi("SectionHeader", "Changes", count=3) + b.xi("TreeRow", kind="folder", name="src", open=True)
+            + b.xi("TreeRow", kind="folder", name="Cart", open=True, depth=1)
+            + b.xi("ChangeRow", kind="renamed", name="Coupons.php", old_name="Coupon.php", depth=2)
+            + b.xi("ChangeRow", kind="modified", name="Totals.php", depth=2, selected=True)
+            + b.xi("TreeRow", kind="folder", name="Util", open=True, depth=1)
+            + b.xi("ChangeRow", kind="deleted", name="Round.php", depth=2)
+            + b.xi("SectionHeader", "Untracked", count=1) + b.xi("ChangeRow", kind="untracked", name="notes.md"))
+    head = ('<div class="ad-hrow" style="padding: 0 8px 8px 12px; gap: 2px"><span class="ad-secondary ad-muted">'
+            + "main · ↑2 ↓0 · 6 changes</span>" + '<span class="ad-spacer"></span>'
+            + b.xi("IconButton", icon="arrow.clockwise", label="Refresh Changes", small=True)
+            + b.xi("IconButton", icon="eye", label="View Options", menu=True, small=True, on=True, pressed=True) + "</div>")
+    menu = b.xi("Menu", style={"minWidth": 200}, sections=[{"title": "Group By", "items": [{"label": "Directory", "checked": True, "hover": True}]}])
+    overlay = f'<div style="position: absolute; left: 1200px; top: 158px">{menu}</div>'
+    centre = workspace(b, pane_header(b, "Claude Code · Checkout totals", folder=FOLDER, state="finished", state_text="task finished · took 6m 40s"), terminal(b, TALKING[14:17]))
+    return window(b, top_bar(b), sidebar(b) + centre + side_panel(b, 1, head + rows), status_bar(b, dot="finished", state="task finished · took 6m 40s"), overlay=overlay)
+
+
 @board("No-Git.dc.html", "6.2 A folder without Git", "git")
 def _nogit(b):
     return git_state_window(b, b.xi("Banner", "Changes and diffs appear when the folder is in a Git repository. AIDesk never runs git init.",
@@ -605,7 +655,7 @@ def _sheet(b):
              + b.xi("Button", "Cancel") + b.xi("Button", "Create and Start", prominent=True, disabled=True) + "</div></div>")
     overlay = f'<div style="position: absolute; left: 460px; top: 46px">{sheet}</div>'
     folder = "~/work/lumen-shop.worktrees/fix-cart"
-    body = (sidebar(b) + workspace(b, pane_header(b, "Claude Code · Price rounding", folder=folder, state="finished", state_text="task finished · took 4m 05s"),
+    body = (sidebar(b, selected="lumen-shop/fix-cart") + workspace(b, pane_header(b, "Claude Code · Price rounding", folder=folder, state="finished", state_text="task finished · took 4m 05s"),
                                    terminal(b, RESTORED), tab_list=[dict(t, selected=t["title"] == "Price rounding") for t in STANDARD_TABS])
             + side_panel(b, 0, tree(b), folder=folder, environment="Worktree · fix-cart"))
     return window(b, top_bar(b, environment="Worktree · fix-cart", folder=folder, branch="fix/cart"), body,
@@ -659,20 +709,21 @@ def _timeline_note(b):
     return window(b, top_bar(b), body, status_bar(b))
 
 
-@board("Settings.dc.html", "8.1 Settings (⌘,)", "rest", 720, 640)
+@board("Settings.dc.html", "8.1 Settings (⌘,)", "rest", 720, 720)
 def _settings(b):
     form = ('<div class="ad-form" style="padding: 20px 24px">'
             + b.xi("SettingsGroup", title="Agent events", rows=[{"label": "Claude Code hooks", "toggle": True}, {"label": "Codex hooks", "toggle": True}])
             + '<p class="ad-secondary ad-muted" style="margin: -4px 4px 0">Added with --settings and -c to the sessions AIDesk starts; ~/.claude and ~/.codex are not changed. Applies to sessions started from now on.</p>'
             + b.xi("SettingsGroup", title="Attention", rows=[{"label": "Notify when an agent waits or finishes", "toggle": True}, {"label": "Play a sound", "toggle": True}, {"label": "Show the count on the Dock icon", "toggle": True}])
+            + b.xi("SettingsGroup", title="Terminal", rows=[{"label": "Font size", "value": "12 pt   −  +"}])
             + b.xi("SettingsGroup", title="Terminal history", rows=[{"label": "Keep at most", "value": "2 GB ⌄"}, {"label": "Used now", "value": "184 MB"}])
             + '<p class="ad-secondary ad-muted" style="margin: -4px 4px 0">What the terminals show is recorded on this Mac only, readable by your user only. The oldest recordings go first when the limit is reached.</p>'
             + "</div>")
-    return (f'<div data-theme="{{{{theme}}}}" class="ad-root" style="width: 720px; height: 640px">'
+    return (f'<div data-theme="{{{{theme}}}}" class="ad-root" style="width: 720px; height: 720px">'
             + b.xi("Window", '<div class="ad-topbar" style="justify-content: center; position: relative">'
                    '<span class="ad-lights" style="position: absolute; left: 14px" aria-hidden="true"><span></span><span></span><span></span></span>'
                    '<b style="font-weight: 600">Settings</b></div>'
-                   + f'<div class="ad-native" style="flex: 1; background: var(--island-background)">{form}</div>', width=720, height=640)
+                   + f'<div class="ad-native" style="flex: 1; background: var(--island-background)">{form}</div>', width=720, height=720)
             + "</div>")
 
 
@@ -682,10 +733,11 @@ def _appearance(b):
            'background: var(--n-menu); font-size: 13px; color: var(--n-text); box-shadow: 0 0.5px 0 var(--n-border)"><b>AIDesk</b><span>File</span><span>Edit</span>'
            '<span style="background: var(--accent); color: var(--text-on-accent); padding: 0 6px; border-radius: 4px">View</span><span>Session</span><span>Project</span><span>Window</span><span>Help</span></div>')
     view = b.xi("Menu", sections=[{"items": [{"label": "Show Projects", "shortcut": "⌃⌘S"}, {"label": "Show Side Panel", "shortcut": "⌘B"}, {"label": "Show Changes"}, {"label": "Show Timeline"}, {"label": "Hide Editor"}]},
+                                  {"items": [{"label": "Bigger", "shortcut": "⌘+"}, {"label": "Smaller", "shortcut": "⌘−"}, {"label": "Actual Size", "shortcut": "⌘0"}]},
                                   {"items": [{"label": "Appearance", "submenu": True, "hover": True}]}])
     sub = b.xi("Menu", sections=[{"items": [{"label": "✓  System"}, {"label": "     Light"}, {"label": "     Dark"}]}], style={"minWidth": 150})
     overlay = (bar + f'<div style="position: absolute; left: 160px; top: 26px">{view}</div>'
-               + f'<div style="position: absolute; left: 384px; top: 150px">{sub}</div>')
+               + f'<div style="position: absolute; left: 384px; top: 228px">{sub}</div>')
     body = (sidebar(b) + workspace(b, pane_header(b, "Claude Code · Checkout totals", folder=FOLDER, state="working", state_text="working · 3m 12s"), terminal(b, TALKING))
             + side_panel(b, 0, tree(b)))
     win = window(b, top_bar(b), body, status_bar(b), width=W, height=H - 30)

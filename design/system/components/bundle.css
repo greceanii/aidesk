@@ -225,7 +225,7 @@
 
 /* Terminal */
 .ad-terminal { font-family: var(--font-mono); font-size: 12px; line-height: 15px; background: var(--terminal-background); color: var(--terminal-foreground); padding: var(--space-6) 0; overflow: hidden; font-variant-ligatures: none; }
-.ad-terminal-line { white-space: pre; padding: 0 var(--space-8); min-height: 16px; }
+.ad-terminal-line { white-space: pre; padding: 0 var(--space-8); min-height: 1lh; }
 .ad-terminal .t-bold { font-weight: 700; }
 .ad-terminal .t-cursor { background: var(--terminal-cursor); color: var(--terminal-background); }
 .ad-terminal .t-selection { background: var(--terminal-selection); }
