@@ -17,6 +17,7 @@ Raw data: `validation/15-product-design/raw/` (outside Git): the "before" pictur
 | T08 | 15.9–15.11: `Scripts/lint.sh`, `Scripts/test.sh core unit` after the left column, the worktree tree, Changes grouping and the font size (f85f174) | Everything passes | Lint clean; core "286 tests in 51 suites passed"; app "238 tests in 35 suites passed" | PASS |
 | T09 | Mutation check of the font change: `TerminalFontSetting.change` replaced by SwiftTerm's plain `font =`, `aFontChangeKeepsApplicationCursorKeys` run | The test fails on the plain setter (soft reset) | Failed on the mutant (Up arrived without `ESC O A`), passes on the real code | PASS |
 | T10 | 15.11: `Scripts/test.sh cli-look` (Claude Code 2.1.308, Codex 0.163.0) in `/private/tmp/aidesk-fixtures/phase-00/proj-a`; no prompt sent; `shasum -a 256` of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.zshrc`, `~/.zprofile`, `~/.gitconfig` before / after | Readable in the theme a CLI starts in; the font size change keeps the process, the draft and the keyboard protocol; configs unchanged | "1 test … passed" (4 cases); numbers below; `raw/config-checksums-before.txt` = `-after.txt` | PASS |
+| T11 | 15.12: `AIDESK_SNAPSHOT_DIR=validation/15-product-design/raw/after Scripts/test.sh snapshots` (0f04ba5); every board rendered again from `design/prototype/` (headless Chrome, both themes); `python3 design/scripts/compare.py after boards cards compare` | Every screen of the app next to its board in both themes; the differences listed | "8 tests in 1 suite passed"; 50 pictures, 50 pairs in `raw/compare/` (list below); differences below | PASS |
 
 ## 15.2 Inventory and the "before" set
 
@@ -74,3 +75,42 @@ Freeze candidate (2026-10-22): the system's page edits `681d`, `4b3a`, `ee9f` ta
 - As in phase 14: Claude Code follows a live switch; Codex keeps the blocks it drew for the start theme (RISKS Q29), readable again once restarted in the shown theme. The new palette (direction A changed only the UI colours; the terminal keeps the IDE's Reworked palette, background equal to the island) changes nothing here.
 - The cells below 3:1 for Claude Code are its logo edges and its dim hints (`text below 4.5:1` is 37–55%: Claude Code draws its secondary text dim on purpose).
 - At 15 pt both CLIs redrew for the smaller grid, kept the draft and their keyboard protocol (kitty flags 5 / 7), with the same process.
+
+
+## 15.12 The app against the prototype
+
+Pictures (outside Git): the app `raw/after/` (25 states × light / dark), the boards `raw/boards/` (29 × 2, rendered from the frozen `design/prototype/`), the component cards `raw/cards/`, the pairs `raw/compare/` (app left, board right).
+
+| App picture | Board |
+|---|---|
+| main, panels-hidden, minimum, split, split-minimum | 1.1 Main, 1.4 Panels hidden, 1.3 Minimum, 1.2 Split |
+| popup-all, attention-popup, popup-search | 2.1 All 24, 2.2 ⌘K |
+| attention | 3.1 Attention |
+| history, history-ended-split, history-interrupted | 4.1 History, 4.2 Interrupted |
+| files-editor, files-conflict, files-search | 5.3 Unsaved, 5.4 Conflict, 5.2 Find File |
+| git-diff, git-grouped, git-no-repository, worktree-sheet | 6.1 Changes and diff, 6.1b Grouped, 6.2 No Git, 6.4 Worktree sheet |
+| timeline, timeline-history | 7.1 Timeline, 7.2 Search and a note |
+| no-project, problem-banner, settings | 8.3 First launch, 8.5 Store problem, 8.1 Settings |
+| components | the StatusDot, AttentionBadge, Chip and Banner cards |
+
+Boards without an app picture, checked by the user at gate 3 in the Release app: 1.5 "+ Session" menu, 3.2 notification, 4.3 Resume refused, 5.5 large file, 6.3 folder gone, 8.2 View → Appearance menu, 8.4 Quit dialog (native menus, alerts and notifications cannot be drawn by the snapshot set).
+
+Found and fixed in this step:
+
+- The popup's rows were two lines with "Session and environment"; now one line with the Session, Environment, State and Last activity columns of the board (`SessionRowContent`).
+- The run banner's actions stood on its right; now under its facts, the main one first.
+- The Changes tab of a folder without Git was a plain line and the panel shrank to its content; now the board's info banner, and the panel keeps its height.
+- The empty project list said nothing; now "No projects yet.".
+- **A defect from phase 06 that the pictures showed:** a newly shown file started with its first characters under the line numbers (the restored scroll origin ignored the ruler). Fixed in `CodeTextView`; `FilesTests.theTextStartsBesideTheLineNumbers` fails on the old code and passes on the fix.
+
+Differences kept on purpose (for gate 3):
+
+- The popup keeps its title row with Close and its footer with the count and the keys (UI tests read "N of M sessions"); the board shows the search, the filters and the columns only.
+- Times: the app's short form ("Today, 14:21", "Started · Today, 08:20") with the exact time in the tooltip; the boards write "14:21", "Started 14:00".
+- Settings keeps the app's longer explanations.
+- First launch: the side panel stays (the phase 01 UI test reads the diagnostics there); the status bar says "Nothing running" where the board says "No sessions".
+- At the minimum window the side panel is 256 pt (6 pt gaps), the board draws 260.
+- Split: the second pane's header has its Close button and the picker as a chevron after the title; the board draws the picker as a field.
+- Timeline: the side panel keeps its width (260 by default); the board draws it at 320.
+- Native switches and buttons draw grey in the pictures because the snapshot window is not key; in the app they take the accent.
+- The terminals show fixture output (`ansi-colors.sh`, `ticker.sh`), the boards an invented agent conversation.
