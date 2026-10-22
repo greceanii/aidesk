@@ -342,3 +342,44 @@ struct DiagnosticsExportTests {
         await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
     }
 }
+
+/// After sleep (phase 10, 10.8) the watcher may have missed what changed:
+/// the wake compares every open file with the disk and lists the tree again.
+@MainActor
+@Suite(.serialized)
+struct WakeTests {
+    @Test func aWakeFindsWhatChangedWhileTheWatcherSlept() async throws {
+        let folder = try FileFixtures.project(named: "Alpha")
+        let model = AppModel()
+        model.editorSettings.setAutosave(false)
+        defer {
+            model.fileWatcher?.stop()
+            try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+        }
+        await model.loadProjects()
+        let project = model.addProject(directory: folder.path).id
+        model.selectProject(project)
+        model.showFileTree()
+        let tree = try #require(model.fileTree)
+        #expect(await eventually { tree.rootListing != nil })
+        let clean = try #require(model.openFile(folder.appending(path: "README.md").path))
+        let edited = try #require(model.openFile(folder.appending(path: "composer.json").path))
+        #expect(await eventually { clean.content == .text && edited.content == .text })
+        edited.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: " ")
+        // The events of the sleep never arrive.
+        model.fileWatcher?.stop()
+        try Data("# changed while asleep\n".utf8).write(to: folder.appending(path: "README.md"))
+        try Data("{}\n".utf8).write(to: folder.appending(path: "composer.json"))
+        try Data("new".utf8).write(to: folder.appending(path: "slept.txt"))
+        try await Task.sleep(for: .seconds(1))
+        #expect(clean.storage.string != "# changed while asleep\n")
+        let listings = tree.listingsStarted
+
+        model.systemDidWake()
+        #expect(await eventually { clean.storage.string == "# changed while asleep\n" })
+        #expect(await eventually { edited.diskState == .changed }, "an edited file becomes a conflict")
+        #expect(edited.storage.string.hasPrefix(" "))
+        #expect(await eventually { tree.listingsStarted > listings })
+        #expect(await eventually { tree.rows.contains { $0.id.hasSuffix("/slept.txt") } })
+    }
+}

@@ -156,6 +156,20 @@ extension AppModel {
         shownGit?.filesChanged(report.paths, rescan: report.mustRescan)
     }
 
+    /// The Mac woke from sleep (10.8): the watcher may have missed changes
+    /// while it slept, so every open document is compared with its file (a
+    /// changed one follows the disk or becomes a conflict), the shown tree
+    /// is listed again, the search's index is dropped and the shown Git
+    /// status runs again. The terminals need nothing: their programs slept
+    /// with the Mac and the PTYs are still open.
+    func systemDidWake() {
+        for document in documents.documents.values { Task { await document.checkDisk() } }
+        fileTree?.refreshAll()
+        fileSearch?.markStale()
+        shownGit?.filesChanged([], rescan: true)
+        updateWorktreeList()
+    }
+
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.
     func findFile() {
         shell.sidePanelTab = .files

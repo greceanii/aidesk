@@ -11,7 +11,9 @@ processes it started (by PID, never by name).
                (no file, no event socket, no run marked interrupted, no event).
   kill-ui      kill -9 of A: its runs' programs end with it (the PTY closes),
                the kernel releases the lock, and the next launch restores the
-               sessions with the runs interrupted and starts nothing.
+               sessions with the runs interrupted and starts nothing; the
+               killed copy's event socket is removed and a hook of an agent
+               started after the restart reaches the new copy (10.8).
 
 Usage: Scripts/recovery.py --app <AIDesk.app> --fixtures <app/Fixtures> [check ...]
 Prints one line per check and a JSON summary; exit status 1 when one fails.
@@ -74,6 +76,16 @@ def alive(pid):
         return False
     except PermissionError:
         return True
+
+
+def sockets_of(data, pid):
+    """The event sockets of one app process: in the data folder, or in the
+    temporary folder when that path is too long for a socket."""
+    folders = [os.path.join(data, "sockets"), os.path.join(tempfile.gettempdir(), "aidesk-sockets")]
+    return [
+        os.path.join(folder, name) for folder in folders if os.path.isdir(folder)
+        for name in os.listdir(folder) if name == f"events-{pid}.sock"
+    ]
 
 
 def listing(root):
@@ -179,8 +191,10 @@ def check_second_copy_and_kill(app, fixtures, work):
 
         # kill -9 of the first copy: the PTYs close, so the programs get SIGHUP.
         leaders = [pid for _, pid in live if pid]
+        had_socket = bool(sockets_of(data, first.pid))
         os.kill(first.pid, signal.SIGKILL)
         first.process.wait()
+        stale = sockets_of(data, first.pid)
         gone = wait_for(lambda: not any(alive(pid) for pid in leaders), 10)
         results.append((
             "kill-ui-children", bool(gone),
@@ -211,6 +225,35 @@ def check_second_copy_and_kill(app, fixtures, work):
             "kill-ui-restart", not problems,
             "; ".join(problems) or f"relaunched in {time.monotonic() - start:.1f} s: 3 sessions restored, "
             f"3 runs interrupted (unknown), 0 runs started, problem '{restored.get('problem', '')}'"))
+
+        # The event transport after the restart: the killed copy's socket is
+        # gone and an agent started now reaches the new copy's socket.
+        agents = Copy(app, data, work, "agents", [*common, "--seed-agent-sessions", "1"])
+        try:
+            ready = wait_for(lambda: query(
+                data, "select count(*) from run where state = 'running'")[0][0] == 1, 30)
+            before = query(data, "select count(*) from sessionEvent where source = 'providerHook'")[0][0]
+            actions = os.path.join(data, "agents", "Agent 1")
+            os.makedirs(actions, exist_ok=True)
+            with open(os.path.join(actions, "0001.event"), "w") as file:
+                file.write("hook UserPromptSubmit")
+            arrived = wait_for(lambda: query(
+                data, "select count(*) from sessionEvent where source = 'providerHook'")[0][0] > before, 20)
+            problems = []
+            if not had_socket or not stale:
+                problems.append(f"the killed copy's socket was {'missing' if not had_socket else 'already gone'}")
+            if any(os.path.exists(path) for path in stale):
+                problems.append("the killed copy's socket was not removed at the next launch")
+            if not sockets_of(data, agents.pid):
+                problems.append("the new copy has no event socket")
+            if not ready or not arrived:
+                problems.append("the agent's hook did not reach the new copy" if ready else "the agent did not start")
+            results.append((
+                "events-after-restart", not problems,
+                "; ".join(problems) or "the killed copy's socket removed at the next launch; a hook of an agent "
+                "started after the restart was accepted and logged"))
+        finally:
+            agents.end(signal.SIGKILL)
     finally:
         first.end(signal.SIGKILL)
     return results

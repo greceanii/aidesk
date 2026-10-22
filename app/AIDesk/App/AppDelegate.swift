@@ -177,6 +177,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     MainActor.assumeIsolated { self?.model.focusChanged(appIsActive: active) }
                 })
         }
+        // After sleep the watcher may have missed changes (10.8).
+        focusObservers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.logger.notice("the Mac woke: open files, the tree and Git are checked again")
+                    self?.model.systemDidWake()
+                }
+            })
         // Closing the window writes what the editor has waiting (10.11).
         focusObservers.append(
             center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
