@@ -17,6 +17,9 @@ final class WorktreeLists {
     private(set) var lists: [ProjectID: [GitWorktree]] = [:]
     /// Lists read since launch, for the measurements.
     private(set) var reads = 0
+    /// Worktree folders being removed (`git worktree remove`): their rows
+    /// say so until it is done (gate 3).
+    var removing: Set<String> = []
     /// The project whose repository is watched.
     @ObservationIgnored private(set) var watchedProject: ProjectID?
     @ObservationIgnored private var watcher: FolderChangeWatcher?

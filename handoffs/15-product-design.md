@@ -175,6 +175,12 @@ The user's remarks on the app, before confirming gate 3:
 
 Checks after the changes: lint, core 288, app 244 passed. The UI tests and the Finder launch run again with gate 3.
 
+Second round (the user, 2026-10-22, with a screenshot):
+
+4. "while a worktree is removed for a few seconds nothing shows it" — the row dims, says "removing…" with a spinner and takes no clicks from the click until Git is done (`WorktreeLists.removing`).
+5. "I hid some worktrees and cannot find them" — the project row shows an eye with their number; a click shows them dimmed with an eye that unhides each (`HiddenWorktreesToggle`, `hiddenWorktreeCount`).
+6. "the session does not stretch over the free room; add margins at the edges" — margins added (`TerminalContainerView.margin`: 8 pt at the sides, 6 pt top and bottom, on the terminal background). The empty room in the screenshot is a **history**: a recording drawn as the CLI printed it at the width of its pane then (narrower, and at 13 pt); a recording cannot be laid out again for a wider pane. A live or resumed session fills the width. Answered to the user.
+
 ## Checkpoint (gate 3, 2026-10-22)
 
 - Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.

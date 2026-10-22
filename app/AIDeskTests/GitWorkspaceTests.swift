@@ -322,6 +322,7 @@ struct GitWorkspaceTests {
         let review = try #require(entry("review"))
         model.sidebarVisibility.setHidden(worktree: review.id, in: project, true)
         #expect(entry("review") == nil)
+        #expect(model.hiddenWorktreeCount(of: project) == 1, "the project row shows the hidden one")
         model.sidebarVisibility.showsHiddenWorktrees.insert(project)
         #expect(entry("review") != nil)
         model.sidebarVisibility.showsHiddenWorktrees.remove(project)
@@ -344,7 +345,11 @@ struct GitWorkspaceTests {
         _ = await model.runtime.stop(
             inFirst.run, mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
         #expect(await eventually { !inFirst.isLive })
-        #expect(await model.removeWorktree(target) == nil)
+        // While Git removes it, its row says so.
+        let removal = Task { await model.removeWorktree(target) }
+        #expect(await eventually { model.worktreeLists.removing.contains(target.entry.id) || removal.isCancelled })
+        #expect(await removal.value == nil)
+        #expect(model.worktreeLists.removing.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: setup.first))
         #expect(inFirst.visibility == .archived, "its session is archived and keeps its history")
         #expect(await eventually { entry("fix/cart") == nil })

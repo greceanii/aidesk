@@ -135,17 +135,19 @@ struct SnapshotTests {
             else { continue }
             terminal.cacheDisplay(in: terminal.bounds, to: cache)
             let rect = terminal.convert(terminal.bounds, to: frameView)
+            // The container with the terminal's margin (phase 15).
+            let box = container.convert(container.bounds, to: frameView)
             NSGraphicsContext.saveGraphicsState()
             let radius = DesignTokens.islandRadius
-            let clip = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
-            let top = NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2)
+            let clip = NSBezierPath(roundedRect: box, xRadius: radius, yRadius: radius)
+            let top = NSRect(x: box.minX, y: box.midY, width: box.width, height: box.height / 2)
             // Only the bottom corners are round: the top of the terminal is inside the island.
             clip.append(NSBezierPath(rect: top))
             clip.windingRule = .nonZero
             clip.addClip()
             // The default background is the layer's colour, not drawn by the view.
             (terminal as? TerminalView)?.nativeBackgroundColor.setFill()
-            rect.fill()
+            box.fill()
             // Over the fill: `draw(in:)` would copy the transparent pixels.
             cache.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             NSGraphicsContext.restoreGraphicsState()

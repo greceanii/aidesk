@@ -212,6 +212,10 @@ struct ProjectRow: View {
                         .truncationMode(.tail)
                     if isWorking { ActivityRing() }
                     Spacer(minLength: DesignTokens.space4)
+                    let hiddenWorktrees = model.hiddenWorktreeCount(of: project.id)
+                    if hiddenWorktrees > 0 {
+                        HiddenWorktreesToggle(model: model, project: project.id, count: hiddenWorktrees)
+                    }
                     if tree != true, let urgent = attention.first {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
@@ -260,6 +264,44 @@ struct ProjectRow: View {
     }
 }
 
+/// The project row's sign of hidden worktrees (gate 3): an eye with their
+/// number; a click shows them in the tree for now, or leaves them out again.
+struct HiddenWorktreesToggle: View {
+    let model: AppModel
+    let project: ProjectID
+    let count: Int
+
+    var body: some View {
+        let shown = model.sidebarVisibility.showsHiddenWorktrees.contains(project)
+        HStack(spacing: DesignTokens.space2) {
+            Image(systemName: shown ? "eye" : "eye.slash")
+            Text(verbatim: "\(count)").monospacedDigit()
+        }
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(shown ? DesignTokens.textLink : DesignTokens.textSecondary)
+        .padding(.horizontal, DesignTokens.space4)
+        .frame(height: DesignTokens.badgeHeight)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if shown {
+                model.sidebarVisibility.showsHiddenWorktrees.remove(project)
+            } else {
+                model.sidebarVisibility.showsHiddenWorktrees.insert(project)
+            }
+        }
+        .help(
+            shown
+                ? "Leave out the hidden worktrees"
+                : "\(count == 1 ? "1 hidden worktree" : "\(count) hidden worktrees") — show them"
+        )
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(shown ? "Leave out hidden worktrees" : "Show hidden worktrees")
+        .accessibilityValue("\(count)")
+        .accessibilityIdentifier("hidden-worktrees")
+    }
+}
+
 /// Hide or show a project, and its hidden worktrees (phase 15, gate 3).
 struct SidebarVisibilityActions: View {
     let model: AppModel
@@ -301,25 +343,41 @@ struct WorktreeRow: View {
         let ids = Set(sessions.map(\.id))
         let attention = model.attentionItems(in: project).filter { ids.contains($0.session) }
         let isWorking = sessions.contains { $0.indicator == .working }
+        let isRemoving = model.worktreeLists.removing.contains(entry.id)
+        let isHidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: project)
         let summary =
-            entry.isMissing
-            ? "folder not found" : ProjectRow.summary(total: sessions.count, live: live)
+            isRemoving
+            ? "removing…"
+            : entry.isMissing ? "folder not found" : ProjectRow.summary(total: sessions.count, live: live)
         Button {
             model.show(entry, in: project)
         } label: {
             VStack(alignment: .leading, spacing: DesignTokens.space2) {
                 HStack(spacing: DesignTokens.space6) {
-                    Image(systemName: entry.isMain ? "folder" : "arrow.triangle.branch")
+                    Image(systemName: entry.isMain ? "folder" : isHidden ? "eye.slash" : "arrow.triangle.branch")
                         .foregroundStyle(DesignTokens.textMuted)
                         .imageScale(.small)
                         .frame(width: DesignTokens.space16)
                     Text(entry.name)
-                        .foregroundStyle(entry.isMissing ? DesignTokens.textDisabled : DesignTokens.textPrimary)
+                        .foregroundStyle(
+                            entry.isMissing || isHidden ? DesignTokens.textSecondary : DesignTokens.textPrimary
+                        )
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if isWorking { ActivityRing() }
                     Spacer(minLength: DesignTokens.space4)
-                    if let urgent = attention.first {
+                    if isRemoving {
+                        ProgressView().controlSize(.mini)
+                    } else if isHidden {
+                        // A hidden worktree shown for now: one click brings it back.
+                        Image(systemName: "eye")
+                            .foregroundStyle(DesignTokens.textLink)
+                            .imageScale(.small)
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.sidebarVisibility.setHidden(worktree: entry.id, in: project, false) }
+                            .help("Unhide")
+                            .accessibilityLabel("Unhide")
+                    } else if let urgent = attention.first {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                     }
                 }
@@ -334,16 +392,20 @@ struct WorktreeRow: View {
             .padding(.vertical, DesignTokens.space4)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
             .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .opacity(isRemoving ? 0.5 : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isRemoving)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
-        .help(entry.id)
+        .help(isHidden ? "\(entry.id)\nHidden from the tree" : entry.id)
         .contextMenu { WorktreeActions(model: model, target: WorktreeTarget(project: project, entry: entry)) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worktree-row")
-        .accessibilityLabel(entry.isMain ? "\(entry.name), main folder" : "\(entry.name), worktree")
+        .accessibilityLabel(
+            entry.isMain ? "\(entry.name), main folder" : "\(entry.name), \(isHidden ? "hidden worktree" : "worktree")"
+        )
         .accessibilityValue(
             attention.isEmpty
                 ? summary : "\(summary) · \(attention.count) need\(attention.count == 1 ? "s" : "") attention"

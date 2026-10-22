@@ -94,6 +94,9 @@ extension AppModel {
     /// keep their history; the branch stays. Returns the problem, if any.
     func removeWorktree(_ target: WorktreeTarget) async -> String? {
         if let blocker = removalBlocker(of: target) { return blocker }
+        // The row says "removing…" from the click until Git is done.
+        worktreeLists.removing.insert(target.entry.id)
+        defer { worktreeLists.removing.remove(target.entry.id) }
         guard let git, let project = projects.project(target.project) else { return GitProblem.gitNotFound.description }
         let location: GitLocation
         switch await repository(of: project) {
@@ -121,6 +124,14 @@ extension AppModel {
         }
         worktreeLists.reload(project, git: git)
         return nil
+    }
+
+    /// How many of the project's worktrees are hidden from its tree.
+    func hiddenWorktreeCount(of project: ProjectID) -> Int {
+        let hidden = sidebarVisibility.hiddenWorktrees[project] ?? []
+        guard !hidden.isEmpty else { return 0 }
+        guard let list = worktreeLists.lists[project] else { return hidden.count }
+        return list.filter { hidden.contains($0.path) }.count
     }
 
     /// A new branch from the row's branch, switched to in its folder or not.

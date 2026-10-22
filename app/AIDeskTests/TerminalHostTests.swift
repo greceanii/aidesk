@@ -69,13 +69,19 @@ struct TerminalHostTests {
         container.attach(surface)
         #expect(surface.view.frame.size == shown)
 
+        // The view fills the container less its margin (phase 15).
+        let margin = TerminalContainerView.margin
+        func inner(_ size: NSSize) -> NSSize {
+            NSSize(width: size.width - margin.left - margin.right, height: size.height - margin.top - margin.bottom)
+        }
         let laidOut = NSSize(width: 800, height: 500)
         container.setFrameSize(laidOut)
-        #expect(surface.view.frame.size == laidOut)
+        #expect(surface.view.frame.size == inner(laidOut))
+        #expect(surface.view.frame.origin == NSPoint(x: margin.left, y: margin.bottom))
         container.setFrameSize(.zero)
-        #expect(surface.view.frame.size == laidOut)
+        #expect(surface.view.frame.size == inner(laidOut))
         container.setFrameSize(shown)
-        #expect(surface.view.frame.size == shown)
+        #expect(surface.view.frame.size == inner(shown))
     }
 
     @Test func detachKeepsTheViewWithItsSurface() {
