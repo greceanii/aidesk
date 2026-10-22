@@ -362,12 +362,14 @@
   }
 
   /* ---------- Editor, diff, terminal ---------- */
-  var MODES = { 'read-only': ['info', 'Read-only'], 'editing': ['warning', 'Editing'], 'unsaved': ['warning', 'Editing · unsaved'], 'diff': ['info', 'Changes · read-only'] };
+  // Phase 10: a text file is editable and saved as you type, so it has no chip; `read-only` is for the
+  // limited files, `unsaved` only while save as you type is off.
+  var MODES = { 'editable': null, 'editing': null, 'read-only': ['info', 'Read-only'], 'unsaved': ['warning', 'Unsaved'], 'diff': ['info', 'Changes · read-only'] };
   function EditorBar(props) {
-    var mode = MODES[props.mode || 'read-only'];
+    var mode = MODES[props.mode || 'editable'];
     return h('div', { className: 'ad-editorbar' },
       h('span', { className: 'ad-secondary ad-muted ad-trunc' }, props.path),
-      h(Chip, { kind: mode[0] }, mode[1]),
+      mode ? h(Chip, { kind: mode[0] }, mode[1]) : null,
       h('span', { className: 'ad-spacer' }),
       h('span', { className: 'ad-hrow ad-native', style: { gap: 6 } }, (props.actions || []).map(function (a, i) {
         var label = typeof a === 'string' ? a : a.label;
@@ -404,7 +406,10 @@
   }
 
   function EditorStatus(props) {
-    return h('div', { className: 'ad-editorstatus' }, (props.items || []).map(function (t, i) { return h('span', { key: i, className: 'ad-num' }, t); }));
+    // `state`: "Saving…", "Saved 14:04:05" or "Not saved — <reason>" (phase 10), at the end; `problem` colours it.
+    return h('div', { className: 'ad-editorstatus' },
+      (props.items || []).map(function (t, i) { return h('span', { key: i, className: 'ad-num' }, t); }),
+      props.state ? h('span', { className: cx('ad-num', 'ad-editorstatus-state', props.problem && 'is-problem') }, props.state) : null);
   }
 
   function Terminal(props) {

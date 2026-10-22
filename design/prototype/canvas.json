@@ -145,7 +145,7 @@
       "y": 5120,
       "w": 1440,
       "h": 900,
-      "title": "5.1 Tree and the editor, read-only",
+      "title": "5.1 Tree and the editor · saved as you type",
       "page": "screens"
     },
     "Find-File.dc.html": {
@@ -161,7 +161,7 @@
       "y": 5120,
       "w": 1440,
       "h": 900,
-      "title": "5.3 Editing · unsaved",
+      "title": "5.3 Typing · saved after a pause in typing",
       "page": "screens"
     },
     "Editor-Conflict.dc.html": {
@@ -169,7 +169,7 @@
       "y": 5120,
       "w": 1440,
       "h": 900,
-      "title": "5.4 The file changed on disk",
+      "title": "5.4 The file changed on disk · autosave waits",
       "page": "screens"
     },
     "Large-File.dc.html": {
@@ -248,7 +248,7 @@
       "x": 0,
       "y": 8960,
       "w": 720,
-      "h": 720,
+      "h": 840,
       "title": "8.1 Settings (⌘,)",
       "page": "screens"
     },
@@ -283,6 +283,46 @@
       "h": 900,
       "title": "8.5 A store problem in the sidebar",
       "page": "screens"
+    },
+    "Editor-Recovered.dc.html": {
+      "x": 7600,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.6 Unsaved changes recovered after a crash",
+      "page": "screens"
+    },
+    "Editor-Not-Saved.dc.html": {
+      "x": 9120,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.7 Not saved · the disk is full",
+      "page": "screens"
+    },
+    "Already-Running.dc.html": {
+      "x": 6880,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.6 A second AIDesk on the same data",
+      "page": "screens"
+    },
+    "Quit-Not-Saved.dc.html": {
+      "x": 8400,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.7 Quit with a file that could not be saved",
+      "page": "screens"
+    },
+    "Diagnostics-Export.dc.html": {
+      "x": 9920,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.8 Help → Export Diagnostics…",
+      "page": "screens"
     }
   },
   "order": [
@@ -306,6 +346,8 @@
     "Editor-Unsaved.dc.html",
     "Editor-Conflict.dc.html",
     "Large-File.dc.html",
+    "Editor-Recovered.dc.html",
+    "Editor-Not-Saved.dc.html",
     "Changes-Diff.dc.html",
     "Changes-Grouped.dc.html",
     "No-Git.dc.html",
@@ -318,7 +360,10 @@
     "Appearance-Menu.dc.html",
     "First-Launch.dc.html",
     "Quit-Dialog.dc.html",
-    "Store-Problem.dc.html"
+    "Store-Problem.dc.html",
+    "Already-Running.dc.html",
+    "Quit-Not-Saved.dc.html",
+    "Diagnostics-Export.dc.html"
   ],
   "notes": {
     "directions": {

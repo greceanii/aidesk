@@ -85,10 +85,14 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 | Git: changes | `ChangeRow` with the status letter and colour, grouped Conflicts / Staged / Changes / Untracked |
 | Git: no repository, folder gone, another repository, failure | A one-line `Banner` in the Changes tab: info, warning ("The folder is gone. Nothing is recreated."), warning, error |
 | Worktree | `Chip` info "Worktree · fix-cart" in the top bar; a missing worktree is off in the "+ Session" menu with "folder not found" |
-| Files: read-only, editing, unsaved | `EditorBar` chip "Read-only" (info), "Editing", "Editing · unsaved" (warning); the file tab's accent dot |
+| Files: saved as you type (phase 10) | No chip; `EditorStatus` "Saving…" then "Saved 14:04:05"; the file tab's accent dot while a change waits. A limited file: `EditorBar` chip "Read-only" (info). Save as you type off: chip "Unsaved" (warning) and Save |
+| Files: recovered draft (phase 10) | `Banner` info "Unsaved changes recovered" with Restore Changes / Discard; `warning` "… · the file changed since" when the restore would be a conflict; status "Not saved — recovered changes" |
+| Files: not saved | Conflict: `Banner` warning "The file changed on disk" (Reload from Disk, Overwrite), status "Not saved — the file changed on disk", autosave waits; a failed write (no permission, disk full): `Banner` error "Not saved" with the reason, Try Again, Dismiss, never retried by itself. Close and Quit ask only about such files (`Dialog`) |
 | Files: conflict, deleted, save failed | `Banner` warning / warning / error with Reload from Disk, Overwrite / Save to Recreate, Close |
 | Files: large, binary, not UTF | `Banner` info: first 1 MB read-only, not shown with its size, shown as ISO Latin 1 read-only |
-| Store problem | `Banner` error in the sidebar: what could not be read or written and what AIDesk does now |
+| Store problem | `Banner` error in the sidebar: what could not be read or written and what AIDesk does now; the recording's banner says it stopped on a full disk |
+| A second AIDesk on the same data (phase 10) | Native `Dialog` "AIDesk is already running", one button Switch to AIDesk; the copy brings the first to the front and quits without writing anything |
+| Export Diagnostics (phase 10) | The native save panel with the message "Versions, settings and counters only: no terminal output or history, no environment, no names, no notes, no paths, no tokens. Nothing is sent anywhere." |
 | No project | Empty window: `empty-state-icon`, `empty-title`, one line, Add Project |
 
 ## Motion

@@ -221,6 +221,8 @@
 .ad-diff-line.d-add .ad-diff-num, .ad-diff-line.d-del .ad-diff-num { color: var(--editor-line-number-current); }
 .ad-diff-line.d-mod .ad-diff-num { background: var(--diff-modified-background); color: var(--editor-line-number-current); }
 .ad-diff-line.d-hunk { background: var(--diff-separator-background); color: var(--editor-foreground); }
+.ad-editorstatus-state { margin-left: auto; }
+.ad-editorstatus-state.is-problem { color: var(--text-warning); }
 .ad-editorstatus { height: var(--status-bar-height); flex: none; display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-12); border-top: var(--stroke-hairline) solid var(--separator); font-size: 11px; line-height: 14px; color: var(--text-muted); }
 
 /* Terminal */
