@@ -662,6 +662,36 @@ def _sheet(b):
                   status_bar(b, left=f"Claude Code · {folder}", dot="finished", state="task finished · took 4m 05s"), overlay=overlay)
 
 
+@board("Worktree-Menu.dc.html", "6.5 Worktree menu · hidden worktrees · removing", "git")
+def _worktree_menu(b):
+    """Gate 3 (the user, 2026-10-22): a row switches to its environment; the
+    right-click menu; hidden worktrees behind the project's eye; a removal
+    under way."""
+    data = projects_data("standard", "lumen-shop/fix-cart")
+    lumen = data["pinned"][0]
+    lumen["selected"] = True
+    lumen["inactive"] = True
+    lumen["hiddenCount"] = 1
+    lumen["showHidden"] = True
+    lumen["worktrees"][0]["hover"] = True
+    lumen["worktrees"] += [{"branch": "old-api", "detail": "no sessions", "hidden": True},
+                           {"branch": "spike-search", "detail": "no sessions", "removing": True}]
+    left = ('<div class="ad-column" style="width: var(--sidebar-width); flex: none">'
+            + slot(b, "ProjectsIsland", **data) + attention_island(b, "standard") + "</div>")
+    menu = b.xi("Menu", style={"minWidth": 250}, sections=[
+        {"items": [{"label": "New Session Here", "submenu": True}]},
+        {"items": [{"label": "New Branch from “fix-cart”…"}, {"label": "New Worktree from “fix-cart”…"}]},
+        {"items": [{"label": "Show in Finder"}, {"label": "Copy Path"}, {"label": "Copy Branch Name"}]},
+        {"items": [{"label": "Hide"}, {"label": "Remove Worktree…", "hover": True}]}])
+    overlay = f'<div style="position: absolute; left: 190px; top: 180px">{menu}</div>'
+    folder = "~/work/lumen-shop.worktrees/fix-cart"
+    body = (left + workspace(b, pane_header(b, "Claude Code · Price rounding", folder=folder, state="finished", state_text="task finished · took 4m 05s"),
+                             terminal(b, RESTORED), tab_list=[dict(t, selected=t["title"] == "Price rounding") for t in STANDARD_TABS])
+            + side_panel(b, 0, tree(b), folder=folder, environment="Worktree · fix-cart"))
+    return window(b, top_bar(b, environment="Worktree · fix-cart", folder=folder, branch="fix/cart"), body,
+                  status_bar(b, left=f"Claude Code · {folder}", dot="finished", state="task finished · took 4m 05s"), overlay=overlay)
+
+
 def timeline_rows(b, selected=2, query=None):
     rows = [
         dict(category="session", title="Session created", detail="Claude Code in the shared folder", source="AIDesk · confirmed", time="14:01:58"),

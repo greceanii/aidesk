@@ -99,7 +99,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 ## Icons
 
-- SF Symbols only, by name (`AIDesk.Icon.names` in designs, `Image(systemName:)` in the app): `sidebar.left`, `sidebar.right`, `rectangle.split.2x1`, `plus`, `list.bullet`, `chevron.left` / `.right` / `.down`, `ellipsis`, `xmark`, `magnifyingglass`, `folder`, `doc`, `arrow.triangle.branch`, `bell.fill`, `exclamationmark.triangle.fill`, `arrow.clockwise`, `square.and.pencil`, and the timeline set (`plus.square`, `play.circle`, `return`, `text.alignleft`, `flag`, `bubble.left`, `bell`, `clock.arrow.circlepath`, `arrow.uturn.forward.circle`, `link`, `note.text`, `info.circle`).
+- SF Symbols only, by name (`AIDesk.Icon.names` in designs, `Image(systemName:)` in the app): `sidebar.left`, `sidebar.right`, `rectangle.split.2x1`, `plus`, `list.bullet`, `chevron.left` / `.right` / `.down`, `ellipsis`, `xmark`, `magnifyingglass`, `folder`, `doc`, `arrow.triangle.branch`, `bell.fill`, `exclamationmark.triangle.fill`, `arrow.clockwise`, `square.and.pencil`, `eye` / `eye.slash` (hidden worktrees, View Options), and the timeline set (`plus.square`, `play.circle`, `return`, `text.alignleft`, `flag`, `bubble.left`, `bell`, `clock.arrow.circlepath`, `arrow.uturn.forward.circle`, `link`, `note.text`, `info.circle`).
 - Sizes: 10–12 pt in rows, chips and chevrons; 14–15 pt in buttons and the tree; 40 pt for an empty window.
 - **Flag:** SF Symbols cannot be embedded in a web page; the designs draw outline stand-ins of the same names. The app uses the real symbols.
 

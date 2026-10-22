@@ -71,19 +71,21 @@ export declare function SectionHeader(props: SectionHeaderProps): React.ReactEle
 export interface ListRowProps {
   title: React.ReactNode; detail?: React.ReactNode; end?: React.ReactNode; icon?: IconName; lead?: React.ReactNode;
   /** A session's state dot as the lead (an attention row); its unread ring is on unless `unread` is false. */
-  dot?: SessionState; unread?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
+  dot?: SessionState; unread?: boolean; /** After the body, before the badge: a spinner, an eye. */ trail?: React.ReactNode; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
 export declare function ListRow(props: ListRowProps): React.ReactElement;
 
 export interface SearchButtonProps { label?: string }
 export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
 
 /** A checkout of a project: its main folder or a git worktree of its repository (made in AIDesk or elsewhere). `missing`: its folder is gone. */
-export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; /** An agent is working in one of its sessions: the activity ring after the name. */ working?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
+export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; /** Hidden from the tree and shown for now: dimmed, with an eye that unhides it (gate 3). */ hidden?: boolean; /** `git worktree remove` under way: dimmed, "removing…", a spinner. */ removing?: boolean; /** An agent is working in one of its sessions: the activity ring after the name. */ working?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
 /** A project in the projects island. `missing`: its folder is gone.
  *  With `worktrees`, the row folds (`open`, default true) and lists the main folder (`main`, branch "main" by default) and each worktree under it;
  *  `detail` and `badge` are then the project's totals, the badge shown only while folded. */
 export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; /** An agent is working in any of its sessions, worktrees included. */ working?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean;
-  main?: Partial<WorktreeItem>; worktrees?: WorktreeItem[]; open?: boolean }
+  main?: Partial<WorktreeItem>; worktrees?: WorktreeItem[]; open?: boolean;
+  /** How many worktrees are hidden: an eye with the number after the name; `showHidden` lists them for now (gate 3). */
+  hiddenCount?: number; showHidden?: boolean }
 export interface ProjectGroup { title: string; open?: boolean; projects: ProjectItem[] }
 export interface ProjectsIslandProps { search?: boolean; pinned?: ProjectItem[]; groups?: ProjectGroup[]; projects?: ProjectItem[]; addProject?: boolean; style?: React.CSSProperties }
 export declare function ProjectsIsland(props: ProjectsIslandProps): React.ReactElement;

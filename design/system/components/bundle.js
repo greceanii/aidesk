@@ -39,6 +39,7 @@
     'checkmark': ['M3.5 8.5l3 3 6-7'],
     'minus': ['M3 8h10'],
     'eye': ['M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z', 'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+    'eye.slash': ['M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z', 'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'M2.5 13.5l11-11'],
     'checkmark.circle': ['M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12z', 'M5.5 8.2l1.7 1.7 3.3-3.6'],
     'xmark.octagon': ['M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5z', 'M6 6l4 4', 'M10 6l-4 4'],
     'stop.circle': ['M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12z', 'M6 6h4v4H6z'],
@@ -232,6 +233,7 @@
         h('span', { className: 'ad-row-line' }, h('span', { className: 'ad-trunc' }, props.title),
           props.end ? h('span', { className: 'ad-row-end' }, props.end) : null),
         props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, props.detail) : null),
+      props.trail || null,
       props.badge ? h(AttentionBadge, { count: props.badge.count, kind: props.badge.kind }) : null);
   }
 
@@ -252,12 +254,22 @@
     return working ? h('span', { className: 'ad-named' }, h('span', { className: 'ad-trunc' }, name), h(Activity)) : name;
   }
   function worktreeRow(w, key) {
-    var icon = w.missing ? 'folder.badge.questionmark' : (w.main ? 'folder' : 'arrow.triangle.branch');
+    var icon = w.missing ? 'folder.badge.questionmark' : (w.main ? 'folder' : (w.hidden ? 'eye.slash' : 'arrow.triangle.branch'));
+    /* Removing (gate 3): dimmed, "removing…" and a spinner until Git is done. A hidden worktree shown for now: an eye that unhides it. */
+    var trail = w.removing ? h('span', { className: 'ad-spinner', role: 'img', 'aria-label': 'Removing' })
+      : (w.hidden ? h('span', { className: 'ad-unhide', title: 'Unhide' }, h(Icon, { name: 'eye', size: 12 })) : null);
     return h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree is-child' }, h(Icon, { name: icon, size: 14 })),
-      title: named(w.branch, w.working), detail: w.missing ? 'folder not found' : w.detail, badge: w.badge,
-      selected: w.selected, inactive: w.inactive, hover: w.hover
+      title: named(w.branch, w.working), detail: w.removing ? 'removing…' : (w.missing ? 'folder not found' : w.detail),
+      badge: w.removing || w.hidden ? null : w.badge, trail: trail,
+      selected: w.selected, inactive: w.inactive, hover: w.hover,
+      style: w.removing ? { opacity: 0.5 } : (w.hidden ? { color: 'var(--text-secondary)' } : undefined)
     });
+  }
+  /* The project row's sign of hidden worktrees (gate 3): an eye with their number; on, they are shown. */
+  function hiddenToggle(count, shown) {
+    return h('span', { className: cx('ad-hidden-toggle', shown && 'is-on'), title: shown ? 'Leave out the hidden worktrees' : count + ' hidden — show them' },
+      h(Icon, { name: shown ? 'eye' : 'eye.slash', size: 12 }), h('span', { className: 'ad-num' }, count));
   }
   /* A project's row; with worktrees, its main folder and each worktree follow it as a tree. */
   function projectRow(p, key) {
@@ -266,6 +278,7 @@
     var rows = [h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree' }, disclosure(has, open), h(Icon, { name: icon, size: 14 })),
       title: named(p.name, p.working), detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge,
+      trail: p.hiddenCount ? hiddenToggle(p.hiddenCount, p.showHidden) : null,
       selected: p.selected, inactive: p.inactive, hover: p.hover
     })];
     if (open) {

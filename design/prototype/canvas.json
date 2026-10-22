@@ -220,6 +220,14 @@
       "title": "6.4 Worktree chip and New Session in Worktree…",
       "page": "screens"
     },
+    "Worktree-Menu.dc.html": {
+      "x": 7600,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.5 Worktree menu · hidden worktrees · removing",
+      "page": "screens"
+    },
     "Timeline.dc.html": {
       "x": 0,
       "y": 7680,
@@ -303,6 +311,7 @@
     "No-Git.dc.html",
     "Folder-Gone.dc.html",
     "Worktree-Sheet.dc.html",
+    "Worktree-Menu.dc.html",
     "Timeline.dc.html",
     "Timeline-Note.dc.html",
     "Settings.dc.html",
@@ -395,7 +404,7 @@
       "y": 6140,
       "text": "6 · Git and worktrees",
       "kind": "title1",
-      "maxW": 7520,
+      "maxW": 9040,
       "page": "screens"
     },
     "group-timeline": {

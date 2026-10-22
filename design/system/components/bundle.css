@@ -306,3 +306,10 @@
 .ad-notification-app { width: 32px; height: 32px; border-radius: 8px; background: var(--inset-background); flex: none; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
 .ad-notification strong { display: block; font-size: 13px; line-height: 16px; }
 .ad-notification span { font-size: 13px; line-height: 16px; }
+
+/* The worktree tree's states (gate 3) */
+.ad-spinner { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text-secondary); border-right-color: transparent; animation: ad-activity-turn 0.9s linear infinite; flex: none; }
+.ad-unhide { color: var(--text-link); display: inline-flex; flex: none; }
+.ad-hidden-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; height: 16px; font-size: 11px; color: var(--text-secondary); flex: none; }
+.ad-hidden-toggle.is-on { color: var(--text-link); }
+@media (prefers-reduced-motion: reduce) { .ad-spinner { animation: none; } }
