@@ -50,6 +50,23 @@ final class SidebarVisibility {
         save()
     }
 
+    /// A worktree removed, or a project gone, is forgotten: a worktree
+    /// made at the same folder later is not hidden.
+    func forget(worktree path: String) {
+        guard hiddenWorktrees.values.contains(where: { $0.contains(path) }) else { return }
+        for project in hiddenWorktrees.keys { hiddenWorktrees[project]?.remove(path) }
+        hiddenWorktrees = hiddenWorktrees.filter { !$0.value.isEmpty }
+        save()
+    }
+
+    func forget(_ project: ProjectID) {
+        guard hiddenProjects.contains(project) || hiddenWorktrees[project] != nil else { return }
+        hiddenProjects.remove(project)
+        hiddenWorktrees[project] = nil
+        showsHiddenWorktrees.remove(project)
+        save()
+    }
+
     private func save() {
         guard let store else { return }
         let projects = hiddenProjects.map(\.description).sorted()
@@ -77,16 +94,37 @@ struct WorktreeTarget: Equatable {
 extension AppModel {
     /// Why the worktree cannot be removed now: its running sessions or
     /// unsaved files; nil when nothing stands in the way.
+    ///
+    /// The folder is looked at in every project, not only the row's: a
+    /// project can be added at a worktree another project lists, or attach
+    /// it too, and its sessions and files are in that folder all the same.
     func removalBlocker(of target: WorktreeTarget) -> String? {
         if target.entry.isMain { return "The main folder of the repository is not a worktree to remove." }
-        guard let workspace = target.entry.workspace else { return nil }
-        let live = sessions(of: target.project).filter { $0.session.workspaceID == workspace && $0.isLive }.count
+        if target.entry.isProjectFolder { return "This is the project's own folder, not a worktree to remove." }
+        let folder = GitPaths.canonical(target.entry.id)
+        let inFolder = workspaces.values.filter { GitPaths.contains(folder, GitPaths.canonical($0.workingDirectory)) }
+        if let other = projects.projects.first(where: { GitPaths.contains(folder, GitPaths.canonical($0.rootPath)) }) {
+            return "It is the folder of the project “\(other.name)”; remove that project from AIDesk first."
+        }
+        let live = sessions.filter { $0.isLive && GitPaths.contains(folder, GitPaths.canonical($0.workingDirectory)) }
+            .count
         if live > 0 { return "Stop its \(live == 1 ? "running session" : "\(live) running sessions") first." }
-        let unsaved = documents.dirtyDocuments.filter { $0.key.workspace == workspace }.count
+        let workspaceIDs = Set(inFolder.map(\.id))
+        let unsaved = documents.dirtyDocuments.filter {
+            workspaceIDs.contains($0.key.workspace) || GitPaths.contains(folder, $0.key.canonicalPath)
+        }.count
         if unsaved > 0 {
             return "Save or close its \(unsaved == 1 ? "unsaved file" : "\(unsaved) unsaved files") first."
         }
         return nil
+    }
+
+    /// Whether `folder` is in a worktree being removed: no session starts
+    /// there until Git is done, so none runs in a folder Git deletes.
+    func isBeingRemoved(_ folder: String) -> Bool {
+        guard !worktreeLists.removing.isEmpty else { return false }
+        let folder = GitPaths.canonical(folder)
+        return worktreeLists.removing.contains { GitPaths.contains($0, folder) }
     }
 
     /// Removes a worktree with `git worktree remove` (no `--force`): Git
@@ -94,7 +132,8 @@ extension AppModel {
     /// keep their history; the branch stays. Returns the problem, if any.
     func removeWorktree(_ target: WorktreeTarget) async -> String? {
         if let blocker = removalBlocker(of: target) { return blocker }
-        // The row says "removing…" from the click until Git is done.
+        // The row says "removing…" from the click until Git is done, and
+        // no session starts in the folder meanwhile (`isBeingRemoved`).
         worktreeLists.removing.insert(target.entry.id)
         defer { worktreeLists.removing.remove(target.entry.id) }
         guard let git, let project = projects.project(target.project) else { return GitProblem.gitNotFound.description }
@@ -108,20 +147,24 @@ extension AppModel {
         } catch {
             return error.description
         }
-        if let workspace = target.entry.workspace {
-            for item in sessions(of: target.project) where item.session.workspaceID == workspace {
+        // Every project that attached the worktree loses it, not only the row's.
+        let folder = GitPaths.canonical(target.entry.id)
+        for workspace in workspaces.values
+        where workspace.kind == .worktree && GitPaths.same(GitPaths.canonical(workspace.workingDirectory), folder) {
+            for item in sessions(of: workspace.projectID) where item.session.workspaceID == workspace.id {
                 archive(item)
             }
-            if chosenWorkspaceByProject[target.project] == workspace {
-                chosenWorkspaceByProject[target.project] = nil
+            if chosenWorkspaceByProject[workspace.projectID] == workspace.id {
+                chosenWorkspaceByProject[workspace.projectID] = nil
             }
-            if var record = workspaces[workspace] {
-                record.availability = .unavailable
-                workspaces[workspace] = record
-                persistence.save(record)
-            }
-            navigationChanged()
+            var record = workspace
+            record.availability = .unavailable
+            workspaces[workspace.id] = record
+            persistence.save(record)
         }
+        // A worktree made again at the same folder is not hidden.
+        sidebarVisibility.forget(worktree: target.entry.id)
+        navigationChanged()
         worktreeLists.reload(project, git: git)
         return nil
     }
@@ -145,6 +188,13 @@ extension AppModel {
             return error.description
         }
         guard let location else { return "The folder is not in a Git repository." }
+        // The row may lag behind a switch made in a terminal: the folder's
+        // HEAD now is the base the dialog promised, or nothing is created.
+        if let current = location.readHead(), current.branchName != base {
+            if let project = projects.project(target.project) { worktreeLists.reload(project, git: git) }
+            let now = current.branchName.map { "“\($0)”" } ?? "a detached HEAD"
+            return "“\(base)” is no longer checked out in this folder; it has \(now) now. Nothing was created."
+        }
         do throws(WorktreeCreationError) {
             try await git.createBranch(name, from: base, switching: switching, at: location)
         } catch {
@@ -200,7 +250,7 @@ struct WorktreeActions: View {
         Button("Copy Path") { FileActions.copy(entry.id) }
         Button("Copy Branch Name") { entry.branch.map(FileActions.copy) }
             .disabled(entry.branch == nil)
-        if !entry.isMain {
+        if entry.isWorktree {
             Divider()
             let hidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: target.project)
             Button(hidden ? "Unhide" : "Hide") {

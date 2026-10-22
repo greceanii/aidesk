@@ -293,7 +293,7 @@ extension AppModel {
     /// a session whose run ended: always a new run, in the session's folder.
     /// The earlier run stays in the log, its recording on disk.
     func startNewRun(_ item: SessionItem, resuming: Bool) {
-        guard !item.isLive else { return }
+        guard !item.isLive, !isBeingRemoved(item.workingDirectory) else { return }
         let reference = resuming ? item.providerSessionRef : nil
         guard !resuming || reference != nil else { return }
         if runtime.lifecycle(of: item.run) != nil { runtime.discard(item.run) }

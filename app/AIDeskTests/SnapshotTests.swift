@@ -434,12 +434,7 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "git-diff-\(theme)")
-        // Phase 15: the same changes grouped by directory, in a defaults
-        // domain of this test only.
-        let suite = "aidesk-snapshots-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        model.changesGrouping = ChangesGrouping(defaults: defaults)
+        // Phase 15: the same changes grouped by directory, kept for this launch only.
         model.changesGrouping.setGrouped(project.id, true)
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,

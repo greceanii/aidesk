@@ -6,10 +6,10 @@ import Observation
 /// tree (phase 15, `UX.md`, "Git"): every worktree Git lists, also those
 /// made outside AIDesk (an IDE, `git worktree add` in a terminal).
 ///
-/// Only the shown project is read: when it is selected, and again when its
-/// `.git/worktrees` folder changes. Another project keeps the list of its
-/// last read and runs nothing, so a closed project costs nothing. Reading a
-/// list attaches, starts, removes or prunes nothing.
+/// Only the shown project is read: when it is selected, and again when the
+/// repository's worktree records change (`WorktreeRecords`). Another project
+/// keeps the list of its last read and runs nothing, so a closed project
+/// costs nothing. Reading a list attaches, starts, removes or prunes nothing.
 @MainActor
 @Observable
 final class WorktreeLists {
@@ -18,11 +18,11 @@ final class WorktreeLists {
     /// Lists read since launch, for the measurements.
     private(set) var reads = 0
     /// Worktree folders being removed (`git worktree remove`): their rows
-    /// say so until it is done (gate 3).
+    /// say so until it is done (gate 3), and no session starts in them.
     var removing: Set<String> = []
     /// The project whose repository is watched.
     @ObservationIgnored private(set) var watchedProject: ProjectID?
-    @ObservationIgnored private var watcher: FolderChangeWatcher?
+    @ObservationIgnored private var watcher: FileWatcher?
     @ObservationIgnored private var reading: Task<Void, Never>?
 
     /// Reads the shown project's list and watches its repository; the
@@ -33,16 +33,19 @@ final class WorktreeLists {
         reading?.cancel()
         watchedProject = project?.id
         guard let project, let git else { return }
-        read(project, git: git, watch: true)
+        read(project, git: git)
     }
 
     /// Reads the shown project's list again (a worktree was attached or created).
     func reload(_ project: Project, git: (any GitService)?) {
         guard project.id == watchedProject, let git else { return }
-        read(project, git: git, watch: false)
+        read(project, git: git)
     }
 
-    private func read(_ project: Project, git: any GitService, watch: Bool) {
+    /// A read cancels the one before it, so whichever read finishes starts
+    /// the watching: a reload right after `show` must not leave the project
+    /// unwatched.
+    private func read(_ project: Project, git: any GitService) {
         reading?.cancel()
         reading = Task { [weak self] in
             var location: GitLocation?
@@ -58,48 +61,47 @@ final class WorktreeLists {
             self.reads += 1
             // No repository, or Git failed: no tree, nothing watched.
             self.lists[project.id] = list?.filter { !$0.isBare } ?? []
-            if watch, let location {
-                self.watcher = FolderChangeWatcher(repository: location.commonDirectory) { [weak self] in
-                    self?.read(project, git: git, watch: false)
+            if self.watcher == nil, let location {
+                self.watcher = WorktreeRecords.watch(location.commonDirectory) { [weak self] in
+                    self?.read(project, git: git)
                 }
             }
         }
     }
 }
 
-/// Watches a repository's `worktrees` folder (`git worktree add` and
-/// `remove` change it), or the repository folder while it has none yet.
-/// Changes within a moment give one call.
-@MainActor
-final class FolderChangeWatcher {
-    private var source: (any DispatchSourceFileSystemObject)?
-    private var pending: Task<Void, Never>?
-
-    init?(repository: String, delay: Duration = .milliseconds(300), onChange: @escaping @MainActor () -> Void) {
-        let folder = (repository as NSString).appendingPathComponent("worktrees")
-        let path = FileManager.default.directoryExists(atPath: folder) ? folder : repository
-        let descriptor = open(path, O_EVTONLY)
-        guard descriptor >= 0 else { return nil }
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: .main)
-        source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.pending?.cancel()
-                self.pending = Task {
-                    try? await Task.sleep(for: delay)
-                    if !Task.isCancelled { onChange() }
-                }
+/// What Git keeps about a repository's worktrees, in its common directory:
+/// `worktrees/<name>/` for each linked one (`git worktree add` and `remove`
+/// create and delete it) and a `HEAD` for each (a branch switch rewrites
+/// it), the main work tree's `HEAD` beside `worktrees/`. One FSEvents
+/// stream follows the whole directory, also while `worktrees/` does not
+/// exist yet or after Git deleted it with the last worktree; the many other
+/// writes there (the index, objects, refs) are left out by their paths.
+enum WorktreeRecords {
+    static func watch(_ commonDirectory: String, onChange: @escaping @MainActor @Sendable () -> Void) -> FileWatcher {
+        let watcher = FileWatcher { report in
+            if report.mustRescan || report.paths.contains(where: { matters($0, in: commonDirectory) }) {
+                onChange()
             }
         }
-        source.setCancelHandler { close(descriptor) }
-        source.resume()
-        self.source = source
+        watcher.watch([commonDirectory])
+        return watcher
     }
 
-    isolated deinit {
-        pending?.cancel()
-        source?.cancel()
+    /// Whether a changed path is one of the records the tree shows: `HEAD`,
+    /// `worktrees`, `worktrees/<name>` or `worktrees/<name>/HEAD`. Git
+    /// writes `HEAD` through `HEAD.lock` renamed over it, and the stream
+    /// names both.
+    static func matters(_ path: String, in commonDirectory: String) -> Bool {
+        let folder = commonDirectory.hasSuffix("/") ? commonDirectory : commonDirectory + "/"
+        guard path.hasPrefix(folder) else { return GitPaths.same(path, commonDirectory) }
+        let parts = path.dropFirst(folder.count).split(separator: "/", omittingEmptySubsequences: true)
+        switch parts.count {
+        case 1: return parts[0] == "HEAD" || parts[0] == "worktrees"
+        case 2: return parts[0] == "worktrees"
+        case 3: return parts[0] == "worktrees" && parts[2] == "HEAD"
+        default: return false
+        }
     }
 }
 
@@ -111,30 +113,49 @@ struct WorktreeEntry: Identifiable, Hashable {
     let name: String
     /// The checked-out branch; nil when detached or not known yet.
     let branch: String?
+    /// Git's main work tree of the repository.
     let isMain: Bool
+    /// The project's own folder: Git's main work tree, or the linked
+    /// worktree the project was added at.
+    var isProjectFolder = false
     /// The attached workspace whose sessions the row counts; nil for a
     /// worktree AIDesk has not attached.
     let workspace: WorkspaceID?
     /// The folder is gone (also what Git calls prunable).
     let isMissing: Bool
+
+    /// The main folder and the project's own folder are never hidden or removed.
+    var isWorktree: Bool { !isMain && !isProjectFolder }
 }
 
 extension AppModel {
     /// The tree under a project's row: its main folder first, then each
     /// worktree. Empty when the project has no other worktree (no tree).
+    ///
+    /// A row's workspace is the one at its folder: the project's shared
+    /// one for the project's own folder — Git's main work tree, or a
+    /// linked worktree the project was added at (or a folder inside
+    /// either) — and an attached worktree otherwise. A project added at a linked worktree lists the
+    /// repository's main folder as a row of its own, attached when chosen.
     func worktreeEntries(of project: ProjectID) -> [WorktreeEntry] {
-        let shared = workspaces.values.first { $0.projectID == project && $0.kind == .shared }
+        let shared = workspaceIDs[project].flatMap { workspaces[$0] }
         let attached = worktrees(of: project)
         var entries: [WorktreeEntry]
         if let list = worktreeLists.lists[project] {
+            // The project's folder may also be a folder inside a worktree:
+            // the deepest worktree holding it is the project's.
+            let projectFolder = shared.map { GitPaths.canonical($0.workingDirectory) }
+            let projectWorktree = projectFolder.flatMap { folder in
+                list.filter { GitPaths.contains($0.path, folder) }.max { $0.path.count < $1.path.count }?.path
+            }
             entries = list.map { worktree in
+                let isProjectFolder = worktree.path == projectWorktree
                 let workspace =
-                    worktree.isMain
-                    ? shared : attached.first { GitPaths.same($0.workingDirectory, worktree.path) }
+                    isProjectFolder ? shared : attached.first { GitPaths.same($0.workingDirectory, worktree.path) }
                 return WorktreeEntry(
                     id: worktree.path,
                     name: worktree.branch ?? (worktree.path as NSString).lastPathComponent, branch: worktree.branch,
-                    isMain: worktree.isMain, workspace: workspace?.id,
+                    isMain: worktree.isMain, isProjectFolder: isProjectFolder, workspace: workspace?.id,
                     isMissing: worktree.isPrunable || workspace?.availability == .unavailable)
             }
             // A worktree attached in AIDesk but no longer listed by Git keeps
@@ -152,12 +173,12 @@ extension AppModel {
                 [
                     WorktreeEntry(
                         id: shared.workingDirectory, name: (shared.workingDirectory as NSString).lastPathComponent,
-                        branch: nil, isMain: true, workspace: shared.id, isMissing: false)
+                        branch: nil, isMain: true, isProjectFolder: true, workspace: shared.id, isMissing: false)
                 ] + attached.filter { $0.availability == .available }.map(entry(for:))
         }
         // Hidden worktrees (gate 3) leave the tree unless the project shows them for now.
         if !sidebarVisibility.showsHiddenWorktrees.contains(project) {
-            entries.removeAll { !$0.isMain && sidebarVisibility.isHidden(worktree: $0.id, in: project) }
+            entries.removeAll { $0.isWorktree && sidebarVisibility.isHidden(worktree: $0.id, in: project) }
         }
         return entries.count > 1 ? entries : []
     }

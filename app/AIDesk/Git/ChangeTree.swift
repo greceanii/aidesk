@@ -103,12 +103,14 @@ struct ChangeTree: Equatable {
 @Observable
 final class ChangesGrouping {
     static let key = "changesGroupedByDirectory"
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let store: (any PreferenceStore)?
     private var grouped: Set<String>
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        grouped = Set(defaults.stringArray(forKey: Self.key) ?? [])
+    /// - Parameter store: where the choice is kept; nil keeps it for this launch only.
+    init(store: (any PreferenceStore)?) {
+        self.store = store
+        let text = store?.string(forKey: Self.key)
+        grouped = Set(text.flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? [])
     }
 
     func isGrouped(_ project: ProjectID?) -> Bool {
@@ -117,6 +119,7 @@ final class ChangesGrouping {
 
     func setGrouped(_ project: ProjectID, _ isOn: Bool) {
         if isOn { grouped.insert(project.description) } else { grouped.remove(project.description) }
-        defaults.set(grouped.sorted(), forKey: Self.key)
+        guard let store, let data = try? JSONEncoder().encode(grouped.sorted()) else { return }
+        store.setString(String(decoding: data, as: UTF8.self), forKey: Self.key)
     }
 }

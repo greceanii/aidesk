@@ -102,9 +102,11 @@ struct ProjectSidebar: View {
             }
         }
         if !entries.isEmpty, !isFolded {
+            // Read once for the whole tree, not once per row.
+            let attention = model.attentionItems(in: project.id)
             ForEach(entries) { entry in
                 WorktreeRow(
-                    model: model, project: project.id, entry: entry,
+                    model: model, project: project.id, entry: entry, projectAttention: attention,
                     isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
             }
         }
@@ -333,6 +335,8 @@ struct WorktreeRow: View {
     let model: AppModel
     let project: ProjectID
     let entry: WorktreeEntry
+    /// The project's attention items, most urgent first.
+    let projectAttention: [AttentionItem]
     let isSelected: Bool
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
@@ -341,7 +345,7 @@ struct WorktreeRow: View {
         let sessions = model.sessions(of: entry, in: project)
         let live = sessions.reduce(0) { $0 + ($1.isLive ? 1 : 0) }
         let ids = Set(sessions.map(\.id))
-        let attention = model.attentionItems(in: project).filter { ids.contains($0.session) }
+        let attention = projectAttention.filter { ids.contains($0.session) }
         let isWorking = sessions.contains { $0.indicator == .working }
         let isRemoving = model.worktreeLists.removing.contains(entry.id)
         let isHidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: project)
@@ -354,7 +358,7 @@ struct WorktreeRow: View {
         } label: {
             VStack(alignment: .leading, spacing: DesignTokens.space2) {
                 HStack(spacing: DesignTokens.space6) {
-                    Image(systemName: entry.isMain ? "folder" : isHidden ? "eye.slash" : "arrow.triangle.branch")
+                    Image(systemName: !entry.isWorktree ? "folder" : isHidden ? "eye.slash" : "arrow.triangle.branch")
                         .foregroundStyle(DesignTokens.textMuted)
                         .imageScale(.small)
                         .frame(width: DesignTokens.space16)
@@ -404,7 +408,10 @@ struct WorktreeRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worktree-row")
         .accessibilityLabel(
-            entry.isMain ? "\(entry.name), main folder" : "\(entry.name), \(isHidden ? "hidden worktree" : "worktree")"
+            entry.isMain
+                ? "\(entry.name), main folder"
+                : entry.isProjectFolder
+                    ? "\(entry.name), project folder" : "\(entry.name), \(isHidden ? "hidden worktree" : "worktree")"
         )
         .accessibilityValue(
             attention.isEmpty

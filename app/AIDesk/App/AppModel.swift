@@ -74,7 +74,7 @@ final class AppModel {
     /// island's tree (phase 15, `WorktreeTree.swift`).
     let worktreeLists = WorktreeLists()
     /// The projects whose Changes tab is grouped by directory (phase 15).
-    var changesGrouping = ChangesGrouping()
+    var changesGrouping: ChangesGrouping
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -171,6 +171,7 @@ final class AppModel {
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
         terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
         sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
+        changesGrouping: ChangesGrouping = ChangesGrouping(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
         runtime: PTYSessionRuntime? = nil
@@ -180,6 +181,7 @@ final class AppModel {
         self.attentionSettings = attentionSettings
         self.terminalFont = terminalFont
         self.sidebarVisibility = sidebarVisibility
+        self.changesGrouping = changesGrouping
         self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids
@@ -273,7 +275,8 @@ final class AppModel {
     ///
     /// `workspace` is a worktree attached to the project (phase 07); the
     /// session then starts in its folder. Without one it starts in the
-    /// project's shared folder. Nil for a worktree whose folder is gone.
+    /// project's shared folder. Nil for a worktree whose folder is gone or
+    /// is being removed.
     @discardableResult
     func newSession(
         _ provider: SessionProvider, in projectID: ProjectID? = nil, workspace: WorkspaceID? = nil,
@@ -283,6 +286,7 @@ final class AppModel {
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
         let environment = workspace.flatMap { workspaces[$0] }.flatMap { $0.projectID == project.id ? $0 : nil }
         if isMissingWorktree(environment?.id) { return nil }
+        if isBeingRemoved(environment?.workingDirectory ?? project.rootPath) { return nil }
         let session = makeSession(
             provider, title: Self.defaultTitle(provider), in: project.id, workspace: environment?.id)
         let run = RunIdentity(session: session.id, run: ids.makeID())
@@ -568,6 +572,7 @@ final class AppModel {
         // Its view and every write waiting go to the queue before its delete.
         persistence.projectRemoved(id)
         projects.remove(id)
+        sidebarVisibility.forget(id)
         return true
     }
 

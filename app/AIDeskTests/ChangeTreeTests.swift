@@ -39,17 +39,18 @@ struct ChangeTreeTests {
     }
 
     @Test func theChoiceIsKeptPerProject() throws {
-        let suite = "aidesk-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let directory = try FixturePaths.makeTemporaryDirectory(named: "preferences")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "preferences.plist")
         let first = ProjectID(UUID())
         let second = ProjectID(UUID())
-        let grouping = ChangesGrouping(defaults: defaults)
+        let grouping = ChangesGrouping(store: FilePreferenceStore(url: url))
         #expect(!grouping.isGrouped(first), "flat by default")
         grouping.setGrouped(first, true)
         #expect(grouping.isGrouped(first) && !grouping.isGrouped(second))
-        #expect(ChangesGrouping(defaults: defaults).isGrouped(first), "kept for the next launch")
+        #expect(ChangesGrouping(store: FilePreferenceStore(url: url)).isGrouped(first), "kept for the next launch")
         grouping.setGrouped(first, false)
-        #expect(!ChangesGrouping(defaults: defaults).isGrouped(first))
+        #expect(!ChangesGrouping(store: FilePreferenceStore(url: url)).isGrouped(first))
+        #expect(!ChangesGrouping(store: nil).isGrouped(first), "no store keeps nothing")
     }
 }
