@@ -71,18 +71,20 @@ export declare function SectionHeader(props: SectionHeaderProps): React.ReactEle
 export interface ListRowProps {
   title: React.ReactNode; detail?: React.ReactNode; end?: React.ReactNode; icon?: IconName; lead?: React.ReactNode;
   /** A session's state dot as the lead (an attention row); its unread ring is on unless `unread` is false. */
-  dot?: SessionState; unread?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
+  dot?: SessionState; unread?: boolean;
+  /** Agents working in this project or worktree: a pulsing `status-brand` dot after the title (a count, or true). */
+  busy?: number | boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
 export declare function ListRow(props: ListRowProps): React.ReactElement;
 
 export interface SearchButtonProps { label?: string }
 export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
 
 /** A checkout of a project: its main folder or a git worktree made from AIDesk. `missing`: its folder is gone. */
-export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
+export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; busy?: number | boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
 /** A project in the projects island. `missing`: its folder is gone.
  *  With `worktrees`, the row folds (`open`, default true) and lists the main folder (`main`, branch "main" by default) and each worktree under it;
  *  `detail` and `badge` are then the project's totals, the badge shown only while folded. */
-export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean;
+export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; /** Agents working in any of its sessions. */ busy?: number | boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean;
   main?: Partial<WorktreeItem>; worktrees?: WorktreeItem[]; open?: boolean }
 export interface ProjectGroup { title: string; open?: boolean; projects: ProjectItem[] }
 export interface ProjectsIslandProps { search?: boolean; pinned?: ProjectItem[]; groups?: ProjectGroup[]; projects?: ProjectItem[]; addProject?: boolean; style?: React.CSSProperties }

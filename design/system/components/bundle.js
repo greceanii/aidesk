@@ -227,9 +227,16 @@
       lead ? h('span', { className: 'ad-row-lead' }, lead) : null,
       h('span', { className: 'ad-row-body' },
         h('span', { className: 'ad-row-line' }, h('span', { className: 'ad-trunc' }, props.title),
+          props.busy ? busyMark(props.busy) : null,
           props.end ? h('span', { className: 'ad-row-end' }, props.end) : null),
         props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, props.detail) : null),
       props.badge ? h(AttentionBadge, { count: props.badge.count, kind: props.badge.kind }) : null);
+  }
+
+  /* Agents at work in a project or a worktree: a slow pulse (still with Reduce Motion), its words for VoiceOver. */
+  function busyMark(busy) {
+    var words = busy === true ? 'agents working' : busy + (busy === 1 ? ' agent working' : ' agents working');
+    return h('span', { className: 'ad-busy', role: 'img', 'aria-label': words, title: words });
   }
 
   function SearchButton(props) {
@@ -245,7 +252,7 @@
     var icon = w.missing ? 'folder.badge.questionmark' : (w.main ? 'folder' : 'arrow.triangle.branch');
     return h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree is-child' }, h(Icon, { name: icon, size: 14 })),
-      title: w.branch, detail: w.missing ? 'folder not found' : w.detail, badge: w.badge,
+      title: w.branch, detail: w.missing ? 'folder not found' : w.detail, badge: w.badge, busy: w.busy,
       selected: w.selected, inactive: w.inactive, hover: w.hover
     });
   }
@@ -255,7 +262,7 @@
     var icon = p.missing ? 'folder.badge.questionmark' : (p.pinned ? 'pin.fill' : 'folder');
     var rows = [h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree' }, disclosure(has, open), h(Icon, { name: icon, size: 14 })),
-      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge,
+      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge, busy: p.busy,
       selected: p.selected, inactive: p.inactive, hover: p.hover
     })];
     if (open) {

@@ -157,6 +157,9 @@
 .ad-disclosure { width: 10px; display: inline-flex; justify-content: center; }
 .ad-island-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
 .ad-island-footer { flex: none; border-top: var(--stroke-hairline, 1px) solid var(--separator); padding: var(--space-4) 0; }
+.ad-busy { width: var(--status-dot-size); height: var(--status-dot-size); flex: none; align-self: center; border-radius: 50%; background: var(--status-brand); animation: ad-busy 1.6s ease-in-out infinite; }
+@keyframes ad-busy { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .ad-busy { animation: none; } }
 .ad-attention-empty { padding: var(--space-4) var(--space-12) var(--space-12); font-size: 11px; line-height: 14px; color: var(--text-secondary); }
 
 /* Rows are buttons: take the list's width, inset on both sides. */
