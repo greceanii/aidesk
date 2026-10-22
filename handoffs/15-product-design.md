@@ -168,7 +168,7 @@ Nothing yet.
 ## Checkpoint (gate 3, 2026-10-22)
 
 - Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.
-- Waiting for the user: (1) `Scripts/test.sh ui` with the Automation Mode approval (both themes; the Dark subclasses run in the same command); (2) the Release app from Finder; (3) gate 3 — the app against the prototype in both themes, starting from the differences kept on purpose (report, "15.12").
+- Done by the user: (1) `Scripts/test.sh ui` — 34 of 34 in both themes (T14). Waiting for the user: (2) the Release app from Finder; (3) gate 3 — the app against the prototype in both themes, starting from the differences kept on purpose (report, "15.12").
 - After the answers: 15.14 — `ACCEPTANCE.md` (A36, A33, A35's behavioural part), both artifacts published again from the repository (the system's component READMEs name their Swift types, c791ad5) and read back, the report, `STATUS.md`, the final commit.
 
 ## Next actions
