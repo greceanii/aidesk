@@ -96,7 +96,10 @@ Everything from 15.6 on (the review loop runs).
 |---|---|---|---|
 | 1 | The user on the system's Island card (thread `1e844154…`, 2026-10-22): split the left block in two by height like the right one — projects on top, the sessions' activity (finished, needs input…) below | The left column is two islands: projects on top, an Attention island under them (the queue across projects, oldest first, count in the header; one line "No session needs you" when empty); new token `attention-island-height` 200; brand book layout and states, Island / Window / ListRow / SectionHeader cards, all boards; replied on the thread and resolved it | 01c3c5a, d44f83a; system `1792639779-5000`, prototype `1792639807-c7bd`, both read back equal |
 
-Before the round both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
+| — | A page edit of the system, version `1792640198-0cd1` (lastChange 03:36 "via Claude Code": another session, not this one) | Taken into `design/system/` as is: components `ProjectsIsland` and `AttentionIsland` (the left column's two islands as components), `bundle.*`, `index.d.ts`, the Island / Window cards, README wording; contrast still 220 / 220 | 2e7e776 |
+| 2 (open) | The user on `ProjectsIsland` (thread `3d84f750…`, 2026-10-22): when a project has worktrees (also created in the IDE), show a tree under the project — the main folder and each worktree — with their activity | **Waiting for the user:** the auto-reply asked five questions (row text, what activity is, the project row's summary, expanded or folded, a missing / prunable worktree); and a scope question in the chat — this is a new function (listing worktrees not attached in AIDesk means reading `git worktree list` for projects in the sidebar), out of phase 15's scope unless the user moves it in | — |
+
+Before round 1 both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
 
 ## Checkpoint (gate 2, 2026-10-22)
 
