@@ -167,6 +167,14 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "main-\(theme)")
+        // Phase 15: both side columns hidden.
+        model.shell.isSidebarVisible = false
+        model.shell.isSidePanelVisible = false
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "panels-hidden-\(theme)")
+        model.shell.isSidebarVisible = true
+        model.shell.isSidePanelVisible = true
         try await render(
             MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
             name: "minimum-\(theme)")
@@ -180,11 +188,11 @@ struct SnapshotTests {
         let project = try #require(model.selectedProjectID)
         try await render(
             IslandPopupChrome { SessionListPopup(model: model, scope: .project(project)) }.padding(20),
-            model: model, size: NSSize(width: 660, height: 510), dark: dark, name: "popup-all-\(theme)",
+            model: model, size: NSSize(width: 680, height: 510), dark: dark, name: "popup-all-\(theme)",
             chrome: false)
         try await render(
             IslandPopupChrome { SessionListPopup(model: model, scope: .everything) }.padding(20),
-            model: model, size: NSSize(width: 660, height: 510), dark: dark, name: "popup-search-\(theme)",
+            model: model, size: NSSize(width: 680, height: 510), dark: dark, name: "popup-search-\(theme)",
             chrome: false)
         await stop(model)
     }
@@ -255,7 +263,7 @@ struct SnapshotTests {
             name: "attention-\(theme)")
         try await render(
             IslandPopupChrome { SessionListPopup(model: model, scope: .project(lumen)) }.padding(20),
-            model: model, size: NSSize(width: 660, height: 360), dark: dark, name: "attention-popup-\(theme)",
+            model: model, size: NSSize(width: 680, height: 360), dark: dark, name: "attention-popup-\(theme)",
             chrome: false)
         await stop(model)
     }
@@ -372,6 +380,12 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "files-search-\(theme)")
+        // Phase 15 board 6.2: the Changes tab of a folder without Git.
+        model.showChanges()
+        #expect(await eventually { model.shownGit?.state == .noRepository })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "git-no-repository-\(theme)")
         await stop(model)
     }
 
@@ -428,6 +442,10 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "git-grouped-\(theme)")
+        // Board 6.4: the New Session in Worktree sheet.
+        try await render(
+            WorktreeSheet(model: model, project: project), model: model, size: NSSize(width: 560, height: 560),
+            dark: dark, name: "worktree-sheet-\(theme)")
         await stop(model)
     }
 
@@ -523,5 +541,60 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
             name: "problem-banner-\(theme)")
+        // Board 8.1: Settings, with the Terminal font size of phase 15.
+        try await render(
+            SettingsView(
+                settings: AttentionSettings(store: nil), recordings: RecordingSettings(store: nil),
+                persistence: model.persistence, terminalFont: model.terminalFont),
+            model: model, size: NSSize(width: 560, height: 720), dark: dark, name: "settings-\(theme)")
+    }
+
+    /// Phase 15 (15.12): the system's small components in every state, next
+    /// to their cards in the design system.
+    @Test(arguments: [false, true])
+    func components(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let kinds: [FeedbackKind] = [.info, .warning, .error, .success]
+        let gallery = VStack(alignment: .leading, spacing: DesignTokens.space12) {
+            SectionHeader(title: "StatusDot")
+            HStack(spacing: DesignTokens.space12) {
+                ForEach(SessionIndicator.allCases, id: \.self) { indicator in
+                    VStack(spacing: DesignTokens.space4) {
+                        StatusDot(indicator: indicator)
+                        StatusDot(indicator: indicator, isUnread: true)
+                        Text(indicator.rawValue).font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textMuted)
+                    }
+                }
+                VStack(spacing: DesignTokens.space4) {
+                    ActivityRing()
+                    Text("activity").font(DesignTokens.secondaryFont).foregroundStyle(DesignTokens.textMuted)
+                }
+            }
+            SectionHeader(title: "AttentionBadge · Chip", count: 4)
+            HStack(spacing: DesignTokens.space8) {
+                ForEach(Array(kinds.enumerated()), id: \.offset) { index, kind in
+                    AttentionBadge(count: index + 1, kind: kind)
+                }
+                FeedbackChip(kind: .info, text: "History")
+                FeedbackChip(kind: .info, text: "Worktree · fix-cart")
+                FeedbackChip(kind: .warning, text: "Editing · unsaved")
+            }
+            SectionHeader(title: "Banner")
+            ForEach(Array(kinds.enumerated()), id: \.offset) { _, kind in
+                FeedbackBanner(kind: kind) {
+                    Text("A \(String(describing: kind)) banner: what happened and what to do.")
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(DesignTokens.space20)
+        .frame(width: 720, alignment: .topLeading)
+        .background(DesignTokens.islandBackground)
+        try await render(
+            gallery, model: nil, size: NSSize(width: 720, height: 420), dark: dark, name: "components-\(theme)")
     }
 }

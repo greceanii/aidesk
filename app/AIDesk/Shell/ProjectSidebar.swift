@@ -32,6 +32,13 @@ struct ProjectSidebar: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if model.projects.isLoaded, model.projects.projects.isEmpty {
+                        SectionHeader(title: "Projects")
+                        Text("No projects yet.")
+                            .font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textSecondary)
+                            .padding(.horizontal, DesignTokens.space12)
+                    }
                     ForEach(model.projects.sections) { section in
                         SectionHeader(
                             title: section.title, count: isGroup(section) ? section.projects.count : nil,

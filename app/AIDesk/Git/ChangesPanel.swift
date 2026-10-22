@@ -18,6 +18,8 @@ struct ChangesPanel: View {
                     Rectangle().fill(DesignTokens.separator).frame(height: 1)
                     ChangesBody(model: model, git: git)
                 }
+                // A short state (no Git, a banner) keeps the panel's full height.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 Text("Choose a project to see its changes.")
                     .foregroundStyle(DesignTokens.textMuted)
@@ -133,7 +135,10 @@ private struct ChangesBody: View {
         case .gitMissing:
             note(GitProblem.gitNotFound.description)
         case .noRepository:
-            note("This folder is not in a Git repository.")
+            banner(
+                .info, "This folder is not in a Git repository.",
+                "Changes and diffs appear when the folder is in a Git repository. AIDesk never runs git init.",
+                id: "changes-no-repository")
         case .folderMissing:
             banner(
                 .warning, "The folder is gone",
@@ -173,19 +178,23 @@ private struct ChangesBody: View {
 
     private func banner(_ kind: FeedbackKind, _ title: String, _ detail: String, id: String) -> some View {
         FeedbackBanner(kind: kind) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(DesignTokens.secondaryFont.weight(.semibold))
-                    .foregroundStyle(DesignTokens.textPrimary)
-                Text(detail)
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+            HStack(alignment: .top, spacing: DesignTokens.space6) {
+                Image(systemName: kind.symbol)
+                    .foregroundStyle(kind.foreground)
+                VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                    Text(title)
+                        .font(DesignTokens.secondaryStrongFont)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                    Text(detail)
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(8)
+        .padding(DesignTokens.space8)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }

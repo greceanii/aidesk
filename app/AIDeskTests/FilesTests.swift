@@ -483,6 +483,44 @@ struct FilesTests {
         #expect(await document.parseCount() == parses + 1)
     }
 
+    /// A newly shown document starts at its left edge, right of the line
+    /// numbers (phase 15: the restored origin used to put the first
+    /// characters under the ruler); a document shown again keeps its place.
+    @Test func theTextStartsBesideTheLineNumbers() async throws {
+        let (model, folders, sessions) = try await model(projects: ["Alpha"])
+        defer { Task { await cleanUp(model, folders) } }
+        model.activate(sessions[0])
+        let document = try #require(model.openFile(folders[0].appending(path: FileFixtures.controller).path))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func show() {
+            window.contentView = NSHostingView(
+                rootView: CodeTextView(
+                    document: document, isEditable: true, highlightRevision: document.highlightRevision,
+                    highlight: document.highlight, onFocusChange: { _ in }))
+        }
+        func scroll() -> NSScrollView? { findTextView(in: window.contentView)?.enclosingScrollView }
+        #expect(await eventually { document.highlight == .ready })
+        // As in the window: editing, a line typed at the top, the island growing.
+        document.startEditing()
+        document.storage.replaceCharacters(in: NSRange(location: 6, length: 0), with: "// Edited here.\n")
+        window.setContentSize(NSSize(width: 200, height: 120))
+        show()
+        #expect(await eventually { scroll()?.verticalRulerView != nil })
+        window.setContentSize(NSSize(width: 600, height: 300))
+        try await Task.sleep(for: .milliseconds(300))
+        let view = try #require(scroll())
+        let ruler = try #require(view.verticalRulerView)
+        #expect(abs(view.contentView.bounds.minX + ruler.ruleThickness) < 1, "\(view.contentView.bounds)")
+        view.contentView.scroll(to: NSPoint(x: view.contentView.bounds.minX, y: 40))
+        window.contentView = nil
+        show()
+        #expect(await eventually { (scroll()?.contentView.bounds.minY ?? 0) == 40 }, "the place was not kept")
+    }
+
     @Test func aFileAboveTheLimitIsShownPlainWithTheReason() async throws {
         let (model, folders, sessions) = try await model(projects: ["Alpha"])
         defer { Task { await cleanUp(model, folders) } }

@@ -61,7 +61,16 @@ struct CodeTextView: NSViewRepresentable {
             name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         document.viewAppeared()
         DispatchQueue.main.async {
-            textView.scroll(document.viewState.origin)
+            // The saved origin is the clip view's (`dismantleNSView`). With the
+            // ruler the left edge of the text is at minus its width, so a new
+            // document starts there, not at zero, which put the first
+            // characters under the line numbers.
+            let clip = scroll.contentView
+            var origin = document.viewState.origin
+            if origin == .zero { origin.x = -(scroll.verticalRulerView?.ruleThickness ?? 0) }
+            let bounds = clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size))
+            clip.scroll(to: bounds.origin)
+            scroll.reflectScrolledClipView(clip)
             coordinator.requestHighlights()
         }
         scroll.setAccessibilityIdentifier("editor-text-scroll")
@@ -295,7 +304,15 @@ final class LineNumberRuler: NSRulerView {
         self.document = document
         super.init(scrollView: textView.enclosingScrollView, orientation: .verticalRuler)
         clientView = textView
-        ruleThickness = 40
+        // The right width from the start: a change while drawing takes one
+        // more pass, and a picture taken before it shows the text under the numbers.
+        ruleThickness = Self.thickness(lines: document.lines.count)
+    }
+
+    /// Room for the widest line number (at least three digits) and its margins.
+    static func thickness(lines: Int) -> CGFloat {
+        let digits = max(3, String(lines).count)
+        return CGFloat(digits) * DesignTokens.lineNumberFont.maximumAdvancement.width + DesignTokens.space16
     }
 
     @available(*, unavailable)
@@ -312,8 +329,7 @@ final class LineNumberRuler: NSRulerView {
         DesignTokens.editorBackground.nsColor.setFill()
         bounds.fill()
         let font = DesignTokens.lineNumberFont
-        let digits = max(3, String(document.lines.count).count)
-        let thickness = CGFloat(digits) * font.maximumAdvancement.width + 16
+        let thickness = Self.thickness(lines: document.lines.count)
         if abs(ruleThickness - thickness) > 0.5 {
             ruleThickness = thickness
             return

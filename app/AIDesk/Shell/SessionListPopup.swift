@@ -115,7 +115,7 @@ struct SessionListPopup: View {
                 Rectangle().fill(DesignTokens.separator).frame(height: 1)
             }
         }
-        .frame(width: 620, height: 470)
+        .frame(width: 640, height: 470)
         .onChange(of: query, initial: true) { highlightFirst(in: rows) }
         // The notes are searched in the store after a short pause in typing.
         .task(id: query) {
@@ -290,8 +290,10 @@ private struct SessionRows: View {
     }
 }
 
-/// A session in the popup: the title, the agent and folder, the process
-/// state and the last runtime event with its exact time in the tooltip.
+/// A session in the popup, on one line (phase 15, `SessionRow`): the state
+/// dot, the agent's mark and the title; the environment; the state in
+/// words; the last runtime event with its exact time in the tooltip. The
+/// folder is in the tooltip.
 struct SessionRowContent: View {
     let model: AppModel
     let item: SessionItem
@@ -299,49 +301,63 @@ struct SessionRowContent: View {
     /// The note the search found the session by (phase 08).
     var note: String?
     private static let format = ActivityTimeFormat()
+    static let environmentWidth: CGFloat = 140
+    static let stateWidth: CGFloat = 120
+    static let timeWidth: CGFloat = 150
 
     var body: some View {
         let activity = item.lastActivity
-        HStack(spacing: 8) {
-            StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: DesignTokens.space8) {
+            HStack(spacing: DesignTokens.space6) {
+                StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
+                Text(item.provider.mark)
+                    .font(DesignTokens.markFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
                 Text(item.title)
-                    .fontWeight(.semibold)
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(note.map { "Note · \($0)" } ?? environment)
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .accessibilityIdentifier(note == nil ? "session-row-environment" : "session-row-note")
+                if let note {
+                    Text("Note · \(note)")
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("session-row-note")
+                }
             }
-            .help("\(item.title)\n\(item.workingDirectory)")
-            Spacer(minLength: 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .help("\(item.provider.displayName) · \(item.title)\n\(item.workingDirectory)")
+            Text(environment)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(width: Self.environmentWidth, alignment: .leading)
+                .help(item.workingDirectory)
+                .accessibilityIdentifier("session-row-environment")
             Text(stateText)
                 .font(DesignTokens.secondaryFont)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
-                .frame(width: 110, alignment: .leading)
+                .frame(width: Self.stateWidth, alignment: .leading)
                 .help(item.statusLine)
             Text(verbatim: "\(activity.label) · \(Self.format.short(activity.date, now: model.time.now().wall))")
                 .font(DesignTokens.secondaryFont)
+                .monospacedDigit()
                 .foregroundStyle(DesignTokens.textMuted)
                 .lineLimit(1)
-                .frame(width: 150, alignment: .leading)
+                .frame(width: Self.timeWidth, alignment: .leading)
                 .help("\(activity.label): \(Self.format.full(activity.date))")
                 .accessibilityIdentifier("session-row-time")
         }
     }
 
+    /// "Shared folder" or "Worktree · fix-cart"; in ⌘K with the project.
     private var environment: String {
-        var parts = [item.provider.displayName]
+        var parts: [String] = []
         if showsProject, let project = model.projects.project(item.projectID) { parts.append(project.name) }
-        if model.workspaces[item.session.workspaceID]?.kind == .worktree {
-            parts.append(model.environmentName(of: item.session.workspaceID))
-        }
-        parts.append(item.workingDirectory.abbreviatingHome)
+        parts.append(model.environmentName(of: item.session.workspaceID))
         if item.visibility == .hidden { parts.append("tab closed") }
         if item.visibility == .archived { parts.append("archived") }
         return parts.joined(separator: " · ")
@@ -360,16 +376,16 @@ struct SessionRowContent: View {
 
 struct ColumnHeader: View {
     var body: some View {
-        HStack(spacing: 8) {
-            Text("Session and environment").padding(.leading, 15)
-            Spacer()
-            Text("State").frame(width: 110, alignment: .leading)
-            Text("Last event").frame(width: 150, alignment: .leading)
+        HStack(spacing: DesignTokens.space8) {
+            Text("Session").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Environment").frame(width: SessionRowContent.environmentWidth, alignment: .leading)
+            Text("State").frame(width: SessionRowContent.stateWidth, alignment: .leading)
+            Text("Last activity").frame(width: SessionRowContent.timeWidth, alignment: .leading)
         }
         .font(DesignTokens.secondaryFont)
-        .foregroundStyle(DesignTokens.textMuted)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .foregroundStyle(DesignTokens.textSecondary)
+        .padding(.horizontal, DesignTokens.space12 + DesignTokens.rowSelectionInset / 2)
+        .padding(.vertical, DesignTokens.space4)
     }
 }
 
@@ -383,9 +399,11 @@ struct FilterButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .foregroundStyle(DesignTokens.textPrimary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
+                .font(DesignTokens.secondaryFont)
+                .monospacedDigit()
+                .foregroundStyle(isSelected ? DesignTokens.textPrimary : DesignTokens.textMuted)
+                .padding(.horizontal, DesignTokens.space8)
+                .padding(.vertical, DesignTokens.space2)
                 .background {
                     RowBackground(isSelected: isSelected, isHovered: isHovered)
                 }
@@ -405,8 +423,8 @@ private struct PopupRowStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.horizontal, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space2)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
             .background(RowBackground(isSelected: highlighted, isHovered: isHovered))
             .contentShape(Rectangle())

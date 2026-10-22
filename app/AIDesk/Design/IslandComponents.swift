@@ -167,6 +167,16 @@ enum FeedbackKind {
         }
     }
 
+    /// The banner's icon when it has no own one (`Banner` of the system).
+    var symbol: String {
+        switch self {
+        case .info: "info.circle"
+        case .warning: "exclamationmark.triangle.fill"
+        case .error: "xmark.octagon"
+        case .success: "checkmark.circle"
+        }
+    }
+
     var border: ThemeColor {
         switch self {
         case .info: DesignTokens.infoBorder
