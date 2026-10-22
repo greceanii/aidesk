@@ -24,7 +24,7 @@ Besides terminals, the user looks at the structure, files, search, Git and diff;
 | R10 | The full date and time help to recall when and what was run in a session | P0 |
 | R11 | Moderate resource usage; the app in the background creates no constant load | P0 |
 | R12 | File search, viewing changes and Git diff | P1 |
-| R13 | A light and a dark theme; an own design system evolved from the JetBrains Islands look, with a prototype of every screen approved by the user (2026-10-21, ADR-012; until phase 15 the Islands look of ADR-010) | P1 |
+| R13 | A light and a dark theme; an own design system ("Refined Islands", evolved from the JetBrains Islands look) with a prototype of every screen, frozen by the user on 2026-10-22 (ADR-012; values in `design/system/tokens.json`, contract in `DESIGN-SYSTEM.md`) | P1 |
 
 ## Proposed behaviour adopted as a working basis
 

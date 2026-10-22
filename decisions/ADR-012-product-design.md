@@ -1,7 +1,7 @@
 # ADR-012 — Product design: own design system and prototype as claude.ai artifacts kept in the repository
 
 Date: 2026-10-21
-Status: accepted 2026-10-21 for the format, the style goal, the scope, the source of truth and the place in the plan. Phase 15 records the chosen direction (gate 1) and the frozen design (gate 2) here.
+Status: accepted 2026-10-21 for the format, the style goal, the scope, the source of truth and the place in the plan; direction chosen (gate 1) and design frozen (gate 2) on 2026-10-22, recorded below.
 Phase: 15
 
 ## Context and requirement
@@ -82,7 +82,15 @@ The artifacts (private to the user's account, not shared):
 
 Gate 1 — the direction (15.3): **decided by the user on 2026-10-22: direction A "Refined Islands"; native controls stay native.** The three directions stay on the Directions page as the record (`design/prototype/Direction-*.dc.html`, `design/scripts/directions.py`): A "Refined Islands", B "Graphite", C "Studio". Consequences: no bundled font (SF Pro and SF Mono, system fonts); the island against the frame keeps at least the phase 14 contrast (1.23:1 light, 1.21:1 dark in A); the terminal keeps the IDE's Reworked palette; JetBrains values remain in the terminal, editor, syntax and diff colours (attributed in `SOURCES.md`).
 
-Gate 2 — the frozen design (15.7): **waiting for the user** (review of the system `1792639001-347e` and the prototype `1792639036-5b27`, page "Screens").
+Gate 2 — the frozen design (15.7): **frozen by the user on 2026-10-22** ("1 да"): the system "AIDesk" version `1792642630-690a` and the prototype "AIDesk — prototype" version `1792642082-6c5e` (29 boards on the page "Screens"; its installed system copy is `1792642054-4ce8`, which differs from `690a` only in the `ProjectsIsland` text and the index). Both were read back equal to `design/` (report, 15.6).
+
+Scope change at gate 2 (the user, 2026-10-22: "2 можешь сразу в фазе 15 делать", "3 давай и созданные в IDE"). The review added three functions; they are built in phase 15 (15.10, 15.11), not in a later phase:
+
+- **The worktree tree in the projects island.** A project with worktrees shows a tree under it: the main folder and every worktree of the repository, each with its sessions' activity, also the worktrees made outside AIDesk (an IDE, `git worktree add` in a terminal). AIDesk reads the list (`git worktree list --porcelain -z`, the phase 07 parser) when the project is opened or shown and when its `.git/worktrees` folder changes; a project that is not shown keeps the list of its last read, so a closed project costs nothing. Listing a worktree does not attach it or start anything in it.
+- **Changes grouped by directory:** the Changes tab's View Options → Group By → Directory, kept per project; flat by default.
+- **The terminal font size as a setting:** View → Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0 and Settings → Terminal; 10–20 pt, 12 by default (was a fixed 13); one size for every terminal, applied live like a theme switch (same PID and RunID; the grid changes and the program gets the new size).
+
+The decision keeps "native controls stay native" and the themes of ADR-010; ADR-010 is marked superseded in part with this record.
 
 ## Evidence
 

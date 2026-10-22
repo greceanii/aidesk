@@ -1,6 +1,6 @@
 # Phase 15 handoff — product design: own design system, prototype and redesign
 
-Updated: 2026-10-21
+Updated: 2026-10-22
 Status: IN_PROGRESS
 Phase file: [phases/15-product-design.md](../phases/15-product-design.md)
 Phase start commit: 29d13b6 (branch `phase-15`, created from `main` fast-forwarded to `origin/main` 29d13b6 — the merges of PR #12 with phase 09 and PR #13 with the plan of this phase)
@@ -18,8 +18,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
 | 15.4 | DONE | d0563fc; system version `1792638395-62c3`; report T04 | 94 colour tokens (both themes, notes naming grounds), type, spacing, radius, size, stroke, opacity, shadow; brand book; 36 components; cover; contrast 220 pairs pass |
 | 15.5 | DONE | 384cd77, prototype version `1792639036-5b27`; report T05 | 28 boards on the page "Screens" (8 groups), each with a light / dark switch, mounting `AIDesk.*`; the system installed as `ds/aidesk` (system version `1792639001-347e`) |
-| 15.6 | DONE (waits for the freeze) | review rounds in "Review (15.6)"; candidate: system `1792642054-4ce8`, prototype `1792642082-6c5e` | The user said the design edits are done (2026-10-22); both artifacts equal the repository |
-| 15.7 | TODO | | Gate 2 — the user freezes the design |
+| 15.6 | DONE | review rounds in "Review (15.6)" | The user said the design edits are done (2026-10-22); both artifacts equal the repository |
+| 15.7 | DONE | 9133454 (the worktree text); the 15.7 documents commit | Gate 2 decided by the user on 2026-10-22: frozen at system `1792642630-690a`, prototype `1792642082-6c5e`; the three new functions built in this phase; the tree lists every worktree, also made in an IDE |
 | 15.8 | TODO | | |
 | 15.9 | TODO | | |
 | 15.10 | TODO | | |
@@ -110,7 +110,7 @@ Two writers work on the system: this session from the repository and the comment
 
 Before round 1 both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
 
-## Checkpoint (gate 2, candidate ready)
+## Checkpoint (gate 2, candidate ready) — decided, see "Decisions"
 
 - Candidate: system `1792642054-4ce8`, prototype `1792642082-6c5e` (both equal to `design/` at e94be06 + the install record).
 - Waiting for the user: (1) an explicit freeze; (2) the scope of the three new functions the review added (worktree tree in the sidebar, Changes grouped by directory, terminal font size): phase 15 or a separate phase after it; (3) whether the tree also lists worktrees created outside AIDesk (`git worktree list`).
@@ -130,6 +130,9 @@ Before round 1 both artifacts were at the versions published last (no page edits
 
 ## Decisions
 
+- **Gate 2 (2026-10-22, the user: "1 да / 2 можешь сразу в фазе 15 делать / 3 давай и созданные в IDE"):** the design is frozen; the three functions the review added (the worktree tree in the projects island, Changes grouped by directory, the terminal font size setting) are built in phase 15 (15.10, 15.11); the tree lists every worktree of the repository, also those made outside AIDesk. Before recording it both artifacts were compared with the repository: unchanged since the candidate. The `ProjectsIsland` text was brought to the decision (9133454) and the system published as `1792642630-690a` (the three changed files read back equal); thread `3d84f750…` answered with the decisions and resolved. The prototype stays `1792642082-6c5e`: its boards already show the tree; its installed system copy `1792642054-4ce8` differs from `690a` only in that text and the index.
+- 15.7 documents: ADR-012 (gate 2 and the scope change), ADR-010 status, `DESIGN-SYSTEM.md` rewritten as the engineering contract (no values; the kebab → camel rule without exceptions, so `projectNameFont` becomes `bodyStrongFont` and `unselectedTabTitleOpacity` becomes `tabUnselectedTitleOpacity` in 15.8), `UX.md` (the visual reference, the Attention island, the worktree tree, Changes grouping, the terminal font size and its shortcuts), `SOURCES.md` (the 53 JetBrains colour values that remain, their files, the system fonts), `PRODUCT.md` R13, `START-HERE.md` (rule 5), `STATUS.md`, the phase file (15.10, 15.11). `DesignTokensTests` still reads the old tables of `DESIGN-SYSTEM.md`: it fails until 15.8 replaces it with the test against `tokens.json` (no test run between the two commits).
+
 - **Gate 1 (2026-10-22, the user: "1 A, 2 да"):** direction A "Refined Islands"; native controls stay native. Before recording it the prototype was compared with the repository: a newer version `1792636067-28d0` existed (a release of the type's own files), its `project/` files equal to `design/prototype/` (no edit by the user); no comment threads.
 
 - ADR-012 (accepted 2026-10-21): the format, the style goal, the scope, the source of truth and the place in the plan. The three gates are the user's.
@@ -145,7 +148,7 @@ Nothing yet.
 
 ## Next actions
 
-Gate 2: the user reviews and freezes the design (see "Checkpoint (gate 2)"). Independent work while waiting: the snapshot set's fixture data replaced with invented names (for 15.12).
+15.8: `DesignTokens` from `design/system/tokens.json` (the JSON copied into the test bundle; the test compares every token in both appearances; the contrast test reads the pairs of `contrast.py`), then 15.9–15.12. The snapshot set's fixture data replaced with invented names (for 15.12).
 
 ## Completion criteria
 
