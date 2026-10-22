@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             appearance: AppearanceSetting(store: preferences, forced: options.appearance),
             attentionSettings: AttentionSettings(store: preferences),
             terminalFont: TerminalFontSetting(store: preferences),
+            sidebarVisibility: SidebarVisibility(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
         if let problem = opened.problem { model.persistence.problem = problem }

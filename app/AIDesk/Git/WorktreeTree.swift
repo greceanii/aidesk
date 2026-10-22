@@ -106,6 +106,8 @@ struct WorktreeEntry: Identifiable, Hashable {
     let id: String
     /// The branch, or the folder's name when detached.
     let name: String
+    /// The checked-out branch; nil when detached or not known yet.
+    let branch: String?
     let isMain: Bool
     /// The attached workspace whose sessions the row counts; nil for a
     /// worktree AIDesk has not attached.
@@ -128,13 +130,16 @@ extension AppModel {
                     ? shared : attached.first { GitPaths.same($0.workingDirectory, worktree.path) }
                 return WorktreeEntry(
                     id: worktree.path,
-                    name: worktree.branch ?? (worktree.path as NSString).lastPathComponent,
+                    name: worktree.branch ?? (worktree.path as NSString).lastPathComponent, branch: worktree.branch,
                     isMain: worktree.isMain, workspace: workspace?.id,
                     isMissing: worktree.isPrunable || workspace?.availability == .unavailable)
             }
-            // A worktree attached in AIDesk but no longer listed by Git keeps its row.
+            // A worktree attached in AIDesk but no longer listed by Git keeps
+            // its row while its folder is there; removed, it leaves the tree.
             for workspace in attached
-            where !list.contains(where: { GitPaths.same($0.path, workspace.workingDirectory) }) {
+            where !list.contains(where: { GitPaths.same($0.path, workspace.workingDirectory) })
+                && workspace.availability == .available
+            {
                 entries.append(entry(for: workspace))
             }
         } else {
@@ -144,8 +149,12 @@ extension AppModel {
                 [
                     WorktreeEntry(
                         id: shared.workingDirectory, name: (shared.workingDirectory as NSString).lastPathComponent,
-                        isMain: true, workspace: shared.id, isMissing: false)
-                ] + attached.map(entry(for:))
+                        branch: nil, isMain: true, workspace: shared.id, isMissing: false)
+                ] + attached.filter { $0.availability == .available }.map(entry(for:))
+        }
+        // Hidden worktrees (gate 3) leave the tree unless the project shows them for now.
+        if !sidebarVisibility.showsHiddenWorktrees.contains(project) {
+            entries.removeAll { !$0.isMain && sidebarVisibility.isHidden(worktree: $0.id, in: project) }
         }
         return entries.count > 1 ? entries : []
     }
@@ -154,7 +163,8 @@ extension AppModel {
         WorktreeEntry(
             id: workspace.workingDirectory,
             name: workspace.worktreeBranch ?? (workspace.workingDirectory as NSString).lastPathComponent,
-            isMain: false, workspace: workspace.id, isMissing: workspace.availability == .unavailable)
+            branch: workspace.worktreeBranch, isMain: false, workspace: workspace.id,
+            isMissing: workspace.availability == .unavailable)
     }
 
     /// The sessions a tree row counts: those of its workspace.

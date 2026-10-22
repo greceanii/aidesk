@@ -14,6 +14,8 @@ struct ProjectSidebar: View {
     @State private var collapsedGroups: Set<String> = []
     /// Projects whose worktree tree is folded.
     @State private var foldedTrees: Set<ProjectID> = []
+    /// The "Hidden" group is folded unless opened.
+    @State private var showsHiddenProjects = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,13 +41,31 @@ struct ProjectSidebar: View {
                             .foregroundStyle(DesignTokens.textSecondary)
                             .padding(.horizontal, DesignTokens.space12)
                     }
+                    let hidden = model.sidebarVisibility.hiddenProjects
                     ForEach(model.projects.sections) { section in
+                        let shown = section.projects.filter { !hidden.contains($0.id) }
+                        if !shown.isEmpty {
+                            SectionHeader(
+                                title: section.title, count: isGroup(section) ? shown.count : nil,
+                                isCollapsible: isGroup(section), isExpanded: isExpanded(section)
+                            ) { toggle(section) }
+                            if isExpanded(section) {
+                                ForEach(shown) { project in
+                                    projectRows(project)
+                                }
+                            }
+                        }
+                    }
+                    // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
+                    let hiddenProjects = ProjectSection.sidebarOrder(of: model.projects.projects)
+                        .filter(hidden.contains).compactMap(model.projects.project)
+                    if !hiddenProjects.isEmpty {
                         SectionHeader(
-                            title: section.title, count: isGroup(section) ? section.projects.count : nil,
-                            isCollapsible: isGroup(section), isExpanded: isExpanded(section)
-                        ) { toggle(section) }
-                        if isExpanded(section) {
-                            ForEach(section.projects) { project in
+                            title: "Hidden", count: hiddenProjects.count, isCollapsible: true,
+                            isExpanded: showsHiddenProjects
+                        ) { showsHiddenProjects.toggle() }
+                        if showsHiddenProjects {
+                            ForEach(hiddenProjects) { project in
                                 projectRows(project)
                             }
                         }
@@ -216,7 +236,10 @@ struct ProjectRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help("\(project.name)\n\(project.rootPath)")
-        .contextMenu { ProjectActions(model: model, project: project) }
+        .contextMenu {
+            ProjectActions(model: model, project: project)
+            SidebarVisibilityActions(model: model, project: project.id)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
         .accessibilityLabel(project.name)
@@ -234,6 +257,30 @@ struct ProjectRow: View {
         var text = live > 0 ? "\(sessions) · \(live) running" : sessions
         if attention > 0 { text += " · \(attention) need\(attention == 1 ? "s" : "") attention" }
         return text
+    }
+}
+
+/// Hide or show a project, and its hidden worktrees (phase 15, gate 3).
+struct SidebarVisibilityActions: View {
+    let model: AppModel
+    let project: ProjectID
+
+    var body: some View {
+        let visibility = model.sidebarVisibility
+        let hiddenWorktrees = visibility.hiddenWorktrees[project]?.count ?? 0
+        if hiddenWorktrees > 0 {
+            let shown = visibility.showsHiddenWorktrees.contains(project)
+            Button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
+                if shown {
+                    visibility.showsHiddenWorktrees.remove(project)
+                } else {
+                    visibility.showsHiddenWorktrees.insert(project)
+                }
+            }
+        }
+        Divider()
+        let hidden = visibility.isHidden(project)
+        Button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
     }
 }
 
@@ -293,6 +340,7 @@ struct WorktreeRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(entry.id)
+        .contextMenu { WorktreeActions(model: model, target: WorktreeTarget(project: project, entry: entry)) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worktree-row")
         .accessibilityLabel(entry.isMain ? "\(entry.name), main folder" : "\(entry.name), worktree")

@@ -92,6 +92,15 @@ final class ShellState {
     var revertingDocument: TextDocument?
     /// The project whose "New Session in Worktree" sheet is open (phase 07).
     var worktreeSheet: ProjectID?
+    /// The base branch the sheet starts a new worktree from, when the
+    /// worktree menu opened it (phase 15).
+    var worktreeSheetBase: String?
+    /// The worktree whose removal is being asked about (phase 15).
+    var removingWorktree: WorktreeTarget?
+    /// The tree row a new branch starts from (phase 15).
+    var branchingFrom: WorktreeTarget?
+    /// What a worktree action could not do, shown once.
+    var worktreeActionProblem: String?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.

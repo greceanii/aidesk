@@ -49,6 +49,8 @@ final class AppModel {
     let attentionSettings: AttentionSettings
     /// The terminal font size (phase 15).
     let terminalFont: TerminalFontSetting
+    /// Hidden projects and worktrees of the projects island (phase 15).
+    let sidebarVisibility: SidebarVisibility
     /// The recordings' total limit (phase 05).
     let recordingSettings: RecordingSettings
     /// Open files of every workspace (phase 06, `AppModel+Files.swift`).
@@ -168,6 +170,7 @@ final class AppModel {
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
         terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
+        sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
         runtime: PTYSessionRuntime? = nil
@@ -176,6 +179,7 @@ final class AppModel {
         self.appearance = appearance
         self.attentionSettings = attentionSettings
         self.terminalFont = terminalFont
+        self.sidebarVisibility = sidebarVisibility
         self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids

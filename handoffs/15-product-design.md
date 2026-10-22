@@ -165,6 +165,16 @@ Report: `validation/15-product-design.md` (started with 15.2).
 
 Nothing yet.
 
+## Gate 3 review (2026-10-22, the user)
+
+The user's remarks on the app, before confirming gate 3:
+
+1. "when there are worktrees, clicking the project in the sidebar does not make it active" — fixed: the current project is always marked (inactive colour while its tree is open).
+2. "clicking a branch or worktree should switch to it and mark which is active" — fixed: a row switches the window to that environment (attached on the way when made outside AIDesk; nothing starts); the empty pane and ⌘T start there (`GitWorkspaceTests.choosingATreeRowSwitchesToItsEnvironment`).
+3. "right-click actions (hide, delete) and the like" — the user chose (AskUserQuestion): Remove Worktree… with `git worktree remove` (recommended option), hide a worktree from the tree and hide a project into a "Hidden" group, New Session Here, Show in Finder / Copy Path, Copy Branch Name, and in their words "new branch, new worktree from this branch". Done: `WorktreeActions`, `WorktreeDialogs`, `SidebarVisibility`; core `removeWorktree` / `createBranch` (`WorktreeRemovalAndBranchTests`), app `theWorktreeMenuHidesBranchesAndRemoves`, `hiddenProjectsAndWorktreesAreKept`. The Git write rule of 2026-10-20 is extended (ADR-012, `PRODUCT.md`).
+
+Checks after the changes: lint, core 288, app 244 passed. The UI tests and the Finder launch run again with gate 3.
+
 ## Checkpoint (gate 3, 2026-10-22)
 
 - Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.

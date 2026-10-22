@@ -92,6 +92,11 @@ Scope change at gate 2 (the user, 2026-10-22: "2 можешь сразу в фа
 
 The decision keeps "native controls stay native" and the themes of ADR-010; ADR-010 is marked superseded in part with this record.
 
+Gate 3 (15.13), the user's review of the app on 2026-10-22, before the confirmation:
+
+- choosing a project with worktrees did not mark it, and choosing a main-folder or worktree row did not switch to it: now the current project is always marked, the shown environment's row has the selection, and a row switches the window to its environment (a worktree made outside AIDesk is attached on the way, nothing starts);
+- a menu on the rows (the user's choices): New Session Here, New Branch from the row's branch (switched to or not), New Worktree from it, Show in Finder, Copy Path, Copy Branch Name, Hide (worktrees, kept per project), Remove Worktree… with `git worktree remove` and a confirmation; Hide Project moves a project to a folded "Hidden" group. **Removing a worktree and creating a branch change the rule of 2026-10-20** that AIDesk writes nothing to Git but `git worktree add` (`PRODUCT.md`): both are explicit menu actions, never `--force`; Git refuses a worktree with changes. The phase 07 rule "AIDesk never prunes" stays.
+
 ## Evidence
 
 - The user's answers on 2026-10-21 (this conversation, recorded in `STATUS.md`).

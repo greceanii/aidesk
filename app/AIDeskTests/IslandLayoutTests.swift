@@ -1,3 +1,4 @@
+import AIDeskCore
 import AppKit
 import Foundation
 import Testing
@@ -158,5 +159,22 @@ struct AppearanceSettingTests {
         #expect(IslandLayout.leftColumnHeights(height: 800, attention: 10).attention == IslandLayout.attentionMinimum)
         // Dragging the gap down by 50 makes the Attention island 50 shorter.
         #expect(IslandLayout.attentionHeight(height: 800, from: 200, by: 50) == 150)
+    }
+
+    /// Hidden projects and worktrees are kept for the next launch (phase 15, gate 3).
+    @Test func hiddenProjectsAndWorktreesAreKept() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "aidesk-hidden-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let project = ProjectID(UUID())
+        let visibility = SidebarVisibility(store: FilePreferenceStore(url: url))
+        visibility.setHidden(project, true)
+        visibility.setHidden(worktree: "/work/shop.worktrees/old", in: project, true)
+        let again = SidebarVisibility(store: FilePreferenceStore(url: url))
+        #expect(again.isHidden(project))
+        #expect(again.isHidden(worktree: "/work/shop.worktrees/old", in: project))
+        again.setHidden(project, false)
+        again.setHidden(worktree: "/work/shop.worktrees/old", in: project, false)
+        let third = SidebarVisibility(store: FilePreferenceStore(url: url))
+        #expect(!third.isHidden(project) && third.hiddenWorktrees.isEmpty)
     }
 }

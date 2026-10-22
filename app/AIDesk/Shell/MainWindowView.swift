@@ -36,6 +36,7 @@ struct MainWindowView: View {
         .background(WindowFocusObserver(shell: model.shell))
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
+        .worktreeDialogs(model: model)
         .documentDialogs(model: model)
         .sheet(
             isPresented: Binding(
