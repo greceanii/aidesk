@@ -297,3 +297,48 @@ struct AutosaveTests {
         #expect(left.first?.canonicalPath.hasSuffix("api.php") == true)
     }
 }
+
+/// The diagnostics export (phase 10, 10.9) on fixture data that holds
+/// secrets everywhere the app keeps text: none of it reaches the report.
+@MainActor
+@Suite(.serialized)
+struct DiagnosticsExportTests {
+    @Test func theReportHoldsVersionsAndCountersOnly() async throws {
+        let secret = "sk-ant-api03-FIXTURESECRET0123456789"
+        let folder = try FileFixtures.project(named: "client-acme \(secret)")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: folder.path).id
+        model.projects.rename(project, to: "Acme Confidential")
+        var launch: ResolvedLaunch?
+        let item = try model.addResolvedSession(title: "Rotate \(secret)", in: project) { run in
+            var resolved = FixtureLaunch.zsh("print-context.sh", in: folder.path, run: run)
+            resolved.environment["FIXTURE_VALUE"] = "TOPSECRET-OUTPUT-\(secret)"
+            launch = resolved
+            return resolved
+        }
+        #expect(launch != nil)
+        model.activate(item)
+        #expect(await eventually { !item.isLive })
+        model.addNote("call the bank, PIN 4321", about: nil, in: item)
+        model.persistence.problem = "metadata.sqlite at \(folder.path) could not be written: \(secret)"
+        let document = try #require(model.openFile(folder.appending(path: "README.md").path))
+        #expect(await eventually { document.content == .text })
+
+        let text = await DiagnosticsExport.report(of: model).text
+        for leak in [
+            secret, "FIXTURESECRET", "TOPSECRET", "Acme", "acme", "Rotate", "PIN 4321", "README", folder.path,
+            NSHomeDirectory(), "PATH", "HOME", "metadata.sqlite",
+        ] {
+            #expect(!text.contains(leak), "\(leak) is in the report")
+        }
+        for expected in [
+            "AIDesk: ", "macOS: ", "terminal engine: SwiftTerm", "projects: 1", "sessions: 1", "open files: 1",
+        ] {
+            #expect(text.contains(expected), "\(expected) is missing")
+        }
+        #expect(text.contains("store problem: present"))
+        await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+    }
+}

@@ -144,3 +144,44 @@ import Testing
             })
     }
 }
+
+/// The diagnostics export (phase 10, 10.9) keeps no path or token, whatever
+/// a value it is given holds.
+struct DiagnosticReportTests {
+    @Test func pathsAndTokensNeverReachTheText() {
+        let home = "/Users/someone"
+        let report = DiagnosticReport(
+            createdAt: Date(timeIntervalSince1970: 1_792_000_000),
+            sections: [
+                .init(
+                    title: "Versions",
+                    items: [
+                        .init(name: "AIDesk", value: "0.1.0 (1), Release"),
+                        .init(name: "macOS", value: "Version 15.7.4 (Build 24G517)"),
+                    ]),
+                .init(
+                    title: "Problems",
+                    items: [
+                        .init(
+                            name: "store", value: "/Users/someone/Library/Application Support/x/metadata.sqlite: full"),
+                        .init(name: "cli", value: "~/.local/bin/claude not found"),
+                        .init(name: "hook", value: "refused sk-ant-api03-abcdefghijklmnop and ghp_0123456789abcdef"),
+                        .init(name: "aws", value: "AKIAABCDEFGHIJKLMNOP xoxb-1234567890-abc"),
+                        .init(name: "jwt", value: "eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl"),
+                        .init(name: "header", value: "Authorization: Bearer abc.def password=hunter2"),
+                        .init(name: "hex", value: String(repeating: "0123456789abcdef", count: 3)),
+                    ]),
+            ], homeDirectory: home)
+        let text = report.text
+        for leak in [
+            "someone", "Library", "metadata.sqlite", ".local", "sk-ant", "abcdefghijklmnop", "ghp_", "AKIA", "xoxb",
+            "eyJ", "hunter2", "0123456789abcdef0123",
+        ] {
+            #expect(!text.contains(leak), "\(leak) in \(text)")
+        }
+        #expect(text.contains("AIDesk: 0.1.0 (1), Release"))
+        #expect(text.contains("macOS: Version 15.7.4 (Build 24G517)"))
+        #expect(text.contains("[Problems]"))
+        #expect(text.contains("no terminal output"))
+    }
+}
