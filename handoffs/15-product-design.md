@@ -25,7 +25,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.10 | DONE | 52e560e, 919f52a | The left column as two islands; the worktree tree (`WorktreeLists`: `git worktree list` for the shown project, `.git/worktrees` watched); Changes grouped by directory; the Settings → Terminal row |
 | 15.11 | DONE | 919f52a | The font size setting live in every terminal (`TerminalFontSetting.change`: SwiftTerm's own font change soft-resets the terminal — a mutation run showed application cursor keys lost; the zero-frame change keeps them). Real CLIs measured without a request (`cli-look`, report T10): readable as in phase 14, Codex's live-switch limitation unchanged (Q29); configs unchanged |
 | 15.12 | DONE | 0f04ba5; report T11, "15.12" | 50 pairs in `raw/compare/`; fixed: popup rows, run banner, no-Git banner, panel height, empty list text, the editor's first characters under the line numbers (phase 06 defect); kept differences listed for gate 3 |
-| 15.13 | TODO | | Gate 3 — the user compares the app with the prototype |
+| 15.13 | IN_PROGRESS | report T12–T15 | Lint, unit, contrast, perf-smoke (A/B with 29d13b6) done; waiting for the user: the UI tests (Automation Mode), the Release app from Finder and gate 3 |
 | 15.14 | TODO | | |
 
 ## Environment
@@ -164,6 +164,12 @@ Report: `validation/15-product-design.md` (started with 15.2).
 ## Running and manual checks
 
 Nothing yet.
+
+## Checkpoint (gate 3, 2026-10-22)
+
+- Done: 15.1–15.12; 15.13 lint, unit, contrast, perf-smoke. The prototype's newer version `1792646601-690d` (after the freeze) has the same 33 `project/` files as the repository: a release of the type's own files, no edit by the user. The system is still `1792642630-690a`.
+- Waiting for the user: (1) `Scripts/test.sh ui` with the Automation Mode approval (both themes; the Dark subclasses run in the same command); (2) the Release app from Finder; (3) gate 3 — the app against the prototype in both themes, starting from the differences kept on purpose (report, "15.12").
+- After the answers: 15.14 — `ACCEPTANCE.md` (A36, A33, A35's behavioural part), both artifacts published again from the repository (the system's component READMEs name their Swift types, c791ad5) and read back, the report, `STATUS.md`, the final commit.
 
 ## Next actions
 
