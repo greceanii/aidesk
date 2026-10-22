@@ -11,6 +11,7 @@ Raw data: `validation/15-product-design/raw/` (outside Git): the "before" pictur
 | T02 | 15.2: `AIDESK_SNAPSHOT_DIR=validation/15-product-design/raw/before Scripts/test.sh snapshots` on 29d13b6 (+ the directory option) | The "before" set of the current app in both themes | "Test run with 7 tests in 1 suite passed after 97.586 seconds"; 38 pictures (19 states × light / dark), listed below | PASS |
 | T03 | 15.3: `python3 design/scripts/directions.py`; local render of the three boards with headless Chrome (own files, before publishing); create the private Design artifact "AIDesk — prototype" and publish `design/prototype/` (version `1792610432-deeb`); read back and `same_files.py` | Three directions, each in both themes, with fixture data only; the published files equal the repository | Boards render (JetBrains Mono's ligatures turned off in C after the look); `4 repository files, 4 published files, 0 differences` | PASS |
 | T04 | 15.4: `python3 design/scripts/contrast.py`; previews of the 36 components and the cover rendered locally in both themes (headless Chrome, `tokens_css.py` + the bundle + React 18.3.1); create the private Design System artifact "AIDesk", publish `design/system/` (version `1792638395-62c3`), read back, `same_files.py` | Every pair the notes name passes in both themes; every preview renders; published files equal the repository | `contrast: 220 pairs in 2 themes, 0 failed, 0 unknown grounds`; 72 previews + cover rendered (one defect fixed before publishing: rows of buttons shrank to their content); `79 repository files, 79 published files, 0 differences` | PASS |
+| T05 | 15.5: `python3 design/scripts/prototype.py`; every board rendered locally in both themes (headless Chrome with a small stand-in of the canvas runtime for `x-import` and `{{holes}}`, the bundle and React 18.3.1); publish `design/prototype/` with the system installed (`ds/aidesk`: `tokens.json`, `bundle.css`, `bundle.js` copied server side from the system, `tokens.css` from `tokens_css.py`); read back; `same_files.py`; the installed copy compared with `design/system/` | Every screen and state of phases 03–09 on a board in both themes, built from the system's components, fixture data only; published files equal the repository | 28 boards × 2 themes rendered (found and fixed before publishing: React nodes cannot pass through `x-import` attributes → data props); `32 repository files, 32 published files, 0 differences`; the four installed files equal | PASS |
 
 ## 15.2 Inventory and the "before" set
 
@@ -31,3 +32,18 @@ States of phases 04–08 the snapshot set does not draw (they exist in the app, 
 | C · Studio | 1.23:1; 17.0 / 7.8 / 6.0:1, ≥ 4.9:1; ≥ 3.6:1; 15.9:1 | 1.21:1; 14.1 / 7.8 / 6.0:1, ≥ 4.9:1; ≥ 5.0:1; 12.1:1 |
 
 The phase 14 Islands values for comparison: island / frame 1.20:1 light, 1.18:1 dark; its dark `textSecondary` 3.9:1 on islands. In every direction the third text level on a selected row in the dark theme is below 4.5:1 (4.0–4.1:1), so a selected row draws its secondary text in the second level.
+
+## 15.5 Prototype boards
+
+| Group | Boards |
+|---|---|
+| 1 · Window | Main (a talking agent, attention banner), Split (right pane focused, picker), Minimum 1000 × 680, Panels hidden |
+| 2 · Popups | All 24 (⌘E), Search projects and sessions (⌘K, a note match), + Session menu with worktrees (a missing one off) |
+| 3 · Attention | Section with four reasons, error banner, tab rings, badges in four kinds; macOS notification over an inactive window |
+| 4 · History and resume | History of an earlier run, interrupted run beside a resumed one, resume refused |
+| 5 · Files | Tree and read-only editor, Find File, editing · unsaved, conflict on disk, large file without highlighting |
+| 6 · Git | Changes groups and a diff, no Git, a worktree whose folder is gone, worktree chip and New Session in Worktree… with a failing check |
+| 7 · Timeline | Summary, day heading, rows with source and reliability, a late report, a note, details, task time; search and the note composer |
+| 8 · The rest | Settings, View → Appearance, first launch, Quit with live runs, a store problem in the sidebar |
+
+States the snapshot set of the app does not draw yet (they will be added for 15.12): the "+ Session" menu, the worktree sheet, the Changes tab, no Git / folder gone, the timeline's note composer, Settings, the Quit dialog, the notification, the Appearance menu.

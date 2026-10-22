@@ -82,7 +82,7 @@ The artifacts (private to the user's account, not shared):
 
 Gate 1 — the direction (15.3): **decided by the user on 2026-10-22: direction A "Refined Islands"; native controls stay native.** The three directions stay on the Directions page as the record (`design/prototype/Direction-*.dc.html`, `design/scripts/directions.py`): A "Refined Islands", B "Graphite", C "Studio". Consequences: no bundled font (SF Pro and SF Mono, system fonts); the island against the frame keeps at least the phase 14 contrast (1.23:1 light, 1.21:1 dark in A); the terminal keeps the IDE's Reworked palette; JetBrains values remain in the terminal, editor, syntax and diff colours (attributed in `SOURCES.md`).
 
-Gate 2 — the frozen design (15.7): not reached.
+Gate 2 — the frozen design (15.7): **waiting for the user** (review of the system `1792639001-347e` and the prototype `1792639036-5b27`, page "Screens").
 
 ## Evidence
 

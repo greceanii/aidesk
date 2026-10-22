@@ -17,8 +17,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.2 | DONE | `design/INVENTORY.md`; report T02 (38 "before" pictures) | |
 | 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
 | 15.4 | DONE | d0563fc; system version `1792638395-62c3`; report T04 | 94 colour tokens (both themes, notes naming grounds), type, spacing, radius, size, stroke, opacity, shadow; brand book; 36 components; cover; contrast 220 pairs pass |
-| 15.5 | IN_PROGRESS | | |
-| 15.6 | TODO | | |
+| 15.5 | DONE | 384cd77, prototype version `1792639036-5b27`; report T05 | 28 boards on the page "Screens" (8 groups), each with a light / dark switch, mounting `AIDesk.*`; the system installed as `ds/aidesk` (system version `1792639001-347e`) |
+| 15.6 | IN_PROGRESS | | Review loop: waiting for the user's comments on both artifacts |
 | 15.7 | TODO | | Gate 2 — the user freezes the design |
 | 15.8 | TODO | | |
 | 15.9 | TODO | | |
@@ -84,9 +84,17 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 
 - 15.4: `design/system/` — `tokens.json` (direction A; Swift names are the kebab names in camel case), `README.md` (brand book), `components/bundle.js` / `bundle.css` / `index.d.ts` (`window.AIDesk`, 36 components: native controls drawn as stand-ins), a README and a preview per component, the cover, `design-system.json`; `design/scripts/tokens_css.py`. Published as the private Design System artifact "AIDesk" (https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak). Values changed against the direction board while writing the tokens (contrast): dark `accent` `#3871E1` (white on it 4.55:1 for native buttons), `control-border` darker (3:1), light `status-neutral` `#7C8088` (3:1 on the frame), dark `file-status-deleted` `#878B93` (3:1 on a selected row).
 
+- 15.5: `design/prototype/` — 28 boards (`design/scripts/prototype.py` writes them once; afterwards the files are the source, a page edit is taken into the file): window (main with a talking agent, split, minimum 1000 × 680, panels hidden), popups (All 24, ⌘K, + Session with worktrees), attention (section, banner, rings, badges; notification), history and resume (history, interrupted + resumed, refused), files (tree and read-only editor, Find File, unsaved, conflict, large file), Git (Changes and diff, no Git, folder gone, worktree chip and sheet), timeline (rows and details, search and a note), the rest (Settings, View → Appearance, first launch, Quit dialog, store problem). Texts follow the app's strings; data invented (`lumen-shop`, `harbor-api`, `quill-cms`, `atlas-billing`, `orbit-docs`, `sandbox`, `~/work/…`). The system got three data props for canvases (`ListRow.dot`, `PaneHeader.chip`, `PaneHeader.pickerLabel`): an `x-import` attribute cannot carry a React node.
+
 ## Not implemented
 
-Everything from 15.5 on.
+Everything from 15.6 on (the review loop runs).
+
+## Checkpoint (gate 2, 2026-10-22)
+
+- Done: 15.1–15.5. Both artifacts published from the repository and read back equal: the system "AIDesk" `1792639001-347e`, the prototype "AIDesk — prototype" `1792639036-5b27` (report T04, T05).
+- Waiting for: the user's review of both artifacts (comments on the pages or in the chat) and the freeze of the design (15.7). Each comment is answered on its thread; a change goes into `design/` with a commit and is published again.
+- After the freeze: 15.7 documents (ADR-012 with the date and both versions, ADR-010 superseded in part, `DESIGN-SYSTEM.md` as the engineering contract, `UX.md`, `SOURCES.md`, `PRODUCT.md` R13, `START-HERE.md`), then 15.8 tokens in code.
 
 ## Checkpoint (gate 1, 2026-10-21)
 
@@ -112,7 +120,7 @@ Nothing yet.
 
 ## Next actions
 
-Gate 1: the user chooses the direction (see "Checkpoint"). Independent work while waiting: the snapshot set's fixture data replaced with invented names (for 15.12), the token test's JSON reading.
+Gate 2: the user reviews and freezes the design (see "Checkpoint (gate 2)"). Independent work while waiting: the snapshot set's fixture data replaced with invented names (for 15.12).
 
 ## Completion criteria
 
