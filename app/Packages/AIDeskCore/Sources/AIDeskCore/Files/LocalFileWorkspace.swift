@@ -186,6 +186,14 @@ public struct LocalFileWorkspace: FileWorkspace {
         return version
     }
 
+    /// Whether a path is the temporary file of a save (`write`), which lives
+    /// for a moment next to its target: the watcher's reports of it are no
+    /// change of the folder.
+    public static func isSaveTemporary(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        return name.hasPrefix(".") && name.hasSuffix(".tmp") && name.contains(".aidesk-")
+    }
+
     /// Throws `changedOnDisk` unless the file is the one that was read: the
     /// same version, or the same bytes under a new date or inode.
     private func checkUnchanged(_ path: String, expected: FileVersion?, digest: ContentDigest?) throws(FileProblem) {

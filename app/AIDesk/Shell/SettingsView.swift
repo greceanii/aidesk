@@ -2,8 +2,8 @@ import AIDeskCore
 import SwiftUI
 
 /// AIDesk → Settings… (⌘,): agent events and attention (phase 04; `UX.md`,
-/// "Attention and notifications"), the terminal font size (phase 15) and the
-/// terminal history (phase 05).
+/// "Attention and notifications"), the terminal font size (phase 15), the
+/// editor's save as you type (phase 10) and the terminal history (phase 05).
 /// Native controls, as the IDE's settings would be on macOS; the
 /// explanations use the design tokens.
 struct SettingsView: View {
@@ -11,6 +11,7 @@ struct SettingsView: View {
     let recordings: RecordingSettings
     let persistence: SessionPersistence
     let terminalFont: TerminalFontSetting
+    let editor: EditorSettings
     @State private var storedBytes: Int64?
 
     var body: some View {
@@ -56,6 +57,34 @@ struct SettingsView: View {
                 .accessibilityIdentifier("setting.terminal.fontSize")
             } header: {
                 Text("Terminal")
+            }
+            Section {
+                Toggle(
+                    "Save files as you type",
+                    isOn: Binding(get: { editor.autosave }, set: { editor.setAutosave($0) })
+                )
+                .accessibilityIdentifier("setting.editor.autosave")
+                LabeledContent("After a pause of") {
+                    Stepper(
+                        value: Binding(get: { editor.delay }, set: { editor.setDelay($0) }),
+                        in: EditorSettings.delayRange, step: 0.25
+                    ) {
+                        Text(verbatim: String(format: "%.2g s", editor.delay))
+                            .monospacedDigit()
+                    }
+                }
+                .disabled(!editor.autosave)
+                .accessibilityIdentifier("setting.editor.autosaveDelay")
+                Text(
+                    "Also when the text loses the focus, a file is switched or closed, the window closes and at Quit; "
+                        + "⌘S saves at once. A file another program changed is never written over: you choose. "
+                        + "Off, files are saved with ⌘S or Save only."
+                )
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            } header: {
+                Text("Editor")
             }
             Section {
                 Picker(

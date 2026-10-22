@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             terminalFont: TerminalFontSetting(store: preferences),
             sidebarVisibility: SidebarVisibility(store: preferences),
             changesGrouping: ChangesGrouping(store: preferences),
+            editorSettings: EditorSettings(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: options.agentEventsRoot())
         if let problem = opened.problem { model.persistence.problem = problem }
@@ -176,6 +177,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     MainActor.assumeIsolated { self?.model.focusChanged(appIsActive: active) }
                 })
         }
+        // Closing the window writes what the editor has waiting (10.11).
+        focusObservers.append(
+            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let model = self?.model else { return }
+                    Task { await model.documents.flushAll() }
+                }
+            })
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             focusObservers.append(
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -222,35 +231,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // Unsaved files first: a buffer is never lost without a choice (06.6).
-        let unsaved = model.documents.dirtyDocuments
-        if !unsaved.isEmpty, !confirmDiscarding(unsaved) {
-            logger.notice("Quit cancelled with \(unsaved.count, privacy: .public) unsaved files")
-            return .terminateCancel
+        Task { NSApp.reply(toApplicationShouldTerminate: await mayQuit()) }
+        return .terminateLater
+    }
+
+    /// The questions of Quit, each only when it applies, then the last writes.
+    private func mayQuit() async -> Bool {
+        // What the editor has waiting is written first (10.11); only files
+        // that could not be written are asked about: a buffer is never lost
+        // without a choice (06.6).
+        await model.documents.flushAll()
+        let unwritten = model.documents.dirtyDocuments
+        if !unwritten.isEmpty {
+            guard confirmDiscarding(unwritten) else {
+                logger.notice("Quit cancelled with \(unwritten.count, privacy: .public) unwritten files")
+                return false
+            }
+            for document in unwritten { document.discardForClose() }
         }
+        for document in model.documents.documents.values { await document.draftsWritten() }
         switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
         case .quitNow:
             // The last changes and recordings are written before the app ends.
-            Task {
-                await finishSaving()
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
-            return .terminateLater
+            await finishSaving()
+            return true
         case .confirmStopping(let runs):
             // ADR-002: the app owns the processes, so Quit ends them, but only
             // after the user agreed. Cancel keeps everything running; it also
             // cancels a logout, restart or shutdown, where macOS names only the app.
             guard confirmStopping(liveRuns: runs) else {
                 logger.notice("Quit cancelled with \(runs, privacy: .public) live runs")
-                return .terminateCancel
+                return false
             }
             logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
-            Task {
-                await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
-                await finishSaving()
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
-            return .terminateLater
+            await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
+            await finishSaving()
+            return true
         }
     }
 
@@ -265,16 +281,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// Quit with unsaved files: Cancel is the default; the files are named.
+    /// Quit with files that could not be written (a conflict, a failed
+    /// write): Cancel is the default; the files are named.
     private func confirmDiscarding(_ documents: [TextDocument]) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText =
-            documents.count == 1 ? "1 file has unsaved changes" : "\(documents.count) files have unsaved changes"
+            documents.count == 1 ? "1 file could not be saved" : "\(documents.count) files could not be saved"
         let names = documents.prefix(6).map { "• \($0.relativePath)" }
         let more = documents.count > 6 ? ["and \(documents.count - 6) more"] : []
         alert.informativeText =
-            (names + more).joined(separator: "\n") + "\n\nQuitting now loses these changes. Cancel, then save them."
+            (names + more).joined(separator: "\n")
+            + "\n\nThe file changed on disk or the write failed. Quitting now loses these changes; "
+            + "Cancel keeps them, so you can choose in the editor."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Discard Changes and Quit")
         NSApp.activate()

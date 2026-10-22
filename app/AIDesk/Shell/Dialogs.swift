@@ -199,36 +199,54 @@ extension View {
 }
 
 /// A file with unsaved changes is never closed or reverted without a
-/// choice: save, discard, or go on editing (06.6).
+/// choice (06.6). With save as you type (phase 10) closing asks only about
+/// a file that could not be written: a conflict or a failed write.
 struct DocumentDialogs: ViewModifier {
     @Bindable var model: AppModel
 
     func body(content: Content) -> some View {
         content
             .alert(
-                "Save the changes to “\(model.shell.closingDocument?.fileName ?? "")”?",
-                isPresented: isPresent(\.closingDocument), presenting: model.shell.closingDocument
+                closingTitle, isPresented: isPresent(\.closingDocument), presenting: model.shell.closingDocument
             ) { document in
-                Button("Save") {
-                    Task {
-                        if await document.save() == .saved { model.closeDiscarding(document) }
+                if model.editorSettings.autosave {
+                    Button("Keep Open", role: .cancel) {}
+                    Button("Close Without Saving", role: .destructive) { model.closeDiscarding(document) }
+                } else {
+                    Button("Save") {
+                        Task {
+                            if await document.save() == .saved { model.closeDiscarding(document) }
+                        }
                     }
+                    .keyboardShortcut(.defaultAction)
+                    Button("Don't Save", role: .destructive) { model.closeDiscarding(document) }
+                    Button("Keep Editing", role: .cancel) {}
                 }
-                .keyboardShortcut(.defaultAction)
-                Button("Don't Save", role: .destructive) { model.closeDiscarding(document) }
-                Button("Keep Editing", role: .cancel) {}
             } message: { document in
-                Text("\(document.relativePath) has unsaved changes. If you don't save them, they are lost.")
+                if model.editorSettings.autosave {
+                    Text(
+                        "\(document.relativePath): \(document.unwrittenReason). Closing it now loses your changes; "
+                            + "Keep Open lets you choose in the editor's banner.")
+                } else {
+                    Text("\(document.relativePath) has unsaved changes. If you don't save them, they are lost.")
+                }
             }
             .alert(
-                "Discard the changes to “\(model.shell.revertingDocument?.fileName ?? "")”?",
+                "Revert “\(model.shell.revertingDocument?.fileName ?? "")” to the opened version?",
                 isPresented: isPresent(\.revertingDocument), presenting: model.shell.revertingDocument
             ) { document in
-                Button("Discard Changes", role: .destructive) { Task { await document.load() } }
-                Button("Keep Editing", role: .cancel) {}
+                Button("Revert", role: .destructive) { Task { await document.revertToOpened() } }
+                Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("The file is read from disk again; the unsaved text is lost.")
+                Text(
+                    "The text goes back to what the file had when you opened it and is saved. "
+                        + "Undo does not reach past this.")
             }
+    }
+
+    private var closingTitle: String {
+        let name = model.shell.closingDocument?.fileName ?? ""
+        return model.editorSettings.autosave ? "“\(name)” could not be saved" : "Save the changes to “\(name)”?"
     }
 
     private func isPresent(_ keyPath: ReferenceWritableKeyPath<ShellState, TextDocument?>) -> Binding<Bool> {

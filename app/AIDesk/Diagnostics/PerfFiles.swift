@@ -137,7 +137,6 @@ final class PerfFiles {
         let large = try await open("big/BillingReportController.php", into: &result, key: "openLargePHP")
         result["openLargePHPMemoryDeltaMB"] = memoryMB() - memoryBefore
         // 20 edits: each on the main thread, then the new parse and page.
-        large.startEditing()
         var edits: [Double] = []
         let revision = large.highlightRevision
         for number in 0..<20 {

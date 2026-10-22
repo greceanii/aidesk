@@ -64,6 +64,12 @@ final class AppModel {
     @ObservationIgnored var fileWatcher: FileWatcher?
     /// Reports of the watcher handled, for the side panel and the measurements.
     var fileChangeReports = 0
+    /// Reports that held a save of the app's own (10.11), for the measurements.
+    var ownWriteReports = 0
+    /// Files opened at launch with a draft of an earlier launch (10.7).
+    var recoveredDrafts = 0
+    /// Save as you type and its delay (Settings → Editor, phase 10).
+    let editorSettings: EditorSettings
     /// Every workspace: each project's shared folder and the worktrees
     /// attached to it (phase 07), saved with the sessions.
     var workspaces: [WorkspaceID: Workspace] = [:]
@@ -172,6 +178,7 @@ final class AppModel {
         terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
         sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
         changesGrouping: ChangesGrouping = ChangesGrouping(store: nil),
+        editorSettings: EditorSettings = EditorSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
         runtime: PTYSessionRuntime? = nil
@@ -182,6 +189,7 @@ final class AppModel {
         self.terminalFont = terminalFont
         self.sidebarVisibility = sidebarVisibility
         self.changesGrouping = changesGrouping
+        self.editorSettings = editorSettings
         self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids
@@ -235,6 +243,8 @@ final class AppModel {
         persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
         documents.onDiffVisibilityChange = { [weak self] in self?.updateGitInterest() }
+        documents.settings = editorSettings
+        documents.drafts = recordings.map { DraftStore(folder: $0.drafts) }
         fileWatcher = FileWatcher { [weak self] report in self?.filesChanged(report) }
     }
 
@@ -260,6 +270,7 @@ final class AppModel {
     /// history until the user resumes it or starts a new run (05.8).
     func loadProjects() async {
         await restoreSavedState()
+        await restoreDrafts()
         defer { navigationChanged() }
         if selectedProjectID == nil {
             let opened = projects.projects.filter { $0.lastOpenedAt != nil }

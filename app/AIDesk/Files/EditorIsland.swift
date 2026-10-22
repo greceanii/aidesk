@@ -6,9 +6,10 @@ import SwiftUI
 /// file editor): the shown workspace's file tabs, the open file's path and
 /// actions, what is wrong with it, its text and its format.
 ///
-/// A file opens read-only; "Edit" switches the text view to input (06.3).
-/// Save is atomic and refuses to overwrite a file changed on disk; the
-/// banner then offers to reload it or to overwrite it, explicitly (06.5).
+/// A text file opens editable and is saved as you type (phase 10, ADR-013);
+/// the limited files of 06.7 are read-only. Every save is atomic and refuses
+/// to overwrite a file changed on disk; the banner then offers to reload it
+/// or to overwrite it, explicitly (06.5), and the file's autosave waits.
 struct EditorIsland: View {
     let model: AppModel
     let workspace: WorkspaceID
@@ -26,7 +27,7 @@ struct EditorIsland: View {
                 EditorToolbar(model: model, document: document)
                 EditorBanners(model: model, document: document)
                 EditorContent(model: model, document: document)
-                EditorStatusLine(document: document)
+                EditorStatusLine(document: document, autosave: model.editorSettings.autosave)
             }
         }
         .accessibilityElement(children: .contain)
@@ -154,28 +155,22 @@ private struct EditorToolbar: View {
                 .help(document.openedPath)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("editor-path")
-            FeedbackChip(kind: document.isEditing ? .warning : .info, text: modeText)
-                .accessibilityIdentifier("editor-mode")
+            if let reason = document.readOnlyReason {
+                FeedbackChip(kind: .info, text: "Read-only")
+                    .help(reason)
+                    .accessibilityIdentifier("editor-mode")
+            } else if !model.editorSettings.autosave && document.isDirty {
+                FeedbackChip(kind: .warning, text: "Unsaved")
+                    .accessibilityIdentifier("editor-mode")
+            }
             Spacer(minLength: 4)
-            if document.isEditing {
-                Button("Revert") { model.shell.revertingDocument = document }
-                    .disabled(!document.isDirty)
-                    .help("Discard the unsaved changes and read the file again")
-                    .accessibilityIdentifier("editor-revert")
+            if !model.editorSettings.autosave && document.isEditable {
+                // Save as you type is off (Settings → Editor): saving is the user's.
                 Button("Save") { Task { await document.save() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(!document.isDirty)
                     .help("Save the file (⌘S while the text has the focus)")
                     .accessibilityIdentifier("editor-save")
-                Button("Done") { document.stopEditing() }
-                    .disabled(document.isDirty)
-                    .help(document.isDirty ? "Save or revert first" : "Back to read-only")
-                    .accessibilityIdentifier("editor-done")
-            } else {
-                Button("Edit") { document.startEditing() }
-                    .disabled(document.editingRefusal != nil)
-                    .help(document.editingRefusal ?? "Edit this file; it stays read-only until you choose to")
-                    .accessibilityIdentifier("editor-edit")
             }
             Menu {
                 DocumentActions(model: model, document: document)
@@ -198,10 +193,6 @@ private struct EditorToolbar: View {
         .separatorBelow()
     }
 
-    private var modeText: String {
-        if document.isEditing { return document.isDirty ? "Editing · unsaved" : "Editing" }
-        return "Read-only"
-    }
 }
 
 /// What can be done to an open file: the tab's context menu and the ⋯ menu.
@@ -224,6 +215,10 @@ struct DocumentActions: View {
         Button("Copy Relative Path") { FileActions.copy(document.relativePath) }
         Button("Show in Finder") { FileActions.reveal(document.openedPath) }
         Divider()
+        Button("Save Now") { Task { await document.save() } }
+            .disabled(!document.isEditable || !document.isDirty)
+        Button("Revert to Opened Version…") { model.shell.revertingDocument = document }
+            .disabled(document.openedText == nil || !document.isEditable)
         Button("Reload from Disk") { Task { await document.load() } }
             .disabled(document.isDirty)
         Button("Close File") { model.requestClose(document) }
@@ -237,12 +232,27 @@ private struct EditorBanners: View {
 
     var body: some View {
         VStack(spacing: 4) {
+            if let recovered = document.recoveredDraft {
+                banner(
+                    recovered.fileChanged ? .warning : .info, "arrow.uturn.backward.circle",
+                    recovered.fileChanged
+                        ? "Unsaved changes recovered · the file changed since" : "Unsaved changes recovered",
+                    recoveredDetail(recovered), id: "editor-recovered"
+                ) {
+                    Button("Restore Changes") { document.restoreDraft() }
+                        .help("Keep the recovered text and save it")
+                        .accessibilityIdentifier("draft-restore")
+                    Button("Discard") { document.discardDraft() }
+                        .help("Show the file as it is on disk; the recovered text is deleted")
+                        .accessibilityIdentifier("draft-discard")
+                }
+            }
             switch document.diskState {
             case .changed:
                 banner(
                     .warning, "exclamationmark.triangle", "The file changed on disk",
-                    "Another program changed it after it was opened. Your changes are kept here and the file "
-                        + "keeps the other version until you choose.", id: "editor-conflict"
+                    "Another program changed it after it was opened. Your changes are kept here, and the file "
+                        + "keeps the other version: nothing is saved until you choose.", id: "editor-conflict"
                 ) {
                     Button("Reload from Disk") { Task { await document.load() } }
                         .help("Discard your changes and show the file as it is on disk")
@@ -269,6 +279,8 @@ private struct EditorBanners: View {
             }
             if let problem = document.problem {
                 banner(.error, "xmark.octagon", "Not saved", problem, id: "editor-problem") {
+                    Button("Try Again") { Task { await document.save() } }
+                        .accessibilityIdentifier("problem-retry")
                     Button("Dismiss") { document.problem = nil }
                 }
             }
@@ -292,8 +304,19 @@ private struct EditorBanners: View {
         .padding(.top, hasBanner ? 6 : 0)
     }
 
+    private func recoveredDetail(_ recovered: TextDocument.RecoveredDraft) -> String {
+        let time = recovered.savedAt.formatted(date: .abbreviated, time: .standard)
+        if recovered.fileChanged {
+            return "AIDesk kept these changes at \(time), before they were saved, and the file changed on disk "
+                + "since. Restore Changes keeps your text as a conflict to resolve; Discard shows the file as it is."
+        }
+        return "AIDesk kept these changes at \(time), before they were saved. Restore Changes keeps and saves "
+            + "them; Discard shows the file as it is on disk."
+    }
+
     private var hasBanner: Bool {
-        document.diskState != .inSync || document.problem != nil || document.isTruncated
+        document.recoveredDraft != nil || document.diskState != .inSync || document.problem != nil
+            || document.isTruncated
             || document.format?.encoding == .unknown8Bit
     }
 
@@ -346,9 +369,9 @@ private struct EditorContent: View {
             message("\(reason) Nothing was changed on disk.", symbol: "exclamationmark.triangle")
         case .text:
             CodeTextView(
-                document: document, isEditable: document.isEditing, highlightRevision: document.highlightRevision,
+                document: document, isEditable: document.isEditable, highlightRevision: document.highlightRevision,
                 highlight: document.highlight,
-                onFocusChange: { focused in model.shell.isEditorFocused = focused }
+                onFocusChange: { focused in model.editorFocusChanged(focused, document: document) }
             )
             .clipped()
             .id(document.key)
@@ -369,9 +392,10 @@ private struct EditorContent: View {
     }
 }
 
-/// Language · encoding · line endings · highlighting · saved.
+/// Language · encoding · line endings · highlighting · whether it is saved.
 private struct EditorStatusLine: View {
     let document: TextDocument
+    let autosave: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -383,8 +407,9 @@ private struct EditorStatusLine: View {
                     .accessibilityIdentifier("editor-highlight-note")
             }
             Spacer(minLength: 4)
-            if let saved = document.savedAt {
-                Text("Saved \(saved.formatted(date: .omitted, time: .standard))")
+            if let state = saveState {
+                Text(state.text)
+                    .foregroundStyle(state.isProblem ? DesignTokens.textWarning : DesignTokens.textMuted)
                     .accessibilityIdentifier("editor-saved")
             }
         }
@@ -396,6 +421,22 @@ private struct EditorStatusLine: View {
         .overlay(alignment: .top) {
             Rectangle().fill(DesignTokens.separator).frame(height: 1)
         }
+    }
+
+    /// "Saving…", "Saved 12:04:05" or "Not saved — <reason>" (10.11).
+    private var saveState: (text: String, isProblem: Bool)? {
+        if document.isSaving { return ("Saving…", false) }
+        if document.recoveredDraft != nil { return ("Not saved — recovered changes", true) }
+        if document.isDirty {
+            switch document.diskState {
+            case .changed: return ("Not saved — the file changed on disk", true)
+            case .deleted: return ("Not saved — the file was deleted on disk", true)
+            case .inSync: break
+            }
+            if let error = document.writeError, document.problem != nil { return ("Not saved — \(error)", true) }
+            if !autosave { return ("Not saved", false) }
+        }
+        return document.savedAt.map { ("Saved \($0.formatted(date: .omitted, time: .standard))", false) }
     }
 
     private var parts: [String] {
