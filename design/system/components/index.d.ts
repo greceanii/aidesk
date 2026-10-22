@@ -77,7 +77,7 @@ export declare function ListRow(props: ListRowProps): React.ReactElement;
 export interface SearchButtonProps { label?: string }
 export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
 
-/** A checkout of a project: its main folder or a git worktree made from AIDesk. `missing`: its folder is gone. */
+/** A checkout of a project: its main folder or a git worktree of its repository (made in AIDesk or elsewhere). `missing`: its folder is gone. */
 export interface WorktreeItem { branch: string; detail?: string; missing?: boolean; /** An agent is working in one of its sessions: the activity ring after the name. */ working?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
 /** A project in the projects island. `missing`: its folder is gone.
  *  With `worktrees`, the row folds (`open`, default true) and lists the main folder (`main`, branch "main" by default) and each worktree under it;
