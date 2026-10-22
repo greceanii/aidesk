@@ -16,8 +16,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.1 | DONE | this handoff, "Artifact types read (15.1)" | The Artifact tool works with the user's account; both types' instructions and references read; the AI Mail example read as data |
 | 15.2 | DONE | `design/INVENTORY.md`; report T02 (38 "before" pictures) | |
 | 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
-| 15.4 | IN_PROGRESS | | |
-| 15.5 | TODO | | |
+| 15.4 | DONE | d0563fc; system version `1792638395-62c3`; report T04 | 94 colour tokens (both themes, notes naming grounds), type, spacing, radius, size, stroke, opacity, shadow; brand book; 36 components; cover; contrast 220 pairs pass |
+| 15.5 | IN_PROGRESS | | |
 | 15.6 | TODO | | |
 | 15.7 | TODO | | Gate 2 — the user freezes the design |
 | 15.8 | TODO | | |
@@ -82,9 +82,11 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 
   All three keep native macOS controls; custom-drawn controls are not proposed (the user may ask for them at the gate).
 
+- 15.4: `design/system/` — `tokens.json` (direction A; Swift names are the kebab names in camel case), `README.md` (brand book), `components/bundle.js` / `bundle.css` / `index.d.ts` (`window.AIDesk`, 36 components: native controls drawn as stand-ins), a README and a preview per component, the cover, `design-system.json`; `design/scripts/tokens_css.py`. Published as the private Design System artifact "AIDesk" (https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak). Values changed against the direction board while writing the tokens (contrast): dark `accent` `#3871E1` (white on it 4.55:1 for native buttons), `control-border` darker (3:1), light `status-neutral` `#7C8088` (3:1 on the frame), dark `file-status-deleted` `#878B93` (3:1 on a selected row).
+
 ## Not implemented
 
-Everything from 15.4 on.
+Everything from 15.5 on.
 
 ## Checkpoint (gate 1, 2026-10-21)
 
