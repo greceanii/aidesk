@@ -227,16 +227,9 @@
       lead ? h('span', { className: 'ad-row-lead' }, lead) : null,
       h('span', { className: 'ad-row-body' },
         h('span', { className: 'ad-row-line' }, h('span', { className: 'ad-trunc' }, props.title),
-          props.busy ? busyMark(props.busy) : null,
           props.end ? h('span', { className: 'ad-row-end' }, props.end) : null),
         props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, props.detail) : null),
       props.badge ? h(AttentionBadge, { count: props.badge.count, kind: props.badge.kind }) : null);
-  }
-
-  /* Agents at work in a project or a worktree: a slow pulse (still with Reduce Motion), its words for VoiceOver. */
-  function busyMark(busy) {
-    var words = busy === true ? 'agents working' : busy + (busy === 1 ? ' agent working' : ' agents working');
-    return h('span', { className: 'ad-busy', role: 'img', 'aria-label': words, title: words });
   }
 
   function SearchButton(props) {
@@ -248,11 +241,18 @@
   function disclosure(has, open) {
     return h('span', { className: 'ad-disclosure' }, has ? h(Icon, { name: open ? 'chevron.down' : 'chevron.right', size: 10 }) : null);
   }
+  /* Work under way in a project or worktree: a turning ring in status-brand; with Reduce Motion, the still working dot. */
+  function Activity() {
+    return h('span', { className: 'ad-activity', role: 'img', 'aria-label': 'Agents working', title: 'Agents working' });
+  }
+  function named(name, working) {
+    return working ? h('span', { className: 'ad-named' }, h('span', { className: 'ad-trunc' }, name), h(Activity)) : name;
+  }
   function worktreeRow(w, key) {
     var icon = w.missing ? 'folder.badge.questionmark' : (w.main ? 'folder' : 'arrow.triangle.branch');
     return h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree is-child' }, h(Icon, { name: icon, size: 14 })),
-      title: w.branch, detail: w.missing ? 'folder not found' : w.detail, badge: w.badge, busy: w.busy,
+      title: named(w.branch, w.working), detail: w.missing ? 'folder not found' : w.detail, badge: w.badge,
       selected: w.selected, inactive: w.inactive, hover: w.hover
     });
   }
@@ -262,7 +262,7 @@
     var icon = p.missing ? 'folder.badge.questionmark' : (p.pinned ? 'pin.fill' : 'folder');
     var rows = [h(ListRow, {
       key: key, lead: h('span', { className: 'ad-row-tree' }, disclosure(has, open), h(Icon, { name: icon, size: 14 })),
-      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge, busy: p.busy,
+      title: named(p.name, p.working), detail: p.missing ? 'folder not found' : p.detail, badge: open ? null : p.badge,
       selected: p.selected, inactive: p.inactive, hover: p.hover
     })];
     if (open) {

@@ -155,11 +155,17 @@
 .ad-row-tree { display: flex; align-items: center; gap: var(--space-4); }
 .ad-row-tree.is-child { padding-left: calc(10px + var(--space-4) + var(--tree-indent, 14px)); }
 .ad-disclosure { width: 10px; display: inline-flex; justify-content: center; }
+.ad-named { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+.ad-activity {
+  flex: none; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px;
+  border: 1.5px solid var(--status-brand); border-right-color: transparent; animation: ad-activity-turn 0.9s linear infinite;
+}
+@keyframes ad-activity-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ad-activity { animation: none; width: 7px; height: 7px; border: none; background: var(--status-brand); vertical-align: 0; }
+}
 .ad-island-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
 .ad-island-footer { flex: none; border-top: var(--stroke-hairline, 1px) solid var(--separator); padding: var(--space-4) 0; }
-.ad-busy { width: var(--status-dot-size); height: var(--status-dot-size); flex: none; align-self: center; border-radius: 50%; background: var(--status-brand); animation: ad-busy 1.6s ease-in-out infinite; }
-@keyframes ad-busy { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
-@media (prefers-reduced-motion: reduce) { .ad-busy { animation: none; } }
 .ad-attention-empty { padding: var(--space-4) var(--space-12) var(--space-12); font-size: 11px; line-height: 14px; color: var(--text-secondary); }
 
 /* Rows are buttons: take the list's width, inset on both sides. */

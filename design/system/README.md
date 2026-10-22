@@ -73,7 +73,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 | Situation | How it shows |
 |---|---|
-| Agent working | `StatusDot` `working` (filled, `status-brand`) in its tab and rows; the project's row (and its worktree's) pulses the working mark; pane header and status bar "working · 3m 12s" when a hook confirmed the start, "working" otherwise |
+| Agent working | `StatusDot` `working` (filled, `status-brand`) in its tab and rows; pane header and status bar "working · 3m 12s" when a hook confirmed the start, "working" otherwise |
 | Waiting for permission or an answer | Dot `waiting` (`status-warning`) with the unread ring; the session in the Attention island under the projects; the project's `AttentionBadge` (warning); the top bar's compact `Banner` "Codex in lumen-shop is waiting for permission · Open"; a macOS `Notification` when the session is not in focus; the Dock counter |
 | Task finished | Dot `finished` (`status-success`), ring while unread; "task finished · took 3m 12s" |
 | Turn failed / could not start | Dot `turnFailed` filled / `launchFailed` ring (`status-error`); the words in the header and rows |
@@ -94,8 +94,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 ## Motion
 
 - Changes are immediate or short: popups and menus appear as the system's (≤ 150 ms), a theme switch recolours at once, the task time ticks once a second only while shown.
-- The one looping animation is the working mark of a project row (`ListRow` `busy`): a slow pulse of a `status-brand` dot (1.6 s) while an agent of that project works. It never carries the meaning alone — the row's second line and its accessible value say it — and in the app it is a layer animation that redraws nothing else.
-- No animation carries meaning: a state change is visible without it. With Reduce Motion on, nothing moves that the system would not move: the working mark stands still.
+- No animation carries meaning: a state change is visible without it. With Reduce Motion on, nothing moves that the system would not move.
 - The terminal is never animated by AIDesk.
 
 ## Icons

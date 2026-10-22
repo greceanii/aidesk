@@ -9,11 +9,11 @@ var A = window.AIDesk, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(
   h('div', { className: 'ad-window', style: { width: 252, height: 440, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
     h(A.ProjectsIsland, {
-      pinned: [{ name: 'lumen-shop', detail: '6 sessions · 3 running', busy: 2, badge: { count: 2, kind: 'warning' },
-        main: { detail: '4 sessions · 2 running', busy: 1, badge: { count: 1, kind: 'warning' } },
-        worktrees: [{ branch: 'fix-cart', detail: '2 sessions · 1 working · 1 waiting', busy: 1, badge: { count: 1, kind: 'warning' }, selected: true }] }],
+      pinned: [{ name: 'lumen-shop', detail: '6 sessions · 3 running', working: true, badge: { count: 2, kind: 'warning' },
+        main: { detail: '4 sessions · 2 running', working: true, badge: { count: 1, kind: 'warning' } },
+        worktrees: [{ branch: 'fix-cart', detail: '2 sessions · 1 waiting', badge: { count: 1, kind: 'warning' }, selected: true }] }],
       groups: [{ title: 'Client work', projects: [
-        { name: 'harbor-api', detail: '4 sessions · 1 running', busy: 1, badge: { count: 1, kind: 'warning' }, open: false, worktrees: [{ branch: 'search-v2' }] },
+        { name: 'harbor-api', detail: '4 sessions · 1 running', working: true, badge: { count: 1, kind: 'warning' }, open: false, worktrees: [{ branch: 'search-v2' }] },
         { name: 'quill-cms', detail: '2 sessions · 1 finished', badge: { count: 1, kind: 'success' } }] }],
       projects: [{ name: 'orbit-docs', missing: true }]
     })))
