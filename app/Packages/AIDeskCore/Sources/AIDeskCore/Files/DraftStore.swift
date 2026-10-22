@@ -24,13 +24,17 @@ public struct EditorDraft: Codable, Hashable, Sendable {
     public var baseDevice: Int64
     /// The digest of the bytes the text was based on, in hexadecimal.
     public var baseDigest: String
+    /// The file's encoding and line endings (`TextFileFormat`): a draft
+    /// whose file was deleted is written again in them.
+    public var textEncoding: String?
+    public var lineEnding: String?
     public var savedAt: Date
 
     public init(
         workspace: WorkspaceID, canonicalPath: String, openedPath: String, text: String, base: FileVersion,
-        digest: ContentDigest, savedAt: Date
+        digest: ContentDigest, format: TextFileFormat? = nil, savedAt: Date
     ) {
-        format = Self.currentFormat
+        self.format = Self.currentFormat
         self.workspace = workspace.description
         self.canonicalPath = canonicalPath
         self.openedPath = openedPath
@@ -40,6 +44,8 @@ public struct EditorDraft: Codable, Hashable, Sendable {
         baseInode = base.inode
         baseDevice = base.device
         baseDigest = digest.description
+        textEncoding = format?.encoding.rawValue
+        lineEnding = format?.lineEnding.rawValue
         self.savedAt = savedAt
     }
 
@@ -53,6 +59,13 @@ public struct EditorDraft: Codable, Hashable, Sendable {
 
     public var digest: ContentDigest? {
         UInt64(baseDigest, radix: 16).map(ContentDigest.init(value:))
+    }
+
+    public var textFormat: TextFileFormat? {
+        guard let encoding = textEncoding.flatMap(TextFileFormat.Encoding.init(rawValue:)),
+            let lineEnding = lineEnding.flatMap(TextFileFormat.LineEnding.init(rawValue:))
+        else { return nil }
+        return TextFileFormat(encoding: encoding, lineEnding: lineEnding)
     }
 }
 
@@ -80,9 +93,7 @@ public struct DraftStore: Sendable {
         guard let key = draft.key else { throw FileProblem.failed(path: folder.path, reason: "no workspace") }
         let data: Data
         do {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            data = try encoder.encode(draft)
+            data = try Self.encoder.encode(draft)
         } catch {
             throw FileProblem.failed(path: folder.path, reason: "\(error)")
         }
@@ -93,22 +104,14 @@ public struct DraftStore: Sendable {
         guard descriptor >= 0 else { throw FileProblem.from(errno: errno, path: folder.path) }
         var renamed = false
         defer { if !renamed { unlink(temporary) } }
-        let failure: Int32? = data.withUnsafeBytes { raw in
+        do {
             defer { close(descriptor) }
-            var written = 0
-            while written < raw.count {
-                let count = Darwin.write(descriptor, raw.baseAddress! + written, raw.count - written)
-                if count < 0 {
-                    if errno == EINTR { continue }
-                    return errno
-                }
-                written += count
-            }
-            return fsync(descriptor) == 0 ? nil : errno
+            try LocalFileWorkspace.writeAll(data, to: descriptor, path: folder.path)
+            guard fsync(descriptor) == 0 else { throw FileProblem.from(errno: errno, path: folder.path) }
         }
-        if let failure { throw FileProblem.from(errno: failure, path: folder.path) }
         guard rename(temporary, target) == 0 else { throw FileProblem.from(errno: errno, path: folder.path) }
         renamed = true
+        LocalFileWorkspace.syncDirectory(folder.path)
     }
 
     /// Removes the draft of a document; none is nothing to do.
@@ -117,27 +120,41 @@ public struct DraftStore: Sendable {
     }
 
     /// Every readable draft. A damaged file or one of a newer format is
-    /// skipped and left in place; a write cut by a crash left only its
-    /// temporary file, which is removed.
+    /// skipped and left in place, as is a temporary file: it may be a write
+    /// under way (the diagnostics export lists the drafts while the app runs).
     public func all() -> [EditorDraft] {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         var drafts: [EditorDraft] = []
-        for name in names.sorted() {
-            let path = folder.appending(path: name).path
-            if name.hasSuffix(".tmp") {
-                unlink(path)
-                continue
-            }
-            guard name.hasSuffix(".json"), let data = FileManager.default.contents(atPath: path),
-                let draft = try? decoder.decode(EditorDraft.self, from: data),
+        for name in names.sorted() where name.hasSuffix(".json") {
+            guard let data = FileManager.default.contents(atPath: folder.appending(path: name).path),
+                let draft = try? Self.decoder.decode(EditorDraft.self, from: data),
                 draft.format <= EditorDraft.currentFormat,
                 draft.key != nil
             else { continue }
             drafts.append(draft)
         }
         return drafts
+    }
+
+    /// Removes the temporary files of writes a crash cut. Only at launch,
+    /// before any document writes a draft: later one may be a write under way.
+    public func removeLeftovers() {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return }
+        for name in names where name.hasSuffix(".tmp") { unlink(folder.appending(path: name).path) }
+    }
+
+    /// Dates as their exact seconds: a file's modification date has
+    /// nanoseconds, and a draft's base version must compare equal to it.
+    private static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .deferredToDate
+        return encoder
+    }
+
+    private static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .deferredToDate
+        return decoder
     }
 
     private func makeFolder() throws(FileProblem) {

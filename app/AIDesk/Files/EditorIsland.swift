@@ -219,6 +219,11 @@ struct DocumentActions: View {
             .disabled(!document.isEditable || !document.isDirty)
         Button("Revert to Opened Version…") { model.shell.revertingDocument = document }
             .disabled(document.openedText == nil || !document.isEditable)
+        if !model.editorSettings.autosave {
+            // Save as you type is off: unsaved changes can go without a write.
+            Button("Discard Unsaved Changes…") { model.shell.discardingDocument = document }
+                .disabled(!document.isEditable || !document.isDirty)
+        }
         Button("Reload from Disk") { Task { await document.load() } }
             .disabled(document.isDirty)
         Button("Close File") { model.requestClose(document) }

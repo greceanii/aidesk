@@ -92,6 +92,9 @@ final class TextDocument: Identifiable {
 
     @ObservationIgnored private let files: LocalFileWorkspace
     @ObservationIgnored private var baseline: (version: FileVersion, digest: ContentDigest)?
+    /// The file a recovered draft is shown over, as it was read: Discard
+    /// goes back to it. Nil when the file could not be shown (gone, binary).
+    @ObservationIgnored private var recoveredOver: (version: FileVersion, digest: ContentDigest)?
     @ObservationIgnored private var savedText = ""
     @ObservationIgnored private var highlighter: SyntaxHighlighter?
     @ObservationIgnored private var parsedGeneration = -1
@@ -116,7 +119,7 @@ final class TextDocument: Identifiable {
     @ObservationIgnored var drafts: DraftStore?
     /// After each write of the file: the model tells its own writes from
     /// another program's, so they list no folder again (10.11).
-    @ObservationIgnored var onWrite: ((String) -> Void)?
+    @ObservationIgnored var onWrite: ((String, FileVersion) -> Void)?
     /// A draft of an earlier launch, shown once the file is read.
     @ObservationIgnored var pendingDraft: EditorDraft?
     @ObservationIgnored private var autosaveTask: Task<Void, Never>?
@@ -134,8 +137,10 @@ final class TextDocument: Identifiable {
     /// (the tests and the typing measurement).
     @ObservationIgnored private(set) var writes = 0
     @ObservationIgnored private(set) var failedWrites = 0
-    /// Drafts written since it was opened (the typing measurement).
+    /// Drafts written, and drafts that could not be written, since it was
+    /// opened (the tests and the typing measurement).
     @ObservationIgnored private(set) var draftWrites = 0
+    @ObservationIgnored private(set) var failedDraftWrites = 0
 
     init(key: DocumentKey, openedPath: String, files: LocalFileWorkspace) {
         self.key = key
@@ -210,8 +215,20 @@ final class TextDocument: Identifiable {
         }
         switch result {
         case .failure(let problem):
-            readFailed(problem)
+            if let draft = pendingDraft {
+                pendingDraft = nil
+                var missing = false
+                if case .missing = problem { missing = true }
+                adoptWithoutFile(draft, missing: missing)
+            } else {
+                readFailed(problem)
+            }
         case .success(let loaded):
+            if let draft = pendingDraft, !loaded.isEditableText {
+                pendingDraft = nil
+                adoptWithoutFile(draft, missing: false)
+                return
+            }
             fileSize = loaded.snapshot.version.size
             isTruncated = loaded.snapshot.isTruncated
             baseline = (loaded.snapshot.version, loaded.snapshot.digest)
@@ -221,6 +238,9 @@ final class TextDocument: Identifiable {
                 content = .binary
                 format = nil
                 replaceText(with: "", lines: LineIndex(text: ""))
+                isDirty = false
+                recoveredDraft = nil
+                removeDraft()
                 return
             }
             self.format = format
@@ -269,6 +289,9 @@ final class TextDocument: Identifiable {
             self.format = format
             lines = LineIndex(text: text ?? "")
         }
+
+        /// Text the editor edits: whole, in UTF-8 or UTF-16.
+        var isEditableText: Bool { text != nil && format?.isEditable == true && !snapshot.isTruncated }
 
         static func read(_ path: String, in files: LocalFileWorkspace) throws(FileProblem) -> Loaded {
             let size = try files.version(of: path)?.size ?? 0
@@ -466,11 +489,13 @@ final class TextDocument: Identifiable {
             savedText = text
             isDirty = storage.string != text
             diskState = .inSync
+            // A recovered draft written (Overwrite, Save to Recreate) is resolved.
+            recoveredDraft = nil
             problem = nil
             writeError = nil
             writes += 1
             savedAt = Date()
-            onWrite?(path)
+            onWrite?(path, version)
             if !isDirty { removeDraft() }
             return .saved
         case .failure(.changedOnDisk):
@@ -506,6 +531,9 @@ final class TextDocument: Identifiable {
             return
         }
         guard let baseline, content == .text || content == .binary else { return }
+        // A recovered draft over a changed file is a conflict already;
+        // Discard compares the file again.
+        if recoveredDraft?.fileChanged == true { return }
         let files = files
         let path = key.canonicalPath
         let current = await Task.detached { () -> (FileVersion, ContentDigest?)? in
@@ -552,15 +580,40 @@ final class TextDocument: Identifiable {
         isDirty = true
         let unchanged = draft.baseVersion == snapshot.version || draft.digest == snapshot.digest
         recoveredDraft = RecoveredDraft(savedAt: draft.savedAt, fileChanged: !unchanged)
+        recoveredOver = baseline
+        // The text stays based on the version it was written over, not on
+        // the other program's: a save is then a conflict, and so is the
+        // next launch's restore of this draft.
+        if !unchanged, let digest = draft.digest { baseline = (draft.baseVersion, digest) }
+    }
+
+    /// A draft whose file is gone, or is no longer text the editor edits
+    /// (binary, too large, another encoding): its text is the buffer, a
+    /// conflict to resolve — Save to Recreate, Overwrite or Discard.
+    private func adoptWithoutFile(_ draft: EditorDraft, missing: Bool) {
+        hasDraft = true
+        format = draft.textFormat ?? TextFileFormat(encoding: .utf8, lineEnding: .lf)
+        isTruncated = false
+        baseline = draft.digest.map { (draft.baseVersion, $0) }
+        recoveredOver = nil
+        savedText = ""
+        replaceText(with: draft.text, lines: LineIndex(text: draft.text))
+        undoManager.removeAllActions()
+        isDirty = true
+        diskState = missing ? .deleted : .inSync
+        recoveredDraft = RecoveredDraft(savedAt: draft.savedAt, fileChanged: true)
+        content = .text
+        startHighlighting()
     }
 
     /// Restore Changes: the draft's text stays and is saved as usual, or is
-    /// a conflict when the file changed meanwhile (Reload / Overwrite).
+    /// a conflict when the file changed meanwhile (Reload / Overwrite) or
+    /// is gone (Save to Recreate).
     func restoreDraft() {
         guard let recovered = recoveredDraft else { return }
         recoveredDraft = nil
         if recovered.fileChanged {
-            diskState = .changed
+            if diskState == .inSync { diskState = .changed }
         } else {
             Task { await flush() }
         }
@@ -570,11 +623,24 @@ final class TextDocument: Identifiable {
     func discardDraft() {
         guard recoveredDraft != nil else { return }
         recoveredDraft = nil
-        replaceText(with: savedText, lines: LineIndex(text: savedText))
+        removeDraft()
         undoManager.removeAllActions()
         isDirty = false
-        removeDraft()
+        guard let recoveredOver else {
+            // The file was not shown: it is read as it is now.
+            content = .loading
+            format = nil
+            baseline = nil
+            diskState = .inSync
+            replaceText(with: "", lines: LineIndex(text: ""))
+            Task { await load() }
+            return
+        }
+        baseline = recoveredOver
+        replaceText(with: savedText, lines: LineIndex(text: savedText))
         reparse(savedText)
+        // It may have changed again while the draft was shown.
+        Task { await checkDisk() }
     }
 
     /// The file is closed without its unwritten text, as the user chose.
@@ -606,10 +672,30 @@ final class TextDocument: Identifiable {
         guard let drafts, let baseline, content == .text, storage.string != savedText else { return }
         let draft = EditorDraft(
             workspace: key.workspace, canonicalPath: key.canonicalPath, openedPath: openedPath, text: storage.string,
-            base: baseline.version, digest: baseline.digest, savedAt: Date())
+            base: baseline.version, digest: baseline.digest, format: format, savedAt: Date())
         hasDraft = true
-        draftWrites += 1
-        enqueueDraftWork { try? drafts.write(draft) }
+        enqueueDraftWork { [weak self] in
+            do throws(FileProblem) {
+                try drafts.write(draft)
+                await self?.draftWriteEnded(nil)
+            } catch {
+                await self?.draftWriteEnded(error)
+            }
+        }
+    }
+
+    /// A draft that could not be written is said: the text would not come
+    /// back after a crash. It is tried again with the next draft, not in a loop.
+    private func draftWriteEnded(_ failure: FileProblem?) {
+        guard let failure else {
+            draftWrites += 1
+            return
+        }
+        failedDraftWrites += 1
+        guard isDirty, problem == nil else { return }
+        problem =
+            "The recovery copy of your unsaved text could not be written: \(failure.description) "
+            + "Save the file to keep the text."
     }
 
     private func removeDraft() {
@@ -622,11 +708,11 @@ final class TextDocument: Identifiable {
     }
 
     /// Draft writes and removals off the main thread, in their order.
-    private func enqueueDraftWork(_ work: @escaping @Sendable () -> Void) {
+    private func enqueueDraftWork(_ work: @escaping @Sendable () async -> Void) {
         let previous = draftQueue
         draftQueue = Task.detached(priority: .utility) {
             await previous?.value
-            work()
+            await work()
         }
     }
 

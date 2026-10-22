@@ -9,6 +9,9 @@ processes it started (by PID, never by name).
   second-copy  RISKS Q34: a copy A with three live fixture sessions; a copy B
                on the same data quits at once, says why, and writes nothing
                (no file, no event socket, no run marked interrupted, no event).
+  unlocked-copy  the lock file of A made read-only, so a copy C cannot take
+               the lock at all: C runs on memory only and touches nothing of
+               A's (no file, no event socket, no run marked interrupted).
   kill-ui      kill -9 of A: its runs' programs end with it (the PTY closes),
                the kernel releases the lock, and the next launch restores the
                sessions with the runs interrupted and starts nothing; the
@@ -189,6 +192,8 @@ def check_second_copy_and_kill(app, fixtures, work):
             "; ".join(problems) or f"quit in {took:.1f} s, exit 0, named pid {first.pid}; 0 files, 0 events, "
             f"0 interrupted, the first copy's 3 runs still running"))
 
+        results.append(check_unlocked_copy(app, data, work, common, first))
+
         # kill -9 of the first copy: the PTYs close, so the programs get SIGHUP.
         leaders = [pid for _, pid in live if pid]
         had_socket = bool(sockets_of(data, first.pid))
@@ -259,6 +264,41 @@ def check_second_copy_and_kill(app, fixtures, work):
     return results
 
 
+def check_unlocked_copy(app, data, work, common, first):
+    """A copy that cannot open the lock file must not open the data either."""
+    lock = os.path.join(data, "AIDesk.lock")
+    before_files = listing(data)
+    before_events = query(data, "select count(*), coalesce(max(sequence), 0) from sessionEvent")[0]
+    os.chmod(lock, 0o400)
+    unlocked = Copy(app, data, work, "unlocked", common)
+    try:
+        # Long enough to restore the saved state, where a copy on the data
+        # would mark the first copy's live runs interrupted.
+        time.sleep(8)
+        running = unlocked.process.poll() is None
+        after_files = listing(data)
+        after_events = query(data, "select count(*), coalesce(max(sequence), 0) from sessionEvent")[0]
+        still_running = query(data, "select count(*) from run where state = 'running'")[0][0]
+        problems = []
+        if not running:
+            problems.append(f"it quit (exit status {unlocked.process.returncode})")
+        if set(after_files) - set(before_files):
+            problems.append(f"new files {sorted(set(after_files) - set(before_files))}")
+        if sockets_of(data, unlocked.pid):
+            problems.append("it made an event socket")
+        if after_events != before_events or still_running != 3:
+            problems.append(f"events {before_events} -> {after_events}, {still_running} running")
+        if not alive(first.pid):
+            problems.append("the first copy ended")
+        return (
+            "unlocked-copy", not problems,
+            "; ".join(problems) or "ran on memory only for 8 s: 0 files, 0 events, no socket, "
+            "the first copy's 3 runs still running")
+    finally:
+        unlocked.end(signal.SIGKILL)
+        os.chmod(lock, 0o600)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True)
@@ -269,7 +309,7 @@ def main():
     work = tempfile.mkdtemp(prefix="aidesk-recovery-")
     results = []
     try:
-        if "second-copy" in options.checks or "kill-ui" in options.checks:
+        if {"second-copy", "unlocked-copy", "kill-ui"} & set(options.checks):
             results += check_second_copy_and_kill(os.path.abspath(options.app), os.path.abspath(options.fixtures), work)
     finally:
         if options.keep:

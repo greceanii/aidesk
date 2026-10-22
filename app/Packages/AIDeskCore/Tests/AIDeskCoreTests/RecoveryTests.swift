@@ -48,15 +48,41 @@ import Testing
     }
 
     /// A crash in the middle of a write leaves the previous draft and a
-    /// temporary file, which the next listing removes.
+    /// temporary file. A listing leaves the temporary file (it may be a
+    /// write under way); the launch's clean-up removes it.
     @Test func aWriteCutByACrashKeepsThePreviousDraft() throws {
         let saved = draft("kept")
         try store.write(saved)
         let half = store.url(for: saved.key!).path + ".ABCD1234.tmp"
         FileManager.default.createFile(atPath: half, contents: Data("{\"format\":1,\"workspa".utf8))
-        let all = store.all()
-        #expect(all.map(\.text) == ["kept"])
+        #expect(store.all().map(\.text) == ["kept"])
+        #expect(FileManager.default.fileExists(atPath: half), "a listing removes no write under way")
+        store.removeLeftovers()
         #expect(!FileManager.default.fileExists(atPath: half))
+        #expect(store.all().map(\.text) == ["kept"])
+    }
+
+    /// The base version compares equal to the file's own, nanoseconds
+    /// included, and the file's format comes back for a deleted file.
+    @Test func aDraftKeepsTheExactVersionAndTheFormatOfItsFile() throws {
+        let file = base.appending(path: "exact.txt")
+        try Data("exact\r\n".utf8).write(to: file)
+        var times = [
+            timespec(tv_sec: 1_792_000_000, tv_nsec: 123_456_789),
+            timespec(tv_sec: 1_792_000_000, tv_nsec: 123_456_789),
+        ]
+        #expect(utimensat(AT_FDCWD, file.path, &times, 0) == 0)
+        let files = LocalFileWorkspace(workspace: workspace, root: base.path)
+        let read = try files.read(file.path, limit: 1024)
+        let format = TextFileFormat(encoding: .utf16LittleEndian, lineEnding: .crlf)
+        try store.write(
+            EditorDraft(
+                workspace: workspace, canonicalPath: file.path, openedPath: file.path, text: "x", base: read.version,
+                digest: read.digest, format: format, savedAt: Date()))
+        let restored = try #require(store.all().first)
+        #expect(restored.baseVersion == read.version)
+        #expect(restored.textFormat == format)
+        #expect(draft("no format").textFormat == nil)
     }
 
     @Test func aDamagedOrNewerDraftIsSkippedAndLeftInPlace() throws {
@@ -64,7 +90,7 @@ import Testing
         var newer = draft("from a newer AIDesk", path: "/work/b")
         newer.format = EditorDraft.currentFormat + 1
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .deferredToDate
         try encoder.encode(newer).write(to: store.url(for: newer.key!))
         let damaged = store.folder.appending(path: "damaged.json")
         try Data("not json".utf8).write(to: damaged)

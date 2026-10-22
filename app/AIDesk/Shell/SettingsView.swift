@@ -69,7 +69,7 @@ struct SettingsView: View {
                         value: Binding(get: { editor.delay }, set: { editor.setDelay($0) }),
                         in: EditorSettings.delayRange, step: 0.25
                     ) {
-                        Text(verbatim: String(format: "%.2g s", editor.delay))
+                        Text(verbatim: String(format: "%g s", editor.delay))
                             .monospacedDigit()
                     }
                 }

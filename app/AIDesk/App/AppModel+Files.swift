@@ -275,7 +275,12 @@ extension AppModel {
     /// Discard. A draft of a workspace that is gone stays on disk.
     func restoreDrafts() async {
         guard let drafts = documents.drafts else { return }
-        let found = await Task.detached(priority: .utility) { drafts.all() }.value
+        // At launch no document writes a draft yet: a temporary file is a
+        // write a crash cut.
+        let found = await Task.detached(priority: .utility) {
+            drafts.removeLeftovers()
+            return drafts.all()
+        }.value
         for draft in found {
             guard let key = draft.key, let workspace = workspaces[key.workspace] else { continue }
             let root = canonicalFolder(workspace.workingDirectory)

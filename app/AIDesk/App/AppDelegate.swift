@@ -34,12 +34,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return
         }
         runningCopy = nil
-        if let locked, case .acquired(let lock) = locked.lock { dataLock = lock } else { dataLock = nil }
-        if let locked, case .unavailable(let reason) = locked.lock {
+        // Without the lock another copy may hold the data: nothing of it is
+        // opened (no store, recordings, drafts, preferences file or event
+        // socket); the launch keeps everything in memory and says so.
+        var unlocked: String?
+        switch locked?.lock {
+        case .acquired(let lock):
+            dataLock = lock
+        case .unavailable(let reason):
+            dataLock = nil
+            unlocked = reason
             logger.error("the data folder is not locked: \(reason, privacy: .public)")
+        case .heldByAnother, nil:
+            dataLock = nil
         }
-        let preferences = options.preferenceStore()
-        let opened = options.openStore()
+        let preferences = unlocked == nil ? options.preferenceStore() : nil
+        let opened =
+            unlocked.map {
+                LaunchOptions.OpenedStore(
+                    store: InMemorySessionStore(), paths: nil, database: nil,
+                    problem: "\($0) This launch saves nothing, so it cannot overwrite another AIDesk's data.")
+            } ?? options.openStore()
         self.opened = opened
         model = AppModel(
             store: opened.store, recordings: opened.paths,
@@ -51,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             changesGrouping: ChangesGrouping(store: preferences),
             editorSettings: EditorSettings(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
-            agentEventsRoot: options.agentEventsRoot())
+            agentEventsRoot: unlocked == nil ? options.agentEventsRoot() : nil)
         if let problem = opened.problem { model.persistence.problem = problem }
         if let tab = options.sidePanelTab { model.shell.sidePanelTab = tab }
         super.init()
@@ -193,11 +208,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     self?.model.systemDidWake()
                 }
             })
-        // Closing the window writes what the editor has waiting (10.11).
+        // Closing the main window writes what the editor has waiting (10.11);
+        // an alert, a panel or Settings closing is no reason to.
         focusObservers.append(
-            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
+            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) {
+                [weak self] notification in
+                let closing = (notification.object as AnyObject?).map(ObjectIdentifier.init)
                 MainActor.assumeIsolated {
-                    guard let model = self?.model else { return }
+                    let window = NSApp.windows.first { ObjectIdentifier($0) == closing }
+                    guard let model = self?.model, window?.title == MainWindow.title else { return }
                     Task { await model.documents.flushAll() }
                 }
             })
@@ -263,27 +282,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 logger.notice("Quit cancelled with \(unwritten.count, privacy: .public) unwritten files")
                 return false
             }
-            for document in unwritten { document.discardForClose() }
         }
+        let decision = QuitPolicy.decide(liveRuns: model.liveRunCount)
+        // ADR-002: the app owns the processes, so Quit ends them, but only
+        // after the user agreed. Cancel keeps everything running; it also
+        // cancels a logout, restart or shutdown, where macOS names only the app.
+        if case .confirmStopping(let runs) = decision, !confirmStopping(liveRuns: runs) {
+            logger.notice("Quit cancelled with \(runs, privacy: .public) live runs")
+            return false
+        }
+        // Every question answered: only now do the unwritten files lose
+        // their drafts. A Cancel above keeps the buffers and their drafts.
+        for document in unwritten { document.discardForClose() }
         for document in model.documents.documents.values { await document.draftsWritten() }
-        switch QuitPolicy.decide(liveRuns: model.liveRunCount) {
-        case .quitNow:
-            // The last changes and recordings are written before the app ends.
-            await finishSaving()
-            return true
-        case .confirmStopping(let runs):
-            // ADR-002: the app owns the processes, so Quit ends them, but only
-            // after the user agreed. Cancel keeps everything running; it also
-            // cancels a logout, restart or shutdown, where macOS names only the app.
-            guard confirmStopping(liveRuns: runs) else {
-                logger.notice("Quit cancelled with \(runs, privacy: .public) live runs")
-                return false
-            }
+        if case .confirmStopping(let runs) = decision {
             logger.notice("Quit: stopping \(runs, privacy: .public) live runs")
             await model.stopAll(mode: .graceful(timeout: .seconds(4), then: .standard))
-            await finishSaving()
-            return true
         }
+        // The last changes and recordings are written before the app ends.
+        await finishSaving()
+        return true
     }
 
     /// Closes the recordings of ended runs, writes every pending change and

@@ -242,6 +242,17 @@ struct DocumentDialogs: ViewModifier {
                     "The text goes back to what the file had when you opened it and is saved. "
                         + "Undo does not reach past this.")
             }
+            .alert(
+                "Discard the unsaved changes to “\(model.shell.discardingDocument?.fileName ?? "")”?",
+                isPresented: isPresent(\.discardingDocument), presenting: model.shell.discardingDocument
+            ) { document in
+                Button("Discard Changes", role: .destructive) { Task { await document.load() } }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text(
+                    "The text goes back to what the file has on disk; nothing is written. "
+                        + "Undo does not reach past this.")
+            }
     }
 
     private var closingTitle: String {

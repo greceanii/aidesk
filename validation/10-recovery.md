@@ -34,6 +34,28 @@ Raw data: `validation/10-recovery/raw/` (outside Git); the measurements' JSON in
 | T22 | `python3 design/scripts/contrast.py`; both artifacts compared with the phase 15 versions before the change (every changed path read back: equal), published (system `1792691800-142c`, prototype `1792691857-a419`, the installed copy copied server side from the system), read back and compared byte for byte with `design/` | No page edit lost; the published files equal the repository | "220 pairs in 2 themes, 0 failed"; before: 12 / 12 and 8 / 8 equal (the prototype's `1792691557-7f3e` was a release of the type's own files); after: system 11 / 11, prototype 13 / 13 equal | PASS |
 | T23 | UI tests: `FilesUITests` rewritten (save as you type, conflict, Quit without a question, a draft after a crash); the rest unchanged | Pass in both themes | Built (`build-for-testing` succeeded); not run: needs the user's Automation Mode approval | NOT_RUN |
 
+## Review of PR 15 (fixes after 410bb5c)
+
+Two reviews of PR 15 (a code review and a second agent's report with regression tests, `app/build/pr15-review/`) found 15 problems; the overlapping ones are merged below. Each is fixed and covered:
+
+| Problem | Fix | Covered by |
+|---|---|---|
+| Restore Changes over a file changed meanwhile: an ordinary save, the watcher's next check or the next launch's draft took the other version for its base (P1) | The recovered text keeps the draft's baseline; a recovered conflict is not re-checked until Discard | `DraftRecoveryTests.aRestoredConflictIsNeverSavedOverTheOtherVersion`, `discardingARecoveredConflictShowsTheFileAndAllowsSaving`; `AutosaveTests.aDraftComesBackAfterACrashWithRestoreAndDiscard` unchanged |
+| A copy that could not open the lock file opened the data anyway and marked the first copy's live runs interrupted (P1) | `.unavailable` opens nothing of the data: in-memory store, no recordings, drafts, preferences or event socket; the window says why (ADR-002) | `Scripts/test.sh recovery` → new `unlocked-copy` (the lock file made 0400 beside a live copy) |
+| A draft whose file was deleted, became binary, too large or not UTF was unreachable (P2) | Its text opens as a recovered conflict: Save to Recreate in the draft's encoding and line endings (now kept in the draft), Overwrite, or Discard (the file as it is) | `DraftRecoveryTests.aDraftOfADeletedFileComesBackAndRecreatesIt`, `discardingTheDraftOfADeletedFileShowsItIsGone`, `aDraftOfAFileThatIsNowBinaryIsShownAsAConflict` |
+| A draft write that failed was silent and counted as written (P2) | Counted apart (`failedDraftWrites`), said in the editor's banner, not retried in a loop | `DraftRecoveryTests.aDraftThatCannotBeWrittenIsSaid` |
+| Cancel at Quit's live-session question after "Discard Changes and Quit" had already deleted the drafts (P2) | The drafts go only after every Quit question is answered | Control flow of `AppDelegate.mayQuit` (modal sequence not driven by a test) |
+| The own-write filter hid another program's delete or rename of a just-saved file | A report is the app's own only while the file is still the version the app wrote | `OwnWriteTests.aDeleteRightAfterAnAutosaveIsNotTakenForTheAppsOwnWrite`; `ownWritesCauseNoStormOfTreeUpdates` unchanged |
+| The diagnostics export's draft listing removed temporary files of writes under way | Listing removes nothing; leftovers are removed at launch only (`removeLeftovers`) | `DraftStoreTests.aWriteCutByACrashKeepsThePreviousDraft` |
+| With save as you type off, unsaved changes could not be dropped without a write | ⋯ → Discard Unsaved Changes… (confirmation) reads the file again, writes nothing | `DraftRecoveryTests.unsavedChangesAreDiscardedWithoutAWrite` |
+| Settings showed 1.25 s as "1.2 s" | `%g` | Read |
+| Any window closing (an alert, a panel, Settings) flushed mid-typing | Only the main window | Read |
+| Draft dates lost their fractions, so the base version never compared equal | Exact seconds (`deferredToDate`) | `DraftStoreTests.aDraftKeepsTheExactVersionAndTheFormatOfItsFile` |
+| A third copy of the write loop, without the folder's fsync | `DraftStore` uses `LocalFileWorkspace.writeAll` / `syncDirectory` | Core tests |
+| Quit flushed dirty files one after another | Side by side (a task group; each document keeps its own order) | `theFocusLeavingAFileSwitchAndACloseWriteAtOnce` |
+
+Checks (2026-10-22, same environment): `Scripts/lint.sh` no findings; `Scripts/test.sh core` "304 tests in 57 suites passed"; `Scripts/test.sh unit` "273 tests in 43 suites passed" (a first run had one failure in `GitWatcherTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository`, which touches none of this code; it passed alone and in the full rerun); `Scripts/test.sh recovery` 5 of 5 PASS; `Scripts/build.sh Release` succeeded. UI tests not run (Automation Mode).
+
 ## Typing (T18)
 
 `Scripts/perf-typing.sh` on 264d62d's code (results `app/build/perf-typing/20261022-210113`, control `…-210520`). Every stage runs the harness's own 125 ms loop, so "idle" includes it. CPU is the app's over 60 s; disk is what the kernel counts as written by the app.

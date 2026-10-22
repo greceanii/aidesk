@@ -35,9 +35,9 @@ final class DocumentStore {
     @ObservationIgnored var settings = EditorSettings(store: nil)
     /// Where the documents keep their unwritten text; nil keeps none.
     @ObservationIgnored var drafts: DraftStore?
-    /// Files this app wrote, with when: the watcher's report of such a
-    /// write lists no folder again (10.11).
-    @ObservationIgnored private var ownWrites: [String: ContinuousClock.Instant] = [:]
+    /// Files this app wrote, with the version written and when: the
+    /// watcher's report of such a write lists no folder again (10.11).
+    @ObservationIgnored private var ownWrites: [String: (version: FileVersion, at: ContinuousClock.Instant)] = [:]
     /// How long a write of the app's own is told apart in the watcher's reports.
     static let ownWriteWindow = Duration.seconds(3)
 
@@ -105,17 +105,24 @@ final class DocumentStore {
     }
 
     /// Writes what every document has waiting, where an autosave may
-    /// (window close, Quit, the app leaving the front).
+    /// (window close, Quit, the app leaving the front). The files are
+    /// written side by side; each document keeps its own writes in order.
     func flushAll() async {
-        for document in dirtyDocuments { await document.flush() }
+        await withTaskGroup(of: Void.self) { group in
+            for document in dirtyDocuments { group.addTask { await document.flush() } }
+        }
     }
 
-    /// Whether the watcher's report of `path` is the app's own recent write.
+    /// Whether the watcher's report of `path` is the app's own recent write:
+    /// the file is still the version the app wrote. Another program's
+    /// change, delete or rename of it in the same seconds is not.
     func isOwnWrite(_ path: String) -> Bool {
         guard let written = ownWrites[path] else { return false }
-        if ContinuousClock.now - written < Self.ownWriteWindow { return true }
-        ownWrites[path] = nil
-        return false
+        guard ContinuousClock.now - written.at < Self.ownWriteWindow else {
+            ownWrites[path] = nil
+            return false
+        }
+        return LocalFileWorkspace.version(at: path) == written.version
     }
 
     /// Opens a file of a workspace, or selects it when it is open. The key
@@ -139,7 +146,7 @@ final class DocumentStore {
         document.settings = settings
         document.drafts = drafts
         document.pendingDraft = draft
-        document.onWrite = { [weak self] path in self?.ownWrites[path] = ContinuousClock.now }
+        document.onWrite = { [weak self] path, version in self?.ownWrites[path] = (version, ContinuousClock.now) }
         documents[key] = document
         tabs[files.workspace, default: []].append(key)
         Task { await document.load() }
