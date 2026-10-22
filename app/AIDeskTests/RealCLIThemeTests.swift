@@ -66,6 +66,64 @@ struct RealCLIThemeTests {
     }
 }
 
+/// Claude Code and Codex in the design system's terminal (15.11), without a
+/// model request: the CLI starts in the fixture project, a draft is typed
+/// into its prompt and never sent, the theme switches live and the font
+/// size changes. Off unless `AIDESK_REAL_CLI_LOOK=1` reaches the test
+/// process (`Scripts/test.sh cli-look`). Pictures and measurements go to
+/// `validation/15-product-design/raw/cli/` (not in Git).
+@MainActor
+@Suite(.serialized, .enabled(if: RealCLITheme.lookEnabled, "set AIDESK_REAL_CLI_LOOK=1 (Scripts/test.sh cli-look)"))
+struct RealCLILookTests {
+    @Test(arguments: [SessionProvider.claude, .codex], [false, true])
+    func readableWithoutARequest(provider: SessionProvider, startsDark: Bool) async throws {
+        let directory = RealCLITheme.lookDirectory
+        let first = startsDark ? "dark" : "light"
+        let second = startsDark ? "light" : "dark"
+        let name = "\(provider.rawValue)-starts-\(first)"
+        let harness = RuntimeHarness()
+        harness.runtime.palette = TerminalPalette(isDark: startsDark)
+        let (run, terminal) = try await RealCLI.start(provider, harness: harness)
+        let window = TestWindow(size: NSSize(width: 1100, height: 700))
+        defer { window.close() }
+        window.show(terminal)
+        window.window.orderFront(nil)
+        let kitty = provider == .claude ? 5 : 7
+        #expect(await eventually(.seconds(30)) { terminal.view.keyboardEnhancementFlags.rawValue == kitty })
+        try await Task.sleep(for: .seconds(3))
+        #expect(terminal.view.font.pointSize == DesignTokens.terminalFontSize)
+        RealCLITheme.capture(terminal, "\(name)-1-started-\(first)", in: directory)
+
+        // A draft in the prompt, never sent: no request reaches a model.
+        let draft = "Draft only, not sent: check the totals"
+        harness.runtime.write(Array(draft.utf8), to: run)
+        #expect(await eventually { RealCLI.screen(terminal).contains("not sent") }, "the draft was not typed")
+        try await Task.sleep(for: .seconds(1))
+        RealCLITheme.capture(terminal, "\(name)-2-draft-\(first)", in: directory)
+
+        let leader = harness.runtime.lifecycle(of: run)?.leader
+        harness.runtime.palette = TerminalPalette(isDark: !startsDark)
+        try await Task.sleep(for: .seconds(3))
+        RealCLITheme.capture(terminal, "\(name)-3-switched-to-\(second)", in: directory)
+
+        // The font size setting: bigger, the CLI redraws for the new grid.
+        let size = terminal.size
+        harness.runtime.fontSize = 15
+        #expect(terminal.size.columns < size.columns)
+        try await Task.sleep(for: .seconds(3))
+        #expect(RealCLI.screen(terminal).contains("not sent"), "the draft was lost")
+        RealCLITheme.capture(terminal, "\(name)-4-font-15-\(second)", in: directory)
+        #expect(harness.runtime.lifecycle(of: run)?.leader == leader, "the CLI was restarted")
+        #expect(terminal.view.keyboardEnhancementFlags.rawValue == kitty, "the keyboard protocol was reset")
+
+        // Ctrl+U clears the draft before the CLI is asked to stop.
+        harness.runtime.write([21], to: run)
+        let outcome = await harness.runtime.stop(run, mode: .graceful(timeout: .seconds(8), then: .standard))
+        #expect(outcome.survivors.isEmpty)
+        await harness.finish()
+    }
+}
+
 /// The measurement of the CLI pictures on a known screen: `ansi-colors.sh`
 /// in the light theme, where ANSI 7, 11 and 15 are below 3:1 on white
 /// (`DESIGN-SYSTEM.md`, known limitation) and the default text is black.
@@ -104,6 +162,11 @@ struct ReadabilityMeasureTests {
 @MainActor
 enum RealCLITheme {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["AIDESK_REAL_CLI_THEME"] == "1" }
+    nonisolated static var lookEnabled: Bool { ProcessInfo.processInfo.environment["AIDESK_REAL_CLI_LOOK"] == "1" }
+
+    static var lookDirectory: URL {
+        FixturePaths.appDirectory.deletingLastPathComponent().appending(path: "validation/15-product-design/raw/cli")
+    }
 
     static var directory: URL {
         FixturePaths.appDirectory.deletingLastPathComponent().appending(path: "validation/14-design-system/raw/cli")
@@ -171,7 +234,7 @@ enum RealCLITheme {
         let dimensions = view.terminalDimensions
         let scale = CGFloat(image.pixelsWide) / view.bounds.width
         let cellHeight = view.getOptimalFrameSize().height / CGFloat(dimensions.rows) * scale
-        let font = DesignTokens.terminalFont
+        let font = view.font
         let cellWidth = font.advancement(forGlyph: font.glyph(withName: "W")).width * scale
         let rows = RealCLI.rows(terminal)
         var result = Readability()
