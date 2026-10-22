@@ -1,0 +1,21 @@
+<!-- @dsCard group="Left column" height=400 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ProjectsIsland — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-window', style: { width: 252, height: 370, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
+    h(A.ProjectsIsland, {
+      pinned: [{ name: 'lumen-shop', detail: '6 sessions · 3 running', selected: true, badge: { count: 2, kind: 'warning' } }],
+      groups: [{ title: 'Client work', projects: [
+        { name: 'harbor-api', detail: '4 sessions · 1 running', badge: { count: 1, kind: 'warning' } },
+        { name: 'quill-cms', detail: '2 sessions · 1 finished', badge: { count: 1, kind: 'success' } }] }],
+      projects: [{ name: 'orbit-docs', missing: true }]
+    })))
+);
+</script>
+</body>
+</html>

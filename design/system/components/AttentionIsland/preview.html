@@ -1,0 +1,20 @@
+<!-- @dsCard group="Left column" height=250 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AttentionIsland — preview</title></head>
+<body class="ad-preview">
+<div id="root"></div>
+<script>
+var A = window.AIDesk, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'ad-window', style: { width: 498, height: 212, borderRadius: 8 } }, h('div', { className: 'ad-window-body', style: { padding: 6 } },
+    h(A.AttentionIsland, { style: { width: 240 }, items: [
+      { title: 'Checkout totals', project: 'lumen-shop', state: 'finished', time: '14:08' },
+      { title: 'Fix flaky invoice test', project: 'lumen-shop', state: 'waiting', reason: 'needs permission', time: '14:21' },
+      { title: 'Search reindex', project: 'harbor-api', state: 'waiting', reason: 'needs an answer', time: '14:25' },
+      { title: 'Migrate media table', project: 'quill-cms', state: 'turnFailed', time: '14:30' }] }),
+    h(A.AttentionIsland, { style: { width: 240 }, items: [] })))
+);
+</script>
+</body>
+</html>

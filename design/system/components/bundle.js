@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"AIDesk","components":[{"name":"Icon"},{"name":"Window"},{"name":"TopBar"},{"name":"StatusBar"},{"name":"Island"},{"name":"IconButton"},{"name":"StatusDot"},{"name":"AttentionBadge"},{"name":"Chip"},{"name":"Banner"},{"name":"TabRow"},{"name":"Tab"},{"name":"PaneHeader"},{"name":"SectionHeader"},{"name":"ListRow"},{"name":"SearchButton"},{"name":"Popup"},{"name":"SessionRow"},{"name":"TreeRow"},{"name":"ChangeRow"},{"name":"EditorBar"},{"name":"CodeView"},{"name":"DiffView"},{"name":"EditorStatus"},{"name":"Terminal"},{"name":"TimelineRow"},{"name":"DayHeader"},{"name":"Facts"},{"name":"Button"},{"name":"SegmentedControl"},{"name":"Field"},{"name":"Switch"},{"name":"SettingsGroup"},{"name":"Menu"},{"name":"Dialog"},{"name":"Notification"}]} */
+/* @ds-bundle: {"format":4,"namespace":"AIDesk","components":[{"name":"Icon"},{"name":"Window"},{"name":"TopBar"},{"name":"StatusBar"},{"name":"Island"},{"name":"IconButton"},{"name":"StatusDot"},{"name":"AttentionBadge"},{"name":"Chip"},{"name":"Banner"},{"name":"TabRow"},{"name":"Tab"},{"name":"PaneHeader"},{"name":"SectionHeader"},{"name":"ListRow"},{"name":"SearchButton"},{"name":"ProjectsIsland"},{"name":"AttentionIsland"},{"name":"Popup"},{"name":"SessionRow"},{"name":"TreeRow"},{"name":"ChangeRow"},{"name":"EditorBar"},{"name":"CodeView"},{"name":"DiffView"},{"name":"EditorStatus"},{"name":"Terminal"},{"name":"TimelineRow"},{"name":"DayHeader"},{"name":"Facts"},{"name":"Button"},{"name":"SegmentedControl"},{"name":"Field"},{"name":"Switch"},{"name":"SettingsGroup"},{"name":"Menu"},{"name":"Dialog"},{"name":"Notification"}]} */
 (function () {
   // React is read at render time, so this file may load before the page's React.
   function h() { return window.React.createElement.apply(window.React, arguments); }
@@ -237,6 +237,46 @@
       h(Icon, { name: 'magnifyingglass', size: 13 }), h('span', null, props.label || 'Search'), h('kbd', null, '⌘K'));
   }
 
+  /* ---------- The left column: the projects island and the Attention island ---------- */
+  function projectRow(p, key) {
+    return h(ListRow, {
+      key: key, icon: p.missing ? 'folder.badge.questionmark' : (p.pinned ? 'pin.fill' : 'folder'),
+      title: p.name, detail: p.missing ? 'folder not found' : p.detail, badge: p.badge,
+      selected: p.selected, inactive: p.inactive, hover: p.hover
+    });
+  }
+  function ProjectsIsland(props) {
+    var pinned = props.pinned || [], groups = props.groups || [], projects = props.projects || [];
+    return h(Island, { className: 'ad-projects', label: 'Projects', style: props.style },
+      props.search === false ? null : h(SearchButton, null),
+      h('div', { className: 'ad-island-scroll' },
+        pinned.length ? [h(SectionHeader, { key: 'pinned' }, 'Pinned')].concat(pinned.map(function (p, i) {
+          return projectRow(Object.assign({ pinned: true }, p), 'p' + i);
+        })) : null,
+        groups.map(function (g, gi) {
+          var open = g.open !== false;
+          return h('div', { key: 'g' + gi, role: 'group', 'aria-label': g.title },
+            h(SectionHeader, { chevron: true, open: open, count: (g.projects || []).length }, g.title),
+            open ? (g.projects || []).map(function (p, i) { return projectRow(p, i); }) : null);
+        }),
+        projects.length ? [h(SectionHeader, { key: 'projects' }, 'Projects')].concat(projects.map(function (p, i) {
+          return projectRow(p, 'r' + i);
+        })) : null),
+      props.addProject === false ? null : h('div', { className: 'ad-island-footer' },
+        h(ListRow, { icon: 'folder.badge.plus', title: 'Add Project…' })));
+  }
+  function AttentionIsland(props) {
+    var items = props.items || [];
+    return h(Island, { className: 'ad-attention', label: 'Attention', style: props.style },
+      h(SectionHeader, { count: items.length || undefined }, 'Attention'),
+      items.length ? h('div', { className: 'ad-island-scroll' }, items.map(function (s, i) {
+        return h(ListRow, {
+          key: i, dot: s.state, unread: s.unread, title: s.title, end: s.time, selected: s.selected, hover: s.hover,
+          detail: [s.project, s.reason || STATE_WORDS[s.state]].filter(Boolean).join(' · ')
+        });
+      })) : h('div', { className: 'ad-attention-empty' }, props.emptyText || 'No session needs you'));
+  }
+
   function Popup(props) {
     return h('div', { className: 'ad-popup', role: 'dialog', 'aria-label': props.label, style: Object.assign({ width: props.width || 640 }, props.style) },
       kids(props.children));
@@ -435,7 +475,7 @@
   window.AIDesk = Object.assign(window.AIDesk || {}, {
     Icon: Icon, Window: Window, TopBar: TopBar, StatusBar: StatusBar, Island: Island, IconButton: IconButton, StatusDot: StatusDot,
     AttentionBadge: AttentionBadge, Chip: Chip, Banner: Banner, TabRow: TabRow, Tab: Tab, PaneHeader: PaneHeader,
-    SectionHeader: SectionHeader, ListRow: ListRow, SearchButton: SearchButton, Popup: Popup, SessionRow: SessionRow,
+    SectionHeader: SectionHeader, ListRow: ListRow, SearchButton: SearchButton, ProjectsIsland: ProjectsIsland, AttentionIsland: AttentionIsland, Popup: Popup, SessionRow: SessionRow,
     TreeRow: TreeRow, ChangeRow: ChangeRow, EditorBar: EditorBar, CodeView: CodeView, DiffView: DiffView,
     EditorStatus: EditorStatus, Terminal: Terminal, TimelineRow: TimelineRow, DayHeader: DayHeader, Facts: Facts,
     Button: Button, SegmentedControl: SegmentedControl, Field: Field, Switch: Switch, SettingsGroup: SettingsGroup,

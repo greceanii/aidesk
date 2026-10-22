@@ -77,6 +77,17 @@ export declare function ListRow(props: ListRowProps): React.ReactElement;
 export interface SearchButtonProps { label?: string }
 export declare function SearchButton(props: SearchButtonProps): React.ReactElement;
 
+/** A project in the projects island. `missing`: its folder is gone. */
+export interface ProjectItem { name: string; detail?: string; pinned?: boolean; missing?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean }
+export interface ProjectGroup { title: string; open?: boolean; projects: ProjectItem[] }
+export interface ProjectsIslandProps { search?: boolean; pinned?: ProjectItem[]; groups?: ProjectGroup[]; projects?: ProjectItem[]; addProject?: boolean; style?: React.CSSProperties }
+export declare function ProjectsIsland(props: ProjectsIslandProps): React.ReactElement;
+
+/** A session that needs the user. `reason` replaces the state's words ("needs permission", "needs an answer"). */
+export interface AttentionItem { title: string; project?: string; state: SessionState; reason?: string; time?: string; unread?: boolean; selected?: boolean; hover?: boolean }
+export interface AttentionIslandProps { items?: AttentionItem[]; emptyText?: string; style?: React.CSSProperties }
+export declare function AttentionIsland(props: AttentionIslandProps): React.ReactElement;
+
 export interface PopupProps { label?: string; width?: number; style?: React.CSSProperties; children?: React.ReactNode }
 export declare function Popup(props: PopupProps): React.ReactElement;
 
@@ -147,7 +158,7 @@ declare global {
       Icon: typeof Icon; Window: typeof Window; TopBar: typeof TopBar; StatusBar: typeof StatusBar; Island: typeof Island;
       IconButton: typeof IconButton; StatusDot: typeof StatusDot; AttentionBadge: typeof AttentionBadge; Chip: typeof Chip;
       Banner: typeof Banner; TabRow: typeof TabRow; Tab: typeof Tab; PaneHeader: typeof PaneHeader; SectionHeader: typeof SectionHeader;
-      ListRow: typeof ListRow; SearchButton: typeof SearchButton; Popup: typeof Popup; SessionRow: typeof SessionRow;
+      ListRow: typeof ListRow; SearchButton: typeof SearchButton; ProjectsIsland: typeof ProjectsIsland; AttentionIsland: typeof AttentionIsland; Popup: typeof Popup; SessionRow: typeof SessionRow;
       TreeRow: typeof TreeRow; ChangeRow: typeof ChangeRow; EditorBar: typeof EditorBar; CodeView: typeof CodeView;
       DiffView: typeof DiffView; EditorStatus: typeof EditorStatus; Terminal: typeof Terminal; TimelineRow: typeof TimelineRow;
       DayHeader: typeof DayHeader; Facts: typeof Facts; Button: typeof Button; SegmentedControl: typeof SegmentedControl;

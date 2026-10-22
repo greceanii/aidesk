@@ -149,6 +149,13 @@
 }
 .ad-searchbutton kbd { margin-left: auto; font: inherit; color: var(--text-secondary); }
 
+/* The left column: projects over Attention */
+.ad-projects { flex: 1; }
+.ad-attention { flex: none; height: var(--attention-island-height); }
+.ad-island-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
+.ad-island-footer { flex: none; border-top: var(--stroke-hairline, 1px) solid var(--separator); padding: var(--space-4) 0; }
+.ad-attention-empty { padding: var(--space-4) var(--space-12) var(--space-12); font-size: 11px; line-height: 14px; color: var(--text-secondary); }
+
 /* Rows are buttons: take the list's width, inset on both sides. */
 .ad-row, .ad-tree { width: calc(100% - 2 * var(--row-selection-inset)); }
 
