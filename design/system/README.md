@@ -33,8 +33,8 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 - **SF Pro** (the system font) for the UI, **SF Mono** for the terminal, the editor and values. Nothing is bundled.
 - `body` 13/16 for rows, buttons and tabs; `body-strong` for the project name and a pane's title; `secondary` 11/14 for paths, counts, times, chips, banners and the status bar; `secondary-strong` for section headers and badges; `empty-title` 15 for an empty window; `disclosure` 9 semibold chevrons.
-- Mono: `terminal` 13, `editor` 13, `line-number` 11, `fact` 12 (side panel values), `mark` 11 (agent marks, status letters).
-- The terminal font is not a setting; ligatures are off.
+- Mono: `terminal` 12 (the default of a setting), `editor` 13, `line-number` 11, `fact` 12 (side panel values), `mark` 11 (agent marks, status letters).
+- **The terminal font size is a setting:** View → Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0, or Settings → Terminal; 10–20 pt (`terminal-font-size-min`, `-max`), 12 by default, line height × 1.25. One size for every terminal, applied live. The family stays SF Mono; ligatures are off.
 
 ## Geometry
 
@@ -114,7 +114,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 - macOS 15 and later, Apple silicon, one window with the top bar in place of the title bar. Light, Dark and System (View → Appearance).
 - Native controls stay native; the design never redraws a button, field, switch, scroll bar, menu or alert. The prototype draws stand-ins of them so the boards read like the app.
-- Not covered: a high-contrast theme, user themes, a font setting, other platforms.
+- Not covered: a high-contrast theme, user themes, a font family setting, a UI or editor font size setting, other platforms.
 
 ## Consuming this system
 

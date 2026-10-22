@@ -1,4 +1,4 @@
-<!-- @dsCard group="Files and Git" height=170 -->
+<!-- @dsCard group="Files and Git" height=420 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>ChangeRow — preview</title></head>
@@ -6,10 +6,31 @@
 <div id="root"></div>
 <script>
 var A = window.AIDesk, h = React.createElement;
+function toolbar(on) {
+  return h('div', { className: 'ad-hrow', style: { gap: 2, padding: '0 4px 6px' } },
+    h(A.IconButton, { icon: 'arrow.clockwise', label: 'Refresh', small: true }),
+    h(A.IconButton, { icon: 'eye', label: 'View options', menu: true, small: true, on: on, pressed: on }));
+}
 ReactDOM.createRoot(document.getElementById('root')).render(
-  h('div', { className: 'ad-preview-island' },
-    h('div', { style: { width: 320 } }, h(A.SectionHeader, { count: 1 }, 'Conflicts'), h(A.ChangeRow, { kind: 'conflict', name: 'Orders.php', folder: 'src/Orders' }), h(A.SectionHeader, { count: 4 }, 'Changes'),
-      h(A.ChangeRow, { kind: 'modified', name: 'Totals.php', folder: 'src/Cart', selected: true }), h(A.ChangeRow, { kind: 'added', name: 'Money.php', folder: 'src/Money' }), h(A.ChangeRow, { kind: 'deleted', name: 'Round.php', folder: 'src/Util' }), h(A.ChangeRow, { kind: 'renamed', name: 'Coupons.php', oldName: 'Coupon.php', folder: 'src/Cart' }), h(A.ChangeRow, { kind: 'untracked', name: 'notes.md', folder: '' })))
+  h('div', { className: 'ad-preview-island', style: { display: 'flex', gap: 24, alignItems: 'flex-start' } },
+    h('div', { style: { width: 300 } }, toolbar(false),
+      h(A.SectionHeader, { count: 1 }, 'Conflicts'), h(A.ChangeRow, { kind: 'conflict', name: 'Orders.php', folder: 'src/Orders' }),
+      h(A.SectionHeader, { count: 5 }, 'Changes'),
+      h(A.ChangeRow, { kind: 'modified', name: 'Totals.php', folder: 'src/Cart', selected: true }), h(A.ChangeRow, { kind: 'added', name: 'Money.php', folder: 'src/Money' }),
+      h(A.ChangeRow, { kind: 'deleted', name: 'Round.php', folder: 'src/Util' }), h(A.ChangeRow, { kind: 'renamed', name: 'Coupons.php', oldName: 'Coupon.php', folder: 'src/Cart' }),
+      h(A.ChangeRow, { kind: 'untracked', name: 'notes.md', folder: '' })),
+    h('div', { style: { width: 300 } }, toolbar(true),
+      h(A.SectionHeader, { count: 1 }, 'Conflicts'),
+      h(A.TreeRow, { kind: 'folder', name: 'src/Orders', open: true }), h(A.ChangeRow, { kind: 'conflict', name: 'Orders.php', depth: 1 }),
+      h(A.SectionHeader, { count: 5 }, 'Changes'),
+      h(A.TreeRow, { kind: 'folder', name: 'src', open: true }),
+      h(A.TreeRow, { kind: 'folder', name: 'Cart', open: true, depth: 1 }),
+      h(A.ChangeRow, { kind: 'renamed', name: 'Coupons.php', oldName: 'Coupon.php', depth: 2 }), h(A.ChangeRow, { kind: 'modified', name: 'Totals.php', depth: 2, selected: true }),
+      h(A.TreeRow, { kind: 'folder', name: 'Money', open: true, depth: 1 }), h(A.ChangeRow, { kind: 'added', name: 'Money.php', depth: 2 }),
+      h(A.TreeRow, { kind: 'folder', name: 'Util', open: false, depth: 1 }),
+      h(A.ChangeRow, { kind: 'untracked', name: 'notes.md' })),
+    h('div', { style: { paddingTop: 30 } },
+      h(A.Menu, { style: { minWidth: 200 }, sections: [{ title: 'Group By', items: [{ label: 'Directory', checked: true, hover: true }] }] })))
 );
 </script>
 </body>

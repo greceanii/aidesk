@@ -36,6 +36,9 @@
     'pin.fill': ['M6 2h4l-.5 4 2 2H4.5l2-2z', 'M8 8v6'],
     'lock': ['M4.5 7h7v6.5h-7z', 'M6 7V5a2 2 0 0 1 4 0v2'],
     'lock.open': ['M4.5 7h7v6.5h-7z', 'M6 7V5a2 2 0 0 1 3.8-.9'],
+    'checkmark': ['M3.5 8.5l3 3 6-7'],
+    'minus': ['M3 8h10'],
+    'eye': ['M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z', 'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
     'checkmark.circle': ['M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12z', 'M5.5 8.2l1.7 1.7 3.3-3.6'],
     'xmark.octagon': ['M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5z', 'M6 6l4 4', 'M10 6l-4 4'],
     'stop.circle': ['M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12z', 'M6 6h4v4H6z'],
@@ -337,11 +340,12 @@
   var FS = { copied: 'added', typeChanged: 'modified' };
   function ChangeRow(props) {
     var kind = props.kind || 'modified', tone = 'fs-' + (FS[kind] || kind);
-    return h('button', { type: 'button', className: cx('ad-row', props.selected && 'is-selected'), style: { alignItems: 'center', paddingTop: 2, paddingBottom: 2 } },
+    // Grouped by directory, a file sits under its folder's TreeRow: `depth` indents it and the folder is left out.
+    return h('button', { type: 'button', className: cx('ad-row', props.selected && 'is-selected'), style: { alignItems: 'center', paddingTop: 2, paddingBottom: 2, paddingLeft: 8 + (props.depth || 0) * 14 } },
       h('span', { className: cx('ad-change-letter', tone), 'aria-label': kind }, LETTERS[kind]),
       h('span', { className: cx('ad-trunc', tone) }, props.name),
       props.oldName ? h('span', { className: 'ad-row-detail ad-trunc' }, '← ' + props.oldName) : null,
-      h('span', { className: 'ad-row-detail ad-trunc' }, props.folder));
+      props.folder ? h('span', { className: 'ad-row-detail ad-trunc' }, props.folder) : null);
   }
 
   /* ---------- Editor, diff, terminal ---------- */
@@ -391,7 +395,9 @@
   }
 
   function Terminal(props) {
-    return h('div', { className: 'ad-terminal', role: 'img', 'aria-label': props.label || 'Terminal output', style: props.style },
+    // The font size is the user's setting (terminal-font-size-min … -max, default the `terminal` style); the line height follows at × 1.25.
+    var size = props.fontSize ? { fontSize: props.fontSize, lineHeight: Math.round(props.fontSize * 1.25) + 'px' } : null;
+    return h('div', { className: 'ad-terminal', role: 'img', 'aria-label': props.label || 'Terminal output', style: Object.assign({}, size, props.style) },
       (props.lines || []).map(function (line, i) {
         var bg = line && line.bg;
         var parts = Array.isArray(line) ? line : (line && line.segs) || [];
@@ -470,12 +476,18 @@
   }
 
   function Menu(props) {
+    var checks = (props.sections || []).some(function (s) { return s.items.some(function (it) { return it.checked !== undefined; }); });
     return h('div', { className: 'ad-menu ad-native', role: 'menu', style: props.style }, (props.sections || []).map(function (s, i) {
       return h('div', { key: i },
         i ? h('div', { className: 'ad-menu-sep' }) : null,
         s.title ? h('div', { className: 'ad-menu-title' }, s.title) : null,
         s.items.map(function (it, j) {
-          return h('div', { key: j, role: 'menuitem', 'aria-disabled': it.disabled || undefined, className: cx('ad-menu-item', it.hover && 'is-hover', it.disabled && 'is-disabled') },
+          var checkable = it.checked !== undefined;
+          return h('div', {
+            key: j, role: checkable ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': checkable ? !!it.checked : undefined,
+            'aria-disabled': it.disabled || undefined, className: cx('ad-menu-item', it.hover && 'is-hover', it.disabled && 'is-disabled')
+          },
+            checks ? h('span', { className: 'ad-menu-check' }, it.checked ? h(Icon, { name: 'checkmark', size: 11 }) : null) : null,
             h('span', { className: 'ad-trunc' }, it.label), it.shortcut ? h('kbd', null, it.shortcut) : null,
             it.submenu ? h(Icon, { name: 'chevron.right', size: 10, style: { marginLeft: 'auto' } }) : null);
         }));

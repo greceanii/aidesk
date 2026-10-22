@@ -102,7 +102,8 @@ export declare function SessionRow(props: SessionRowProps): React.ReactElement;
 export interface TreeRowProps { name: string; kind: 'folder' | 'file'; depth?: number; open?: boolean; selected?: boolean; dim?: boolean; link?: 'link' | 'back'; note?: string; warning?: string }
 export declare function TreeRow(props: TreeRowProps): React.ReactElement;
 
-export interface ChangeRowProps { name: string; kind: ChangeKind; folder?: string; oldName?: string; selected?: boolean }
+/** Grouped by directory: leave out `folder` and give the file's `depth` under its folder's `TreeRow`. */
+export interface ChangeRowProps { name: string; kind: ChangeKind; folder?: string; oldName?: string; depth?: number; selected?: boolean }
 export declare function ChangeRow(props: ChangeRowProps): React.ReactElement;
 
 export interface EditorBarProps { path: string; mode?: 'read-only' | 'editing' | 'unsaved' | 'diff'; actions?: Array<string | BannerAction> }
@@ -119,7 +120,8 @@ export interface EditorStatusProps { items: string[] }
 export declare function EditorStatus(props: EditorStatusProps): React.ReactElement;
 
 export type TerminalLine = Segment[] | { segs: Segment[]; bg?: string };
-export interface TerminalProps { lines: TerminalLine[]; label?: string; style?: React.CSSProperties }
+/** `fontSize`: the user's terminal font size in pt (10–20, default 12); the line height follows at × 1.25. */
+export interface TerminalProps { lines: TerminalLine[]; fontSize?: number; label?: string; style?: React.CSSProperties }
 export declare function Terminal(props: TerminalProps): React.ReactElement;
 
 export interface TimelineRowProps { category: TimelineCategory; title: string; detail?: string; source: string; time: string; warning?: string; selected?: boolean }
@@ -147,7 +149,8 @@ export interface SettingsRow { label: string; toggle?: boolean; value?: React.Re
 export interface SettingsGroupProps { title?: string; rows: SettingsRow[] }
 export declare function SettingsGroup(props: SettingsGroupProps): React.ReactElement;
 
-export interface MenuItem { label: string; shortcut?: string; disabled?: boolean; hover?: boolean; submenu?: boolean }
+/** `checked` makes the item a checkbox item: true draws the checkmark, false leaves its column empty. */
+export interface MenuItem { label: string; shortcut?: string; disabled?: boolean; hover?: boolean; submenu?: boolean; checked?: boolean }
 export interface MenuProps { sections: Array<{ title?: string; items: MenuItem[] }>; style?: React.CSSProperties }
 export declare function Menu(props: MenuProps): React.ReactElement;
 
