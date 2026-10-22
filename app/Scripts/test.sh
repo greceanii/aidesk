@@ -1,11 +1,16 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
 #         password or Touch ID to enable Automation Mode for UI testing;
 #         without it the runner fails with "Timed out while enabling automation mode".
+#   recovery  the lifecycle checks of phase 10 with whole app processes
+#         (Scripts/recovery.py): a second copy on the same data quits and
+#         writes nothing (RISKS Q34); kill -9 of the app ends its runs, the
+#         next launch restores them interrupted and starts nothing. Builds
+#         Debug; every copy has its own temporary data directory.
 #   snapshots  pictures of the window in both themes (SnapshotTests),
 #         written to validation/14-design-system/raw/snapshots/ (not in Git),
 #         or to AIDESK_SNAPSHOT_DIR when it is set
@@ -81,6 +86,11 @@ for suite in $suites; do
         run_xcodebuild test-cli-resume test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIResumeTests
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-resume.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
+    recovery)
+      run_xcodebuild build-Debug build "${xcode_flags[@]}" -configuration Debug
+      /usr/bin/python3 -I "$app_dir/Scripts/recovery.py" \
+        --app "$derived_data/Build/Products/Debug/AIDesk.app" --fixtures "$app_dir/Fixtures"
+      ;;
     cli)
       # xcodebuild passes TEST_RUNNER_<name> to the test process as <name>.
       TEST_RUNNER_AIDESK_REAL_CLI=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
@@ -88,7 +98,7 @@ for suite in $suites; do
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     *)
-      echo "unknown suite: $suite (core, unit, ui, snapshots, cli, cli-theme, cli-attention, cli-resume)" >&2
+      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-resume)" >&2
       exit 2
       ;;
   esac

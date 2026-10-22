@@ -15,8 +15,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var keyMonitor: Any?
     private var focusObservers: [any NSObjectProtocol] = []
     private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "lifecycle")
+    /// The lock of the data directory, held for the life of the process
+    /// (phase 10, RISKS Q34); nil when the launch keeps no data.
+    private let dataLock: DataDirectoryLock?
+    /// Another AIDesk holds the data directory: this copy hands over and
+    /// quits before it writes anything (`AlreadyRunning`).
+    private let runningCopy: (pid: Int32?, root: URL)?
 
     override init() {
+        let locked = options.lockDataDirectory()
+        if let locked, case .heldByAnother(let pid) = locked.lock {
+            // Nothing is opened: no store, no event socket, no preferences.
+            dataLock = nil
+            runningCopy = (pid, locked.root)
+            opened = LaunchOptions.OpenedStore(store: InMemorySessionStore(), paths: nil, database: nil, problem: nil)
+            model = AppModel()
+            super.init()
+            return
+        }
+        runningCopy = nil
+        if let locked, case .acquired(let lock) = locked.lock { dataLock = lock } else { dataLock = nil }
+        if let locked, case .unavailable(let reason) = locked.lock {
+            logger.error("the data folder is not locked: \(reason, privacy: .public)")
+        }
         let preferences = options.preferenceStore()
         let opened = options.openStore()
         self.opened = opened
@@ -57,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// the other theme first. The notification delegate is set before the
     /// launch ends, so a click that launched the app is not lost.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        if let runningCopy {
+            AlreadyRunning.handOver(
+                to: runningCopy.pid, dataRoot: runningCopy.root, quietly: options.quitsQuietlyWhenRunning)
+        }
         // Before any run: 256 open files last about 40 runs (RISKS Q33).
         FileLimit.raise()
         model.appearance.start()
