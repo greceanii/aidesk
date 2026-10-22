@@ -47,6 +47,8 @@ final class AppModel {
     /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
     let attention = AttentionModel()
     let attentionSettings: AttentionSettings
+    /// The terminal font size (phase 15).
+    let terminalFont: TerminalFontSetting
     /// The recordings' total limit (phase 05).
     let recordingSettings: RecordingSettings
     /// Open files of every workspace (phase 06, `AppModel+Files.swift`).
@@ -69,6 +71,8 @@ final class AppModel {
     /// The worktrees of the shown project's repository, for the projects
     /// island's tree (phase 15, `WorktreeTree.swift`).
     let worktreeLists = WorktreeLists()
+    /// The projects whose Changes tab is grouped by directory (phase 15).
+    var changesGrouping = ChangesGrouping()
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -158,6 +162,7 @@ final class AppModel {
         recordingSettings: RecordingSettings = RecordingSettings(store: nil), ids: any IDSource = RandomIDSource(),
         time: any TimeSource = SystemTimeSource(), appearance: AppearanceSetting = AppearanceSetting(store: nil),
         attentionSettings: AttentionSettings = AttentionSettings(store: nil),
+        terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
         runtime: PTYSessionRuntime? = nil
@@ -165,6 +170,7 @@ final class AppModel {
         self.diagnostics = diagnostics
         self.appearance = appearance
         self.attentionSettings = attentionSettings
+        self.terminalFont = terminalFont
         self.recordingSettings = recordingSettings
         self.notifier = notifier
         self.ids = ids
@@ -199,6 +205,8 @@ final class AppModel {
         self.optionAsMeta = optionAsMeta
         self.runtime.optionAsMeta = optionAsMeta
         appearance.onThemeChange = { [weak self] dark in self?.themeChanged(dark: dark) }
+        self.runtime.fontSize = terminalFont.size
+        terminalFont.onChange = { [weak self] size in self?.terminalFontChanged(size) }
         let events = self.runtime.events()
         eventsTask = Task { [weak self] in
             for await event in events {

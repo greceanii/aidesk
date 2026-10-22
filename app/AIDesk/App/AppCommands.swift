@@ -128,6 +128,17 @@ struct AppCommands: Commands {
                     Text(mode.title).tag(mode)
                 }
             }
+            // The terminal font size (phase 15); ⌘= also makes it bigger
+            // (`AppDelegate`), as ⌘+ is typed with Shift on most layouts.
+            Button("Bigger") { model.terminalFont.bigger() }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(!model.terminalFont.canGrow)
+            Button("Smaller") { model.terminalFont.smaller() }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!model.terminalFont.canShrink)
+            Button("Actual Size") { model.terminalFont.actualSize() }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(model.terminalFont.isActualSize)
             Divider()
         }
         CommandMenu("Terminal") {

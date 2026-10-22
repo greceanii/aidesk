@@ -40,24 +40,34 @@ final class HistoryTerminal {
     var palette: TerminalPalette {
         didSet { palette.install(in: view, notify: false) }
     }
+    /// The terminal font size (phase 15); a change keeps the replayed output.
+    var fontSize: CGFloat {
+        didSet {
+            guard fontSize != oldValue else { return }
+            geometry = nil
+            TerminalFontSetting.change(view, to: fontSize)
+        }
+    }
     /// A page: half the scrollback in lines, so wrapped lines still fit,
     /// and at most 4 MiB of output.
     static let pageLimit = TranscriptReader.PageLimit(lines: RunTerminal.scrollbackLines / 2, bytes: 4 << 20)
     @ObservationIgnored private var geometry: (cell: NSSize, reserved: CGFloat)?
 
-    init(run: RunIdentity, palette: TerminalPalette) {
+    init(run: RunIdentity, palette: TerminalPalette, fontSize: CGFloat = DesignTokens.terminalFontSize) {
         self.run = run
         self.palette = palette
-        let view = Self.makeView(palette: palette)
+        self.fontSize = fontSize
+        let view = Self.makeView(palette: palette, fontSize: fontSize)
         self.view = view
         surface = TerminalSurface(view: view)
     }
 
-    private static func makeView(palette: TerminalPalette) -> TerminalView {
+    private static func makeView(palette: TerminalPalette, fontSize: CGFloat) -> TerminalView {
         var options = TerminalOptions.default
         options.scrollback = RunTerminal.scrollbackLines
         let view = TerminalView(
-            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont, options: options)
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont(size: fontSize),
+            options: options)
         palette.install(in: view, notify: false)
         return view
     }
@@ -77,7 +87,7 @@ final class HistoryTerminal {
     /// every `batchBytes` so the window stays responsive, then shows it. A
     /// window shows it at the pane's size, as it would a live terminal.
     func replay(_ loaded: TranscriptReader.Loaded, batchBytes: Int = 64 << 10) async {
-        let replayed = Self.makeView(palette: palette)
+        let replayed = Self.makeView(palette: palette, fontSize: fontSize)
         var sinceYield = 0
         for record in loaded.records {
             switch record {
@@ -119,7 +129,7 @@ final class HistoryTerminal {
     /// The cell size, as `RunTerminal` measures it, on a terminal of its
     /// own: measuring resets a terminal's modes.
     private func measure() -> (cell: NSSize, reserved: CGFloat) {
-        let view = Self.makeView(palette: palette)
+        let view = Self.makeView(palette: palette, fontSize: fontSize)
         let dimensions = view.terminalDimensions
         view.resize(cols: dimensions.cols + 10, rows: dimensions.rows)
         let wide = view.getOptimalFrameSize().size

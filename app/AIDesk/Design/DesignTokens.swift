@@ -229,7 +229,8 @@ enum DesignTokens {
     /// The terminal's default size (SF Mono); the size itself is the user's
     /// setting, from `terminalFontSizeMin` to `terminalFontSizeMax`.
     static let terminalFontSize: CGFloat = 12
-    static var terminalFont: NSFont { NSFont.monospacedSystemFont(ofSize: terminalFontSize, weight: .regular) }
+    static var terminalFont: NSFont { terminalFont(size: terminalFontSize) }
+    static func terminalFont(size: CGFloat) -> NSFont { NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
     /// The editor's and the diff's text (SF Mono).
     static let editorFontSize: CGFloat = 13
     static var editorFont: NSFont { NSFont.monospacedSystemFont(ofSize: editorFontSize, weight: .regular) }

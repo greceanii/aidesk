@@ -2,13 +2,15 @@ import AIDeskCore
 import SwiftUI
 
 /// AIDesk → Settings… (⌘,): agent events and attention (phase 04; `UX.md`,
-/// "Attention and notifications") and the terminal history (phase 05).
+/// "Attention and notifications"), the terminal font size (phase 15) and the
+/// terminal history (phase 05).
 /// Native controls, as the IDE's settings would be on macOS; the
 /// explanations use the design tokens.
 struct SettingsView: View {
     let settings: AttentionSettings
     let recordings: RecordingSettings
     let persistence: SessionPersistence
+    let terminalFont: TerminalFontSetting
     @State private var storedBytes: Int64?
 
     var body: some View {
@@ -40,6 +42,20 @@ struct SettingsView: View {
                 toggle("Show the count on the Dock icon", .dockBadge, nil)
             } header: {
                 Text("Attention")
+            }
+            Section {
+                LabeledContent("Font size") {
+                    Stepper(
+                        value: Binding(get: { terminalFont.size }, set: { terminalFont.select($0) }),
+                        in: TerminalFontSetting.range, step: 1
+                    ) {
+                        Text(verbatim: "\(Int(terminalFont.size)) pt")
+                            .monospacedDigit()
+                    }
+                }
+                .accessibilityIdentifier("setting.terminal.fontSize")
+            } header: {
+                Text("Terminal")
             }
             Section {
                 Picker(
