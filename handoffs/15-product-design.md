@@ -18,7 +18,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.3 | DONE | c8f80a7; prototype version `1792610432-deeb`; report T03 | Gate 1 decided by the user on 2026-10-22: **A · Refined Islands**, native controls stay native (ADR-012) |
 | 15.4 | DONE | d0563fc; system version `1792638395-62c3`; report T04 | 94 colour tokens (both themes, notes naming grounds), type, spacing, radius, size, stroke, opacity, shadow; brand book; 36 components; cover; contrast 220 pairs pass |
 | 15.5 | DONE | 384cd77, prototype version `1792639036-5b27`; report T05 | 28 boards on the page "Screens" (8 groups), each with a light / dark switch, mounting `AIDesk.*`; the system installed as `ds/aidesk` (system version `1792639001-347e`) |
-| 15.6 | IN_PROGRESS | | Review loop: waiting for the user's comments on both artifacts |
+| 15.6 | IN_PROGRESS | 01c3c5a, d44f83a; system `1792639779-5000`, prototype `1792639807-c7bd`; report "15.6 Review" | Review loop: round 1 done (the left column split); waiting for more comments or the freeze |
 | 15.7 | TODO | | Gate 2 — the user freezes the design |
 | 15.8 | TODO | | |
 | 15.9 | TODO | | |
@@ -89,6 +89,14 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 ## Not implemented
 
 Everything from 15.6 on (the review loop runs).
+
+## Review (15.6)
+
+| Round | Comment (thread) | Change | Commit / versions |
+|---|---|---|---|
+| 1 | The user on the system's Island card (thread `1e844154…`, 2026-10-22): split the left block in two by height like the right one — projects on top, the sessions' activity (finished, needs input…) below | The left column is two islands: projects on top, an Attention island under them (the queue across projects, oldest first, count in the header; one line "No session needs you" when empty); new token `attention-island-height` 200; brand book layout and states, Island / Window / ListRow / SectionHeader cards, all boards; replied on the thread and resolved it | 01c3c5a, d44f83a; system `1792639779-5000`, prototype `1792639807-c7bd`, both read back equal |
+
+Before the round both artifacts were at the versions published last (no page edits). For the app (15.10): the Attention section leaves the projects list for its own island under it, resized by the gap; behaviour and identifiers stay.
 
 ## Checkpoint (gate 2, 2026-10-22)
 

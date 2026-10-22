@@ -47,3 +47,7 @@ The phase 14 Islands values for comparison: island / frame 1.20:1 light, 1.18:1 
 | 8 · The rest | Settings, View → Appearance, first launch, Quit with live runs, a store problem in the sidebar |
 
 States the snapshot set of the app does not draw yet (they will be added for 15.12): the "+ Session" menu, the worktree sheet, the Changes tab, no Git / folder gone, the timeline's note composer, Settings, the Quit dialog, the notification, the Appearance menu.
+
+## 15.6 Review
+
+Round 1 (2026-10-22): the user's comment on the system — the left column split into the projects island and an Attention island. Checks: `contrast.py` 220 pairs pass; the six affected boards rendered locally in both themes; system `1792639779-5000` and prototype `1792639807-c7bd` read back: changed system files equal by SHA-256, `32 repository files, 32 published files, 0 differences`, the installed copy equal.
