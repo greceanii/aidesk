@@ -198,12 +198,14 @@
     return h('div', { className: cx('ad-paneheader', props.focused && 'is-focused') },
       h('span', { className: 'ad-paneheader-title ad-trunc' }, props.title),
       props.chips ? h('span', { className: 'ad-hrow', style: { gap: 4 } }, props.chips) : null,
+      props.chip ? h(Chip, { kind: props.chip.kind || 'info' }, props.chip.text) : null,
       props.folder ? h('span', { className: 'ad-secondary ad-muted ad-trunc' }, props.folder) : null,
       h('span', { className: 'ad-paneheader-state' },
         props.state ? h(StatusDot, { state: props.state, unread: props.unread }) : null,
         h('span', { className: 'ad-num' }, props.stateText || (props.state ? STATE_WORDS[props.state] : '')),
         props.process ? h('span', { className: 'ad-faint' }, props.process) : null),
       props.picker || null,
+      props.pickerLabel ? h('span', { className: 'ad-native' }, h(Button, { small: true }, props.pickerLabel, ' ', h(Icon, { name: 'chevron.down', size: 9 }))) : null,
       h(IconButton, { icon: 'ellipsis', label: 'Session actions', small: true }));
   }
 
@@ -216,7 +218,8 @@
   }
 
   function ListRow(props) {
-    var lead = props.lead || (props.icon ? h(Icon, { name: props.icon, size: 14 }) : null);
+    var lead = props.lead || (props.dot ? h(StatusDot, { state: props.dot, unread: props.unread !== false }) : null) ||
+      (props.icon ? h(Icon, { name: props.icon, size: 14 }) : null);
     return h('button', {
       type: 'button', className: cx('ad-row', props.selected && 'is-selected', props.inactive && 'is-inactive', props.hover && 'is-hover'),
       'aria-current': props.selected ? 'true' : undefined, style: props.style

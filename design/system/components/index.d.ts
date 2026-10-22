@@ -56,13 +56,22 @@ export interface TabProps {
 }
 export declare function Tab(props: TabProps): React.ReactElement;
 
-export interface PaneHeaderProps { title: string; folder?: string; state?: SessionState; stateText?: string; unread?: boolean; process?: string; chips?: React.ReactNode; picker?: React.ReactNode; focused?: boolean }
+export interface PaneHeaderProps {
+  title: string; folder?: string; state?: SessionState; stateText?: string; unread?: boolean; process?: string; focused?: boolean;
+  /** A History or Resumed chip as data (for x-import), or any nodes as `chips`. */
+  chip?: { kind?: FeedbackKind; text: string }; chips?: React.ReactNode;
+  /** The second pane's session picker: its label as data, or a node as `picker`. */
+  pickerLabel?: string; picker?: React.ReactNode;
+}
 export declare function PaneHeader(props: PaneHeaderProps): React.ReactElement;
 
 export interface SectionHeaderProps { chevron?: boolean; open?: boolean; count?: number; children: React.ReactNode }
 export declare function SectionHeader(props: SectionHeaderProps): React.ReactElement;
 
-export interface ListRowProps { title: React.ReactNode; detail?: React.ReactNode; end?: React.ReactNode; icon?: IconName; lead?: React.ReactNode; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
+export interface ListRowProps {
+  title: React.ReactNode; detail?: React.ReactNode; end?: React.ReactNode; icon?: IconName; lead?: React.ReactNode;
+  /** A session's state dot as the lead (an attention row); its unread ring is on unless `unread` is false. */
+  dot?: SessionState; unread?: boolean; badge?: { count: number; kind: FeedbackKind }; selected?: boolean; inactive?: boolean; hover?: boolean; style?: React.CSSProperties }
 export declare function ListRow(props: ListRowProps): React.ReactElement;
 
 export interface SearchButtonProps { label?: string }

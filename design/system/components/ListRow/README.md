@@ -5,3 +5,4 @@ Swift: `ProjectRow`, `AttentionRow`, `RowBackground`.
 - `row-height` 24 pt for one line; a second line grows it. The selection and hover are inset by `row-selection-inset` with `row-selection-radius`: `selection-active` focused, `selection-inactive` otherwise, `row-hover` under the pointer.
 - The title `body` `text-primary`; the second line `secondary` `text-secondary` (`text-muted` on a selected row).
 - Project rows: a folder or pin, "6 sessions · 3 running", the attention badge. Attention rows: the state dot with its ring, "lumen-shop · needs permission", the time.
+- `dot` makes the lead a session's state dot with its unread ring (`unread` false hides the ring): the Attention section's rows.

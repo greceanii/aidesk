@@ -7,9 +7,13 @@
   "title": "AIDesk — prototype",
   "launch": {
     "view": "canvas",
-    "page": "directions"
+    "page": "screens"
   },
   "pages": [
+    {
+      "id": "screens",
+      "name": "Screens"
+    },
     {
       "id": "directions",
       "name": "Directions"
@@ -39,12 +43,264 @@
       "h": 1840,
       "title": "Direction C · Studio — light, dark",
       "page": "directions"
+    },
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.1 Main window · a talking agent",
+      "page": "screens"
+    },
+    "Split.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.2 Split · two sessions, the right pane focused",
+      "page": "screens"
+    },
+    "Minimum.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1000,
+      "h": 680,
+      "title": "1.3 Minimum size · 1000 × 680",
+      "page": "screens"
+    },
+    "Panels-Hidden.dc.html": {
+      "x": 4120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "1.4 Projects and side panel hidden",
+      "page": "screens"
+    },
+    "Popup-All.dc.html": {
+      "x": 0,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.1 All 24 (⌘E) · the project's sessions",
+      "page": "screens"
+    },
+    "Popup-Search.dc.html": {
+      "x": 1520,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.2 Search projects and sessions (⌘K)",
+      "page": "screens"
+    },
+    "New-Session-Menu.dc.html": {
+      "x": 3040,
+      "y": 1280,
+      "w": 1440,
+      "h": 900,
+      "title": "2.3 + Session · shared folder and worktrees",
+      "page": "screens"
+    },
+    "Attention.dc.html": {
+      "x": 0,
+      "y": 2560,
+      "w": 1440,
+      "h": 900,
+      "title": "3.1 Attention · section, banner, tab rings, project badges",
+      "page": "screens"
+    },
+    "Notification.dc.html": {
+      "x": 1520,
+      "y": 2560,
+      "w": 1440,
+      "h": 900,
+      "title": "3.2 macOS notification · AIDesk in the background",
+      "page": "screens"
+    },
+    "History.dc.html": {
+      "x": 0,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.1 History · read-only output of an earlier run",
+      "page": "screens"
+    },
+    "History-Interrupted.dc.html": {
+      "x": 1520,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.2 Interrupted run, and a resumed one beside it",
+      "page": "screens"
+    },
+    "Resume-Refused.dc.html": {
+      "x": 3040,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.3 Resume refused by the CLI",
+      "page": "screens"
+    },
+    "Files-Editor.dc.html": {
+      "x": 0,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.1 Tree and the editor, read-only",
+      "page": "screens"
+    },
+    "Find-File.dc.html": {
+      "x": 1520,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.2 Find File (⌘P)",
+      "page": "screens"
+    },
+    "Editor-Unsaved.dc.html": {
+      "x": 3040,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.3 Editing · unsaved",
+      "page": "screens"
+    },
+    "Editor-Conflict.dc.html": {
+      "x": 4560,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.4 The file changed on disk",
+      "page": "screens"
+    },
+    "Large-File.dc.html": {
+      "x": 6080,
+      "y": 5120,
+      "w": 1440,
+      "h": 900,
+      "title": "5.5 A large file without highlighting",
+      "page": "screens"
+    },
+    "Changes-Diff.dc.html": {
+      "x": 0,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.1 Changes tab and a diff",
+      "page": "screens"
+    },
+    "No-Git.dc.html": {
+      "x": 1520,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.2 A folder without Git",
+      "page": "screens"
+    },
+    "Folder-Gone.dc.html": {
+      "x": 3040,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.3 A worktree whose folder is gone",
+      "page": "screens"
+    },
+    "Worktree-Sheet.dc.html": {
+      "x": 4560,
+      "y": 6400,
+      "w": 1440,
+      "h": 900,
+      "title": "6.4 Worktree chip and New Session in Worktree…",
+      "page": "screens"
+    },
+    "Timeline.dc.html": {
+      "x": 0,
+      "y": 7680,
+      "w": 1440,
+      "h": 900,
+      "title": "7.1 Timeline · summary, days, rows, task time",
+      "page": "screens"
+    },
+    "Timeline-Note.dc.html": {
+      "x": 1520,
+      "y": 7680,
+      "w": 1440,
+      "h": 900,
+      "title": "7.2 Timeline search and a note",
+      "page": "screens"
+    },
+    "Settings.dc.html": {
+      "x": 0,
+      "y": 8960,
+      "w": 720,
+      "h": 640,
+      "title": "8.1 Settings (⌘,)",
+      "page": "screens"
+    },
+    "Appearance-Menu.dc.html": {
+      "x": 800,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.2 View → Appearance",
+      "page": "screens"
+    },
+    "First-Launch.dc.html": {
+      "x": 2320,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.3 First launch · no projects",
+      "page": "screens"
+    },
+    "Quit-Dialog.dc.html": {
+      "x": 3840,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.4 Quit with live runs",
+      "page": "screens"
+    },
+    "Store-Problem.dc.html": {
+      "x": 5360,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.5 A store problem in the sidebar",
+      "page": "screens"
     }
   },
   "order": [
+    "Main.dc.html",
     "Direction-A.dc.html",
     "Direction-B.dc.html",
-    "Direction-C.dc.html"
+    "Direction-C.dc.html",
+    "Split.dc.html",
+    "Minimum.dc.html",
+    "Panels-Hidden.dc.html",
+    "Popup-All.dc.html",
+    "Popup-Search.dc.html",
+    "New-Session-Menu.dc.html",
+    "Attention.dc.html",
+    "Notification.dc.html",
+    "History.dc.html",
+    "History-Interrupted.dc.html",
+    "Resume-Refused.dc.html",
+    "Files-Editor.dc.html",
+    "Find-File.dc.html",
+    "Editor-Unsaved.dc.html",
+    "Editor-Conflict.dc.html",
+    "Large-File.dc.html",
+    "Changes-Diff.dc.html",
+    "No-Git.dc.html",
+    "Folder-Gone.dc.html",
+    "Worktree-Sheet.dc.html",
+    "Timeline.dc.html",
+    "Timeline-Note.dc.html",
+    "Settings.dc.html",
+    "Appearance-Menu.dc.html",
+    "First-Launch.dc.html",
+    "Quit-Dialog.dc.html",
+    "Store-Problem.dc.html"
   ],
   "notes": {
     "directions": {
@@ -84,6 +340,70 @@
       "size": "m",
       "fill": "gray",
       "page": "directions"
+    },
+    "group-window": {
+      "x": 0,
+      "y": -260,
+      "text": "1 · Window",
+      "kind": "title1",
+      "maxW": 5560,
+      "page": "screens"
+    },
+    "group-popups": {
+      "x": 0,
+      "y": 1020,
+      "text": "2 · Popups",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "group-attention": {
+      "x": 0,
+      "y": 2300,
+      "text": "3 · Attention",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "screens"
+    },
+    "group-history": {
+      "x": 0,
+      "y": 3580,
+      "text": "4 · History and resume",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "group-files": {
+      "x": 0,
+      "y": 4860,
+      "text": "5 · Files and editor",
+      "kind": "title1",
+      "maxW": 7520,
+      "page": "screens"
+    },
+    "group-git": {
+      "x": 0,
+      "y": 6140,
+      "text": "6 · Git and worktrees",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "screens"
+    },
+    "group-timeline": {
+      "x": 0,
+      "y": 7420,
+      "text": "7 · Timeline",
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "screens"
+    },
+    "group-rest": {
+      "x": 0,
+      "y": 8700,
+      "text": "8 · Settings, appearance, first launch, Quit, problems",
+      "kind": "title1",
+      "maxW": 6800,
+      "page": "screens"
     }
   },
   "designSystems": []
