@@ -37,7 +37,7 @@ Fixtures do not need a real model, API keys, network or access to user sources. 
 2. Popup filters do not close the window; Escape / outside click close it; the focus returns.
 3. Project A / session X → project B → A → X is restored, the process was not restarted.
 4. Split of two sessions → input into the second → output only in the second → close the split without stopping the processes.
-5. Open a file → readonly → edit → save → external edit → conflict flow without losing the source.
+5. Open a file → edit → saved as you type → external edit → conflict flow without losing the source → Quit asks nothing once all is written; a conflict left at a crash comes back as a draft (phase 10, ADR-013; before it: readonly → edit → save).
 6. Shared folder / worktree → the tree, the editor, the diff and the header agree.
 7. Full dates are available; a timezone change / DST do not corrupt saved timestamps.
 8. A hidden session of another project requests input → tab and project badge, a macOS notification, Cmd+Shift+U opens exactly that session; after being shown it is "read".
@@ -47,7 +47,7 @@ Fixtures do not need a real model, API keys, network or access to user sources. 
 
 - Closing the window, explicit Quit, cancelling Quit, killing the UI, sleep/wake, a system restart are separate scenarios.
 - Distinguish expectations for history recovery, provider resume and live runtime reattach.
-- Disk full / write denied, missing transcript segment, interrupted migration, runtime timeout.
+- Disk full / write denied, missing transcript segment, interrupted migration, runtime timeout. Phase 10: disk full only on a small disk image of the test (`hdiutil`, `SmallVolume` / `TestVolume`), never the real disk; kill UI only of copies started by the test on their own data directory (`Scripts/test.sh recovery`).
 - Deleting a worktree externally while its session is open; no automatic recreate / destructive repair.
 - A damaged checkpoint → a clear fallback, not a crash loop.
 - Failure / absence of an event adapter → unknown and a working terminal.

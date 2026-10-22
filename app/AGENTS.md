@@ -21,6 +21,7 @@ Scripts/build.sh Release         # prints the .app path
 Scripts/test.sh core unit        # Scripts/test.sh ui needs the user's Automation Mode approval
 Scripts/test.sh cli              # real Claude / Codex smoke: opt-in, paid requests, fixture directory only
 Scripts/test.sh cli-attention    # real Claude / Codex permission and finish through the app's hooks (phase 04): opt-in, paid
+Scripts/test.sh recovery         # second copy, kill -9 and restart of whole app processes on temporary data (phase 10)
 Scripts/test.sh cli-resume       # real Claude / Codex saved, restored and resumed (phase 05), timeline and a refused resume (08): opt-in, paid
 Scripts/perf-store.sh            # launch with 1000 saved sessions, in a temporary directory (phase 05)
 Scripts/perf-files.sh            # tree, Find File, large files with highlighting, a watcher storm (phase 06)
