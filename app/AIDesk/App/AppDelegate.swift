@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let perfTimeline = options.dataRoot == nil ? nil : PerfTimeline.Options(arguments: CommandLine.arguments)
             // The full-scale measurements of phase 09, likewise.
             let perfScale = options.dataRoot == nil ? nil : PerfScale.Options(arguments: CommandLine.arguments)
+            // The typing measurement of phase 10, likewise.
+            let perfTyping = options.dataRoot == nil ? nil : PerfTyping.Options(arguments: CommandLine.arguments)
             Task {
                 await prepareStore()
                 let clock = ContinuousClock()
@@ -132,6 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
                 if let perfTimeline {
                     await PerfTimeline(model: model, options: perfTimeline).run()
+                    return
+                }
+                if let perfTyping {
+                    await PerfTyping(model: model, options: perfTyping).run()
                     return
                 }
                 if let perfScale, let dataRoot = options.dataRoot {
@@ -296,14 +302,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func confirmDiscarding(_ documents: [TextDocument]) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText =
-            documents.count == 1 ? "1 file could not be saved" : "\(documents.count) files could not be saved"
         let names = documents.prefix(6).map { "• \($0.relativePath)" }
         let more = documents.count > 6 ? ["and \(documents.count - 6) more"] : []
-        alert.informativeText =
-            (names + more).joined(separator: "\n")
-            + "\n\nThe file changed on disk or the write failed. Quitting now loses these changes; "
-            + "Cancel keeps them, so you can choose in the editor."
+        if model.editorSettings.autosave {
+            alert.messageText =
+                documents.count == 1 ? "1 file could not be saved" : "\(documents.count) files could not be saved"
+            alert.informativeText =
+                (names + more).joined(separator: "\n")
+                + "\n\nThe file changed on disk or the write failed. Quitting now loses these changes; "
+                + "Cancel keeps them, so you can choose in the editor."
+        } else {
+            // Save as you type is off: the phase 06 question.
+            alert.messageText =
+                documents.count == 1 ? "1 file has unsaved changes" : "\(documents.count) files have unsaved changes"
+            alert.informativeText =
+                (names + more).joined(separator: "\n") + "\n\nQuitting now loses these changes. Cancel, then save them."
+        }
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Discard Changes and Quit")
         NSApp.activate()

@@ -155,6 +155,7 @@ final class TextDocument: Identifiable {
 
     /// Why the buffer is not on disk, in words (the close and Quit questions).
     var unwrittenReason: String {
+        if recoveredDraft != nil { return "recovered changes wait for Restore Changes or Discard" }
         switch diskState {
         case .changed: return "the file changed on disk"
         case .deleted: return "the file was deleted on disk"
