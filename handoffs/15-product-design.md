@@ -21,9 +21,9 @@ Source of truth for resuming: the next session continues from the first step tha
 | 15.6 | DONE | review rounds in "Review (15.6)" | The user said the design edits are done (2026-10-22); both artifacts equal the repository |
 | 15.7 | DONE | 9133454 (the worktree text); the 15.7 documents commit | Gate 2 decided by the user on 2026-10-22: frozen at system `1792642630-690a`, prototype `1792642082-6c5e`; the three new functions built in this phase; the tree lists every worktree, also made in an IDE |
 | 15.8 | DONE | the 15.8 commit | `DesignTokens` = `tokens.json` (94 colours, 40 metrics, 11 type styles, 1 opacity); `AccentColor` light / dark; `tokens.json` a resource of `AIDeskTests`; `DesignTokensTests` compares every token in both appearances and checks the 110 named contrast pairs; no font bundled |
-| 15.9 | TODO | | |
-| 15.10 | TODO | | |
-| 15.11 | TODO | | |
+| 15.9 | IN_PROGRESS | 52e560e, 919f52a | Components on tokens: `StatusDot`, `AttentionBadge`, `SectionHeader` (with a count), `SearchEverythingButton` (28 pt, `tabRadius`), list rows' second line `textSecondary`; new `WorktreeRow`, `ActivityRing`, `AttentionIsland`, `LeftColumn`, `ChangeFolderRow`, View Options; literal bar / button sizes replaced by tokens |
+| 15.10 | IN_PROGRESS | 52e560e, 919f52a | The left column as two islands; the worktree tree (`WorktreeLists`: `git worktree list` for the shown project, `.git/worktrees` watched); Changes grouped by directory; the Settings → Terminal row |
+| 15.11 | IN_PROGRESS | 919f52a | The font size setting live in every terminal (`TerminalFontSetting.change`: SwiftTerm's own font change soft-resets the terminal — a mutation run showed application cursor keys lost; the zero-frame change keeps them). Real CLI readability not measured yet |
 | 15.12 | TODO | | |
 | 15.13 | TODO | | Gate 3 — the user compares the app with the prototype |
 | 15.14 | TODO | | |
@@ -91,6 +91,19 @@ Conflicts with the phase rules, resolved by the user's request: the Design type 
 - Renamed by the kebab → camel rule: `projectNameFont` → `bodyStrongFont`, `emptyStateTitleFont(Size)` → `emptyTitleFont(Size)`, `emptyStateIconSize` → `emptyStateIcon`, `unselectedTabTitleOpacity` → `tabUnselectedTitleOpacity`. New: spacing steps, `treeIndent`, `barHeight`, `iconButtonSize`, the dot and badge sizes, the default column widths, `attentionIslandHeight`, the window minimum, the terminal size limits, the strokes, `secondaryStrongFont`, `lineNumberFontSize`, `markFontSize`.
 - Values that change what the app draws: 41 colours (the direction A palette), the island gap 5 → 6, the terminal font 13 → 12, the dark accent unchanged but the light one `#2E6BE6`. With 6 pt gaps the default widths (240 + 260 + 480) need 1004 pt: at the minimum window the side panel gives 4 pt (`IslandLayoutTests` updated; the board "1.3 Minimum size" draws 476 for the workspace — a difference for 15.12).
 - The first full unit run had one failure outside the tokens, `AttentionTests.oneTurnGivesOneNotification` (a 300 ms coalescing window under the full suite's load); it passed when run again with its suite. Watched in 15.13.
+
+## Text changes (15.10) and the UI tests that read them
+
+| Where | Before | After | UI test |
+|---|---|---|---|
+| Sidebar footer button | "Add Project" | "Add Project…" (visible text; the accessibility label stays "Add Project", identifier `add-project`) | `LaunchSmokeTests` (by identifier) |
+| Sidebar | the "Attention" section at the top of the project list | the Attention island under it: header "Attention" with the count, "No session needs you" when empty (rows keep `attention-row`; the island is `attention-island`) | `AttentionUITests` (by identifier) |
+| Sidebar group header | "Clients" | "Clients 2" (the count after the name) | — |
+| Settings | — | a new section "Terminal" with "Font size" (`setting.terminal.fontSize`) | — |
+| View menu | — | Bigger, Smaller, Actual Size | `HotkeyTests` (unit: every shortcut has ⌘) |
+| Changes tab | — | a View Options button (`changes-view-options`) with Group By → Directory | — |
+
+Not changed although the board differs (kept on purpose, for gate 3): the Settings explanations stay the app's longer texts; the Attention row's time stays "Today, 14:21" with the exact time in its tooltip (the board shows "14:21").
 
 ## Not implemented
 

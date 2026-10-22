@@ -120,11 +120,11 @@ One Swift type per component of the system (`design/system/components/<Name>/REA
 
 | Component | Swift | Kind |
 |---|---|---|
-| `Window` | `MainWindowView`, `WindowChrome` | custom over the native window |
+| `Window` | `MainWindowView`, `WindowChrome`, `LeftColumn` | custom over the native window |
 | `TopBar` | `TopBar` | custom |
 | `StatusBar` | `StatusBar` | custom |
 | `Island` | `View.island()`, `ResizeGap` | custom |
-| `IconButton` | `IconButton` (`HoverButtonStyle`) | custom |
+| `IconButton` | `HoverButtonStyle`, `HeaderToggle` | custom |
 | `Icon` | `Image(systemName:)` | SF Symbols |
 | `StatusDot` | `StatusDot` | custom |
 | `AttentionBadge` | `AttentionBadge` | custom |
@@ -133,9 +133,9 @@ One Swift type per component of the system (`design/system/components/<Name>/REA
 | `TabRow`, `Tab` | `TabStrip`, `TabButton` | custom |
 | `PaneHeader` | `PaneHeader` | custom, native picker inside |
 | `SectionHeader` | `SectionHeader` | custom |
-| `ListRow` | `ListRow` (`RowBackground`) | custom |
+| `ListRow` | `RowBackground` under `ProjectRow`, `WorktreeRow`, `AttentionRow` | custom |
 | `SearchButton` | `SearchEverythingButton` | custom |
-| `ProjectsIsland` | `ProjectsIsland` (`ProjectRow`, `WorktreeRow`) | custom |
+| `ProjectsIsland` | `ProjectSidebar` (`ProjectRow`, `WorktreeRow`, `ActivityRing`; the tree from `WorktreeLists`) | custom |
 | `AttentionIsland` | `AttentionIsland` (`AttentionRow`) | custom |
 | `Popup` | `IslandPopupChrome` | custom panel |
 | `SessionRow` | `SessionRowContent` | custom |
@@ -147,7 +147,7 @@ One Swift type per component of the system (`design/system/components/<Name>/REA
 | `EditorStatus` | `EditorStatusLine` | custom |
 | `Terminal` | `PTYTerminalView`, `TerminalPalette` | SwiftTerm |
 | `TimelineRow`, `DayHeader` | `TimelineRow`, `TimelineDayHeader` | custom in a native list |
-| `Facts` | `FactList` | custom |
+| `Facts` | `PanelSection` of `SessionDetailsPanel` | custom |
 | `Button` | SwiftUI `Button` | native |
 | `SegmentedControl` | `Picker` with `.segmented` | native |
 | `Field` | `TextField`, `SearchField` | native |

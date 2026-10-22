@@ -78,7 +78,7 @@ struct ScrollArrow: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 22, height: DesignTokens.tabHeight)
+                .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.tabHeight)
         }
         .buttonStyle(HoverButtonStyle())
         .disabled(!enabled)

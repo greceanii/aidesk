@@ -255,7 +255,9 @@ private struct ChangesList: View {
 
     private var isGrouped: Bool { model.changesGrouping.isGrouped(model.currentProjectID) }
 
-    private func changeRow(_ change: GitChange, group: GitChangeGroup, open: DiffDocument.Key?, depth: Int?) -> some View {
+    private func changeRow(_ change: GitChange, group: GitChangeGroup, open: DiffDocument.Key?, depth: Int?)
+        -> some View
+    {
         ChangeRow(
             change: change, group: group, isSelected: open?.path == change.path && open?.group == group, depth: depth
         )

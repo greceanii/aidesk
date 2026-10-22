@@ -120,7 +120,7 @@ struct PaneHeader: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .frame(width: 24, height: 22)
+                .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
                 .modifier(HoverBackground(radius: DesignTokens.controlRadius))
                 .help("Session actions")
                 .accessibilityLabel("Session Actions")
@@ -133,7 +133,7 @@ struct PaneHeader: View {
                     model.closeSplit()
                 } label: {
                     Image(systemName: "xmark")
-                        .frame(width: 22, height: 22)
+                        .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
                 }
                 .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .help("Close the second pane; its session keeps running (⇧⌘D)")
@@ -143,7 +143,7 @@ struct PaneHeader: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .frame(minHeight: 30)
+        .frame(minHeight: DesignTokens.barHeight)
     }
 
 }

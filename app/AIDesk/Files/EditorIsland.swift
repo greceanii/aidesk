@@ -93,7 +93,7 @@ private struct FileTab: View {
             if document.isDirty && !isHovered {
                 Circle()
                     .fill(DesignTokens.accent)
-                    .frame(width: 7, height: 7)
+                    .frame(width: DesignTokens.statusDotSize, height: DesignTokens.statusDotSize)
                     .accessibilityLabel("unsaved changes")
             } else {
                 Button {
@@ -185,7 +185,7 @@ private struct EditorToolbar: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .frame(width: 24, height: 22)
+            .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
             .modifier(HoverBackground(radius: DesignTokens.controlRadius))
             .help("File actions")
             .accessibilityLabel("File Actions")
@@ -194,7 +194,7 @@ private struct EditorToolbar: View {
         .controlSize(.small)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .frame(minHeight: 30)
+        .frame(minHeight: DesignTokens.barHeight)
         .separatorBelow()
     }
 

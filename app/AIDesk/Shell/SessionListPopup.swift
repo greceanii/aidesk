@@ -66,7 +66,7 @@ struct SessionListPopup: View {
                     close()
                 } label: {
                     Image(systemName: "xmark")
-                        .frame(width: 22, height: 22)
+                        .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
                 }
                 .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .accessibilityLabel("Close")
@@ -79,7 +79,7 @@ struct SessionListPopup: View {
                 onSubmit: { choose(rows.first { $0.id == highlighted }) },
                 onCancel: close
             )
-            .frame(height: 28)
+            .frame(height: DesignTokens.tabHeight)
             .accessibilityIdentifier("session-search")
             .padding(.horizontal, 12)
             .padding(.top, 8)

@@ -156,7 +156,9 @@ struct HeaderToggle: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 28, height: 26)
+                .frame(
+                    width: DesignTokens.iconButtonSize + DesignTokens.space6,
+                    height: DesignTokens.iconButtonSize + DesignTokens.space4)
         }
         .buttonStyle(HoverButtonStyle(isOn: isOn))
         .help(label)
