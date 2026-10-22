@@ -10,7 +10,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   h(A.Window, { width: 900, height: 380 },
     h(A.TopBar, { project: 'lumen-shop', folder: '~/work/lumen-shop', branch: 'main' }),
     h('div', { className: 'ad-window-body' },
-      h(A.Island, { style: { width: 200 } }, h(A.SectionHeader, null, 'Projects'), h(A.ListRow, { icon: 'folder', title: 'lumen-shop', detail: '6 sessions · 3 running', selected: true })),
+      h('div', { className: 'ad-column', style: { width: 200 } }, h(A.Island, { style: { flex: 1 } }, h(A.SectionHeader, null, 'Projects'), h(A.ListRow, { icon: 'folder', title: 'lumen-shop', detail: '6 sessions · 3 running', selected: true })), h(A.Island, { style: { height: 96 } }, h(A.SectionHeader, { count: 1 }, 'Attention'), h(A.ListRow, { dot: 'waiting', title: 'Fix flaky invoice test', detail: 'lumen-shop · needs permission', end: '14:21' }))),
       h(A.Island, { style: { flex: 1 } }, h(A.TabRow, { count: 6 }, h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true })), h(A.Terminal, { style: { flex: 1 }, lines: [[{ t: '$ ', c: 't8' }, 'composer test']] })),
       h(A.Island, { style: { width: 200 } }, h(A.SectionHeader, null, 'Files'))),
     h(A.StatusBar, { left: 'Claude Code · ~/work/lumen-shop', dot: 'working', state: 'working · 3m 12s', right: '5 sessions running' }))

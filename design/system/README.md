@@ -53,14 +53,18 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 │ ● ● ●  [▤] lumen-shop ~/work/lumen-shop ⎇ main   [banner]  [+ Session ▾][◫][▥] │ top bar 40
 │ ╭ projects ╮ ╭ workspace ─────────────────────────────╮ ╭ side panel ──────╮ │
 │ │ Search ⌘K│ │ ‹ [● ✳ Checkout totals] ◉ › Fix flaky … › ≡ All 24 + │ │ Files Changes … │ │
-│ │ Attention│ │ Claude Code · Checkout totals   ● working · 3m 12s │ │ lumen-shop …    │ │
-│ │ Pinned   │ │ terminal                                            │ │ tree            │ │
+│ │ Pinned   │ │ Claude Code · Checkout totals   ● working · 3m 12s │ │ lumen-shop …    │ │
+│ │ Projects │ │ terminal                                            │ │ tree            │ │
+│ ╰──────────╯ │                                                     │ │                 │ │
+│ ╭ attention╮ │                                                     │ │                 │ │
+│ │ ◉ waiting│ │                                                     │ │                 │ │
+│ │ ● finished│ │                                                    │ │                 │ │
 │ ╰──────────╯ ╰─────────────────────────────────────────────────────╯ ╰─────────────────╯ │
 │ Claude Code · ~/work/lumen-shop   ● working · 3m 12s           5 sessions running │ status bar 24
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
-
-- Three islands under the top bar: projects (`sidebar-width` 240), the workspace, the side panel (`side-panel-width` 260). Each can be hidden; the workspace takes the room.
+- Three columns under the top bar: the left column (`sidebar-width` 240), the workspace, the side panel (`side-panel-width` 260). The left and the right column can be hidden; the workspace takes the room.
+- The left column is two islands stacked: **projects** on top (search, pinned, groups, projects, Add Project) and **Attention** under it (`attention-island-height` 200 by default; the gap between them resizes them). Attention lists the sessions that need the user across every project — waiting for permission or an answer, finished, failed, signalled, marked — oldest first, with the count in its header; with none it says "No session needs you" in one line, so the column does not jump.
 - The workspace island: the tab row, a `separator`, the pane header, the terminal clipped by the island's corners. The editor is its own island above it; the gap between them resizes them.
 - Split: two workspace islands side by side; the left keeps the tab row; the focused pane has the accent line and the tinted header.
 - Islands have no border and no shadow; popups and menus have the system shadow (`shadow-popup` in designs). No translucency.
@@ -70,7 +74,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 | Situation | How it shows |
 |---|---|
 | Agent working | `StatusDot` `working` (filled, `status-brand`) in its tab and rows; pane header and status bar "working · 3m 12s" when a hook confirmed the start, "working" otherwise |
-| Waiting for permission or an answer | Dot `waiting` (`status-warning`) with the unread ring; the session in the sidebar's Attention section; the project's `AttentionBadge` (warning); the top bar's compact `Banner` "Codex in lumen-shop is waiting for permission · Open"; a macOS `Notification` when the session is not in focus; the Dock counter |
+| Waiting for permission or an answer | Dot `waiting` (`status-warning`) with the unread ring; the session in the Attention island under the projects; the project's `AttentionBadge` (warning); the top bar's compact `Banner` "Codex in lumen-shop is waiting for permission · Open"; a macOS `Notification` when the session is not in focus; the Dock counter |
 | Task finished | Dot `finished` (`status-success`), ring while unread; "task finished · took 3m 12s" |
 | Turn failed / could not start | Dot `turnFailed` filled / `launchFailed` ring (`status-error`); the words in the header and rows |
 | Ready, unknown, ended | `idle` filled neutral; `running` ring (nothing reported: hooks off, a shell); `ended` ring in `text-disabled`, "exited" |

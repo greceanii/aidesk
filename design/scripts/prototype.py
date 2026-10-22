@@ -175,18 +175,8 @@ def attention_row(b, title, detail, time, state):
 
 
 def sidebar(b, selected="lumen-shop", attention="standard", problem=None, width="var(--sidebar-width)"):
-    rows = []
-    rows.append(b.xi("SearchButton"))
-    if attention == "standard":
-        rows.append(b.xi("SectionHeader", "Attention"))
-        rows.append(attention_row(b, "Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"))
-        rows.append(attention_row(b, "Docs search", "orbit-docs · finished", "14:02", "finished"))
-    elif attention == "busy":
-        rows.append(b.xi("SectionHeader", "Attention"))
-        rows.append(attention_row(b, "Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"))
-        rows.append(attention_row(b, "Schema check", "harbor-api · turn failed", "14:24", "turnFailed"))
-        rows.append(attention_row(b, "Docs search", "orbit-docs · finished", "14:02", "finished"))
-        rows.append(attention_row(b, "Theme tokens", "quill-cms · marked by you", "13:50", "idle"))
+    """The left column: the projects island on top, the Attention island under it."""
+    rows = [b.xi("SearchButton")]
     projects = [
         ("Pinned", None, [("lumen-shop", "6 sessions · 3 running", "pin.fill", ("warning", 1)), ("harbor-api", "4 sessions · 1 running", "pin.fill", ("error", 1) if attention == "busy" else None)]),
         ("Clients", True, [("quill-cms", "3 sessions · 1 running", "folder", ("info", 1) if attention == "busy" else None), ("atlas-billing", "no sessions", "folder", None)]),
@@ -203,8 +193,29 @@ def sidebar(b, selected="lumen-shop", attention="standard", problem=None, width=
         rows.append(f'<div style="padding: 8px 10px 0">{problem}</div>')
     rows.append('<div style="flex: 1"></div>')
     rows.append(b.xi("ListRow", title="Add Project", icon="plus", style={"marginBottom": 6}))
-    return (f'<nav class="ad-island" aria-label="Projects" style="width: {width}; flex: none">'
-            + "".join(rows) + "</nav>")
+    return (f'<div class="ad-column" style="width: {width}; flex: none">'
+            '<nav class="ad-island" aria-label="Projects" style="flex: 1">' + "".join(rows) + "</nav>"
+            + attention_island(b, attention) + "</div>")
+
+
+ATTENTION = {
+    "standard": [("Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"),
+                 ("Docs search", "orbit-docs · finished", "14:02", "finished")],
+    "busy": [("Fix flaky invoice test", "lumen-shop · needs permission", "14:21", "waiting"),
+             ("Schema check", "harbor-api · turn failed", "14:24", "turnFailed"),
+             ("Docs search", "orbit-docs · finished", "14:02", "finished"),
+             ("Theme tokens", "quill-cms · marked by you", "13:50", "idle")],
+}
+
+
+def attention_island(b, attention):
+    """Sessions that need the user, across every project, oldest first; one line when there are none."""
+    items = ATTENTION.get(attention or "", [])
+    body = "".join(attention_row(b, *item) for item in items) if items else (
+        '<div class="ad-secondary ad-faint" style="padding: 2px 14px">No session needs you. Sessions waiting for you, '
+        "finished or failed appear here.</div>")
+    return ('<section class="ad-island" aria-label="Attention" style="height: var(--attention-island-height); flex: none">'
+            + b.xi("SectionHeader", "Attention", count=len(items) if items else None) + body + "</section>")
 
 
 def tab_row(b, tabs=None, count=24):
@@ -689,9 +700,11 @@ def _first(b):
              + '<div class="empty-title" style="font-size: 15px; line-height: 20px">Add a project folder to start</div>'
              + '<div class="ad-muted">Sessions start in the project\'s folder: a shell, Claude Code or Codex.</div>'
              + '<div class="ad-native" style="margin-top: 6px">' + b.xi("Button", "Add Project…", prominent=True) + "</div></section>")
-    side = ('<nav class="ad-island" aria-label="Projects" style="width: var(--sidebar-width); flex: none">' + b.xi("SearchButton")
+    side = ('<div class="ad-column" style="width: var(--sidebar-width); flex: none">'
+            '<nav class="ad-island" aria-label="Projects" style="flex: 1">' + b.xi("SearchButton")
             + b.xi("SectionHeader", "Projects") + '<div class="ad-secondary ad-faint" style="padding: 4px 14px">No projects yet.</div>'
-            + '<div style="flex: 1"></div>' + b.xi("ListRow", title="Add Project", icon="plus", style={"marginBottom": 6}) + "</nav>")
+            + '<div style="flex: 1"></div>' + b.xi("ListRow", title="Add Project", icon="plus", style={"marginBottom": 6}) + "</nav>"
+            + attention_island(b, None) + "</div>")
     return window(b, b.xi("TopBar", side_panel=False), side + empty, b.xi("StatusBar", right="No sessions"))
 
 

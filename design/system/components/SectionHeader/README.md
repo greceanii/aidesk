@@ -1,4 +1,4 @@
-A list section's title: Attention, Pinned, a group, Projects; Conflicts, Staged, Changes, Untracked with a count.
+A list section's title: Attention (the header of its island, with the count), Pinned, a group, Projects; Conflicts, Staged, Changes, Untracked with a count.
 
 Swift: `SectionHeader` (`ProjectSidebar`), group headers of `ChangesPanel`.
 
