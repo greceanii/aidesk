@@ -13,17 +13,17 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 10.1 | TODO | | ADR-002 base mode; the user's decisions of 2026-10-22 recorded (PRODUCT, ADR-002, ADR-013) |
-| 10.2 | TODO | | Window close / Quit / stop; with it RISKS Q34: one AIDesk per data directory |
-| 10.3 | TODO | | Kill UI / OS restart: interrupted runs, provider resume |
+| 10.1 | DONE | 58c0927 | ADR-002 phase 10 record (base mode, one AIDesk per data directory), ADR-013 (save as you type, drafts), PRODUCT, RISKS Q34 / Q10 / Q44 (accepted) |
+| 10.2 | IN_PROGRESS | 91925d6 | Q34 done: `DataDirectoryLock` (flock, kernel-released), `AlreadyRunning`, `Scripts/test.sh recovery` second-copy PASS (mutation without the lock FAILS). Left: Quit cancel / confirm and window close re-checked in the UI tests run; the manual second Release copy from Finder beside Debug |
+| 10.3 | IN_PROGRESS | 91925d6, d7cf89c | `recovery` kill-ui-children / kill-ui-restart PASS (fixtures). Left: real CLIs kill UI → restart → resume (paid, one short request per provider — ask the user first) |
 | 10.4 | SKIPPED | ADR-002 | Base mode chosen by the user (2026-10-13, confirmed 2026-10-22): no helper, no reattach; A30 does not apply |
-| 10.5 | TODO | | Migrations, segments, WAL checkpoint, tails after a crash |
-| 10.6 | TODO | | Disk full, write denied, archive missing; bounded queues |
-| 10.7 | TODO | | Editor drafts restored after a crash (user decision 2026-10-22) |
-| 10.8 | TODO | | Sleep / wake, clock / zone, CLI crash, project / worktree moved, the event transport after a restart |
-| 10.9 | TODO | | Diagnostics export without history, environment, secret paths or tokens |
-| 10.10 | TODO | | New background work measured (drafts, autosave, the lock); no helper, no new archive format |
-| 10.11 | TODO | | Save as you type, as in PhpStorm (scope change by the user, 2026-10-22) |
+| 10.5 | IN_PROGRESS | 6fdae5d | Torn / cut WAL tail on crash copies PASS; interrupted migration = phase 05 `aFailedMigrationRollsBackAsAWhole`; segment tail = `reconciliationRepairsTheTailOfARunTheAppLost`. Left: list them in the report |
+| 10.6 | IN_PROGRESS | 6fdae5d, 7727ed5 | Disk full on hdiutil images (core: save, draft, recording, SQLite; app: `DiskFullTests`) PASS; denied writes PASS. Left: missing archive referenced (phase 05 test), report |
+| 10.7 | IN_PROGRESS | 6fdae5d, 87605af | `DraftStore`, restore banner, `AutosaveTests.aDraftComesBackAfterACrash…` PASS; UI test `testAConflictLeftAtACrashComesBackAsADraft` written, not run (Automation Mode). Left: UI run, manual check, cost measurement |
+| 10.8 | IN_PROGRESS | d7cf89c | Wake handler + `WakeTests` PASS; `recovery` events-after-restart PASS; clock / zone / CLI crash / folder gone = earlier tests (list in report). Left: manual sleep / wake and macOS restart |
+| 10.9 | DONE | 12581cf | Help → Export Diagnostics…; `DiagnosticReportTests`, `DiagnosticsExportTests` (fixture secrets) PASS |
+| 10.10 | TODO | | perf-smoke + a typing measurement (CPU, disk writes a minute, Git / tree updates) |
+| 10.11 | IN_PROGRESS | 87605af | Implemented; `AutosaveTests` 8 PASS (mutation of the own-write filter FAILS); `FilesUITests` rewritten, not run. Left: design boards + publish (ADR-012), UX / DATA-MODEL / ARCHITECTURE / BUILD docs, UI tests by the user, manual check |
 
 ## Environment
 
@@ -50,11 +50,11 @@ The user's decisions at the start of the phase (2026-10-22), not to be asked aga
 
 ## Implemented
 
-Nothing yet.
+See the step table. Unit 260+ and core tests green at 87605af (full unit run); later commits ran their own suites. UI tests changed on purpose: `FilesUITests` (read-only first / Edit / Save / Done → editable, autosave, conflict, Quit without a question; new draft-after-crash test). Unit tests changed on purpose: `FilesTests` (autosave off for the explicit-save tests, `isEditable` / `readOnlyReason`), `GitWorkspaceTests.dirtyBuffersStayWithTheirWorkspace`, `SnapshotTests` (Settings with Editor).
 
 ## Not implemented
 
-Everything (the phase has just started).
+10.10, the design boards and their publication, the documents, the validation report, perf-smoke, the real-CLI resume after kill, the manual checks, `ACCEPTANCE.md`, the final commit. No database migration in this phase (drafts are files): nothing to copy for Q38.
 
 ## Checks
 
@@ -64,9 +64,15 @@ Report: `validation/10-recovery.md` (started with the first check).
 
 Nothing yet.
 
-## Next actions
+## Next actions (checkpoint 2026-10-22, session stopped at the usage limit)
 
-10.1: record the decisions (PRODUCT, ADR-002, ADR-013), then 10.2 with the single-instance lock.
+1. Full `Scripts/check.sh` on 7727ed5.
+2. Design: boards for the editor without Edit / Done (status "Saving… / Saved / Not saved — …"), the recovered-draft banner, the second-copy alert, disk full / write denied / archive missing, the diagnostics export, Settings → Editor; publish both artifacts by ADR-012 (compare first, no force).
+3. Docs: `UX.md` (Files), `DATA-MODEL.md` (drafts), `ARCHITECTURE.md` (data files: `AIDesk.lock`, `drafts/`), `app/docs/BUILD.md` (`test.sh recovery`, `--already-running-quietly`), `TESTING.md`, a recovery runbook.
+4. 10.10: perf-smoke on the phase 15 screen (A/B if busy) and a typing measurement.
+5. Tell the user, then the paid real-CLI kill → restart → resume (one short request per provider).
+6. Stop for the user's manual checks: UI tests (Automation Mode), sleep / wake, macOS restart, second Release copy beside Debug, draft after a forced quit, autosave + agent conflict on a fixture copy, `.app` from Finder.
+7. `validation/10-recovery.md`, `ACCEPTANCE.md` (A10, A11, A13, A24, A25; A30 not applicable), STATUS, final commit.
 
 ## Completion criteria
 
