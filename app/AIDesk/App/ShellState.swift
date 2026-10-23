@@ -90,6 +90,9 @@ final class ShellState {
     var closingDocument: TextDocument?
     /// A dirty document whose changes the user asked to discard.
     var revertingDocument: TextDocument?
+    /// A document whose unsaved changes the user asked to throw away, with
+    /// save as you type off: the file is read again, nothing is written.
+    var discardingDocument: TextDocument?
     /// The project whose "New Session in Worktree" sheet is open (phase 07).
     var worktreeSheet: ProjectID?
     /// The base branch the sheet starts a new worktree from, when the

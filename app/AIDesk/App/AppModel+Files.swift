@@ -31,6 +31,10 @@ extension AppModel {
         let context = currentFilesContext()
         let previous = files?.workspace
         if context != files {
+            // Another workspace shown: its file left is written (10.11).
+            if let old = files?.workspace, old != context?.workspace {
+                for document in documents.tabs(of: old) where document.isDirty { Task { await document.flush() } }
+            }
             let shownAgain = context.flatMap { $0.workspace != files?.workspace ? fileTrees[$0.workspace] : nil }
             if let old = files, old.workspace != context?.workspace { fileSearches[old.workspace]?.cancel() }
             files = context
@@ -122,22 +126,48 @@ extension AppModel {
     /// One report of the watcher: only listed folders are read again, only
     /// open documents are checked, the search's index is dropped when a
     /// file it lists was created, removed or renamed (06.8).
+    ///
+    /// A save of the app's own (10.11) — its temporary file and the rename
+    /// onto the file — lists no folder and keeps the search's index; the
+    /// open documents are still checked (a cheap comparison of versions that
+    /// finds another program's write in the same moment) and Git still hears
+    /// of the change.
     func filesChanged(_ report: FileWatcher.Report) {
         fileChangeReports += 1
         let tree = fileTree
+        let foreign = report.paths.filter { !LocalFileWorkspace.isSaveTemporary($0) && !documents.isOwnWrite($0) }
+        if !report.mustRescan && foreign.count < report.paths.count { ownWriteReports += 1 }
         let batch = FileChangeBatch.make(
-            changedPaths: report.paths, namesChanged: report.namesChanged, mustRescan: report.mustRescan,
+            changedPaths: foreign, namesChanged: report.namesChanged, mustRescan: report.mustRescan,
             listed: tree?.listedCanonicalFolders ?? [], documents: documents.openPaths, searchRoot: files?.root)
+        var documentPaths = batch.documents
+        if !report.mustRescan {
+            documentPaths.formUnion(report.paths.filter { documents.openPaths.contains($0) })
+        }
         if report.mustRescan {
             tree?.refreshAll()
         } else if !batch.directories.isEmpty {
             tree?.refresh(canonicalFolders: batch.directories)
         }
-        for document in documents.documents(atCanonicalPaths: batch.documents) {
+        for document in documents.documents(atCanonicalPaths: documentPaths) {
             Task { await document.checkDisk() }
         }
         if batch.searchIndexIsStale { fileSearch?.markStale() }
         shownGit?.filesChanged(report.paths, rescan: report.mustRescan)
+    }
+
+    /// The Mac woke from sleep (10.8): the watcher may have missed changes
+    /// while it slept, so every open document is compared with its file (a
+    /// changed one follows the disk or becomes a conflict), the shown tree
+    /// is listed again, the search's index is dropped and the shown Git
+    /// status runs again. The terminals need nothing: their programs slept
+    /// with the Mac and the PTYs are still open.
+    func systemDidWake() {
+        for document in documents.documents.values { Task { await document.checkDisk() } }
+        fileTree?.refreshAll()
+        fileSearch?.markStale()
+        shownGit?.filesChanged([], rescan: true)
+        updateWorktreeList()
     }
 
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.
@@ -181,13 +211,17 @@ extension AppModel {
         documents.selectedDocument(of: files?.workspace)
     }
 
-    /// Closes a document; a dirty one is asked about first (06.6).
+    /// Closes a document: what waits is written first (10.11); one that
+    /// could not be written (a conflict, a failed write) is asked about.
     func requestClose(_ document: TextDocument) {
-        if document.isDirty {
-            shell.closingDocument = document
-        } else {
-            documents.close(document)
-            updateWatchedFolders()
+        Task {
+            let clean = await document.flush()
+            if clean || !document.isDirty {
+                documents.close(document)
+                updateWatchedFolders()
+            } else {
+                shell.closingDocument = document
+            }
         }
     }
 
@@ -217,16 +251,49 @@ extension AppModel {
     }
 
     func closeDiscarding(_ document: TextDocument) {
+        document.discardForClose()
         documents.close(document)
         updateWatchedFolders()
     }
 
     /// Saves the document whose text view has the keyboard focus (Cmd+S
-    /// saves only from the editor, `UX.md`).
+    /// saves only from the editor, `UX.md`), at once.
     func saveFocusedDocument() {
         guard shell.isEditorFocused, let document = currentDocument, document.isDirty else { return }
         Task { await document.save() }
     }
+
+    /// The text lost the focus (the terminal, another tab, another app):
+    /// what waits is written (10.11).
+    func editorFocusChanged(_ focused: Bool, document: TextDocument) {
+        shell.isEditorFocused = focused
+        if !focused, document.isDirty { Task { await document.flush() } }
+    }
+
+    /// Opens every file with a draft of an earlier launch (10.7) in its
+    /// workspace, with the draft shown over it and Restore Changes /
+    /// Discard. A draft of a workspace that is gone stays on disk.
+    func restoreDrafts() async {
+        guard let drafts = documents.drafts else { return }
+        // At launch no document writes a draft yet: a temporary file is a
+        // write a crash cut.
+        let found = await Task.detached(priority: .utility) {
+            drafts.removeLeftovers()
+            return drafts.all()
+        }.value
+        for draft in found {
+            guard let key = draft.key, let workspace = workspaces[key.workspace] else { continue }
+            let root = canonicalFolder(workspace.workingDirectory)
+            guard LocalFileWorkspace.relativePath(key.canonicalPath, in: root) != nil else { continue }
+            documents.open(
+                draft.openedPath, in: LocalFileWorkspace(workspace: workspace.id, root: root), draft: draft)
+            recoveredDrafts += 1
+        }
+        if recoveredDrafts > 0 { updateWatchedFolders() }
+    }
+
+    /// The documents that could not be written (Quit and closing ask about them).
+    var unwrittenDocuments: [TextDocument] { documents.dirtyDocuments }
 
     // MARK: Paths into the terminal (06.9)
 

@@ -3,14 +3,20 @@ import AIDeskSyntax
 import AppKit
 import Observation
 
-/// One open file (06.3–06.7, 06.10, 06.11).
+/// One open file (06.3–06.7, 06.10, 06.11; saved as you type and kept as a
+/// draft since phase 10, ADR-013).
 ///
 /// The buffer (`storage`) belongs to the document, not to a view: it stays
 /// with its key — the workspace and the canonical path — while the window
 /// shows another session or project, until it is saved, reverted or closed
-/// (06.6). A document opens read-only; editing is a separate choice (06.3).
-/// Saving writes the bytes in the file's own encoding and line endings,
-/// atomically, and only over the version that was read (06.4, 06.5).
+/// (06.6). A text file opens editable (phase 10); the limited files of 06.7
+/// stay read-only. Saving writes the bytes in the file's own encoding and
+/// line endings, atomically, and only over the version that was read (06.4,
+/// 06.5): after a pause in typing, when the focus leaves, on ⌘S, a file
+/// switch, a close and Quit. A file changed on disk is never written over;
+/// its autosave waits for the user's choice. What is not written yet is
+/// kept as a draft in AIDesk's data (`DraftStore`) and offered again after
+/// a crash.
 @MainActor
 @Observable
 final class TextDocument: Identifiable {
@@ -21,6 +27,15 @@ final class TextDocument: Identifiable {
         case binary
         /// The file could not be read when it was opened (06.10).
         case failed(String)
+    }
+
+    /// A draft of an earlier launch shown in the buffer, until the user
+    /// restores or discards it (10.7).
+    struct RecoveredDraft: Equatable {
+        let savedAt: Date
+        /// The file changed on disk since the draft's text was based on it:
+        /// restoring it is a conflict.
+        let fileChanged: Bool
     }
 
     /// The file on disk against the version the buffer is based on.
@@ -52,11 +67,18 @@ final class TextDocument: Identifiable {
     /// Only the start of a large file was read (06.7).
     private(set) var isTruncated = false
     private(set) var fileSize: Int64 = 0
-    var isEditing = false
     private(set) var isDirty = false
+    /// A write runs now ("Saving…" in the status line).
+    private(set) var isSaving = false
+    /// A draft of an earlier launch waiting for Restore Changes / Discard.
+    private(set) var recoveredDraft: RecoveredDraft?
+    /// The text the file had when it was opened ("Revert to Opened Version").
+    private(set) var openedText: String?
     private(set) var diskState: DiskState = .inSync
     /// The last save problem, shown above the text until the next save.
     var problem: String?
+    /// The reason of the last failed write, short, for the status line.
+    private(set) var writeError: String?
     private(set) var highlight: Highlight = .plain(nil)
     /// Changes when new spans can be asked for (a parse finished).
     private(set) var highlightRevision = 0
@@ -70,6 +92,9 @@ final class TextDocument: Identifiable {
 
     @ObservationIgnored private let files: LocalFileWorkspace
     @ObservationIgnored private var baseline: (version: FileVersion, digest: ContentDigest)?
+    /// The file a recovered draft is shown over, as it was read: Discard
+    /// goes back to it. Nil when the file could not be shown (gone, binary).
+    @ObservationIgnored private var recoveredOver: (version: FileVersion, digest: ContentDigest)?
     @ObservationIgnored private var savedText = ""
     @ObservationIgnored private var highlighter: SyntaxHighlighter?
     @ObservationIgnored private var parsedGeneration = -1
@@ -88,6 +113,34 @@ final class TextDocument: Identifiable {
     @ObservationIgnored private var isHidden = false
     /// The save running now; the next one waits for it.
     @ObservationIgnored private var writing: Task<SaveOutcome, Never>?
+    /// Save as you type and its delay (Settings → Editor); nil never autosaves.
+    @ObservationIgnored var settings: EditorSettings?
+    /// Where the unwritten text is kept (10.7); nil keeps no draft.
+    @ObservationIgnored var drafts: DraftStore?
+    /// After each write of the file: the model tells its own writes from
+    /// another program's, so they list no folder again (10.11).
+    @ObservationIgnored var onWrite: ((String, FileVersion) -> Void)?
+    /// A draft of an earlier launch, shown once the file is read.
+    @ObservationIgnored var pendingDraft: EditorDraft?
+    @ObservationIgnored private var autosaveTask: Task<Void, Never>?
+    @ObservationIgnored private var draftTask: Task<Void, Never>?
+    /// The draft writes and removals, one after the other.
+    @ObservationIgnored private var draftQueue: Task<Void, Never>?
+    @ObservationIgnored private var hasDraft = false
+    /// A write failed since the last edit: no autosave until the next one,
+    /// so a full disk is not retried in a loop.
+    @ObservationIgnored private var writeFailedSinceEdit = false
+
+    /// How often the unwritten text is kept as a draft while typing (tests shorten it).
+    @ObservationIgnored var draftInterval = Duration.seconds(5)
+    /// Writes of the file that succeeded and failed since it was opened
+    /// (the tests and the typing measurement).
+    @ObservationIgnored private(set) var writes = 0
+    @ObservationIgnored private(set) var failedWrites = 0
+    /// Drafts written, and drafts that could not be written, since it was
+    /// opened (the tests and the typing measurement).
+    @ObservationIgnored private(set) var draftWrites = 0
+    @ObservationIgnored private(set) var failedDraftWrites = 0
 
     init(key: DocumentKey, openedPath: String, files: LocalFileWorkspace) {
         self.key = key
@@ -105,8 +158,21 @@ final class TextDocument: Identifiable {
         LocalFileWorkspace.relativePath(openedPath, in: root) ?? openedPath
     }
 
-    /// Whether the user may switch editing on, and why not.
-    var editingRefusal: String? {
+    /// Why the buffer is not on disk, in words (the close and Quit questions).
+    var unwrittenReason: String {
+        if recoveredDraft != nil { return "recovered changes wait for Restore Changes or Discard" }
+        switch diskState {
+        case .changed: return "the file changed on disk"
+        case .deleted: return "the file was deleted on disk"
+        case .inSync: return problem.map { "the write failed (\($0))" } ?? "the changes are not saved yet"
+        }
+    }
+
+    /// Typing goes into the file: a text file that is read whole.
+    var isEditable: Bool { content == .text && readOnlyReason == nil }
+
+    /// Why the file is read-only, or nil (the limited files of 06.7).
+    var readOnlyReason: String? {
         switch content {
         case .loading: return "The file is still being read."
         case .binary: return "A binary file is not edited."
@@ -149,8 +215,20 @@ final class TextDocument: Identifiable {
         }
         switch result {
         case .failure(let problem):
-            readFailed(problem)
+            if let draft = pendingDraft {
+                pendingDraft = nil
+                var missing = false
+                if case .missing = problem { missing = true }
+                adoptWithoutFile(draft, missing: missing)
+            } else {
+                readFailed(problem)
+            }
         case .success(let loaded):
+            if let draft = pendingDraft, !loaded.isEditableText {
+                pendingDraft = nil
+                adoptWithoutFile(draft, missing: false)
+                return
+            }
             fileSize = loaded.snapshot.version.size
             isTruncated = loaded.snapshot.isTruncated
             baseline = (loaded.snapshot.version, loaded.snapshot.digest)
@@ -160,14 +238,24 @@ final class TextDocument: Identifiable {
                 content = .binary
                 format = nil
                 replaceText(with: "", lines: LineIndex(text: ""))
+                isDirty = false
+                recoveredDraft = nil
+                removeDraft()
                 return
             }
             self.format = format
             replaceText(with: text, lines: loaded.lines)
             savedText = text
+            if openedText == nil { openedText = text }
             isDirty = false
+            recoveredDraft = nil
             undoManager.removeAllActions()
             content = .text
+            if let draft = pendingDraft {
+                pendingDraft = nil
+                adopt(draft, over: loaded.snapshot)
+            }
+            if !isDirty { removeDraft() }
             startHighlighting()
         }
     }
@@ -201,6 +289,9 @@ final class TextDocument: Identifiable {
             self.format = format
             lines = LineIndex(text: text ?? "")
         }
+
+        /// Text the editor edits: whole, in UTF-8 or UTF-16.
+        var isEditableText: Bool { text != nil && format?.isEditable == true && !snapshot.isTruncated }
 
         static func read(_ path: String, in files: LocalFileWorkspace) throws(FileProblem) -> Loaded {
             let size = try files.version(of: path)?.size ?? 0
@@ -238,24 +329,17 @@ final class TextDocument: Identifiable {
 
     // MARK: Editing
 
-    /// Switches editing on (06.3); nothing happens when it is refused.
-    func startEditing() {
-        guard editingRefusal == nil else { return }
-        isEditing = true
-    }
-
-    /// Back to read-only; refused while there are unsaved changes.
-    func stopEditing() {
-        guard !isDirty else { return }
-        isEditing = false
-    }
-
     private func textEdited() {
         guard !isReplacingText else { return }
         textGeneration += 1
         edits += 1
         isDirty = true
         problem = nil
+        writeFailedSinceEdit = false
+        // Typing into a recovered draft keeps it.
+        if recoveredDraft != nil { restoreDraft() }
+        scheduleAutosave()
+        scheduleDraft()
         editTask?.cancel()
         // After a short pause: the line numbers, the dirty mark (an undo back
         // to the saved text is clean again) and the highlighting.
@@ -265,10 +349,54 @@ final class TextDocument: Identifiable {
             let text = storage.string
             let generation = textGeneration
             isDirty = text != savedText
+            if !isDirty { removeDraft() }
             reparse(text)
             let lines = await Task.detached(priority: .userInitiated) { LineIndex(text: text) }.value
             if generation == textGeneration { self.lines = lines }
         }
+    }
+
+    /// Puts back the text the file had when it was opened, after the user
+    /// confirmed; it is saved as any edit.
+    func revertToOpened() async {
+        guard let openedText, content == .text, storage.string != openedText else { return }
+        replaceText(with: openedText, lines: LineIndex(text: openedText))
+        undoManager.removeAllActions()
+        isDirty = openedText != savedText
+        writeFailedSinceEdit = false
+        recoveredDraft = nil
+        reparse(openedText)
+        if isDirty { await save() } else { removeDraft() }
+    }
+
+    // MARK: Saving as you type (10.11)
+
+    /// Whether an autosave may write now: the user wants it, the file is
+    /// editable and in sync, and no write failed since the last edit.
+    private var mayAutosave: Bool {
+        settings?.autosave == true && isEditable && isDirty && diskState == .inSync && recoveredDraft == nil
+            && !writeFailedSinceEdit
+    }
+
+    private func scheduleAutosave() {
+        autosaveTask?.cancel()
+        guard let delay = settings?.autosaveDelay else { return }
+        autosaveTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled else { return }
+            if mayAutosave { await save() }
+        }
+    }
+
+    /// Writes what waits at once, if an autosave may (the focus left, a
+    /// file switch, a close, the window closing, Quit). True when nothing
+    /// is left unwritten.
+    @discardableResult
+    func flush() async -> Bool {
+        autosaveTask?.cancel()
+        autosaveTask = nil
+        if mayAutosave { await save() }
+        return !isDirty && diskState == .inSync
     }
 
     // MARK: Saving (06.5, 06.10)
@@ -329,8 +457,16 @@ final class TextDocument: Identifiable {
     }
 
     private func write(expected: FileVersion?, digest: ContentDigest?) async -> SaveOutcome {
-        guard content == .text, let format, editingRefusal == nil || diskState == .deleted else { return .notSaved }
+        guard content == .text, let format, readOnlyReason == nil || diskState == .deleted else { return .notSaved }
         let text = storage.string
+        // The buffer is what the file holds: nothing to write.
+        if text == savedText && diskState == .inSync && expected == baseline?.version {
+            isDirty = false
+            removeDraft()
+            return .notSaved
+        }
+        isSaving = true
+        defer { isSaving = false }
         let data: Data
         do throws(FileProblem) {
             data = try TextFileCoding.encode(text, as: format)
@@ -353,17 +489,29 @@ final class TextDocument: Identifiable {
             savedText = text
             isDirty = storage.string != text
             diskState = .inSync
+            // A recovered draft written (Overwrite, Save to Recreate) is resolved.
+            recoveredDraft = nil
             problem = nil
+            writeError = nil
+            writes += 1
             savedAt = Date()
+            onWrite?(path, version)
+            if !isDirty { removeDraft() }
             return .saved
         case .failure(.changedOnDisk):
             diskState = .changed
+            writeDraftNow()
             return .conflict
         case .failure(.missing):
             diskState = .deleted
+            writeDraftNow()
             return .conflict
         case .failure(let problem):
-            self.problem = "Not saved: \(problem.description) The file on disk was not changed."
+            self.problem = "\(problem.description) The file on disk was not changed; your text is kept."
+            writeError = problem.description
+            failedWrites += 1
+            writeFailedSinceEdit = true
+            writeDraftNow()
             return .failed(problem.description)
         }
     }
@@ -374,12 +522,18 @@ final class TextDocument: Identifiable {
     /// watcher reported a change: an unchanged buffer follows the file; a
     /// changed one keeps the user's text and says the file changed.
     func checkDisk() async {
+        // A save of this document may be under way: its rename is what was
+        // reported, and its new version is known once it ends.
+        if let writing { _ = await writing.value }
         // Not read before: the file may be back, or readable now.
         if case .failed = content {
             await load()
             return
         }
         guard let baseline, content == .text || content == .binary else { return }
+        // A recovered draft over a changed file is a conflict already;
+        // Discard compares the file again.
+        if recoveredDraft?.fileChanged == true { return }
         let files = files
         let path = key.canonicalPath
         let current = await Task.detached { () -> (FileVersion, ContentDigest?)? in
@@ -391,11 +545,13 @@ final class TextDocument: Identifiable {
         }.value
         guard let (version, digest) = current else {
             diskState = .deleted
+            if isDirty { writeDraftNow() }
             return
         }
         if syncIfUnchanged(version, digest) { return }
         if isDirty {
             diskState = .changed
+            writeDraftNow()
         } else {
             await load()
         }
@@ -410,6 +566,159 @@ final class TextDocument: Identifiable {
         self.baseline = (version, baseline.digest)
         if diskState != .inSync { diskState = .inSync }
         return true
+    }
+
+    // MARK: Drafts (10.7)
+
+    /// Shows a draft of an earlier launch over the file just read: the
+    /// user restores or discards it. A file that changed since the draft
+    /// was based on it makes the restore a conflict.
+    private func adopt(_ draft: EditorDraft, over snapshot: FileSnapshot) {
+        hasDraft = true
+        guard draft.text != savedText else { return }
+        replaceText(with: draft.text, lines: LineIndex(text: draft.text))
+        isDirty = true
+        let unchanged = draft.baseVersion == snapshot.version || draft.digest == snapshot.digest
+        recoveredDraft = RecoveredDraft(savedAt: draft.savedAt, fileChanged: !unchanged)
+        recoveredOver = baseline
+        // The text stays based on the version it was written over, not on
+        // the other program's: a save is then a conflict, and so is the
+        // next launch's restore of this draft.
+        if !unchanged, let digest = draft.digest { baseline = (draft.baseVersion, digest) }
+    }
+
+    /// A draft whose file is gone, or is no longer text the editor edits
+    /// (binary, too large, another encoding): its text is the buffer, a
+    /// conflict to resolve — Save to Recreate, Overwrite or Discard.
+    private func adoptWithoutFile(_ draft: EditorDraft, missing: Bool) {
+        hasDraft = true
+        format = draft.textFormat ?? TextFileFormat(encoding: .utf8, lineEnding: .lf)
+        isTruncated = false
+        baseline = draft.digest.map { (draft.baseVersion, $0) }
+        recoveredOver = nil
+        savedText = ""
+        replaceText(with: draft.text, lines: LineIndex(text: draft.text))
+        undoManager.removeAllActions()
+        isDirty = true
+        diskState = missing ? .deleted : .inSync
+        recoveredDraft = RecoveredDraft(savedAt: draft.savedAt, fileChanged: true)
+        content = .text
+        startHighlighting()
+    }
+
+    /// Restore Changes: the draft's text stays and is saved as usual, or is
+    /// a conflict when the file changed meanwhile (Reload / Overwrite) or
+    /// is gone (Save to Recreate).
+    func restoreDraft() {
+        guard let recovered = recoveredDraft else { return }
+        recoveredDraft = nil
+        if recovered.fileChanged {
+            if diskState == .inSync { diskState = .changed }
+        } else {
+            Task { await flush() }
+        }
+    }
+
+    /// Discard: the file as it is on disk; the draft goes.
+    func discardDraft() {
+        guard recoveredDraft != nil else { return }
+        recoveredDraft = nil
+        removeDraft()
+        undoManager.removeAllActions()
+        isDirty = false
+        guard let recoveredOver else {
+            // The file was not shown: it is read as it is now.
+            content = .loading
+            format = nil
+            baseline = nil
+            diskState = .inSync
+            replaceText(with: "", lines: LineIndex(text: ""))
+            Task { await load() }
+            return
+        }
+        baseline = recoveredOver
+        replaceText(with: savedText, lines: LineIndex(text: savedText))
+        reparse(savedText)
+        // It may have changed again while the draft was shown.
+        Task { await checkDisk() }
+    }
+
+    /// The file is closed without its unwritten text, as the user chose.
+    func discardForClose() {
+        autosaveTask?.cancel()
+        draftTask?.cancel()
+        removeDraft()
+    }
+
+    /// Keeps the unwritten text at most every `draftInterval` while typing.
+    private func scheduleDraft() {
+        guard drafts != nil, draftTask == nil else { return }
+        draftTask = Task { [weak self] in
+            try? await Task.sleep(for: self?.draftInterval ?? .seconds(5))
+            guard let self, !Task.isCancelled else { return }
+            draftTask = nil
+            if isDirty { writeDraft() }
+        }
+    }
+
+    /// At once: a conflict or a failed write.
+    private func writeDraftNow() {
+        draftTask?.cancel()
+        draftTask = nil
+        writeDraft()
+    }
+
+    private func writeDraft() {
+        guard let drafts, let baseline, content == .text, storage.string != savedText else { return }
+        let draft = EditorDraft(
+            workspace: key.workspace, canonicalPath: key.canonicalPath, openedPath: openedPath, text: storage.string,
+            base: baseline.version, digest: baseline.digest, format: format, savedAt: Date())
+        hasDraft = true
+        enqueueDraftWork { [weak self] in
+            do throws(FileProblem) {
+                try drafts.write(draft)
+                await self?.draftWriteEnded(nil)
+            } catch {
+                await self?.draftWriteEnded(error)
+            }
+        }
+    }
+
+    /// A draft that could not be written is said: the text would not come
+    /// back after a crash. It is tried again with the next draft, not in a loop.
+    private func draftWriteEnded(_ failure: FileProblem?) {
+        guard let failure else {
+            draftWrites += 1
+            return
+        }
+        failedDraftWrites += 1
+        guard isDirty, problem == nil else { return }
+        problem =
+            "The recovery copy of your unsaved text could not be written: \(failure.description) "
+            + "Save the file to keep the text."
+    }
+
+    private func removeDraft() {
+        guard let drafts, hasDraft else { return }
+        hasDraft = false
+        draftTask?.cancel()
+        draftTask = nil
+        let key = key
+        enqueueDraftWork { drafts.remove(key) }
+    }
+
+    /// Draft writes and removals off the main thread, in their order.
+    private func enqueueDraftWork(_ work: @escaping @Sendable () async -> Void) {
+        let previous = draftQueue
+        draftQueue = Task.detached(priority: .utility) {
+            await previous?.value
+            await work()
+        }
+    }
+
+    /// Waits for the draft writes queued so far (tests, Quit).
+    func draftsWritten() async {
+        await draftQueue?.value
     }
 
     // MARK: Highlighting (06.11)

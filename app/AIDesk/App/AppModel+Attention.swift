@@ -178,6 +178,8 @@ extension AppModel {
         if windowIsKey == true || appIsActive == true, let document = currentDocument {
             Task { await document.checkDisk() }
         }
+        // Another app in front: what the editor has waiting is written (10.11).
+        if appIsActive == false { Task { await documents.flushAll() } }
     }
 
     func updateBadge() {

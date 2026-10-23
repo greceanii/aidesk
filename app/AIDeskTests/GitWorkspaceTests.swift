@@ -134,12 +134,13 @@ struct GitWorkspaceTests {
         let setup = try await setUp()
         defer { Task { await cleanUp(setup) } }
         let model = setup.model
+        // Unsaved on purpose: save as you type (phase 10) would write it on the switch.
+        model.editorSettings.setAutosave(false)
         let first = try await attach(setup.first, setup)
         let inFirst = try session(in: first, setup)
         model.activate(inFirst)
         let document = try #require(model.openFile(LocalFileWorkspace.join(setup.first, "src/a.php")))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "// mine\n")
         #expect(await eventually { document.isDirty })
         model.activate(setup.shared)

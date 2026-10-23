@@ -1,4 +1,4 @@
-<!-- @dsCard group="Files and Git" height=60 -->
+<!-- @dsCard group="Files and Git" height=96 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>EditorStatus — preview</title></head>
@@ -7,7 +7,10 @@
 <script>
 var A = window.AIDesk, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(
-  h(A.Island, null, h(A.EditorStatus, { items: ['PHP', 'UTF-8', 'LF', '142 lines', 'Saved 14:04:05'] }))
+  h(A.Island, null,
+    h(A.EditorStatus, { items: ['PHP', 'UTF-8', 'LF', '142 lines'], state: 'Saved 14:04:05' }),
+    h(A.EditorStatus, { items: ['PHP', 'UTF-8', 'LF', '142 lines'], state: 'Saving…' }),
+    h(A.EditorStatus, { items: ['PHP', 'UTF-8', 'LF', '142 lines'], state: 'Not saved — the file changed on disk', problem: true }))
 );
 </script>
 </body>

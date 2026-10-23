@@ -29,6 +29,11 @@ Option 1. Commitments:
 
 Unknown: behaviour on sleep / wake and on kill UI with live PTYs (the children get SIGHUP — verified only for Quit). Checked in phase 10.
 
+### Phase 10 record (2026-10-22, the user)
+
+- The base mode is confirmed for phase 10: the app owns the processes; after a crash — history and the provider's resume. No separate runtime / helper and no reattach: step 10.4 is not done and A30 does not apply. Live reattach is promised nowhere, in the UI or the documents.
+- **One AIDesk per data directory (RISKS Q34).** At launch, before the store is opened, the app takes an exclusive `flock` on `<data root>/AIDesk.lock` (created 0600; never deleted). The kernel releases the lock when the process ends, a crash or `kill -9` included, so a stale lock never blocks the next launch and a PID is never trusted for it. A second copy that cannot take the lock writes nothing — no migration, no import, no event socket, no interrupted marks, no preference — shows "AIDesk is already running", brings the copy that holds the lock to the front (by the PID written in the lock file, checked against the running applications) and quits. A copy that cannot take the lock at all (the lock file cannot be opened or locked: a read-only file or folder) opens nothing of the data either — no store, recordings, drafts, preferences file or event socket — and runs on memory only, saying so in the window. Each test, UI test and measurement keeps its own data directory, so their locks never meet.
+
 ## Evidence
 
 `validation/00-feasibility.md`: 00.9 (resume of both CLIs, Codex orphans, exit via Ctrl+C×2), R10 (fixture tree: the leader's process group ends by SIGHUP; a process in its own group survives terminate, as Codex MCP servers do), the check of the app exit with a live Codex (the MCP server remained, ended manually by pgid).
@@ -37,7 +42,7 @@ Phase 02 (2026-10-14) implemented it: `PTYSessionRuntime.stop(_:mode:)` with the
 
 ## Affected contracts
 
-`ARCHITECTURE.md` ("Processes and Quit"), `CLI-INTEGRATION.md` (PTY / runtime, Resume), phase 02 (02.9, 02.10), phase 10 (base branch only; A30 does not apply).
+`ARCHITECTURE.md` ("Processes and Quit", "Data files": `AIDesk.lock`), `CLI-INTEGRATION.md` (PTY / runtime, Resume), phase 02 (02.9, 02.10), phase 10 (base branch only; A30 does not apply; the single-instance lock).
 
 ## Revision conditions
 

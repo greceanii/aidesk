@@ -32,6 +32,8 @@ public struct AppPaths: Hashable, Sendable {
     public var transcripts: URL { root.appending(path: "transcripts", directoryHint: .isDirectory) }
     public var checkpoints: URL { root.appending(path: "checkpoints", directoryHint: .isDirectory) }
     public var diagnostics: URL { root.appending(path: "diagnostics", directoryHint: .isDirectory) }
+    /// The editor's unwritten text (phase 10, ADR-013): one file per document.
+    public var drafts: URL { root.appending(path: "drafts", directoryHint: .isDirectory) }
 
     /// The terminal recording of one run: `transcripts/<SessionID>/<RunID>/`.
     public func transcriptDirectory(for run: RunIdentity) -> URL {

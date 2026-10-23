@@ -19,5 +19,10 @@ public struct ContentDigest: Hashable, Sendable, CustomStringConvertible {
         value = hash
     }
 
+    /// A digest kept earlier (a draft names the bytes it was based on).
+    public init(value: UInt64) {
+        self.value = value
+    }
+
     public var description: String { String(value, radix: 16) }
 }

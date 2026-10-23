@@ -108,7 +108,8 @@ export declare function TreeRow(props: TreeRowProps): React.ReactElement;
 export interface ChangeRowProps { name: string; kind: ChangeKind; folder?: string; oldName?: string; depth?: number; selected?: boolean }
 export declare function ChangeRow(props: ChangeRowProps): React.ReactElement;
 
-export interface EditorBarProps { path: string; mode?: 'read-only' | 'editing' | 'unsaved' | 'diff'; actions?: Array<string | BannerAction> }
+/** `mode`: `editable` (the default since phase 10: no chip, saved as you type), `read-only` (a limited file), `unsaved` (only with save as you type off), `diff`. */
+export interface EditorBarProps { path: string; mode?: 'editable' | 'read-only' | 'unsaved' | 'diff'; actions?: Array<string | BannerAction> }
 export declare function EditorBar(props: EditorBarProps): React.ReactElement;
 
 export interface CodeViewProps { lines: Segment[][]; start?: number; caretLine?: number; caret?: boolean; readOnly?: boolean; label?: string; style?: React.CSSProperties }
@@ -118,7 +119,8 @@ export interface DiffLine { kind?: 'ctx' | 'add' | 'del' | 'mod' | 'hunk'; old?:
 export interface DiffViewProps { lines: DiffLine[]; style?: React.CSSProperties }
 export declare function DiffView(props: DiffViewProps): React.ReactElement;
 
-export interface EditorStatusProps { items: string[] }
+/** `state`: "Saving…", "Saved 14:04:05" or "Not saved — <reason>" at the end; `problem` draws it in `text-warning`. */
+export interface EditorStatusProps { items: string[]; state?: string; problem?: boolean }
 export declare function EditorStatus(props: EditorStatusProps): React.ReactElement;
 
 export type TerminalLine = Segment[] | { segs: Segment[]; bg?: string };

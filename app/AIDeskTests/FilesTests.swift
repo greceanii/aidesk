@@ -16,9 +16,13 @@ import Testing
 @Suite(.serialized)
 struct FilesTests {
     /// A model with one fixture project per name, each with a shell session
-    /// in its folder. The caller removes `folders`.
-    private func model(projects names: [String]) async throws -> (AppModel, [URL], [SessionItem]) {
+    /// in its folder. The caller removes `folders`. The phase 06 tests save
+    /// explicitly: save as you type (phase 10) is off unless asked for.
+    private func model(projects names: [String], autosave: Bool = false) async throws -> (
+        AppModel, [URL], [SessionItem]
+    ) {
         let model = AppModel()
+        model.editorSettings.setAutosave(autosave)
         await model.loadProjects()
         var folders: [URL] = []
         var sessions: [SessionItem] = []
@@ -124,7 +128,6 @@ struct FilesTests {
         let project = try #require(model.selectedProjectID)
         let document = try #require(model.openFile(folders[0].appending(path: "README.md").path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "x")
         await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
         #expect(await eventually { !sessions[0].isLive })
@@ -162,7 +165,7 @@ struct FilesTests {
 
     // MARK: 06.3–06.5, 06.10
 
-    @Test func aFileOpensReadOnlyAndSavesItsEncodingAndLineEndings() async throws {
+    @Test func aFileOpensEditableAndSavesItsEncodingAndLineEndings() async throws {
         let (model, folders, sessions) = try await model(projects: ["Alpha"])
         defer { Task { await cleanUp(model, folders) } }
         model.activate(sessions[0])
@@ -170,13 +173,11 @@ struct FilesTests {
         try Data("one\r\ntwo\r\n".utf8).write(to: file)
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
-        #expect(!document.isEditing)
+        #expect(document.isEditable, "a text file opens editable (phase 10)")
         #expect(document.format == TextFileFormat(encoding: .utf8, lineEnding: .crlf))
         #expect(model.documents.isEditorShown(for: model.files?.workspace))
         // Nothing changed: nothing is written.
         #expect(await document.save() == .notSaved)
-        document.startEditing()
-        #expect(document.isEditing)
         document.storage.replaceCharacters(in: NSRange(location: 10, length: 0), with: "three\n")
         #expect(document.isDirty)
         #expect(await document.save() == .saved)
@@ -194,7 +195,6 @@ struct FilesTests {
         let file = folders[0].appending(path: "routes/api.php")
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "// mine\n")
         try Data("<?php // theirs\n".utf8).write(to: file)
         // The watcher reports it; the buffer keeps the user's text.
@@ -228,7 +228,6 @@ struct FilesTests {
         // Deleted while open with changes: kept, saved again only on request.
         let deleted = try #require(model.openFile(root.appending(path: "deploy.sh").path))
         #expect(await eventually { deleted.content == .text })
-        deleted.startEditing()
         deleted.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "# kept\n")
         try FileManager.default.removeItem(at: root.appending(path: "deploy.sh"))
         #expect(await eventually { deleted.diskState == .deleted })
@@ -243,13 +242,13 @@ struct FilesTests {
         defer { chmod(closed.path, 0o644) }
         let denied = try #require(model.openFile(closed.path))
         #expect(await eventually { if case .failed = denied.content { true } else { false } })
-        #expect(denied.editingRefusal != nil)
+        #expect(denied.readOnlyReason != nil)
 
         let binary = root.appending(path: "logo.png")
         try Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0x00]).write(to: binary)
         let image = try #require(model.openFile(binary.path))
         #expect(await eventually { image.content == .binary })
-        #expect(image.editingRefusal != nil)
+        #expect(image.readOnlyReason != nil)
 
         let large = root.appending(path: "dump.sql")
         try await Task.detached {
@@ -259,9 +258,9 @@ struct FilesTests {
         #expect(await eventually { preview.content == .text })
         #expect(preview.isTruncated)
         #expect(preview.storage.length == FileOpenPolicy.previewLimit)
-        #expect(preview.editingRefusal != nil)
-        preview.startEditing()
-        #expect(!preview.isEditing)
+        #expect(preview.readOnlyReason != nil)
+        #expect(!preview.isEditable)
+        #expect(!image.isEditable && !denied.isEditable)
     }
 
     // MARK: 06.4, 06.6
@@ -272,7 +271,6 @@ struct FilesTests {
         model.activate(sessions[0])
         let first = try #require(model.openFile(folders[0].appending(path: FileFixtures.controller).path))
         #expect(await eventually { first.content == .text })
-        first.startEditing()
         first.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "// shared\n")
         // Another environment: the dirty buffer stays bound to its own file.
         model.activate(sessions[1])
@@ -281,7 +279,6 @@ struct FilesTests {
         #expect(second !== first)
         #expect(second.relativePath == first.relativePath)
         #expect(await eventually { second.content == .text })
-        second.startEditing()
         second.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "// worktree\n")
         #expect(await second.save() == .saved)
         let firstFile = try String(contentsOf: folders[0].appending(path: FileFixtures.controller), encoding: .utf8)
@@ -303,13 +300,10 @@ struct FilesTests {
         model.activate(sessions[0])
         let document = try #require(model.openFile(folders[0].appending(path: "composer.json").path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: " ")
         model.requestClose(document)
-        #expect(model.shell.closingDocument === document)
+        #expect(await eventually { model.shell.closingDocument === document })
         #expect(model.documents.document(document.key) != nil)
-        document.stopEditing()
-        #expect(document.isEditing, "a dirty buffer stays in editing")
         model.closeDiscarding(document)
         #expect(model.documents.document(document.key) == nil)
         #expect(!model.documents.isEditorShown(for: model.files?.workspace))
@@ -390,7 +384,6 @@ struct FilesTests {
         let file = folders[0].appending(path: "composer.json")
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: " ")
         model.shell.isEditorFocused = false
         model.saveFocusedDocument()
@@ -505,7 +498,6 @@ struct FilesTests {
         func scroll() -> NSScrollView? { findTextView(in: window.contentView)?.enclosingScrollView }
         #expect(await eventually { document.highlight == .ready })
         // As in the window: editing, a line typed at the top, the island growing.
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 6, length: 0), with: "// Edited here.\n")
         window.setContentSize(NSSize(width: 200, height: 120))
         show()
@@ -652,7 +644,6 @@ struct FilesTests {
         let file = folders[0].appending(path: "README.md")
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         // The reload reads off the main actor; it can apply what it read
         // only after this test waits for it, so the typing comes first.
         let reload = Task { await document.load() }
@@ -674,7 +665,6 @@ struct FilesTests {
         model.activate(sessions[0])
         let document = try #require(model.openFile(folders[0].appending(path: "composer.json").path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         for round in 0..<5 {
             document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "\(round)")
             async let first = document.save()
@@ -695,7 +685,6 @@ struct FilesTests {
         let original = try Data(contentsOf: file)
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
-        document.startEditing()
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "mine ")
         try FileManager.default.removeItem(at: file)
         #expect(await eventually { document.diskState == .deleted })
@@ -717,7 +706,6 @@ struct FilesTests {
         // nothing to read, so the text stays and can be saved again.
         let deleted = try #require(model.openFile(root.appending(path: "deploy.sh").path))
         #expect(await eventually { deleted.content == .text })
-        deleted.startEditing()
         deleted.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "# kept\n")
         try FileManager.default.removeItem(at: root.appending(path: "deploy.sh"))
         await deleted.load()
@@ -750,7 +738,6 @@ struct FilesTests {
         let document = try #require(model.openFile(folders[0].appending(path: FileFixtures.controller).path))
         #expect(await eventually { document.highlight == .ready })
         document.viewAppeared()
-        document.startEditing()
         let lines = document.lines.count
         document.storage.replaceCharacters(in: NSRange(location: document.storage.length, length: 0), with: "// a\n")
         document.viewDisappeared()
@@ -781,7 +768,6 @@ struct FilesTests {
         let document = try #require(model.openFile(file.path))
         #expect(await eventually { document.content == .text })
         #expect(document.format?.lineEnding == .cr)
-        document.startEditing()
         // Right after the first "\r".
         document.storage.replaceCharacters(in: NSRange(location: 4, length: 0), with: "\nthree\r\nfour ")
         // Three lines and the empty one after the last break, as shown.

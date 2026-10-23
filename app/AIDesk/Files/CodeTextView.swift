@@ -3,8 +3,8 @@ import AppKit
 import SwiftUI
 
 /// The text of a document (06.3): an `NSTextView` on the document's own text
-/// storage, read-only until the user switches editing on, in SF Mono with
-/// line numbers and without wrapping.
+/// storage, editable unless the file is one of the limited ones (phase 10),
+/// in SF Mono with line numbers and without wrapping.
 ///
 /// Highlighting (06.11) asks the document for the spans of the visible part
 /// (plus a margin) whenever it scrolls or a parse finishes, and draws them

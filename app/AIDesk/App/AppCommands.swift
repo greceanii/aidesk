@@ -150,6 +150,10 @@ struct AppCommands: Commands {
             Divider()
             Button("Refresh Login Shell PATH") { model.refreshLoginShellPath() }
         }
+        CommandGroup(replacing: .help) {
+            // Phase 10 (10.9): versions and counters only, saved where the user chooses.
+            Button("Export Diagnostics…") { DiagnosticsExport.export(model) }
+        }
     }
 
     private var sidePanelShown: Bool { model.shell.isSidePanelShown(split: model.isSplitOpen) }

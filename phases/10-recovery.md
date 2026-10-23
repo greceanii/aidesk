@@ -31,6 +31,7 @@ Hard: 05 (storage), 08 (provider resume), an accepted ADR-002. Recommended after
 - **10.8** Sleep / wake, timezone / clock change, CLI crash, project / worktree moved / deleted; the event transport (04) survives an app restart.
 - **10.9** Local diagnostics export with versions / metrics; history and env are not attached automatically.
 - **10.10** If a helper / a new archive format is introduced, repeat the affected phase 09 measurements and note the change of scope / timing.
+- **10.11** (scope change by the user, 2026-10-22; ADR-013) Save as you type, as in PhpStorm. A file opens editable at once; the read-only mode with Edit / Done goes, and only the limited files of phase 06 stay read-only (binary, above 10 MB, not UTF, unreadable). Autosave after a pause in typing (1.5 s by default, 1–2 s in Settings → Editor, on by default), when the focus leaves the text (the terminal, another tab, another app), when a file is switched or closed, when the window closes and at Quit; ⌘S saves at once. Every autosave is the phase 06 atomic save with its disk check: a file changed on disk is never written over — the conflict banner, that file's autosave paused until the user chooses. Encoding, line endings and permissions kept, no format on save, an unchanged buffer writes nothing, one save at a time. A failed write is a banner with no retry loop; the text stays in the buffer and its draft (10.7). ⌘Z works across autosaves; "Revert to Opened Version" (with a confirmation) goes back to the text at opening. Close, window close and Quit ask only about buffers that could not be written. The status line says "Saving…", "Saved 12:04:05", "Not saved — <reason>". The app's own writes reload nothing and cause no storm of tree or Git updates.
 
 ## Checks
 
@@ -40,6 +41,7 @@ Hard: 05 (storage), 08 (provider resume), an accepted ADR-002. Recommended after
 - Interrupted migration / write, corrupted tail / checkpoint, disk full and path unavailable.
 - A second AIDesk process on the same data directory (RISKS Q34): it neither writes over the first one's sessions nor marks its live runs interrupted.
 - Dirty document restart / external conflict and no secrets in the diagnostic report.
+- 10.11: typing pauses, focus loss, file switch / close, window close and Quit each write the file once through the atomic save; an agent's change on disk is never overwritten (conflict banner, autosave paused); a denied write and a full disk show a banner without retries and keep the buffer and the draft; encoding / line endings / permissions kept; ⌘Z across autosaves and Revert to Opened Version; the app's own writes reload no buffer and run at most one tree / Git refresh each; the phase 06 UI tests updated on purpose; perf-smoke of continuous typing (CPU, disk writes a minute, Git and tree updates).
 
 ## Outputs
 

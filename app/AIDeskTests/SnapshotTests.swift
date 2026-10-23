@@ -366,7 +366,9 @@ struct SnapshotTests {
         }
         let document = try #require(model.openFile(LocalFileWorkspace.join(tree.root, FileFixtures.controller)))
         #expect(await eventually { document.highlight == .ready })
-        document.startEditing()
+        // Drawn with save as you type on, but this document waits: the
+        // conflict below needs its edit unsaved however long a render takes.
+        document.settings = nil
         document.storage.replaceCharacters(in: NSRange(location: 6, length: 0), with: "// Edited here.\n")
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
@@ -538,12 +540,12 @@ struct SnapshotTests {
         try await render(
             MainWindowView(model: model), model: model, size: MainWindowView.minimumSize, dark: dark,
             name: "problem-banner-\(theme)")
-        // Board 8.1: Settings, with the Terminal font size of phase 15.
+        // Board 8.1: Settings, with the Terminal font size of phase 15 and the Editor of phase 10.
         try await render(
             SettingsView(
                 settings: AttentionSettings(store: nil), recordings: RecordingSettings(store: nil),
-                persistence: model.persistence, terminalFont: model.terminalFont),
-            model: model, size: NSSize(width: 560, height: 720), dark: dark, name: "settings-\(theme)")
+                persistence: model.persistence, terminalFont: model.terminalFont, editor: model.editorSettings),
+            model: model, size: NSSize(width: 560, height: 860), dark: dark, name: "settings-\(theme)")
     }
 
     /// Phase 15 (15.12): the system's small components in every state, next

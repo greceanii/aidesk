@@ -7,7 +7,7 @@
 <script>
 var A = window.AIDesk, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(
-  h(A.Island, null, h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'read-only', actions: ['Edit'] }), h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'unsaved', actions: ['Revert', { label: 'Save', prominent: true }, 'Done'] }), h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'diff', actions: ['Open File'] }))
+  h(A.Island, null, h(A.EditorBar, { path: 'src/Cart/Totals.php' }), h(A.EditorBar, { path: 'storage/logs/laravel.log', mode: 'read-only' }), h(A.EditorBar, { path: 'src/Cart/Totals.php', mode: 'diff', actions: ['Open File'] }))
 );
 </script>
 </body>

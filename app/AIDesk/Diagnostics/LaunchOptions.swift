@@ -37,6 +37,9 @@ import OSLog
 ///   launch; the UI tests that read the runtime counters choose `session`.
 /// - `--perf-smoke …` (`PerfSmoke.Options`) keeps its data in a temporary
 ///   directory of its own; the unit-test host keeps it in memory only.
+/// - `--already-running-quietly` (phase 10): with `--data-root`, a second
+///   copy on the same data says so on stderr instead of an alert, then
+///   quits as it would (the recovery checks launch two copies).
 ///
 /// The event socket of agent hooks goes under `--data-root`, or the app's
 /// data directory; the unit-test host has none (its tests make their own).
@@ -54,6 +57,8 @@ struct LaunchOptions {
     var sidePanelTab: SidePanelTab?
     var isPerfSmoke = false
     var isTestHost = false
+    /// A second copy quits without its alert (`--already-running-quietly`).
+    var quitsQuietlyWhenRunning = false
 
     init(arguments: [String], environment: [String: String]) {
         func value(_ name: String) -> String? {
@@ -70,6 +75,7 @@ struct LaunchOptions {
             if let store, store.count == 2 { seedStore = (store[0], store[1]) }
             let size = value("--window-size")?.split(separator: "x").compactMap { Double($0) }
             if let size, size.count == 2 { windowSize = CGSize(width: size[0], height: size[1]) }
+            quitsQuietlyWhenRunning = arguments.contains("--already-running-quietly")
         }
         appearance = value("--appearance").flatMap(AppearanceMode.init)
         sidePanelTab = value("--side-panel").flatMap(SidePanelTab.init)
@@ -94,25 +100,47 @@ struct LaunchOptions {
         let problem: String?
     }
 
-    /// The database of `--data-root`, of perf-smoke (a fresh temporary
-    /// directory) or of the user; in memory for the unit-test host. A
-    /// database that cannot be opened is never replaced: the launch keeps
-    /// everything in memory and says so.
-    func openStore() -> OpenedStore {
-        if isTestHost { return OpenedStore(store: InMemorySessionStore(), paths: nil, database: nil, problem: nil) }
-        let paths: AppPaths
-        if let dataRoot {
-            paths = AppPaths(root: dataRoot, caches: dataRoot.appending(path: "Caches"))
-        } else if isPerfSmoke {
+    /// Where this launch keeps its data.
+    enum DataLocation {
+        /// The unit-test host keeps everything in memory.
+        case memory
+        case folder(AppPaths)
+        case unavailable(String)
+    }
+
+    /// `--data-root`, a fresh temporary directory for perf-smoke, or the
+    /// user's Application Support.
+    func dataLocation() -> DataLocation {
+        if isTestHost { return .memory }
+        if let dataRoot { return .folder(AppPaths(root: dataRoot, caches: dataRoot.appending(path: "Caches"))) }
+        if isPerfSmoke {
             let root = FileManager.default.temporaryDirectory.appending(
                 path: "aidesk-perf-smoke-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
-            paths = AppPaths(root: root, caches: root.appending(path: "Caches"))
-        } else {
-            do {
-                paths = try AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier)
-            } catch {
-                return inMemory(problem: "There is no Application Support directory: \(error).")
-            }
+            return .folder(AppPaths(root: root, caches: root.appending(path: "Caches")))
+        }
+        do {
+            return .folder(try AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier))
+        } catch {
+            return .unavailable("There is no Application Support directory: \(error).")
+        }
+    }
+
+    /// One AIDesk per data directory (phase 10, RISKS Q34): taken before
+    /// the store is opened. Nil when the launch keeps no data.
+    func lockDataDirectory() -> (lock: DataDirectoryLock.Outcome, root: URL)? {
+        guard case .folder(let paths) = dataLocation() else { return nil }
+        return (DataDirectoryLock.acquire(root: paths.root), paths.root)
+    }
+
+    /// The database of `--data-root`, of perf-smoke or of the user; in
+    /// memory for the unit-test host. A database that cannot be opened is
+    /// never replaced: the launch keeps everything in memory and says so.
+    func openStore() -> OpenedStore {
+        let paths: AppPaths
+        switch dataLocation() {
+        case .memory: return OpenedStore(store: InMemorySessionStore(), paths: nil, database: nil, problem: nil)
+        case .unavailable(let problem): return inMemory(problem: problem)
+        case .folder(let found): paths = found
         }
         do {
             let database = try SQLiteSessionStore(url: paths.metadataDatabase)

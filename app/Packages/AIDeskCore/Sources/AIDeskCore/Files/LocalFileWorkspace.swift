@@ -136,6 +136,12 @@ public struct LocalFileWorkspace: FileWorkspace {
         return Self.version(info)
     }
 
+    /// The version of a file now; nil when it is gone or cannot be read.
+    public static func version(at path: String) -> FileVersion? {
+        var info = stat()
+        return stat(path, &info) == 0 ? version(info) : nil
+    }
+
     static func version(_ info: stat) -> FileVersion {
         let seconds = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000
         return FileVersion(
@@ -186,6 +192,14 @@ public struct LocalFileWorkspace: FileWorkspace {
         return version
     }
 
+    /// Whether a path is the temporary file of a save (`write`), which lives
+    /// for a moment next to its target: the watcher's reports of it are no
+    /// change of the folder.
+    public static func isSaveTemporary(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        return name.hasPrefix(".") && name.hasSuffix(".tmp") && name.contains(".aidesk-")
+    }
+
     /// Throws `changedOnDisk` unless the file is the one that was read: the
     /// same version, or the same bytes under a new date or inode.
     private func checkUnchanged(_ path: String, expected: FileVersion?, digest: ContentDigest?) throws(FileProblem) {
@@ -205,7 +219,8 @@ public struct LocalFileWorkspace: FileWorkspace {
         throw FileProblem.changedOnDisk(current: current)
     }
 
-    private static func writeAll(_ data: Data, to descriptor: Int32, path: String) throws(FileProblem) {
+    /// Writes every byte, again after an interrupted call (the drafts use it too).
+    static func writeAll(_ data: Data, to descriptor: Int32, path: String) throws(FileProblem) {
         let failure: Int32? = data.withUnsafeBytes { raw in
             guard let base = raw.baseAddress else { return nil }
             var written = 0
@@ -223,7 +238,7 @@ public struct LocalFileWorkspace: FileWorkspace {
     }
 
     /// Makes the rename itself durable; a failure here changes nothing.
-    private static func syncDirectory(_ directory: String) {
+    static func syncDirectory(_ directory: String) {
         let descriptor = open(directory, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { return }
         fsync(descriptor)
