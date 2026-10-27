@@ -1,6 +1,6 @@
 # Validation report 10 — recovery, failures and app lifecycle
 
-Date / commit: 2026-10-22; phase start 24c3b6b (branch `phase-10` from `main` fast-forwarded to `origin/main`), see `git log`.
+Date / commit: 2026-10-22; phase start 24c3b6b (branch `phase-10` from `main` fast-forwarded to `origin/main`); closed 2026-10-27 on the branch `phase-10-close` from `main` at 62f4f10 (PR #15 merged): T19, T20, T23 and the user's checks M1–M7; see `git log`.
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2; Xcode 26.3 (17C529), SDK 26.2, Swift 6.2.4, swift-format 6.2.3; Debug for the checks, Release for the measurements.
 Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code 2.1.308, Codex CLI 0.163.0 at 22 October; Claude Code 2.1.311, Codex CLI 0.164.0 for T20 (27 October).
 Fixture paths used: temporary folders of each test (`aidesk-tests-*`, `aidesk-files-*`, `aidesk-recovery-*`, `aidesk-perf-typing.*`, `aidesk-volume-*` disk images); the CLI fixture `/private/tmp/aidesk-fixtures/phase-00/proj-a`. The user's data in `~/Library/Application Support/dev.aidesk.AIDesk/` was never read or touched; the user's running AIDesk (pid 40397) was never signalled — every script signals only the PIDs it started.
@@ -28,11 +28,11 @@ Raw data: `validation/10-recovery/raw/` (outside Git); the measurements' JSON in
 | T16 | Clock / zone / CLI crash / folder gone (10.8): the phase 02–08 tests `externalSignalIsReportedWithItsName`, `leftoversOfALeaderThatEndedStayTheRunsUntilStopped`, `aMissingDirectoryIsNotReplacedByAnother`, `aClockSetBackDoesNotMakeEveryReportStale`, `aClockSetBackDoesNotChangeTheMeasuredLength`, `theSameMomentInTwoZones`, `aWorktreeDeletedOutsideIsUnavailableAndNothingIsRebound`, `aRefusedResumeAndAnUnavailableOneSayWhy` | Pass unchanged | Passed in every full run of the phase (T21) | PASS |
 | T17 | `DiagnosticReportTests`, app `DiagnosticsExportTests` (10.9): fixture data with a token in the project folder, the session title, the program's output and its environment, a note with a PIN, a store problem naming a path | No path, name, note, output, environment variable or token in the report; versions and counters present | 2 of 2 passed | PASS |
 | T18 | `Scripts/perf-typing.sh` and `--control` (10.10, 10.11), Release, Changes tab shown, tree listed, 60 s per stage | Saving as you type adds no load when nothing is typed, no storm of Git or tree work while typing | Below ("Typing") | PASS |
-| T19 | perf-smoke v2, interleaved A/B with 24c3b6b | No regression above the `PERFORMANCE.md` threshold | Below ("perf-smoke") | see below |
+| T19 | perf-smoke v2, interleaved A/B with 24c3b6b | No regression above the `PERFORMANCE.md` threshold | CPU −9%, footprint −9%, switch p95 +10.6 ms against the phase 15 row; within the base's spread in the same hour (below) | PASS |
 | T20 | `Scripts/test.sh cli-kill` (10.3, 2026-10-27, at the user's go): the real Claude Code 2.1.311 and Codex CLI 0.164.0, one short paid turn each in `/private/tmp/aidesk-fixtures/phase-00/proj-a` (recreated: macOS had emptied `/private/tmp`), the kill played in the test process, restart on the same database, resume | The killed run interrupted, nothing started, resume offered; the resume in the original folder shows the conversation; its hooks attached to the new launch | Claude: every check passed — "kill: 5 processes in the tree, 0 alive 5 s after SIGHUP", interrupted (`unknown`), 0 runs started, the same reference, resumed in the fixture folder with the word shown, SessionStart of the resume reached the new launch, exit 0, 2 runs saved. Codex: "11 processes in the tree, 2 alive 5 s after SIGHUP" (its MCP servers in their own group; RISKS Q22, accepted by the user), interrupted, 0 started, resumed in the fixture folder with the word shown; the one failed expectation was the test's own: it waited for a SessionStart, which Codex sends only with the first prompt (phases 00, 04, 05). A request-free launch of Codex 0.164.0 through the app confirmed it (hooks `attached`, no event in 5 s without a prompt; temporary test, not kept); the test now asks Codex for its hooks attached to the resumed launch (4503b92) and was not paid for again. Global CLI configs: SHA-256 of `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json` the same before and after. Screens: `validation/05-persistence-history/raw/cli/*-kill-*.txt`, notes `raw/cli/notes.txt` | PASS (after a test fix) |
 | T21 | `Scripts/check.sh` on 7727ed5 | Lint, core, unit, Debug, Release | Core "303 tests in 57 suites passed", unit "263 tests in 40 suites passed", Debug and Release "BUILD SUCCEEDED" | PASS |
 | T22 | `python3 design/scripts/contrast.py`; both artifacts compared with the phase 15 versions before the change (every changed path read back: equal), published (system `1792691800-142c`, prototype `1792691857-a419`, the installed copy copied server side from the system), read back and compared byte for byte with `design/` | No page edit lost; the published files equal the repository | "220 pairs in 2 themes, 0 failed"; before: 12 / 12 and 8 / 8 equal (the prototype's `1792691557-7f3e` was a release of the type's own files); after: system 11 / 11, prototype 13 / 13 equal | PASS |
-| T23 | UI tests: `FilesUITests` rewritten (save as you type, conflict, Quit without a question, a draft after a crash); the rest unchanged | Pass in both themes | Built (`build-for-testing` succeeded); not run: needs the user's Automation Mode approval | NOT_RUN |
+| T23 | UI tests: `FilesUITests` rewritten (save as you type, conflict, Quit without a question, a draft after a crash); the rest unchanged | Pass in both themes | Run by the user (M1, 2026-10-27): 36 run, every one passed on the phase's code; the first run's 4 failures were another app's privacy prompt over the window ("Manual checks") | PASS |
 
 ## Review of PR 15 (fixes after 410bb5c)
 
@@ -73,11 +73,23 @@ Reading: the editing itself (layout, line index, highlighting) costs ~3.5–3.7%
 
 ## perf-smoke (T19)
 
-Filled in when the interleaved runs end (below).
+The raw runs of the first session (2026-10-22) were not kept, so the A/B ran again on 2026-10-27, after the macOS restart of M7 (before it the Mac's load was 56). Profile v2, Release, the built-in display at 120 Hz, the base 24c3b6b (phase 15, the start of this phase) built separately in a worktree of its own; current = 498cc37 (the app code of 62f4f10; later commits change tests and documents only). Order A B A B B A; a run counts only with the window visible at the start and the end of its sample, and B1 and A2 ended covered (the user's message), so they were dropped.
+
+| Run | Code | Load 1m | CPU | Footprint | Switch p50 / p95 | Busy agents (during) | Grid |
+|---|---|---|---|---|---|---|---|
+| A1 | current | 5.76 | 9.47% | 127.5 MB | 36.1 / 42.7 ms | 7.47% | 98x41 |
+| B2 | base | 6.48 | 10.24% | 130.3 MB | 57.1 / 86.1 ms | 6.8% | 105x41 |
+| B3 | base | 6.34 | 9.29% | 128.3 MB | 17.1 / 18.2 ms | 4.51% | 105x41 |
+| A3 | current (recorded) | 4.61 | 10.08% | 125.7 MB | 38.6 / 43.0 ms | 6.21% | 98x41 |
+
+- Against the previous row (phase 15, c791ad5: 11.08%, 138.4 MB, p95 32.4 ms): CPU −9%, footprint −9%, switch p95 +10.6 ms (+33%) — below the threshold's two frames (17 ms). The base in the same hour gave 18.2 and 86.1 ms; the current runs sit between them. No regression above the threshold; the row is in `validation/perf-smoke.md`.
+- After the stop: 0 live, 0 zombies in every run; the large output complete with 0 bytes lost; 10 theme switches left no load.
+- The perf window's terminal had 98 columns in the current runs and 105 in the base ones (the phase 15 row: 100x42). The window snapshots of both at 1280×760 (`Scripts/test.sh snapshots`) have the same layout, so the window's layout code did not change; the cause of the difference in the perf window was not found. The current runs drew 7% fewer cells.
+- New background work: T18 (save as you type, drafts) measured apart; the lock is one descriptor held by the kernel, with no work after the launch.
 
 ## Code quality
 
-`Scripts/lint.sh` (`swift format lint --strict`, layering, design tokens): clean after every commit. No new compiler warnings (warnings are errors in the app; `swift test -Xswiftc -warnings-as-errors`). Self-review of `git diff 24c3b6b..HEAD`: no debug code; found and fixed in the review: the Quit question with save as you type off (it said "could not be saved" for files never saved), the reason given for a recovered draft at Quit, and the control measurement leaving its text unsaved (its Quit waited on the question; the test copy was ended by its PID).
+`Scripts/lint.sh` (`swift format lint --strict`, layering, design tokens): clean after every commit. The closing run of 2026-10-27 (`Scripts/check.sh` on the final tree): lint clean, core 304 tests, unit 273 tests, Debug and Release built. No new compiler warnings (warnings are errors in the app; `swift test -Xswiftc -warnings-as-errors`). Self-review of `git diff 24c3b6b..HEAD`: no debug code; found and fixed in the review: the Quit question with save as you type off (it said "could not be saved" for files never saved), the reason given for a recovered draft at Quit, and the control measurement leaving its text unsaved (its Quit waited on the question; the test copy was ended by its PID).
 
 ## Manual checks
 

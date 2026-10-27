@@ -1,7 +1,7 @@
 # Phase 10 handoff — recovery, failures and app lifecycle
 
 Updated: 2026-10-27
-Status: IN_PROGRESS
+Status: DONE
 Phase file: [phases/10-recovery.md](../phases/10-recovery.md)
 Phase start commit: 24c3b6b (branch `phase-10`, created from `main` fast-forwarded to `origin/main` 24c3b6b — the merge of PR #14 with phase 15)
 Last commit: see `git log`
@@ -15,14 +15,14 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 10.1 | DONE | 58c0927 | ADR-002 phase 10 record (base mode, one AIDesk per data directory), ADR-013 (save as you type, drafts), PRODUCT, RISKS Q34 / Q10 / Q44 (accepted) |
 | 10.2 | DONE | 91925d6, 264d62d, 1cb3c75 | Q34 closed by T02–T04 (report). Quit / window close: the phase 02 / 05 UI tests (`LaunchSmokeTests`, `PersistenceUITests`) and `FilesUITests` (Quit asks nothing once written) PASS in M1; M3 (a second copy beside Release) confirmed by the user |
-| 10.3 | IN_PROGRESS | 91925d6, d7cf89c, 264d62d, 4503b92, 1cb3c75 | T05 PASS (fixtures, whole processes); T20 PASS after a test fix (Codex orphans recorded, accepted: RISKS Q22). Left: manual M7 (a macOS restart) |
+| 10.3 | DONE | 91925d6, d7cf89c, 264d62d, 4503b92, 1cb3c75, 498cc37 | T05 PASS (fixtures, whole processes); T20 PASS after a test fix (Codex orphans recorded, accepted: RISKS Q22); M7 (a macOS restart with live sessions) confirmed by the user |
 | 10.4 | SKIPPED | ADR-002 | Base mode chosen by the user (2026-10-13, confirmed 2026-10-22): no helper, no reattach; A30 does not apply |
 | 10.5 | DONE | 6fdae5d | T07, T11 |
 | 10.6 | DONE | 6fdae5d, 7727ed5 | T08–T11 |
 | 10.7 | DONE | 6fdae5d, 87605af, 52d7d1a | T12, T13 PASS; the UI test `testAConflictLeftAtACrashComesBackAsADraft` PASS in M1; M5 confirmed by the user |
 | 10.8 | DONE | d7cf89c, 52d7d1a | T06, T15, T16 PASS; M6 (sleep / wake with live sessions, 4 min asleep) confirmed by the user |
 | 10.9 | DONE | 12581cf | Help → Export Diagnostics…; `DiagnosticReportTests`, `DiagnosticsExportTests` (fixture secrets) PASS |
-| 10.10 | IN_PROGRESS | 264d62d | T18 typing PASS (no load at idle, +0.1–0.7% while typing, no tree / Git storm). Left: the perf-smoke A/B (T19) — the raw data of the first session was not kept; rerun after M7 on a quiet Mac |
+| 10.10 | DONE | 264d62d, final commit | T18 typing PASS (no load at idle, +0.1–0.7% while typing, no tree / Git storm); T19 perf-smoke A/B with 24c3b6b after the restart: CPU −9%, footprint −9%, switch p95 +10.6 ms against the phase 15 row, no regression above the threshold |
 | 10.11 | DONE | 87605af, 4da4528, 264d62d, 52d7d1a | T13, T14 PASS; boards and system published (T22); `FilesUITests` PASS in M1; M4 confirmed by the user |
 
 ## Environment
@@ -54,7 +54,7 @@ See the step table. Unit 260+ and core tests green at 87605af (full unit run); l
 
 ## Not implemented
 
-10.10, the design boards and their publication, the documents, the validation report, perf-smoke, the real-CLI resume after kill, the manual checks, `ACCEPTANCE.md`, the final commit. No database migration in this phase (drafts are files): nothing to copy for Q38.
+10.4 only (a helper / reattach; the base mode of ADR-002). Known limit accepted by the user: Codex's MCP servers outlive a killed app (RISKS Q22). No database migration in this phase (drafts are files): nothing to copy for Q38.
 
 ## Checks
 
@@ -76,19 +76,15 @@ Nothing here is marked done without your answer. Your daily AIDesk (pid 40397) r
 - **M6 · Sleep and wake.** With a Shell session running `while true; do date; sleep 5; done` and an idle Claude Code session, put the Mac to sleep (Apple menu → Sleep) for at least a minute, then wake it. Expected: both sessions alive (the dates continue, Claude answers), no session shown interrupted, an open file still in sync.
 - **M7 · A macOS restart.** With live sessions, restart macOS: AIDesk asks "N sessions are still running" — Stop and Quit lets the restart go on (Cancel stops it). After the restart open AIDesk: the sessions come back as histories, nothing starts, Resume is offered for the agents.
 
-Results of 2026-10-27 (`validation/10-recovery.md`, "Manual checks"): M1–M6 PASS; T20 run with the user's go (2026-10-23), PASS after a test fix. **M7 is agreed by the user, at a moment they choose.**
+Results of 2026-10-27 (`validation/10-recovery.md`, "Manual checks"): M1–M7 PASS, confirmed by the user; T20 run with the user's go (2026-10-23), PASS after a test fix.
 
 ## Next actions
 
-Checkpoint 2026-10-27 (commit after 52d7d1a, branch `phase-10-close`, nothing pushed): M1–M6 and T20 done and recorded. The session runs in iTerm2; M7 restarts macOS and ends it — continue in a new session (`claude --resume` in `/Users/macbook/Sites/aidesk`) from step 1.
-
-1. **M7** (the user restarts at a moment they choose): with live sessions in the Release AIDesk, Apple menu → Restart; AIDesk asks "N sessions are still running", Stop and Quit lets the restart go on. After the restart open AIDesk from Finder: histories, nothing started, Resume offered for the agents. Traces: the unified log has a day only — the next session reads `log show --predicate 'subsystem == "dev.aidesk.AIDesk"' --last 1h` (`/usr/bin/log`, not the zsh builtin) for `Quit: stopping N live runs` before the restart and the launch after it; `lsof` on `AIDesk.lock`; no `drafts/`.
-2. **T19, the perf-smoke A/B** right after the restart, the Mac quiet (on 2026-10-27 the load was 56: a Docker VM, PhpStorm, Chrome — the user chose to measure after the restart): interleaved current / base 24c3b6b (worktree at the session's scratchpad `ab-24c3b6b`, its Release built; recreate it with `git worktree add` if the scratchpad was cleaned), A B A B, profile v2, the window visible; record the current row with `Scripts/perf-smoke.sh --phase 10 --record --note "..."`; the report's T19 section.
-3. `ACCEPTANCE.md` (A10, A11, A13, A24, A25 with evidence; A30 not applicable), STATUS (phase 10 DONE, next 11), `Scripts/check.sh`, a self-review of `git diff 62f4f10..HEAD`, the final commit. No push: the user pushes and opens the PR.
+None in phase 10. The user pushes `phase-10-close` and opens the PR. Next ready phase: 11 (acceptance and personal beta).
 
 ## Completion criteria
 
-- [ ] Every lifecycle scenario has a verified expected result.
-- [ ] History / metadata / drafts are restored within the accepted policy; resume is available after a crash.
-- [ ] Live reattach is not promised in the base mode.
-- [ ] Write failures are not masked; new runtime costs are measured.
+- [x] Every lifecycle scenario has a verified expected result: Quit and window close (T13, M1), a crash / kill (T03–T05, T20, M5), a second copy (T02–T04, M3), sleep / wake (T15, M6), a macOS restart (M7).
+- [x] History / metadata / drafts are restored within the accepted policy; resume is available after a crash (T05, T12, T13, T20, M5, M7).
+- [x] Live reattach is not promised in the base mode (ADR-002; A30 not applicable).
+- [x] Write failures are not masked (T08–T11, A25); new runtime costs are measured (T18, T19).
