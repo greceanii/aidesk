@@ -20,7 +20,8 @@ import Testing
 /// left of its process tree after 5 s is recorded (ADR-002 named this
 /// unknown) and then ended by the test. The next launch on the same database
 /// must show the run interrupted, start nothing, and resume the
-/// conversation through the CLI with its hooks reaching the new launch.
+/// conversation through the CLI with its hooks attached to the new launch
+/// (Claude's resume report reaching it; Codex reports only with a prompt).
 ///
 /// The data is in a temporary directory; the CLIs run in the fixture project
 /// of `AIDESK_CLI_FIXTURE` (default: the phase 00 fixture). The global
@@ -146,10 +147,17 @@ enum RealCLIKill {
         try await Task.sleep(for: .seconds(2))
         RealCLIResume.save(resumed, provider, "kill-2-resumed")
         #expect(shown, "the resumed CLI does not show the earlier conversation")
-        let started = await eventually(.seconds(30)) {
-            restored.agentEvents.contains { $0.metadata["event"] == "SessionStart" }
+        #expect(restored.hooks == .attached, "the resumed run's hooks: \(restored.hooks)")
+        if provider == .claude {
+            // Claude reports its resume (SessionStart, source=resume). Codex
+            // sends SessionStart with the first prompt only (phases 00, 04, 05),
+            // so its hooks reaching the new launch would take a paid turn; the
+            // transport after a restart is T06's check.
+            let started = await eventually(.seconds(30)) {
+                restored.agentEvents.contains { $0.metadata["event"] == "SessionStart" }
+            }
+            #expect(started, "the resumed run's hooks did not reach the new launch")
         }
-        #expect(started, "the resumed run's hooks did not reach the new launch")
         let folder = restored.resumedLeaderFolder
         note(provider, "resumed run's folder: \(folder ?? "unknown"), fixture \(RealCLI.realPath(RealCLI.fixture))")
         #expect(folder == RealCLI.realPath(RealCLI.fixture), "the resume did not run in the original folder")
