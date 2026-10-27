@@ -9,8 +9,8 @@ import Testing
 
 /// Phase 10 (10.3) with the real Claude Code and Codex: the app is killed
 /// while the agent is live, then started again and the conversation is
-/// resumed in its original folder. One short paid turn per CLI; the resume
-/// sends no request. Off unless `AIDESK_REAL_CLI_KILL=1` reaches the test
+/// resumed in its original folder. One short paid turn per CLI, and a second
+/// one for Codex after the resume (below). Off unless `AIDESK_REAL_CLI_KILL=1` reaches the test
 /// process (`Scripts/test.sh cli-kill`).
 ///
 /// The kill is played inside the test process, as a crash leaves things: the
@@ -20,8 +20,9 @@ import Testing
 /// left of its process tree after 5 s is recorded (ADR-002 named this
 /// unknown) and then ended by the test. The next launch on the same database
 /// must show the run interrupted, start nothing, and resume the
-/// conversation through the CLI with its hooks attached to the new launch
-/// (Claude's resume report reaching it; Codex reports only with a prompt).
+/// conversation through the CLI, its hooks reaching the new launch: Claude
+/// reports the resume by itself; Codex sends hooks only with a prompt, so it
+/// is asked one more short question and its Stop hook must arrive.
 ///
 /// The data is in a temporary directory; the CLIs run in the fixture project
 /// of `AIDESK_CLI_FIXTURE` (default: the phase 00 fixture). The global
@@ -92,21 +93,22 @@ enum RealCLIKill {
         await first.loadProjects()
         let project = first.addProject(directory: RealCLI.fixture)
         let item = try #require(first.newSession(provider, in: project.id, arguments: arguments))
-        #expect(await eventually(.seconds(30)) { first.runtime.terminal(for: item.run) != nil })
-        let terminal = try #require(first.runtime.terminal(for: item.run))
         let window = TestWindow(size: NSSize(width: 1100, height: 700))
-        window.show(terminal)
-        #expect(await eventually(.seconds(40)) { terminal.view.keyboardEnhancementFlags.rawValue == kittyFlags })
-        try await Task.sleep(for: .seconds(2))
-        first.runtime.write(Array("Reply with only the word \(word) and nothing else.".utf8), to: item.run)
-        try await Task.sleep(for: .milliseconds(700))
-        first.runtime.write([13], to: item.run)
-        let finished = await eventually(.seconds(180)) { item.agentStatus.state == .taskCompleted }
-        try await Task.sleep(for: .seconds(2))
-        RealCLIResume.save(terminal, provider, "kill-1-turn")
-        #expect(finished, "the turn did not finish")
-        let reference = try #require(item.providerSessionRef, "no conversation reference")
-        let leader = try #require(item.lifecycle.leader?.pid)
+        let (reference, leader) = try await endingRunsOnFailure(of: first) {
+            #expect(await eventually(.seconds(30)) { first.runtime.terminal(for: item.run) != nil })
+            let terminal = try #require(first.runtime.terminal(for: item.run))
+            window.show(terminal)
+            #expect(await eventually(.seconds(40)) { terminal.view.keyboardEnhancementFlags.rawValue == kittyFlags })
+            try await ask(first, item, "Reply with only the word \(word) and nothing else.")
+            let finished = await eventually(.seconds(180)) { item.agentStatus.state == .taskCompleted }
+            try await Task.sleep(for: .seconds(2))
+            save(terminal, provider, "kill-1-turn")
+            #expect(finished, "the turn did not finish")
+            return (
+                try #require(item.providerSessionRef, "no conversation reference"),
+                try #require(item.lifecycle.leader?.pid)
+            )
+        }
         await first.persistence.flush()
 
         // The kill: the store takes nothing more; the kernel's SIGHUP to the leader.
@@ -134,40 +136,85 @@ enum RealCLIKill {
         #expect(second.canResume(restored))
 
         // The resume: a new run in the original folder, the conversation shown again.
-        second.startNewRun(restored, resuming: true)
-        #expect(await eventually(.seconds(30)) { second.runtime.terminal(for: restored.run) != nil })
-        let resumed = try #require(second.runtime.terminal(for: restored.run))
         let window2 = TestWindow(size: NSSize(width: 1100, height: 700))
         defer { window2.close() }
+        second.startNewRun(restored, resuming: true)
+        try await endingRunsOnFailure(of: second) {
+            try await resumeAndCheck(
+                restored, in: second, provider, kittyFlags: kittyFlags, word: word, window: window2)
+        }
+        let runs = try await second.persistence.store.runs(of: item.id)
+        #expect(runs.count == 2)
+        #expect(runs.last?.resumed == reference)
+    }
+
+    /// The resumed run: the conversation shown, the hooks reaching the new
+    /// launch, the original folder, then the CLI's own exit.
+    private static func resumeAndCheck(
+        _ restored: SessionItem, in second: AppModel, _ provider: SessionProvider, kittyFlags: Int, word: String,
+        window window2: TestWindow
+    ) async throws {
+        #expect(await eventually(.seconds(30)) { second.runtime.terminal(for: restored.run) != nil })
+        let resumed = try #require(second.runtime.terminal(for: restored.run))
         window2.show(resumed)
         #expect(await eventually(.seconds(40)) { resumed.view.keyboardEnhancementFlags.rawValue == kittyFlags })
         let shown = await eventually(.seconds(30)) {
             RealCLI.screen(resumed).contains(word) || resumed.text.contains(word)
         }
         try await Task.sleep(for: .seconds(2))
-        RealCLIResume.save(resumed, provider, "kill-2-resumed")
+        save(resumed, provider, "kill-2-resumed")
         #expect(shown, "the resumed CLI does not show the earlier conversation")
+        // `hooks` is the launch's configuration only; an event that arrives proves the delivery.
         #expect(restored.hooks == .attached, "the resumed run's hooks: \(restored.hooks)")
+        let reached: Bool
         if provider == .claude {
-            // Claude reports its resume (SessionStart, source=resume). Codex
-            // sends SessionStart with the first prompt only (phases 00, 04, 05),
-            // so its hooks reaching the new launch would take a paid turn; the
-            // transport after a restart is T06's check.
-            let started = await eventually(.seconds(30)) {
-                restored.agentEvents.contains { $0.metadata["event"] == "SessionStart" }
-            }
-            #expect(started, "the resumed run's hooks did not reach the new launch")
+            // Claude reports its resume (SessionStart, source=resume) with no request.
+            reached = await eventually(.seconds(30)) { restored.hasHook("SessionStart") }
+        } else {
+            // Codex sends its hooks only with a prompt (phases 00, 04, 05,
+            // ADR-005): one more short paid turn, and its Stop must arrive.
+            try await ask(second, restored, "Reply with only the word \(word)R and nothing else.")
+            reached = await eventually(.seconds(180)) { restored.hasHook("Stop") }
+            try await Task.sleep(for: .seconds(2))
+            save(resumed, provider, "kill-3-resumed-turn")
         }
+        let hooks = restored.agentEvents.filter { $0.source == .providerHook }.compactMap { $0.metadata["event"] }
+        note(provider, "hooks of the resumed run: \(hooks.isEmpty ? "none" : hooks.joined(separator: ", "))")
+        #expect(reached, "the resumed run's hooks did not reach the new launch")
         let folder = restored.resumedLeaderFolder
         note(provider, "resumed run's folder: \(folder ?? "unknown"), fixture \(RealCLI.realPath(RealCLI.fixture))")
         #expect(folder == RealCLI.realPath(RealCLI.fixture), "the resume did not run in the original folder")
         let stopped = await second.runtime.stop(restored.run, mode: .graceful(timeout: .seconds(8), then: .standard))
         #expect(stopped.lifecycle.exitCode == 0)
         await second.finishSavingForQuit()
-        let runs = try await second.persistence.store.runs(of: item.id)
-        #expect(runs.count == 2)
-        #expect(runs.last?.resumed == reference)
         await second.stopAll(mode: .forced(.standard))
+    }
+
+    /// Types `prompt` into the run's agent and presses Return.
+    private static func ask(_ model: AppModel, _ item: SessionItem, _ prompt: String) async throws {
+        try await Task.sleep(for: .seconds(2))
+        model.runtime.write(Array(prompt.utf8), to: item.run)
+        try await Task.sleep(for: .milliseconds(700))
+        model.runtime.write([13], to: item.run)
+    }
+
+    /// Runs `body`; when a `#require` in it throws, the model's runs are
+    /// ended first, so a failed check leaves no real CLI working in the
+    /// fixture folder (rule 10: the test ends only what it started).
+    private static func endingRunsOnFailure<T>(
+        of model: AppModel, _ body: @MainActor () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await body()
+        } catch {
+            await model.stopAll(mode: .forced(.standard))
+            throw error
+        }
+    }
+
+    static func save(_ terminal: RunTerminal, _ provider: SessionProvider, _ step: String) {
+        try? RealCLI.screen(terminal).write(
+            to: raw.appending(path: "\(provider.rawValue)-\(step).txt"), atomically: true, encoding: .utf8)
     }
 
     static func note(_ provider: SessionProvider, _ text: String) {
@@ -184,6 +231,11 @@ enum RealCLIKill {
 }
 
 extension SessionItem {
+    /// Whether the current run's agent sent the hook `event`.
+    fileprivate func hasHook(_ event: String) -> Bool {
+        agentEvents.contains { $0.source == .providerHook && $0.metadata["event"] == event }
+    }
+
     /// The working directory of the live run's leader, from the kernel.
     fileprivate var resumedLeaderFolder: String? {
         lifecycle.leader.flatMap { ProcessInspector.workingDirectory(of: $0.pid) }.map(RealCLI.realPath)

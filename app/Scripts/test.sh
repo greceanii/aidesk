@@ -36,7 +36,8 @@
 #   cli-kill  the real Claude Code / Codex after a killed app (RealCLIKillTests,
 #         phase 10): one short paid turn per CLI, the kill played in the test
 #         process (the store stops, SIGHUP to the leader), a restart on the same
-#         temporary database and the CLI's resume in its folder; screens in
+#         temporary database and the CLI's resume in its folder, then a second
+#         short turn for Codex (it sends hooks only with a prompt); screens in
 #         validation/10-recovery/raw/cli/ (not in Git). Never part of the default run.
 #   cli   the real Claude Code / Codex smoke tests (RealCLISmokeTests): they
 #         run the login shell startup files, the installed CLIs and one short
