@@ -248,7 +248,7 @@
       "x": 0,
       "y": 8960,
       "w": 720,
-      "h": 840,
+      "h": 900,
       "title": "8.1 Settings (⌘,)",
       "page": "screens"
     },
@@ -323,6 +323,14 @@
       "h": 900,
       "title": "8.8 Help → Export Diagnostics…",
       "page": "screens"
+    },
+    "History-Removed.dc.html": {
+      "x": 4560,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.4 History · recording removed after the retention period",
+      "page": "screens"
     }
   },
   "order": [
@@ -341,6 +349,7 @@
     "History.dc.html",
     "History-Interrupted.dc.html",
     "Resume-Refused.dc.html",
+    "History-Removed.dc.html",
     "Files-Editor.dc.html",
     "Find-File.dc.html",
     "Editor-Unsaved.dc.html",

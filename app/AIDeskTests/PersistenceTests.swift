@@ -33,11 +33,13 @@ final class PersistenceTests {
     /// A launch of the app on the test data: the SQLite store and the
     /// recordings in `root`; no login shell (the fixtures need none).
     /// - Parameter store: a store over the same database (a launch that crashes).
-    private func launch(store: (any SessionStore)? = nil) throws -> AppModel {
+    /// - Parameter time: an injected clock (the age limit, phase 11).
+    private func launch(store: (any SessionStore)? = nil, time: (any TimeSource)? = nil) throws -> AppModel {
         let model = AppModel(
             host: LoginShellLaunchProfileResolver.Host(
                 loginShell: nil, homeDirectory: NSHomeDirectory(), appEnvironment: [:], lang: "en_US.UTF-8"),
-            store: try store ?? SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths)
+            store: try store ?? SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths,
+            time: time ?? SystemTimeSource())
         model.shell.isWindowOpen = true
         return model
     }
@@ -366,13 +368,91 @@ final class PersistenceTests {
         await model.persistence.flush()
 
         model.persistence.policy.totalLimitBytes = 1
-        model.persistence.enforceTotalLimit()
+        model.persistence.enforceRetention()
         await model.persistence.flush()
         #expect(old.recording.state == .removedByLimit)
         #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: old.run).path))
         #expect(live.recording.state == .recording)
         #expect(FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: live.run).path))
         await model.stopAll(mode: .forced(.standard))
+    }
+
+    /// The age limit (phase 11, the user's decision of 2026-10-27), on an
+    /// injected clock: a finished run's recording older than the limit is
+    /// removed and its history says so, a newer one stays, a run that is
+    /// still recording keeps its files whatever its age; a shorter limit in
+    /// Settings applies at once, "Never" keeps the rest; after a restart the
+    /// removed history still says why.
+    @Test func theAgeLimitRemovesOldFinishedRecordingsOnly() async throws {
+        let clock = TestClock()
+        let day = Duration.seconds(86_400)
+        let model = try launch(time: clock)
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let live = try fixture(model, "Live", in: project)
+        try await waitForOutput(model, live, "SILENT-READY")
+        let old = try fixture(model, "Old", in: project)
+        try await waitForOutput(model, old, "SILENT-READY")
+        await end(model, old)
+        clock.advance(by: day * 60)
+        let recent = try fixture(model, "Recent", in: project)
+        try await waitForOutput(model, recent, "SILENT-READY")
+        await end(model, recent)
+        live.recorder?.flushNow()
+        await model.persistence.flush()
+        #expect(old.recording.state == .complete)
+
+        // 100 days after the old run, 40 after the recent one.
+        clock.advance(by: day * 40)
+        model.persistence.enforceRetention()
+        await model.persistence.flush()
+        #expect(old.recording.state == .removedByLimit)
+        #expect(old.recording.removalReason == .age)
+        #expect(old.recording.problem == "removed after the retention period of 90 days")
+        #expect(!FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: old.run).path))
+        #expect(recent.recording.state == .complete)
+        #expect(FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: recent.run).path))
+        #expect(live.recording.state == .recording)
+        #expect(FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: live.run).path))
+
+        model.recordingSettings.setMaxAge(days: nil)
+        await model.persistence.flush()
+        #expect(recent.recording.state == .complete, "Never keeps it")
+        model.recordingSettings.setMaxAge(days: 30)
+        await model.persistence.flush()
+        #expect(recent.recording.removalReason == .age)
+        #expect(recent.recording.problem == "removed after the retention period of 30 days")
+        #expect(live.recording.state == .recording)
+        #expect(FileManager.default.fileExists(atPath: paths.transcriptDirectory(for: live.run).path))
+        await model.stopAll(mode: .forced(.standard))
+        #expect(await eventually { !live.isLive && live.recorder == nil })
+        await model.persistence.flush()
+        #expect(model.persistence.problem == nil)
+
+        let second = try launch(time: clock)
+        await second.loadProjects()
+        let restored = try #require(second.session(old.id))
+        #expect(restored.recording.removalReason == .age)
+        #expect(restored.recording.problem == "removed after the retention period of 90 days")
+        #expect(try #require(second.session(live.id)).recording.state == .complete, "ended at the stop, today")
+    }
+
+    /// The age limit passes with time alone: the app checks it now and then
+    /// while it runs (every 6 hours; here 0.2 s), not only at a run's end.
+    @Test func theAgeLimitIsCheckedWhileTheAppRuns() async throws {
+        let clock = TestClock()
+        let model = try launch(time: clock)
+        model.persistence.retentionInterval = .milliseconds(200)
+        await model.loadProjects()
+        let project = model.addProject(directory: projectFolder.path).id
+        let item = try fixture(model, "Ages", in: project)
+        try await waitForOutput(model, item, "SILENT-READY")
+        await end(model, item)
+        await model.persistence.flush()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(item.recording.state == .complete)
+        clock.advance(by: .seconds(91 * 86_400))
+        #expect(await eventually { item.recording.removalReason == .age })
     }
 
     /// P-A at launch: 50 projects and 1000 saved sessions restore without a

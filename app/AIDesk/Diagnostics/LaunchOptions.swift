@@ -144,6 +144,13 @@ struct LaunchOptions {
         }
         do {
             let database = try SQLiteSessionStore(url: paths.metadataDatabase)
+            do {
+                try paths.excludeTranscriptsFromBackup()
+            } catch {
+                // Recording still works; the folder is then in the backup.
+                Logger(subsystem: AppModel.bundleIdentifier, category: "store")
+                    .error("the recordings are not excluded from backups: \(error, privacy: .public)")
+            }
             return OpenedStore(store: database, paths: paths, database: database, problem: nil)
         } catch {
             return inMemory(problem: "\(error)")

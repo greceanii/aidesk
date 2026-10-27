@@ -235,12 +235,14 @@ final class AppModel {
         hub.onMessage = { [weak self] message in self?.receiveHook(message) }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
-        recordingSettings.onChange = { [weak self] limit in
+        recordingSettings.onChange = { [weak self] in
             guard let self else { return }
-            persistence.policy.totalLimitBytes = limit
-            persistence.enforceTotalLimit()
+            persistence.policy = self.recordingSettings.policy
+            persistence.enforceRetention()
         }
-        persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
+        persistence.onRecordingRemoved = { [weak self] run, date, problem in
+            self?.recordingRemoved(run, at: date, problem: problem)
+        }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
         documents.onDiffVisibilityChange = { [weak self] in self?.updateGitInterest() }
         documents.settings = editorSettings

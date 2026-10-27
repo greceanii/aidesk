@@ -224,12 +224,33 @@ import Testing
         let removable = try await store.removableRecordings()
         #expect(removable.map(\.run) == [item.firstRun.identity])
         #expect(removable.map(\.storedBytes) == [80])
+        #expect(removable.map(\.finishedAt) == [item.firstRun.endedAt])
 
-        try await store.markRecordingRemoved(item.firstRun.identity, at: time.now().wall)
+        let problem = RunRecording.removedByAgeProblem(days: 90)
+        try await store.markRecordingRemoved(item.firstRun.identity, at: time.now().wall, problem: problem)
         let run = try #require(try await store.runs(of: item.session.id).first)
         #expect(run.recording.state == .removedByLimit)
+        #expect(run.recording.problem == problem)
+        #expect(run.recording.removalReason == .age)
         #expect(try await store.segments(of: item.firstRun.identity).isEmpty)
         #expect(try await store.removableRecordings().isEmpty)
+    }
+
+    /// A run lost when the app ended has no end: its age counts from when
+    /// the next launch changed its recording, never from nothing (phase 11).
+    @Test func aRunWithoutAnEndIsAgedFromItsRecordingsChange() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        var item = sample()
+        let found = time.now().wall.addingTimeInterval(86_400)
+        item.firstRun.endedAt = nil
+        item.firstRun.recording = RunRecording(state: .interrupted, recordedBytes: 10, changedAt: found)
+        try await save(item, in: store)
+        try await store.save(
+            TranscriptSegment(
+                run: item.firstRun.identity, index: 1, firstOffset: 0, outputBytes: 10, storedBytes: 10,
+                isClosed: true, isCompressed: true, startedAt: item.firstRun.startedAt))
+        let removable = try await store.removableRecordings()
+        #expect(removable.map(\.finishedAt) == [found])
     }
 
     /// The test database of `PERFORMANCE.md` P-A: 50 projects, 1000 sessions

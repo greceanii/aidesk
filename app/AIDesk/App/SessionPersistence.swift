@@ -22,7 +22,7 @@ import Synchronization
 final class SessionPersistence {
     /// A save that failed, or a recording problem the user must see.
     var problem: String?
-    /// The recordings' policy; the total limit is a setting.
+    /// The recordings' policy; the total and the age limit are settings.
     var policy: TranscriptPolicy
 
     @ObservationIgnored let writer: StoreWriter
@@ -43,10 +43,17 @@ final class SessionPersistence {
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
     @ObservationIgnored private var deletedSessions: Set<SessionID> = []
-    /// Recordings deleted to keep the total limit, read by the write queue.
+    /// Recordings deleted by the retention, read by the write queue.
     @ObservationIgnored private let removedRecordings = RemovedRecordings()
-    /// A recording was deleted to keep the total limit (the app shows it).
-    @ObservationIgnored var onRecordingRemoved: (@MainActor (RunIdentity, Date) -> Void)?
+    /// Runs with a recorder in this launch: never removed, whatever the index says.
+    @ObservationIgnored private var recordingRuns: Set<RunIdentity> = []
+    /// A recording was deleted by the retention (the app shows it): the run,
+    /// when, and the problem its history names.
+    @ObservationIgnored var onRecordingRemoved: (@MainActor (RunIdentity, Date, String) -> Void)?
+    @ObservationIgnored private var retentionTask: Task<Void, Never>?
+    /// How often the age limit is checked while the app runs, besides the
+    /// launch, a run's end and a change of a setting: one wakeup in hours.
+    @ObservationIgnored var retentionInterval = Duration.seconds(6 * 3600)
     @ObservationIgnored private var batchTask: Task<Void, Never>?
     @ObservationIgnored private let logger = Logger(subsystem: AppModel.bundleIdentifier, category: "persistence")
 
@@ -174,7 +181,7 @@ final class SessionPersistence {
             }
             for workspace in workspaces { await attempt { try await store.save(workspace) } }
             await attempt { try await store.save(sessions) }
-            // A recording the total limit removed after this batch was made
+            // A recording the retention removed after this batch was made
             // stays removed: the run says so, its segments are not indexed again.
             for run in runs { await attempt { try await store.save(removed.applied(to: run)) } }
             await attempt { try await store.append(ordered) }
@@ -193,7 +200,7 @@ final class SessionPersistence {
     ///
     /// Its events reach the main actor through one ordered channel, so an
     /// older report never follows a newer one. Once its last file is written
-    /// and indexed, the total limit is checked: the run's recording counts now.
+    /// and indexed, the retention is checked: the run's recording counts now.
     /// - Parameter onChange: the recording's state or size changed.
     func makeRecorder(
         for run: RunIdentity, onChange: @escaping @MainActor (RunIdentity, RunRecording) -> Void
@@ -206,11 +213,13 @@ final class SessionPersistence {
             channel.yield(event)
             if event == .finished { channel.finish() }
         }
+        recordingRuns.insert(run)
         Task { [weak self] in
             for await event in events {
                 self?.recorderReported(event, for: run, onChange: onChange)
             }
-            self?.enforceTotalLimit()
+            self?.recordingRuns.remove(run)
+            self?.enforceRetention()
         }
         return recorder
     }
@@ -233,7 +242,7 @@ final class SessionPersistence {
     }
 
     /// A segment's newest state for the index. Never one of a deleted session
-    /// or of a recording the total limit removed: its row would come back.
+    /// or of a recording the retention removed: its row would come back.
     private func merge(_ segment: TranscriptSegment) {
         guard !deletedSessions.contains(segment.run.session), !removedRecordings.contains(segment.run) else { return }
         segments[segment.run, default: [:]][segment.index] = segment
@@ -256,7 +265,7 @@ final class SessionPersistence {
     /// files are reconciled (a cut record removed, segments closed and
     /// compressed) and the index rebuilt from them, on the recordings' queue,
     /// so a removal of the same files waits for it. Then its size is known
-    /// and counts toward the total limit.
+    /// and counts toward the retention.
     func reconcile(_ run: Run, onDone: @escaping @MainActor (RunRecording) -> Void) {
         guard let paths else { return }
         let directory = paths.transcriptDirectory(for: run.identity)
@@ -280,40 +289,60 @@ final class SessionPersistence {
             logger.notice(
                 "run \(identity.run, privacy: .public): recording reconciled, \(repaired.cutBytes, privacy: .public) bytes cut"
             )
-            enforceTotalLimit()
+            enforceRetention()
         }
     }
 
-    /// Keeps the recordings under the total limit: the oldest finished runs
-    /// lose theirs first, a recording run never (`TranscriptPolicy`). Each
-    /// removed run is reported to `onRecordingRemoved`.
-    func enforceTotalLimit() {
+    /// Keeps the recordings within the retention (`RecordingRetention`):
+    /// finished runs older than the age limit lose theirs, then the oldest
+    /// finished ones while the total limit is passed; a recording run never.
+    /// Each removed run is reported to `onRecordingRemoved`. Runs on the write
+    /// queue, so it never meets a batch half-written.
+    func enforceRetention() {
         guard let paths else { return }
         flushNow()
-        let limit = policy.totalLimitBytes
+        let policy = self.policy
         let now = time.now().wall
+        let recording = recordingRuns
         let removed = removedRecordings
-        writer.enqueue("the recording limit") { [weak self] store in
-            var total = try await store.recordingsStoredBytes()
-            guard total > limit else { return }
-            // Down to 90 %, so the next run does not start the cleanup again at once.
-            let target = limit / 10 * 9
-            for (run, bytes) in try await store.removableRecordings() where total > target {
-                let directory = paths.transcriptDirectory(for: run)
+        writer.enqueue("the recording retention") { [weak self] store in
+            let total = try await store.recordingsStoredBytes()
+            let candidates = try await store.removableRecordings()
+            let removals = RecordingRetention.removals(
+                of: candidates, totalBytes: total, policy: policy, now: now, recording: recording)
+            for removal in removals {
+                let directory = paths.transcriptDirectory(for: removal.run)
                 try await TranscriptRecorder.performFileWork { Result { try TranscriptArchive.remove(directory) } }
                     .get()
-                try await store.markRecordingRemoved(run, at: now)
-                removed.insert(run, at: now)
-                total -= bytes
-                await self?.recordingWasRemoved(run, at: now)
+                try await store.markRecordingRemoved(removal.run, at: now, problem: removal.problem)
+                removed.insert(removal.run, at: now, problem: removal.problem)
+                await self?.recordingWasRemoved(removal.run, at: now, problem: removal.problem)
+            }
+            if !removals.isEmpty {
+                Logger(subsystem: AppModel.bundleIdentifier, category: "persistence").notice(
+                    "retention removed \(removals.count, privacy: .public) recordings")
             }
         }
     }
 
-    private func recordingWasRemoved(_ run: RunIdentity, at date: Date) {
+    /// Checks the retention every `retentionInterval` while the app runs (the
+    /// age limit passes with time alone). Started once, with the recordings.
+    func startRetentionSchedule() {
+        guard paths != nil, retentionTask == nil else { return }
+        let interval = retentionInterval
+        retentionTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self else { return }
+                enforceRetention()
+            }
+        }
+    }
+
+    private func recordingWasRemoved(_ run: RunIdentity, at date: Date, problem: String) {
         segments[run] = nil
         dirtySegments = dirtySegments.filter { $0.run != run }
-        onRecordingRemoved?(run, date)
+        onRecordingRemoved?(run, date, problem)
     }
 
     /// Bytes on disk of every recording, by the index (the settings).
@@ -353,14 +382,14 @@ final class SessionPersistence {
     }
 }
 
-/// The recordings the total limit deleted, for the write queue: a batch made
+/// The recordings the retention deleted, for the write queue: a batch made
 /// before a removal and written after it must not bring the recording back
 /// (`SessionPersistence.writeBatch`).
 private final class RemovedRecordings: Sendable {
-    private let removed = Mutex<[RunIdentity: Date]>([:])
+    private let removed = Mutex<[RunIdentity: (date: Date, problem: String)]>([:])
 
-    func insert(_ run: RunIdentity, at date: Date) {
-        removed.withLock { $0[run] = date }
+    func insert(_ run: RunIdentity, at date: Date, problem: String) {
+        removed.withLock { $0[run] = (date, problem) }
     }
 
     func contains(_ run: RunIdentity) -> Bool {
@@ -369,11 +398,11 @@ private final class RemovedRecordings: Sendable {
 
     /// The run as saved: with its recording marked removed if it was.
     func applied(to run: Run) -> Run {
-        guard let date = removed.withLock({ $0[run.identity] }) else { return run }
+        guard let removal = removed.withLock({ $0[run.identity] }) else { return run }
         var run = run
         run.recording.state = .removedByLimit
-        run.recording.changedAt = date
-        run.recording.problem = RunRecording.removedByLimitProblem
+        run.recording.changedAt = removal.date
+        run.recording.problem = removal.problem
         return run
     }
 }

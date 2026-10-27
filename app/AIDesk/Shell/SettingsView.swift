@@ -96,6 +96,15 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("setting.transcripts.totalLimit")
+                Picker(
+                    "Delete after",
+                    selection: Binding(get: { recordings.maxAgeDays }, set: { recordings.setMaxAge(days: $0) })
+                ) {
+                    ForEach(TranscriptPolicy.maxAgeChoices, id: \.self) { days in
+                        Text(Self.age(days)).tag(days)
+                    }
+                }
+                .accessibilityIdentifier("setting.transcripts.maxAge")
                 LabeledContent("Used now", value: storedBytes.map(Self.size) ?? "…")
                     .accessibilityIdentifier("setting.transcripts.used")
                 Text(historyExplanation)
@@ -111,18 +120,33 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("settings")
-        .task(id: recordings.totalLimitBytes) { storedBytes = await persistence.storedBytes() }
+        .task(id: RecordingChoice(bytes: recordings.totalLimitBytes, days: recordings.maxAgeDays)) {
+            storedBytes = await persistence.storedBytes()
+        }
     }
 
     private var historyExplanation: String {
         let folder = persistence.paths.map { $0.transcripts.path.abbreviatingHome } ?? "nowhere in this launch"
         let perRun = Self.size(persistence.policy.runLimitBytes)
+        let age =
+            recordings.maxAgeDays.map { "A finished run's recording is deleted \($0) days after the run ended; " }
+            ?? "Recordings are kept until the limit needs their room; "
         return "What the terminals show is recorded on this Mac only, in \(folder), readable by your user only: "
             + "the programs' output and the echo of what you type, never your keystrokes themselves (a password "
-            + "typed without echo is not recorded) and never the environment. A run records at most \(perRun); "
-            + "above the limit "
-            + "the oldest finished runs lose their recordings first, a running one never. Output can contain "
-            + "secrets: delete a session to delete its recordings."
+            + "typed without echo is not recorded) and never the environment. A run records at most \(perRun). "
+            + age + "above the size limit the oldest finished runs lose their recordings first. A running one "
+            + "is never touched. A change applies at once and cannot be undone; the history says what was "
+            + "removed. The recordings are not in Time Machine backups. Output can contain secrets: delete a "
+            + "session to delete its recordings."
+    }
+
+    private struct RecordingChoice: Hashable {
+        let bytes: Int64
+        let days: Int?
+    }
+
+    private static func age(_ days: Int?) -> String {
+        days.map { "\($0) days" } ?? "Never"
     }
 
     private static func size(_ bytes: Int64) -> String {

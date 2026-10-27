@@ -42,13 +42,14 @@ public protocol SessionStore: ProjectStore {
     func save(_ segment: TranscriptSegment) async throws
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment]
     /// Finished runs whose recordings are on disk, oldest end first, with
-    /// their stored bytes: what the total limit may remove.
-    func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)]
+    /// their stored bytes: what the retention may remove.
+    func removableRecordings() async throws -> [RemovableRecording]
     /// Bytes on disk of every recording together, by the index.
     func recordingsStoredBytes() async throws -> Int64
-    /// The recording was deleted to keep the total limit: the run says so,
+    /// The recording was deleted by a retention limit: the run says so with
+    /// `problem` (`RunRecording.removedByLimitProblem`, `removedByAgeProblem`),
     /// its segment index is gone.
-    func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws
+    func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) async throws
 
     // Notes and the text search (phase 08, 08.5).
 

@@ -94,7 +94,7 @@ final class PerfScale {
         PerfProbe.isOn = true
         if let limit = options.recordingLimitBytes {
             model.persistence.policy.totalLimitBytes = limit
-            model.persistence.enforceTotalLimit()
+            model.persistence.enforceRetention()
         }
         do {
             result["environment"] = environment

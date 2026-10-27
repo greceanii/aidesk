@@ -240,20 +240,26 @@ public final class SQLiteSessionStore: SessionStore {
         }
     }
 
-    public func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+    public func removableRecordings() async throws -> [RemovableRecording] {
         try await pool.read { db in
+            // A run lost when the app ended has no end: the next launch's
+            // reconciliation changed its recording, which is when it was found.
             let rows = try Row.fetchAll(
                 db,
                 sql: """
-                    SELECT run.id AS runId, run.sessionId AS sessionId, SUM(segment.storedBytes) AS stored
+                    SELECT run.id AS runId, run.sessionId AS sessionId, SUM(segment.storedBytes) AS stored,
+                        COALESCE(run.endedAt, run.recordingChangedAt, run.startedAt) AS finishedAt
                     FROM run JOIN transcriptSegment AS segment ON segment.runId = run.id
                     WHERE run.recordingState NOT IN ('recording', 'removedByLimit')
-                    GROUP BY run.id ORDER BY COALESCE(run.endedAt, run.startedAt), run.rowid
+                    GROUP BY run.id ORDER BY finishedAt, run.rowid
                     """)
             return rows.compactMap { row in
-                guard let session = SessionID(row["sessionId"] as String), let run = RunID(row["runId"] as String)
+                guard let session = SessionID(row["sessionId"] as String), let run = RunID(row["runId"] as String),
+                    let finishedAt = row["finishedAt"] as Date?
                 else { return nil }
-                return (RunIdentity(session: session, run: run), row["stored"] as Int64)
+                return RemovableRecording(
+                    run: RunIdentity(session: session, run: run), storedBytes: row["stored"] as Int64,
+                    finishedAt: finishedAt)
             }
         }
     }
@@ -264,7 +270,7 @@ public final class SQLiteSessionStore: SessionStore {
         }
     }
 
-    public func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
+    public func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) async throws {
         try await pool.write { db in
             try db.execute(
                 sql: "DELETE FROM transcriptSegment WHERE runId = ?", arguments: [run.run.description])
@@ -273,7 +279,7 @@ public final class SQLiteSessionStore: SessionStore {
                     UPDATE run SET recordingState = 'removedByLimit', recordingProblem = ?, recordingChangedAt = ?
                     WHERE id = ?
                     """,
-                arguments: [RunRecording.removedByLimitProblem, date, run.run.description])
+                arguments: [problem, date, run.run.description])
         }
     }
 

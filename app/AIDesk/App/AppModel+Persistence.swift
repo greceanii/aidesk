@@ -53,7 +53,7 @@ extension AppModel {
             }
             if latest.recording.state == .recording {
                 persistence.reconcile(latest) { [weak self, weak item] recording in
-                    // Removed to keep the total limit meanwhile: that is final.
+                    // Removed by the retention meanwhile: that is final.
                     guard let self, let item, item.run == latest.identity, item.recording.state != .removedByLimit
                     else { return }
                     item.recording = recording
@@ -62,7 +62,10 @@ extension AppModel {
             }
         }
         restoreViews(saved)
-        persistence.enforceTotalLimit()
+        // The user's existing recordings meet the retention at the launch
+        // (phase 11), then every few hours while the app runs.
+        persistence.enforceRetention()
+        persistence.startRetentionSchedule()
     }
 
     /// The session each project showed, its split, and the panels.
@@ -177,8 +180,8 @@ extension AppModel {
 
     // MARK: Recordings
 
-    /// The run ended: its recording is closed. The total limit is kept
-    /// once its last file is written (`SessionPersistence.makeRecorder`).
+    /// The run ended: its recording is closed. The retention is kept once
+    /// its last file is written (`SessionPersistence.makeRecorder`).
     func finishRecording(of item: SessionItem) {
         guard let recorder = item.recorder else { return }
         item.recorder = nil
@@ -197,11 +200,11 @@ extension AppModel {
         if let last = recorder.lastOutputAt { outputObserved(item, at: last, recordedBytes: recording.recordedBytes) }
     }
 
-    func recordingRemoved(_ run: RunIdentity, at date: Date) {
+    func recordingRemoved(_ run: RunIdentity, at date: Date, problem: String) {
         if let item = sessions.first(where: { $0.run == run }) {
             item.recording.state = .removedByLimit
             item.recording.changedAt = date
-            item.recording.problem = RunRecording.removedByLimitProblem
+            item.recording.problem = problem
         }
         if let history = histories[run.session], history.run == run { histories[run.session] = nil }
     }

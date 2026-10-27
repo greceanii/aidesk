@@ -130,13 +130,18 @@ public actor InMemorySessionStore: SessionStore {
         (segmentIndex[run] ?? [:]).values.sorted { $0.index < $1.index }
     }
 
-    public func removableRecordings() -> [(run: RunIdentity, storedBytes: Int64)] {
+    public func removableRecordings() -> [RemovableRecording] {
         runOrder.compactMap { runsByID[$0] }
             .filter {
                 !$0.recording.isActive && $0.recording.state != .removedByLimit && segmentIndex[$0.identity] != nil
             }
-            .sorted { ($0.endedAt ?? $0.startedAt) < ($1.endedAt ?? $1.startedAt) }
-            .map { run in (run.identity, (segmentIndex[run.identity] ?? [:]).values.reduce(0) { $0 + $1.storedBytes }) }
+            .map { run in
+                RemovableRecording(
+                    run: run.identity,
+                    storedBytes: (segmentIndex[run.identity] ?? [:]).values.reduce(0) { $0 + $1.storedBytes },
+                    finishedAt: run.endedAt ?? run.recording.changedAt ?? run.startedAt)
+            }
+            .sorted { $0.finishedAt < $1.finishedAt }
     }
 
     public func recordingsStoredBytes() -> Int64 {
@@ -168,11 +173,11 @@ public actor InMemorySessionStore: SessionStore {
         return Array(titles.prefix(limit)) + Array(notes.prefix(limit))
     }
 
-    public func markRecordingRemoved(_ run: RunIdentity, at date: Date) {
+    public func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) {
         segmentIndex[run] = nil
         guard var saved = runsByID[run.run] else { return }
         saved.recording.state = .removedByLimit
-        saved.recording.problem = RunRecording.removedByLimitProblem
+        saved.recording.problem = problem
         saved.recording.changedAt = date
         runsByID[run.run] = saved
     }

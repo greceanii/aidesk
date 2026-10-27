@@ -71,6 +71,8 @@ struct HistoryPane: View {
 
     private var emptyText: String {
         switch recording.state {
+        case .removedByLimit where recording.removalReason == .age:
+            "The recording of this run was \(recording.problem ?? "removed after the retention period")."
         case .removedByLimit: "The recording of this run was removed to keep the total limit."
         case .none where lifecycle.state == .notStarted: "This session has not run yet."
         default: "No output was recorded for this run."
@@ -243,7 +245,14 @@ struct RunBanner: View {
                     + "\(Self.size(recording.lostBytes)) of output were not recorded.")
         case .removedByLimit:
             let when = recording.changedAt.map { " on \(Self.format.full($0))" } ?? ""
-            lines.append("The recording was removed\(when) to keep the total recording limit.")
+            if recording.removalReason == .age {
+                // "removed after the retention period of 90 days": the days
+                // that applied then, whatever the setting is now.
+                let what = recording.problem ?? "removed after the retention period"
+                lines.append("The recording was \(what)\(when) (Settings → Terminal history).")
+            } else {
+                lines.append("The recording was removed\(when) to keep the total recording limit.")
+            }
         case .none, .recording, .complete:
             break
         }

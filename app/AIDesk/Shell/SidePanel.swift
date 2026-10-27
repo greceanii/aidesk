@@ -129,6 +129,8 @@ struct SessionDetailsPanel: View {
         case .complete: return "complete · \(size)"
         case .interrupted: return "interrupted by the app's end · \(size)"
         case .stoppedAtLimit, .failed: return "\(recording.problem ?? "stopped") · \(size)"
+        case .removedByLimit where recording.removalReason == .age:
+            return recording.problem ?? "removed after the retention period"
         case .removedByLimit: return "removed to keep the total limit"
         }
     }

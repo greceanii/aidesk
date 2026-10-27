@@ -65,7 +65,8 @@ A mobile / Windows / Linux version, a server, accounts, cloud sync, an own IDE w
 - How detailed should search inside the terminal history be? MVP: metadata + limited search of the current terminal; a full index of archives is a separate extension.
 - What is the minimum macOS and is an Intel build needed? Check the target Mac.
 - Is a separate shell profile / different project environments needed? Start with the installed shell and an explicitly chosen cwd; do not invent automatic Docker management.
-- Log retention period and disk limit — propose a reasonable configurable default, confirm before the personal beta.
+- ~~Log retention period and disk limit — propose a reasonable configurable default, confirm before the personal beta.~~ **Decided 2026-10-27 (user, phase 11, ADR-004):** the terminal recordings are kept within 2 GB in total and for 90 days after their run ended; both are settings (1–20 GB; Never / 30 / 90 / 180 / 365 days). A recording run is never touched; the history says honestly that a recording was removed after the retention period, and when. The recordings folder is excluded from Time Machine (the folder's own attribute); the database, the projects, the notes and the drafts stay in the backup.
+- **Local History** (versions of a file as the editor saved them, as in PhpStorm) — **backlog, not in phase 11** (user, 2026-10-27): a safety net for save as you type (RISKS Q44); `BACKLOG.md`.
 
 ## Usefulness criterion
 
