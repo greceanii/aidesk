@@ -341,6 +341,31 @@ struct DiagnosticsExportTests {
         #expect(text.contains("store problem: present"))
         await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
     }
+
+    /// A27 (phase 11): the report gives the app's own resources and those of
+    /// the terminals' programs apart, the programs counted from the live runs.
+    @Test func theReportSeparatesTheAppFromTheTerminalsPrograms() async throws {
+        let folder = try FileFixtures.project(named: "resources")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: folder.path).id
+        let item = try model.addResolvedSession(title: "Waits", in: project) { run in
+            FixtureLaunch.zsh("silent.sh", in: folder.path, run: run)
+        }
+        #expect(await eventually { item.isLive && model.runtime.lifecycle(of: item.run)?.leader != nil })
+        let report = await DiagnosticsExport.report(of: model)
+        let app = try #require(report.sections.first { $0.title == "Resources of AIDesk itself" })
+        let programs = try #require(report.sections.first { $0.title.hasPrefix("Resources of the terminals") })
+        #expect(app.items.contains { $0.name == "footprint" })
+        let count = try #require(programs.items.first { $0.name == "processes" }.flatMap { Int($0.value) })
+        #expect(count >= 1, "the fixture's shell")
+        #expect(programs.items.contains { $0.name == "resident" && $0.value != "Zero KB" })
+        #expect(report.text.contains("recordings age limit: 90 days"))
+        await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+        let after = await DiagnosticsExport.report(of: model)
+        #expect(after.text.contains("processes: 0"))
+    }
 }
 
 /// After sleep (phase 10, 10.8) the watcher may have missed what changed:

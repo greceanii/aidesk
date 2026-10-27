@@ -1,0 +1,85 @@
+# AIDesk — a short guide for the personal beta
+
+AIDesk is one window for the terminals of many projects: Claude Code, Codex and a shell in each project's folder, with the agent that waits for you always visible. This guide is for the beta build of phase 11 (macOS 15+, Apple silicon, built locally). The limits it has are in [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md).
+
+## Start
+
+1. Build: `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release`.
+2. Open it from Finder: `open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click **AIDesk.app**. A Finder launch reads PATH and LANG from your login shell, so `claude` and `codex` are found as in Terminal.
+3. Only one AIDesk runs on your data: a second copy says "AIDesk is already running", switches to the first one and quits without touching anything.
+
+The first launch with projects shows your earlier projects and sessions as histories; **nothing starts by itself**.
+
+## Everyday work
+
+- **Projects** — the left column. "+" (or File → Add Project…) adds a folder. Pin, group, rename and hide from the row's menu. Removing a project from the list deletes its finished sessions and their recordings, never the folder.
+- **Sessions** — the tabs. "+ Session" (⌘T for the current agent) starts Shell, Claude Code or Codex in the project's folder or one of its worktrees. ⌘W hides a tab: the program keeps running and the session stays in "All N" (⌘E). Stop and Force Stop are in the Session menu and always ask first.
+- **Who waits for you** — an agent waiting for permission or input, or one that finished, gets a ring on its tab, a badge on its project, a row in the Attention island, a macOS notification (not for the session you are looking at) and the Dock counter. ⇧⌘U opens the next one. Statuses come only from the CLIs' own hooks and terminal signals; without them the state is "unknown", never guessed.
+- **Finding a session** — ⌘E lists the project's sessions, ⌘K searches every project by title, agent, folder and notes. Picking a distant session brings its tab into view.
+- **Split** — ⌘D shows a second session beside the first; ⌘⇧D closes the split, nothing stops.
+- **Files** — the side panel (⌘B): the tree of the shown session's folder, Find File (⌘P), the Changes tab with the Git diff, the Session tab and the Timeline. A file opens editable and **is saved as you type** (after 1.5 s, when the focus leaves, on close and at Quit). A file another program (an agent) changed is never written over: you get "The file changed on disk" and choose Reload from Disk or Overwrite. ⌘J returns to the terminal.
+- **Git** — AIDesk only reads Git, except what you ask from a worktree's menu: create a worktree or a branch, or remove a worktree (`git worktree remove`, never forced). Commit, push and the rest stay in the terminal.
+- **History and resume** — a session whose program ended shows its recorded output read-only ("History"). **Resume** continues the agent's conversation in a new run with the CLI's own resume; **New Run** starts the program again. A history is never a live process.
+- **Dates** — the Timeline tab shows each event with its full date, time and zone; a tooltip gives UTC.
+
+## Hotkeys
+
+| Action | Keys |
+|---|---|
+| New session (the current tab's agent) | ⌘T |
+| Hide the tab (the program keeps running) | ⌘W |
+| Tab 1–9 / previous / next | ⌘1…⌘9 / ⌘⇧[ / ⌘⇧] |
+| The project's sessions ("All N") | ⌘E |
+| Search projects and sessions | ⌘K |
+| Previous / next project | ⌘⌥↑ / ⌘⌥↓ |
+| The next agent that waits | ⌘⇧U |
+| Find file | ⌘P |
+| Side panel | ⌘B |
+| Split / close the split | ⌘D / ⌘⇧D |
+| Back to the terminal from the tree or the editor | ⌘J |
+| Save the file now | ⌘S |
+| Terminal font bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
+| Settings | ⌘, |
+
+With the terminal focused, Ctrl, Option, Esc and Tab go to the program; ⌘C / ⌘V / ⌘A copy, paste and select. In Claude Code and Codex a new line is ⇧↩ or ⌥↩; Codex pastes an image with ⌃V.
+
+## Your data, retention and backups
+
+Everything is in `~/Library/Application Support/dev.aidesk.AIDesk/`, readable by your user only:
+
+| What | Where | In Time Machine |
+|---|---|---|
+| Projects, sessions, runs, the event log, notes, the window's layout | `metadata.sqlite` (+ `-wal`, `-shm`) | yes |
+| The terminal recordings (what the terminals showed: output and the echo of typing, never keystrokes or the environment) | `transcripts/` | **no** — excluded by an attribute on the folder itself |
+| The editor's unwritten text (drafts) | `drafts/` | yes |
+| The theme and settings | the app's preferences (`defaults read dev.aidesk.AIDesk`) | yes |
+
+**Retention** (Settings → Terminal history): all recordings together at most **2 GB** ("Keep at most": 1–20 GB) and a finished run's recording at most **90 days** after the run ended ("Delete after": Never / 30 / 90 / 180 / 365 days). The age limit goes first, then the oldest finished runs while above the size limit. A run that is still recording is never touched. The check runs at launch, when a run ends, when you change a setting (at once — it cannot be undone) and every 6 hours. A removed recording keeps its session and says so: "The recording was removed after the retention period of 90 days on …". "Used now" shows the recordings' size.
+
+**Why the recordings are not in Time Machine:** they are large, change all day and can contain secrets a program printed. To have them in the backup again: `xattr -d com.apple.metadata:com_apple_backup_excludeItem ~/Library/Application\ Support/dev.aidesk.AIDesk/transcripts` — AIDesk sets the attribute again at its next launch, so this lasts only until then. To check: `tmutil isexcluded ~/Library/Application\ Support/dev.aidesk.AIDesk/transcripts`.
+
+**Before a new build or going back to an older one:** quit AIDesk and copy the whole folder (`ditto ~/Library/Application\ Support/dev.aidesk.AIDesk ~/Desktop/aidesk-backup-$(date +%Y%m%d)`). A build older than your data refuses a database a newer one changed ("written by a newer AIDesk") and saves nothing; the copy is the way back.
+
+## When something goes wrong
+
+- **AIDesk crashed or was force-quit.** Its programs ended with it (the app owns them; nothing runs on in the background). Start AIDesk again: every session comes back as a history marked "interrupted", nothing starts, and Resume continues an agent's conversation. Codex may leave its MCP servers running after a crash — see KNOWN-ISSUES.
+- **A file you were typing.** Text that could not be written (a conflict, a full disk, the last second before a crash) is kept as a draft: the file reopens with "Unsaved changes recovered" and Restore Changes / Discard. Neither your text nor the file on disk is lost.
+- **"The file changed on disk".** An agent or another program wrote the file while you had changes: Reload from Disk takes theirs, Overwrite keeps yours. Autosave of that file waits until you choose.
+- **"Not saved — …" or a store problem in the sidebar** (a full disk, no permission): the reason is shown once; nothing retries in a loop. Free space or fix the permission, then type again or choose Try Again.
+- **Quit with sessions running** asks first ("Stop and Quit" / Cancel); closing the window does not quit.
+- **For a bug report or the resources:** Help → Export Diagnostics… saves a text file with versions, settings and counters only (no names, paths, output or environment), and the memory and CPU of AIDesk itself and of the terminals' programs (the CLIs, their MCP servers, shells) apart. Look at it before sending it anywhere.
+- **The app's log:** `log show --last 30m --info --predicate 'subsystem == "dev.aidesk.AIDesk"'`.
+
+## Beta working day: what to notice
+
+Write down, with the time, anything in these groups (the categories of phase 11.7); a short line is enough:
+
+1. **Focus and input** — a keystroke that went to the wrong place or got lost, a terminal that lost the focus, a paste or a line break that went wrong.
+2. **Notifications and statuses** — an agent that waited without a mark or a notification, a mark or a notification without a reason, a status that stayed wrong.
+3. **Dates and times** — a time you could not understand or that was wrong, a timeline row in the wrong place.
+4. **Distant tabs** — a session that was hard to find or to reach (⌘E, ⌘K, ⇧⌘U, the Attention island).
+5. **Editor and conflicts** — a save you did not expect, a conflict banner, text you think was lost, a file an agent read in the middle of your typing.
+6. **Resources** — the Mac getting slow or warm, AIDesk's memory in Activity Monitor (note the morning and the evening number), Settings → Terminal history "Used now" at the start and the end of the day.
+7. **Anything else** — something missing, confusing or ugly; a crash (what you did just before).
+
+Mark each one **blocking** (it lost data, a process or input, or stops the work) or not. Blocking ones are fixed before the beta is accepted; the rest go to the backlog.
