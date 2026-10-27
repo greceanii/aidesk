@@ -1,11 +1,11 @@
 # Phase 10 handoff — recovery, failures and app lifecycle
 
-Updated: 2026-10-22
+Updated: 2026-10-27
 Status: IN_PROGRESS
 Phase file: [phases/10-recovery.md](../phases/10-recovery.md)
 Phase start commit: 24c3b6b (branch `phase-10`, created from `main` fast-forwarded to `origin/main` 24c3b6b — the merge of PR #14 with phase 15)
 Last commit: see `git log`
-Actual effort: sessions — 1, days — 1
+Actual effort: sessions — 2, days — 2 (the second session, 2026-10-27, on branch `phase-10-close` from `main` at 62f4f10, after PR #15)
 
 ## Phase steps
 
@@ -14,16 +14,16 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 10.1 | DONE | 58c0927 | ADR-002 phase 10 record (base mode, one AIDesk per data directory), ADR-013 (save as you type, drafts), PRODUCT, RISKS Q34 / Q10 / Q44 (accepted) |
-| 10.2 | IN_PROGRESS | 91925d6, 264d62d | Q34 closed by T02–T04 (report). Quit / window close: the phase 02 / 05 UI tests (`LaunchSmokeTests`, `PersistenceUITests`) and `FilesUITests` (Quit asks nothing once written) — to run by the user (Automation Mode); manual M3 (a second Release copy from Finder beside Debug) |
-| 10.3 | IN_PROGRESS | 91925d6, d7cf89c, 264d62d | T05 PASS (fixtures, whole processes). Left: T20 `Scripts/test.sh cli-kill` (paid: one short request per provider — waits for the user's go); manual M7 (a macOS restart) |
+| 10.2 | DONE | 91925d6, 264d62d, 1cb3c75 | Q34 closed by T02–T04 (report). Quit / window close: the phase 02 / 05 UI tests (`LaunchSmokeTests`, `PersistenceUITests`) and `FilesUITests` (Quit asks nothing once written) PASS in M1; M3 (a second copy beside Release) confirmed by the user |
+| 10.3 | IN_PROGRESS | 91925d6, d7cf89c, 264d62d, 4503b92, 1cb3c75 | T05 PASS (fixtures, whole processes); T20 PASS after a test fix (Codex orphans recorded, accepted: RISKS Q22). Left: manual M7 (a macOS restart) |
 | 10.4 | SKIPPED | ADR-002 | Base mode chosen by the user (2026-10-13, confirmed 2026-10-22): no helper, no reattach; A30 does not apply |
 | 10.5 | DONE | 6fdae5d | T07, T11 |
 | 10.6 | DONE | 6fdae5d, 7727ed5 | T08–T11 |
-| 10.7 | IN_PROGRESS | 6fdae5d, 87605af | T12, T13 PASS. Left: the UI test `testAConflictLeftAtACrashComesBackAsADraft` (Automation Mode), manual M5 |
-| 10.8 | IN_PROGRESS | d7cf89c | T06, T15, T16 PASS. Left: manual M6 (sleep / wake with live sessions) |
+| 10.7 | DONE | 6fdae5d, 87605af, 52d7d1a | T12, T13 PASS; the UI test `testAConflictLeftAtACrashComesBackAsADraft` PASS in M1; M5 confirmed by the user |
+| 10.8 | DONE | d7cf89c, 52d7d1a | T06, T15, T16 PASS; M6 (sleep / wake with live sessions, 4 min asleep) confirmed by the user |
 | 10.9 | DONE | 12581cf | Help → Export Diagnostics…; `DiagnosticReportTests`, `DiagnosticsExportTests` (fixture secrets) PASS |
-| 10.10 | IN_PROGRESS | 264d62d | T18 typing PASS (no load at idle, +0.1–0.7% while typing, no tree / Git storm). perf-smoke A/B running |
-| 10.11 | IN_PROGRESS | 87605af, 4da4528, 264d62d | T13, T14 PASS; boards and system published (T22). Left: `FilesUITests` run by the user, manual M4 |
+| 10.10 | IN_PROGRESS | 264d62d | T18 typing PASS (no load at idle, +0.1–0.7% while typing, no tree / Git storm). Left: the perf-smoke A/B (T19) — the raw data of the first session was not kept; rerun after M7 on a quiet Mac |
+| 10.11 | DONE | 87605af, 4da4528, 264d62d, 52d7d1a | T13, T14 PASS; boards and system published (T22); `FilesUITests` PASS in M1; M4 confirmed by the user |
 
 ## Environment
 
@@ -62,7 +62,7 @@ Report: `validation/10-recovery.md` (T01–T23).
 
 ## Running and manual checks
 
-Commands from `app/`: `Scripts/check.sh`; `Scripts/test.sh recovery` (whole app copies on temporary data: second copy, kill -9, restart, events after it); `Scripts/perf-typing.sh [--control]`; `Scripts/test.sh cli-kill` (paid, opt-in); `Scripts/test.sh ui` (Automation Mode). Fixture project for M4 / M5: `/private/tmp/aidesk-fixtures/phase-10/autosave-demo` (a Git repository with a Git home of its own beside it). The manual checks are below.
+Commands from `app/`: `Scripts/check.sh`; `Scripts/test.sh recovery` (whole app copies on temporary data: second copy, kill -9, restart, events after it); `Scripts/perf-typing.sh [--control]`; `Scripts/test.sh cli-kill` (paid, opt-in); `Scripts/test.sh ui` (Automation Mode). Fixture project for M4 / M5: `/private/tmp/aidesk-fixtures/phase-10/autosave-demo` (a Git repository with a Git home of its own beside it; recreated on 2026-10-27 after macOS cleaned `/tmp`, with `README.md` and `src/Billing/Invoice.php`). The manual checks are below.
 
 ## Manual checks for the user
 
@@ -72,16 +72,19 @@ Nothing here is marked done without your answer. Your daily AIDesk (pid 40397) r
 - **M2 · The Release app from Finder.** `cd app && Scripts/build.sh Release && open -R build/DerivedData/Build/Products/Release/AIDesk.app`, double-click it. Expected: your projects and sessions as before (histories, nothing started); Help → Export Diagnostics… saves a text file with versions and counters only (look at it: no names, no paths).
 - **M3 · A second copy.** With the Release app from M2 running, double-click `app/build/DerivedData/Build/Products/Debug/AIDesk.app` in Finder (`open -R build/DerivedData/Build/Products/Debug/AIDesk.app`). Expected: the alert "AIDesk is already running", Switch to AIDesk brings the Release window to the front, the Debug copy quits; the Release copy's sessions keep running and nothing in it is marked interrupted.
 - **M4 · Save as you type and an agent's change** (fixture copy, not a real project): in AIDesk add the project `/private/tmp/aidesk-fixtures/phase-10/autosave-demo`, open `src/Billing/Invoice.php` from the tree — it is editable at once, no Edit. Type a comment, stop typing: within ~1.5 s the status line says "Saved hh:mm:ss" (`cat /private/tmp/aidesk-fixtures/phase-10/autosave-demo/src/Billing/Invoice.php` in a terminal shows it). Then type again and, within a second, in a Shell session of that project run `printf '// agent\n' >> src/Billing/Invoice.php`. Expected: the banner "The file changed on disk", the status "Not saved — the file changed on disk", the file keeps the agent's line and no autosave writes over it; Reload from Disk or Overwrite decides. The Changes tab shows the file changed, the tree does not flicker.
-- **M5 · A draft after a forced quit.** In the same project make the conflict of M4 again (do not choose), then Force Quit AIDesk (⌥⌘⎋ → AIDesk → Force Quit; your other live sessions end with it — do it when none matters). Start AIDesk from Finder again. Expected: the file reopens with "Unsaved changes recovered · the file changed since"; Restore Changes gives the conflict banner (your text in the editor, the agent's in the file); Overwrite or Reload from Disk.
+- **M5 · A draft after a forced quit.** In the same project make the conflict of M4 again (do not choose), then Force Quit AIDesk (⌥⌘⎋ → AIDesk → Force Quit; your other live sessions end with it — do it when none matters). Start AIDesk from Finder again. Expected: the file reopens with "Unsaved changes recovered · the file changed since"; Restore Changes keeps your text as a conflict to resolve — the conflict banner, your text in the editor, the agent's in the file; Discard shows the file as it is. Overwrite or Reload from Disk.
 - **M6 · Sleep and wake.** With a Shell session running `while true; do date; sleep 5; done` and an idle Claude Code session, put the Mac to sleep (Apple menu → Sleep) for at least a minute, then wake it. Expected: both sessions alive (the dates continue, Claude answers), no session shown interrupted, an open file still in sync.
 - **M7 · A macOS restart.** With live sessions, restart macOS: AIDesk asks "N sessions are still running" — Stop and Quit lets the restart go on (Cancel stops it). After the restart open AIDesk: the sessions come back as histories, nothing starts, Resume is offered for the agents.
 
-Also waiting for your go: **T20, the real CLIs** — `cd app && Scripts/test.sh cli-kill` sends one short request to Claude Code and one to Codex (a reply of one word) in `/private/tmp/aidesk-fixtures/phase-00/proj-a`, plays a kill of the app, restarts and resumes both in that folder; no global configuration changes.
+Results of 2026-10-27 (`validation/10-recovery.md`, "Manual checks"): M1–M6 PASS; T20 run with the user's go (2026-10-23), PASS after a test fix. **M7 is agreed by the user, at a moment they choose.**
 
 ## Next actions
 
-1. The perf-smoke A/B (T19) result into the report and `validation/perf-smoke.md`.
-2. Your answers to M1–M7 and the go for T20; then `ACCEPTANCE.md` (A10, A11, A13, A24, A25; A30 not applicable), STATUS, the final commit.
+Checkpoint 2026-10-27 (commit after 52d7d1a, branch `phase-10-close`, nothing pushed): M1–M6 and T20 done and recorded. The session runs in iTerm2; M7 restarts macOS and ends it — continue in a new session (`claude --resume` in `/Users/macbook/Sites/aidesk`) from step 1.
+
+1. **M7** (the user restarts at a moment they choose): with live sessions in the Release AIDesk, Apple menu → Restart; AIDesk asks "N sessions are still running", Stop and Quit lets the restart go on. After the restart open AIDesk from Finder: histories, nothing started, Resume offered for the agents. Traces: the unified log has a day only — the next session reads `log show --predicate 'subsystem == "dev.aidesk.AIDesk"' --last 1h` (`/usr/bin/log`, not the zsh builtin) for `Quit: stopping N live runs` before the restart and the launch after it; `lsof` on `AIDesk.lock`; no `drafts/`.
+2. **T19, the perf-smoke A/B** right after the restart, the Mac quiet (on 2026-10-27 the load was 56: a Docker VM, PhpStorm, Chrome — the user chose to measure after the restart): interleaved current / base 24c3b6b (worktree at the session's scratchpad `ab-24c3b6b`, its Release built; recreate it with `git worktree add` if the scratchpad was cleaned), A B A B, profile v2, the window visible; record the current row with `Scripts/perf-smoke.sh --phase 10 --record --note "..."`; the report's T19 section.
+3. `ACCEPTANCE.md` (A10, A11, A13, A24, A25 with evidence; A30 not applicable), STATUS (phase 10 DONE, next 11), `Scripts/check.sh`, a self-review of `git diff 62f4f10..HEAD`, the final commit. No push: the user pushes and opens the PR.
 
 ## Completion criteria
 
