@@ -113,7 +113,7 @@ struct ProjectSidebar: View {
                 ForEach(entries) { entry in
                     WorktreeRow(
                         model: model, project: project.id, entry: entry, projectAttention: attention,
-                        isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+                        isSelected: model.isShown(entry, in: project.id))
                 }
             } else {
                 let isProjectFolderShown = shownWorkspace != nil && shownWorkspace == model.workspaceIDs[project.id]
@@ -122,7 +122,7 @@ struct ProjectSidebar: View {
                     // A repository is its main folder; its worktrees are nested
                     // under it (the user, 2026-10-28), open while one is shown.
                     let children = model.worktreeEntries(of: repository, in: project.id)
-                    let showsOne = children.contains { $0.workspace != nil && $0.workspace == shownWorkspace }
+                    let showsOne = children.contains { model.isShown($0, in: project.id) }
                     let isOpen = showsOne || !foldedRepositories.contains(repository.id)
                     RepositoryRow(
                         model: model, project: project.id, repository: repository,
@@ -138,8 +138,7 @@ struct ProjectSidebar: View {
                         ForEach(children) { entry in
                             WorktreeRow(
                                 model: model, project: project.id, entry: entry, projectAttention: attention,
-                                isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace,
-                                depth: 2)
+                                isSelected: model.isShown(entry, in: project.id), depth: 2)
                         }
                     }
                 }

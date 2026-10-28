@@ -220,6 +220,16 @@ extension AppModel {
             isMissing: workspace.availability == .unavailable)
     }
 
+    /// Whether the window shows the row's folder (its row is selected): its
+    /// workspace, or another record of the same folder (an older attach, a
+    /// path written another way; the user's look, 2026-10-28).
+    func isShown(_ entry: WorktreeEntry, in project: ProjectID) -> Bool {
+        guard project == currentProjectID, let files else { return false }
+        if let workspace = entry.workspace, workspace == files.workspace { return true }
+        guard files.kind == .worktree, !entry.isMissing else { return false }
+        return GitPaths.same(GitPaths.canonical(entry.id), files.root)
+    }
+
     /// The sessions a tree row counts: those of its workspace.
     func sessions(of entry: WorktreeEntry, in project: ProjectID) -> [SessionItem] {
         guard let workspace = entry.workspace else { return [] }

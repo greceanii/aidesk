@@ -320,6 +320,67 @@ struct ProjectRepositoriesTests {
             "the branch stays")
     }
 
+    @Test func theMainFolderOfAProjectAddedAtALinkedWorktreeIsSelectedWhenShown() async throws {
+        // As the user's airadar: the project's folder is a linked worktree of a
+        // repository whose main folder is elsewhere, and holds a repository.
+        let combined = try await GitRepoFixture(name: "combined")
+        defer { combined.remove() }
+        try combined.write(".gitignore", "app/\n")
+        try combined.write("README.md", "# Combined\n")
+        try await combined.commitAll()
+        let folder = combined.sibling("airadar")
+        try await combined.run("worktree", "add", "-q", "--detach", folder)
+        let app = LocalFileWorkspace.join(folder, "app")
+        try FileManager.default.createDirectory(atPath: app, withIntermediateDirectories: true)
+        try await combined.run("init", "-q", "-b", "f30c", in: app)
+        try combined.write("index.php", "<?php\n", in: app)
+        try await combined.run("add", "-A", in: app)
+        try await combined.run("commit", "-q", "-m", "app", in: app)
+        let model = AppModel(gitTool: combined.tool)
+        defer { model.fileWatcher?.stop() }
+        await model.loadProjects()
+        let project = model.addProject(directory: folder).id
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 2 })
+        let root = try #require(model.projectRepositories.shownRepositories(of: project).first)
+        #expect(await eventually { model.worktreeEntries(of: root, in: project).count == 1 })
+        let main = try #require(model.worktreeEntries(of: root, in: project).first)
+        #expect(main.isMain && GitPaths.same(main.id, combined.root))
+        // Chosen: shown, and its row is the one selected.
+        model.show(main, in: project)
+        #expect(await eventually { model.attachedWorktree(at: combined.root, of: project) != nil })
+        let attached = try #require(model.attachedWorktree(at: combined.root, of: project))
+        #expect(await eventually { model.currentWorkspaceID == attached.id })
+        #expect(
+            await eventually { model.worktreeEntries(of: root, in: project).first?.workspace == attached.id },
+            "the row's workspace: \(String(describing: model.worktreeEntries(of: root, in: project).first?.workspace)), shown \(String(describing: model.currentWorkspaceID))"
+        )
+        // A session started there keeps it selected.
+        _ = try model.addResolvedSession(title: "shell", in: project, workspace: attached.id) {
+            FixtureLaunch.zsh("silent.sh", in: combined.root, run: $0)
+        }
+        #expect(model.currentWorkspaceID == attached.id)
+        #expect(model.worktreeEntries(of: root, in: project).first?.workspace == model.currentWorkspaceID)
+        #expect(model.isShown(try #require(model.worktreeEntries(of: root, in: project).first), in: project))
+        // Another record of the same folder, its path written another way (an
+        // older attach): the session shown there selects the row all the same.
+        let other = Workspace(
+            id: WorkspaceID(UUID()), projectID: project, kind: .worktree, workingDirectory: combined.root + "/",
+            gitCommonDirectory: attached.gitCommonDirectory, worktreeBranch: "main")
+        model.workspaces[other.id] = other
+        let older = try model.addResolvedSession(title: "older", in: project, workspace: other.id) {
+            FixtureLaunch.zsh("silent.sh", in: combined.root, run: $0)
+        }
+        model.activate(older)
+        #expect(model.currentWorkspaceID == other.id)
+        let row = try #require(model.worktreeEntries(of: root, in: project).first)
+        #expect(row.workspace != other.id)
+        #expect(model.isShown(row, in: project))
+        // The project's own folder shown: the row is not selected.
+        model.switchEnvironment(to: try #require(model.workspaceIDs[project]), in: project)
+        #expect(!model.isShown(row, in: project))
+        await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
+    }
+
     // MARK: P4.A Colour in the marks
 
     @Test func aProjectKeepsItsColourAndTheChoiceIsKept() throws {
