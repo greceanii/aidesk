@@ -11,7 +11,9 @@ private final class Scratch {
     init() throws { url = try FixturePaths.makeTemporaryDirectory(named: "file-operations") }
     deinit { try? FileManager.default.removeItem(at: url) }
 
-    func exists(_ relative: String) -> Bool { FileManager.default.fileExists(atPath: LocalFileWorkspace.join(path, relative)) }
+    func exists(_ relative: String) -> Bool {
+        FileManager.default.fileExists(atPath: LocalFileWorkspace.join(path, relative))
+    }
 }
 
 @Suite("File operations of the tree's menu")
@@ -21,15 +23,20 @@ struct FileOperationsTests {
         let made = try FileOperations.createFile(named: " Rules/Discount.php ", in: scratch.path)
         #expect(made == scratch.path + "/Rules/Discount.php")
         #expect(scratch.exists("Rules/Discount.php"))
-        #expect(FileOperations.target(of: "Rules/Discount.php", in: scratch.path) == .failure(.exists(name: "Rules/Discount.php")))
-        #expect(throws: FileProblem.self) { try FileOperations.createFile(named: "Rules/Discount.php", in: scratch.path) }
+        #expect(
+            FileOperations.target(of: "Rules/Discount.php", in: scratch.path)
+                == .failure(.exists(name: "Rules/Discount.php")))
+        #expect(throws: FileProblem.self) {
+            try FileOperations.createFile(named: "Rules/Discount.php", in: scratch.path)
+        }
     }
 
     @Test func aNewFolder() throws {
         let scratch = try Scratch()
         _ = try FileOperations.createFolder(named: "a/b/", in: scratch.path)
         var isFolder: ObjCBool = false
-        #expect(FileManager.default.fileExists(atPath: scratch.path + "/a/b", isDirectory: &isFolder) && isFolder.boolValue)
+        #expect(
+            FileManager.default.fileExists(atPath: scratch.path + "/a/b", isDirectory: &isFolder) && isFolder.boolValue)
     }
 
     @Test(arguments: ["", "  ", "/abs", "a//b", "..", "a/../b", "./x"])
@@ -77,9 +84,11 @@ struct FileOperationsTests {
         _ = try FileOperations.createFile(named: "lumen-app/.git", in: scratch.path)
         let folder = scratch.path + "/lumen-app/app"
         let references = PathReferences(path: folder, isDirectory: true, projectRoot: scratch.path)
-        #expect(references.items.map(\.title) == [
-            "Absolute Path", "File Name", "Path from Project Root", "Path from Repository Root", "@Path for an Agent",
-        ])
+        #expect(
+            references.items.map(\.title) == [
+                "Absolute Path", "File Name", "Path from Project Root", "Path from Repository Root",
+                "@Path for an Agent",
+            ])
         #expect(references.items.map(\.value) == [folder, "app", "lumen-app/app", "app", "@lumen-app/app/"])
         let readme = try FileOperations.createFile(named: "README.md", in: scratch.path)
         let top = PathReferences(path: readme, isDirectory: false, projectRoot: scratch.path)

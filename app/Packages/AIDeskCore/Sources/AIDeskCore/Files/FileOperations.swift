@@ -103,7 +103,8 @@ public enum FileOperations {
     /// Moves a file or folder to the Trash (Finder's Put Back returns it).
     /// `trash` is the system's by default; the tests pass their own folder.
     public static func moveToTrash(
-        _ path: String, trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+        _ path: String,
+        trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     ) throws(FileProblem) {
         guard exists(path) else { throw .missing(path: path) }
         do {
@@ -117,7 +118,9 @@ public enum FileOperations {
     /// the Trash?"; nil for a file. Counting stops at `limit`.
     public static func itemCount(of path: String, limit: Int = 10_000) -> Int? {
         var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            return nil
+        }
         guard let enumerator = FileManager.default.enumerator(atPath: path) else { return 0 }
         var count = 0
         while enumerator.nextObject() != nil, count < limit { count += 1 }

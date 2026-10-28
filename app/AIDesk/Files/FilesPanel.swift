@@ -176,7 +176,8 @@ private struct FileSearchResults: View {
                                 PathActions(model: model, path: LocalFileWorkspace.join(search.root, match.path))
                             }
                             .copyReferences(
-                                model: model, path: LocalFileWorkspace.join(search.root, match.path), isDirectory: false)
+                                model: model, path: LocalFileWorkspace.join(search.root, match.path), isDirectory: false
+                            )
                         }
                     }
                     .padding(.horizontal, DesignTokens.rowSelectionInset)
