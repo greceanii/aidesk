@@ -394,8 +394,8 @@ struct SnapshotTests {
     }
 
     /// Phase 11 (the user's list before the beta day): a project whose
-    /// folder holds three repositories, and the branch popup with one
-    /// repository's list open beside it.
+    /// folder holds three repositories, the branch popup with one
+    /// repository's list open beside it, and a repository row's menu.
     @Test(arguments: [false, true])
     func repositoriesAndBranches(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
@@ -438,6 +438,12 @@ struct SnapshotTests {
         try await render(
             BranchPopup(model: model, opening: app.id).padding(20), model: model,
             size: NSSize(width: 900, height: 520), dark: dark, name: "branch-popup-\(theme)", chrome: false)
+        // A repository row's right click: the same look, with the row's actions.
+        let row = try #require(model.projectRepositories.repository(at: app.id, in: project.id))
+        let request = RepositoryPopupRequest(repository: app, project: project.id, row: row, point: .zero)
+        try await render(
+            BranchPopup(model: model, request: request).padding(20), model: model,
+            size: NSSize(width: 440, height: 480), dark: dark, name: "repository-popup-\(theme)", chrome: false)
         await stop(model)
     }
 

@@ -527,20 +527,17 @@ struct RepositoryRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(repository.id)
-        .contextMenu {
-            if let target = model.branchRepository(repository, in: project) {
-                RepositoryBranchMenu(model: model, repository: target, branches: repository.branches)
-                Divider()
-            }
-            Button("Show Changes") { model.showRepository(repository, in: project) }
-            Button("Show in Finder") { FileActions.reveal(repository.id) }
-            Button("Copy Path") { FileActions.copy(repository.id) }
-        }
+        // Its branches and actions in an Islands popup at the pointer, as the
+        // top bar's branch popup (the user, 2026-10-28).
+        .onSecondaryClick { model.showRepositoryPopup(repository, in: project, at: $0) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("repository-row")
         .accessibilityLabel("\(repository.name), repository")
         .accessibilityValue(detail)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Show Menu") {
+            model.showRepositoryPopup(repository, in: project, at: NSEvent.mouseLocation)
+        }
     }
 
     /// "f30c-site-icons · 3 changed", "067e5f5 · detached".

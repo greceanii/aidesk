@@ -7,9 +7,11 @@ import SwiftUI
 /// branches. A repository opens its own list in a second box beside it (the
 /// user, 2026-10-28, as the IDE). A branch opens its actions: Checkout, New
 /// Branch from it…, Copy Branch Name. Typing filters every repository's
-/// branches.
+/// branches. With a `request` it is a repository row's menu: that
+/// repository's box alone, with the row's actions under it, in the same look.
 struct BranchPopup: View {
     let model: AppModel
+    var request: RepositoryPopupRequest?
     @State private var query = ""
     /// The repository whose list is open beside the first box.
     @State private var side: String?
@@ -27,7 +29,52 @@ struct BranchPopup: View {
         _side = State(initialValue: opening)
     }
 
+    /// A repository row's menu at the pointer.
+    init(model: AppModel, request: RepositoryPopupRequest) {
+        self.model = model
+        self.request = request
+    }
+
     var body: some View {
+        if let request {
+            repositoryMenu(request)
+        } else {
+            cascade
+        }
+    }
+
+    private func repositoryMenu(_ request: RepositoryPopupRequest) -> some View {
+        IslandPopupChrome {
+            FittingScroll(maxHeight: 520) {
+                actions(for: request.repository)
+                sections(of: request.repository)
+                if let row = request.row {
+                    PopupDivider()
+                    PopupItem(icon: "plusminus", title: "Show Changes") {
+                        model.closeBranchPopups()
+                        model.showRepository(row, in: request.project)
+                    }
+                    .accessibilityIdentifier("repository-show-changes")
+                    PopupItem(icon: "folder", title: "Show in Finder") {
+                        model.closeBranchPopups()
+                        FileActions.reveal(row.id)
+                    }
+                    .accessibilityIdentifier("repository-reveal")
+                    PopupItem(icon: "doc.on.doc", title: "Copy Path") {
+                        model.closeBranchPopups()
+                        FileActions.copy(row.id)
+                    }
+                    .accessibilityIdentifier("repository-copy-path")
+                }
+            }
+            .frame(width: 400)
+        }
+        .onAppear { load(request.repository) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("repository-popup")
+    }
+
+    @ViewBuilder private var cascade: some View {
         let repositories = model.branchRepositories
         let current = model.currentBranchRepository
         let opened = repositories.count > 1 && query.isEmpty ? repositories.first { $0.id == side } : nil
@@ -202,7 +249,7 @@ struct BranchPopup: View {
         .accessibilityIdentifier("branch-new-from")
         PopupItem(title: "Copy Branch Name", indent: true) {
             FileActions.copy(branch.name)
-            model.shell.isBranchPopupShown = false
+            model.closeBranchPopups()
         }
         .accessibilityIdentifier("branch-copy")
     }
@@ -504,54 +551,5 @@ private struct BranchDialogs: ViewModifier {
         Binding(
             get: { model.shell.branchProblem != nil },
             set: { if !$0 { model.shell.branchProblem = nil } })
-    }
-}
-
-/// A repository's branches in its menu (phase 11, the user's request of
-/// 2026-10-28, as the IDE's): New Branch…, Checkout Tag or Revision…, the
-/// recent branches, then Local and Remote as submenus; each branch opens
-/// Checkout, New Branch from it…, Copy Branch Name. The list is the one
-/// read with the repository (a menu is made at once when it opens).
-struct RepositoryBranchMenu: View {
-    let model: AppModel
-    let repository: BranchRepository
-    let branches: GitBranches?
-
-    var body: some View {
-        Button("New Branch…") { model.requestNewBranch(from: repository.head?.branchName ?? "HEAD", in: repository) }
-        Button("Checkout Tag or Revision…") { model.requestRevision(in: repository) }
-        Divider()
-        if let branches {
-            let local = Dictionary(uniqueKeysWithValues: branches.local.map { ($0.name, $0) })
-            let recent =
-                [branches.local.first(where: \.isCurrent)].compactMap { $0 } + branches.recent.compactMap { local[$0] }
-            Section("Recent Branches in \(repository.name)") {
-                ForEach(recent) { item($0, in: branches) }
-            }
-            Menu("Local Branches in \(repository.name)") {
-                ForEach(branches.local) { item($0, in: branches) }
-            }
-            .disabled(branches.local.isEmpty)
-            Menu("Remote Branches in \(repository.name)") {
-                ForEach(branches.remote) { item($0, in: branches) }
-            }
-            .disabled(branches.remote.isEmpty)
-        } else {
-            Text("Reading the branches…")
-        }
-    }
-
-    private func item(_ branch: GitBranch, in list: GitBranches) -> some View {
-        Menu {
-            Button("Checkout") { model.requestCheckout(AppModel.checkout(for: branch, in: list), in: repository) }
-                .disabled(branch.isCurrent)
-            Button("New Branch from “\(branch.name)”…") { model.requestNewBranch(from: branch.name, in: repository) }
-            Divider()
-            Button("Copy Branch Name") { FileActions.copy(branch.name) }
-        } label: {
-            Label(
-                branch.upstream.map { "\(branch.name)    \($0)" } ?? branch.name,
-                systemImage: branch.isCurrent ? "star.fill" : "arrow.triangle.branch")
-        }
     }
 }

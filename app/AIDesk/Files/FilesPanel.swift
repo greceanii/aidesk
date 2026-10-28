@@ -599,11 +599,10 @@ private struct PathActions: View {
         // A folder that is a repository: its branches (phase 11, the user, 2026-10-28).
         if isDirectory, let project = model.currentProjectID,
             let repository = model.projectRepositories.repository(at: path, in: project),
-            let target = model.branchRepository(repository, in: project)
+            model.branchRepositories.contains(where: { $0.id == repository.id })
         {
-            Menu("Branches") {
-                RepositoryBranchMenu(model: model, repository: target, branches: repository.branches)
-            }
+            // The top bar's branch popup with this repository's branches open (the user, 2026-10-28).
+            Button("Branches…") { model.showBranches(opening: repository.id) }
             Divider()
         }
         Menu("New") {

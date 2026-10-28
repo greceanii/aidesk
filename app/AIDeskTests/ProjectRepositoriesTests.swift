@@ -211,24 +211,28 @@ struct ProjectRepositoriesTests {
             AppModel.checkout(for: GitBranch(name: "origin/new", kind: .remote), in: list) == .remote("origin/new"))
     }
 
-    @Test func aRepositoryRowHoldsItsBranchesAndSwitchesWhileAnotherProjectIsShown() async throws {
+    @Test func aRepositoryRowsMenuIsTheBranchPopupAndSwitchesWhileAnotherProjectIsShown() async throws {
         let setup = try await setUp()
         defer { Task { await cleanUp(setup) } }
         let model = setup.model
         let project = setup.project.id
-        // The row's menu reads no Git: the branches come with the list.
-        #expect(
-            await eventually {
-                model.projectRepositories.repository(at: setup.app, in: project)?.branches?.recent
-                    == ["f30a-icons-meta"]
-            })
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 3 })
         let row = try #require(model.projectRepositories.repository(at: setup.app, in: project))
-        #expect(row.branches?.local.map(\.name) == ["f30a-icons-meta", "f30c-site-icons"])
-        #expect(row.branches?.branches.first(where: \.isCurrent)?.name == "f30c-site-icons")
         let app = try #require(model.branchRepository(row, in: project))
         #expect(
             GitPaths.same(app.id, setup.app) && app.index == model.markIndex(of: row, in: project)
                 && app.head == .branch("f30c-site-icons"))
+        // A right click: that repository's box at the pointer, with the row's actions.
+        model.showRepositoryPopup(row, in: project, at: CGPoint(x: 120, y: 640))
+        #expect(model.shell.repositoryPopup?.repository == app)
+        #expect(model.shell.repositoryPopup?.row == row)
+        #expect(model.shell.repositoryPopup?.point == CGPoint(x: 120, y: 640))
+        // Branches… on its folder in Files: the top bar's popup with its list open.
+        model.showBranches(opening: app.id)
+        #expect(model.shell.repositoryPopup == nil)
+        #expect(model.shell.isBranchPopupShown && model.shell.branchPopupOpening == app.id)
+        model.showRepositoryPopup(row, in: project, at: .zero)
+        #expect(!model.shell.isBranchPopupShown)
         // A session runs in this project; another project is shown: still asked first.
         _ = try model.addResolvedSession(title: "shell", in: project) {
             FixtureLaunch.zsh("silent.sh", in: setup.app, run: $0)
@@ -239,14 +243,15 @@ struct ProjectRepositoriesTests {
         #expect(model.currentProjectID != project)
         #expect(await eventually { model.runningSessions(touching: app.id) == 1 })
         model.requestCheckout(.branch("f30a-icons-meta"), in: app)
+        #expect(model.shell.repositoryPopup == nil, "the popup closes for the question")
         #expect(model.shell.branchRequest?.kind == .confirmCheckout(.branch("f30a-icons-meta"), running: 1))
         model.shell.branchRequest = nil
         model.performCheckout(.branch("f30a-icons-meta"), in: app)
         #expect(await eventually { app.location.readHead() == .branch("f30a-icons-meta") })
+        // The row of the project not shown reads its branch again.
         #expect(
             await eventually {
-                model.projectRepositories.repository(at: setup.app, in: project)?.branches?.recent
-                    == ["f30c-site-icons"]
+                model.projectRepositories.repository(at: setup.app, in: project)?.head == .branch("f30a-icons-meta")
             })
     }
 

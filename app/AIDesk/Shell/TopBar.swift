@@ -50,7 +50,16 @@ struct TopBar: View {
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
         .windowTitleBarBehaviour()
-        // The branch actions of the popup and of a repository's menu (phase 11).
+        // A repository row's branches at the pointer, and the branch actions
+        // of both popups (phase 11).
+        .islandPopup(
+            isPresented: model.shell.repositoryPopup != nil, edge: .bottom, alignsLeading: true,
+            at: model.shell.repositoryPopup?.point,
+            onClose: { model.shell.repositoryPopup = nil },
+            content: {
+                if let request = model.shell.repositoryPopup { BranchPopup(model: model, request: request) }
+            }
+        )
         .branchDialogs(model: model)
     }
 }
@@ -353,7 +362,7 @@ private struct BranchButton: View {
         .islandPopup(
             isPresented: model.shell.isBranchPopupShown, edge: .bottom, alignsLeading: true, drawsChrome: false,
             onClose: { model.shell.isBranchPopupShown = false },
-            content: { BranchPopup(model: model) }
+            content: { BranchPopup(model: model, opening: model.shell.branchPopupOpening) }
         )
     }
 

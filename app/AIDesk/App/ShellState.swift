@@ -130,6 +130,11 @@ final class ShellState {
     var fileActionProblem: String?
     /// The branch popup is open (phase 11, P3.A: the top bar's branch, ⌥⌘B).
     var isBranchPopupShown = false
+    /// The repository the branch popup opens beside its list (Branches… in Files).
+    var branchPopupOpening: String?
+    /// One repository's branches in a popup at the pointer (a repository
+    /// row's right click; the user, 2026-10-28).
+    var repositoryPopup: RepositoryPopupRequest?
     /// A branch action waiting for the user: a confirmation or a name.
     var branchRequest: BranchRequest?
     /// What Git refused or could not do, in its own words.

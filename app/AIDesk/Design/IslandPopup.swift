@@ -13,15 +13,16 @@ extension View {
     /// `alignsLeading` puts a popup below its anchor from the anchor's left
     /// edge (it grows to the right); `drawsChrome` false leaves the look to
     /// the content (the branch popup draws two boxes side by side). The
-    /// panel follows the content's size while it is shown.
+    /// panel follows the content's size while it is shown. `point`, a place
+    /// on the screen, stands for the anchor: a menu at the pointer.
     func islandPopup(
         isPresented: Bool, edge: Edge, alignsLeading: Bool = false, drawsChrome: Bool = true,
-        onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
+        at point: CGPoint? = nil, onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
     ) -> some View {
         background(
             IslandPopupAnchor(
                 isPresented: isPresented, edge: edge, alignsLeading: alignsLeading, drawsChrome: drawsChrome,
-                onClose: onClose, content: content))
+                point: point, onClose: onClose, content: content))
     }
 }
 
@@ -45,6 +46,7 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
     let edge: Edge
     let alignsLeading: Bool
     let drawsChrome: Bool
+    let point: CGPoint?
     let onClose: () -> Void
     let content: () -> Content
 
@@ -66,6 +68,7 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
             // view, so its search text and filter survive model changes.
             if !presenter.isShown {
                 presenter.alignsLeading = alignsLeading
+                presenter.point = point
                 if drawsChrome {
                     presenter.show(IslandPopupChrome { content() }, at: anchor, edge: edge)
                 } else {
@@ -106,6 +109,8 @@ final class IslandPopupPresenter {
     private var panel: IslandPopupPanel?
     /// Below the anchor from its left edge, instead of from its right one.
     var alignsLeading = false
+    /// A place on the screen instead of the anchor's frame.
+    var point: CGPoint?
     private weak var anchor: NSView?
     private var edge: Edge = .bottom
     private var observers: [NSObjectProtocol] = []
@@ -142,7 +147,8 @@ final class IslandPopupPresenter {
         panel.contentView = host
         panel.onCancel = { [weak self] in self?.closeByItself() }
         panel.setFrame(
-            Self.frame(for: size, at: anchor, edge: edge, alignsLeading: alignsLeading, in: parent), display: false)
+            Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent),
+            display: false)
         parent.addChildWindow(panel, ordered: .above)
         panel.makeKeyAndOrderFront(nil)
         self.panel = panel
@@ -163,7 +169,8 @@ final class IslandPopupPresenter {
         let size = host.fittingSize
         guard abs(size.width - panel.frame.width) > 0.5 || abs(size.height - panel.frame.height) > 0.5 else { return }
         panel.setFrame(
-            Self.frame(for: size, at: anchor, edge: edge, alignsLeading: alignsLeading, in: parent), display: true)
+            Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent),
+            display: true)
         panel.invalidateShadow()
     }
 
@@ -197,9 +204,11 @@ final class IslandPopupPresenter {
     /// Below the anchor (`.bottom`) or beside it (`.trailing`), kept on the
     /// anchor's screen.
     private static func frame(
-        for size: NSSize, at anchor: NSView, edge: Edge, alignsLeading: Bool, in window: NSWindow
+        for size: NSSize, at anchor: NSView, point: CGPoint?, edge: Edge, alignsLeading: Bool, in window: NSWindow
     ) -> NSRect {
-        let anchorRect = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        let anchorRect =
+            point.map { NSRect(origin: $0, size: .zero) }
+            ?? window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         var origin: NSPoint
         switch edge {
         case .trailing:

@@ -28,6 +28,17 @@ struct BranchRequest: Identifiable, Equatable {
     var id: String { "\(kind)|\(repository.id)" }
 }
 
+/// One repository's branches at the pointer: a repository row's right click
+/// (the user, 2026-10-28: the same look as the top bar's popup).
+struct RepositoryPopupRequest: Equatable {
+    let repository: BranchRepository
+    let project: ProjectID
+    /// The row's own actions (Show Changes, Show in Finder, Copy Path) under the branches.
+    let row: ProjectRepository?
+    /// Where the pointer was, on the screen.
+    let point: CGPoint
+}
+
 /// The branch popup (phase 11, the user's list before the beta day; the
 /// prototype's P3.A; the user's decision of 2026-10-28, `PRODUCT.md`):
 /// `git switch` to a branch, a remote branch or a revision, and New
@@ -74,10 +85,26 @@ extension AppModel {
         }
     }
 
-    /// ⌥⌘B or a click on the top bar's branch.
-    func showBranches() {
+    /// ⌥⌘B or a click on the top bar's branch; `opening`, a repository whose
+    /// branches open beside the list at once (Branches… on its folder in Files).
+    func showBranches(opening: String? = nil) {
         guard !branchRepositories.isEmpty else { return }
+        shell.repositoryPopup = nil
+        shell.branchPopupOpening = opening
         shell.isBranchPopupShown = true
+    }
+
+    /// A repository row's right click: its branches and the row's actions at the pointer.
+    func showRepositoryPopup(_ repository: ProjectRepository, in project: ProjectID, at point: CGPoint) {
+        guard let target = branchRepository(repository, in: project) else { return }
+        shell.isBranchPopupShown = false
+        shell.repositoryPopup = RepositoryPopupRequest(
+            repository: target, project: project, row: repository, point: point)
+    }
+
+    func closeBranchPopups() {
+        shell.isBranchPopupShown = false
+        shell.repositoryPopup = nil
     }
 
     func branches(of repository: BranchRepository) async -> Result<GitBranches, GitProblem> {
@@ -98,7 +125,7 @@ extension AppModel {
 
     /// Checks out at once, or asks first when sessions run in that folder.
     func requestCheckout(_ checkout: GitCheckout, in repository: BranchRepository) {
-        shell.isBranchPopupShown = false
+        closeBranchPopups()
         let running = runningSessions(touching: repository.id)
         if running > 0 {
             shell.branchRequest = BranchRequest(
@@ -109,12 +136,12 @@ extension AppModel {
     }
 
     func requestNewBranch(from base: String, in repository: BranchRepository) {
-        shell.isBranchPopupShown = false
+        closeBranchPopups()
         shell.branchRequest = BranchRequest(kind: .newBranch(base: base), repository: repository)
     }
 
     func requestRevision(in repository: BranchRepository) {
-        shell.isBranchPopupShown = false
+        closeBranchPopups()
         shell.branchRequest = BranchRequest(kind: .revision, repository: repository)
     }
 
