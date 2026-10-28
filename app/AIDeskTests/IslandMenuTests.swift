@@ -112,6 +112,29 @@ struct IslandMenuPlacementTests {
         #expect(panel.frame.minX >= visible.minX && panel.frame.maxX <= visible.maxX)
     }
 
+    /// The user's look (2026-10-28, New › in the Files menu at the right
+    /// edge): a menu wider than the room it was given moves onto the screen.
+    @Test func aMenuThatGrowsPastTheEdgeMovesOntoTheScreen() async throws {
+        let visible = try #require(NSScreen.main).visibleFrame
+        let size = Size()
+        let (presenter, parent, panel) = try show(at: CGPoint(x: visible.maxX - 520, y: visible.midY), size: size)
+        defer {
+            presenter.close()
+            parent.close()
+        }
+        let probe = MenuPanelProbeView()
+        panel.contentView?.addSubview(probe)
+        probe.measure()
+        #expect(panel.corner != nil && !panel.growsLeading)
+        size.width = 600
+        #expect(await eventually { abs(panel.frame.width - 600) < 1 })
+        #expect(panel.frame.minX >= visible.minX && panel.frame.maxX <= visible.maxX + 0.5)
+        // The corner kept moved with it: the next size keeps the new place.
+        size.width = 560
+        #expect(await eventually { abs(panel.frame.width - 560) < 1 })
+        #expect(panel.frame.maxX <= visible.maxX + 0.5)
+    }
+
     @Test func withRoomOnTheRightSubmenusOpenThereAndTheTopLeftStays() async throws {
         let visible = try #require(NSScreen.main).visibleFrame
         let size = Size()

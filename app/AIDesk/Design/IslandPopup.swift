@@ -172,15 +172,40 @@ final class IslandPopupPresenter {
         // The hosting view may have resized the panel already (from its
         // bottom-left corner): the place is set again from the corner kept
         // or the anchor, whatever the panel's size is now.
-        let frame =
+        var frame =
             panel.corner.map { corner in
                 NSRect(
                     x: panel.growsLeading ? corner.x - size.width : corner.x, y: corner.y - size.height,
                     width: size.width, height: size.height)
             } ?? Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent)
+        // Whatever grew, the panel stays on the screen (the user's look,
+        // 2026-10-28: a menu at the right edge went past it); the corner
+        // kept moves with it.
+        if let visible = Self.screen(at: point, anchor: anchor, in: parent)?.visibleFrame {
+            let kept = Self.keep(frame, in: visible)
+            if kept.origin != frame.origin, panel.corner != nil {
+                panel.corner = NSPoint(x: panel.growsLeading ? kept.maxX : kept.minX, y: kept.maxY)
+            }
+            frame = kept
+        }
         guard !NSEqualRects(frame.integral, panel.frame.integral) else { return }
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
+    }
+
+    /// The screen of the place asked for (the pointer's, or the anchor's),
+    /// not the window's: a window can be across two screens.
+    static func screen(at point: CGPoint?, anchor: NSView, in window: NSWindow) -> NSScreen? {
+        let place = point ?? window.convertToScreen(anchor.convert(anchor.bounds, to: nil)).origin
+        return NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? window.screen ?? NSScreen.main
+    }
+
+    /// `frame` moved onto `visible`, as much of it as fits.
+    private static func keep(_ frame: NSRect, in visible: NSRect) -> NSRect {
+        var origin = frame.origin
+        origin.x = max(min(origin.x, visible.maxX - frame.width), visible.minX)
+        origin.y = min(max(origin.y, visible.minY), visible.maxY - frame.height)
+        return NSRect(origin: origin, size: frame.size)
     }
 
     func showPending() {
@@ -231,11 +256,9 @@ final class IslandPopupPresenter {
                 x: alignsLeading ? anchorRect.minX : anchorRect.maxX - size.width,
                 y: anchorRect.minY - offset - size.height)
         }
-        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
-            origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
-            origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
-        }
-        return NSRect(origin: origin, size: size)
+        let frame = NSRect(origin: origin, size: size)
+        guard let visible = screen(at: point, anchor: anchor, in: window)?.visibleFrame else { return frame }
+        return keep(frame, in: visible)
     }
 }
 
