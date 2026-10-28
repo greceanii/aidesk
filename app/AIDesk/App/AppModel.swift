@@ -75,6 +75,9 @@ final class AppModel {
     /// update checks off with them, so their typed input never answers an
     /// update prompt (phase 11: a Return of a test chose "Update now").
     @ObservationIgnored var launchAdditions: [SessionProvider: ProviderLaunchAdditions] = [:]
+    /// Where the file tree's Delete… moves an item: the system's Trash; the
+    /// tests pass a folder of their own, so they never fill the user's Trash.
+    @ObservationIgnored var trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     /// Every workspace: each project's shared folder and the worktrees
     /// attached to it (phase 07), saved with the sessions.
     var workspaces: [WorkspaceID: Workspace] = [:]

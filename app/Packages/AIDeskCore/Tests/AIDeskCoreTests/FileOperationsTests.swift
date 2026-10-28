@@ -1,0 +1,88 @@
+import AIDeskCore
+import AIDeskTestSupport
+import Foundation
+import Testing
+
+/// A temporary folder for one test, removed afterwards.
+private final class Scratch {
+    let url: URL
+    var path: String { LocalFileWorkspace.canonicalPath(url.path) ?? url.path }
+
+    init() throws { url = try FixturePaths.makeTemporaryDirectory(named: "file-operations") }
+    deinit { try? FileManager.default.removeItem(at: url) }
+
+    func exists(_ relative: String) -> Bool { FileManager.default.fileExists(atPath: LocalFileWorkspace.join(path, relative)) }
+}
+
+@Suite("File operations of the tree's menu")
+struct FileOperationsTests {
+    @Test func aNewFileMakesTheFoldersOnTheWayAndNeverOverwrites() throws {
+        let scratch = try Scratch()
+        let made = try FileOperations.createFile(named: " Rules/Discount.php ", in: scratch.path)
+        #expect(made == scratch.path + "/Rules/Discount.php")
+        #expect(scratch.exists("Rules/Discount.php"))
+        #expect(FileOperations.target(of: "Rules/Discount.php", in: scratch.path) == .failure(.exists(name: "Rules/Discount.php")))
+        #expect(throws: FileProblem.self) { try FileOperations.createFile(named: "Rules/Discount.php", in: scratch.path) }
+    }
+
+    @Test func aNewFolder() throws {
+        let scratch = try Scratch()
+        _ = try FileOperations.createFolder(named: "a/b/", in: scratch.path)
+        var isFolder: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: scratch.path + "/a/b", isDirectory: &isFolder) && isFolder.boolValue)
+    }
+
+    @Test(arguments: ["", "  ", "/abs", "a//b", "..", "a/../b", "./x"])
+    func refusedNames(_ name: String) throws {
+        let scratch = try Scratch()
+        #expect(throws: (any Error).self) { _ = try FileOperations.parts(of: name).get() }
+        #expect(throws: FileProblem.self) { try FileOperations.createFile(named: name, in: scratch.path) }
+    }
+
+    @Test func renameInPlaceRefusesAnExistingNameButNotACaseChange() throws {
+        let scratch = try Scratch()
+        let file = try FileOperations.createFile(named: "readme.md", in: scratch.path)
+        _ = try FileOperations.createFile(named: "other.md", in: scratch.path)
+        #expect(FileOperations.renameTarget(of: file, to: "other.md") == .failure(.exists(name: "other.md")))
+        #expect(FileOperations.renameTarget(of: file, to: "sub/x.md") == .failure(.slashInRename))
+        let renamed = try FileOperations.rename(file, to: "README.md")
+        #expect(renamed == scratch.path + "/README.md")
+        let names = try FileManager.default.contentsOfDirectory(atPath: scratch.path)
+        #expect(names.contains("README.md") && !names.contains("readme.md"))
+        let moved = try FileOperations.rename(renamed, to: "GUIDE.md")
+        #expect(scratch.exists("GUIDE.md") && !scratch.exists("README.md") && moved.hasSuffix("/GUIDE.md"))
+    }
+
+    @Test func deleteGoesToTheTrashGiven() throws {
+        let scratch = try Scratch()
+        _ = try FileOperations.createFile(named: "Http/A.php", in: scratch.path)
+        _ = try FileOperations.createFile(named: "Http/B.php", in: scratch.path)
+        let folder = scratch.path + "/Http"
+        #expect(FileOperations.itemCount(of: folder) == 2)
+        #expect(FileOperations.itemCount(of: folder + "/A.php") == nil)
+        let trash = scratch.path + "/.Trash-test"
+        try FileManager.default.createDirectory(atPath: trash, withIntermediateDirectories: true)
+        try FileOperations.moveToTrash(folder) { url in
+            try FileManager.default.moveItem(atPath: url.path, toPath: trash + "/Http")
+        }
+        #expect(!scratch.exists("Http") && scratch.exists(".Trash-test/Http/A.php"))
+        #expect(throws: FileProblem.self) { try FileOperations.moveToTrash(folder) { _ in } }
+    }
+
+    @Test func pathReferencesOfANestedRepository() throws {
+        let scratch = try Scratch()
+        _ = try FileOperations.createFolder(named: ".git", in: scratch.path)
+        _ = try FileOperations.createFolder(named: "lumen-app/app", in: scratch.path)
+        // A nested repository that is a worktree: `.git` is a file.
+        _ = try FileOperations.createFile(named: "lumen-app/.git", in: scratch.path)
+        let folder = scratch.path + "/lumen-app/app"
+        let references = PathReferences(path: folder, isDirectory: true, projectRoot: scratch.path)
+        #expect(references.items.map(\.title) == [
+            "Absolute Path", "File Name", "Path from Project Root", "Path from Repository Root", "@Path for an Agent",
+        ])
+        #expect(references.items.map(\.value) == [folder, "app", "lumen-app/app", "app", "@lumen-app/app/"])
+        let readme = try FileOperations.createFile(named: "README.md", in: scratch.path)
+        let top = PathReferences(path: readme, isDirectory: false, projectRoot: scratch.path)
+        #expect(top.items.map(\.value) == [readme, "README.md", "README.md", "README.md", "@README.md"])
+    }
+}

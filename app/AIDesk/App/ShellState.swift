@@ -13,6 +13,24 @@ enum SidePanelTab: String, CaseIterable {
     case timeline
 }
 
+/// A change of the files themselves asked from the tree's menu (phase 11).
+struct FileRequest: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case newFile
+        case newFolder
+        case rename
+        case delete
+    }
+
+    let kind: Kind
+    /// The folder a new item goes in; the item renamed or deleted.
+    let path: String
+    let isDirectory: Bool
+    /// What a folder being deleted holds.
+    var itemCount: Int?
+    var id: String { "\(kind)|\(path)" }
+}
+
 /// Which pane of the split has the keyboard focus.
 enum TerminalPaneRole: String {
     case primary
@@ -104,6 +122,12 @@ final class ShellState {
     var branchingFrom: WorktreeTarget?
     /// What a worktree action could not do, shown once.
     var worktreeActionProblem: String?
+    /// The file tree's New File… / New Folder… / Rename… / Delete… being asked (phase 11).
+    var fileRequest: FileRequest?
+    /// The tree row whose Copy Path/Reference… list is open.
+    var copyingReference: String?
+    /// Why the last of those could not be done.
+    var fileActionProblem: String?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.

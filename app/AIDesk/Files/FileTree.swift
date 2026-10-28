@@ -22,6 +22,8 @@ final class FileTree {
     /// A row of the flattened tree, as the side panel draws it.
     struct Row: Identifiable, Equatable {
         enum Kind: Equatable {
+            /// The workspace's own folder, the tree's first row (phase 11).
+            case root(isExpanded: Bool)
             case entry(FileEntry, isExpanded: Bool, leadsBack: Bool)
             /// Under an expanded folder while it is listed.
             case loading
@@ -48,6 +50,8 @@ final class FileTree {
     private(set) var expanded: Set<String> = []
     private(set) var rows: [Row] = []
     var selection: String?
+    /// The root row is open: its contents are shown one level deeper.
+    private(set) var isRootExpanded = true
     /// Listings started, for the tests of 06.2 / 06.8: nothing is listed
     /// that the user did not open.
     private(set) var listingsStarted = 0
@@ -79,6 +83,36 @@ final class FileTree {
     }
 
     func isExpanded(_ path: String) -> Bool { expanded.contains(path) }
+
+    /// Whether a drawn row's path is a folder (the root is).
+    func isFolder(_ path: String) -> Bool {
+        path == root || entryRows.first { $0.path == path }?.isDirectory == true
+    }
+
+    /// Opens or closes the root row.
+    func toggleRoot() {
+        isRootExpanded.toggle()
+        rebuildRows()
+    }
+
+    /// Shows an item made or renamed from the tree's menu: its folder is
+    /// listed again at once, the folders down to it open, and it is selected.
+    func reveal(_ path: String) {
+        var folders: [String] = []
+        var folder = (path as NSString).deletingLastPathComponent
+        while folder.count > root.count, folder.hasPrefix(root + "/") {
+            folders.append(folder)
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        isRootExpanded = true
+        for folder in folders.reversed() {
+            expanded.insert(folder)
+            load(folder)
+        }
+        load((path as NSString).deletingLastPathComponent)
+        selection = path
+        rebuildRows()
+    }
 
     /// The canonical paths of the folders listed, for the watcher.
     var listedCanonicalFolders: Set<String> {
@@ -199,8 +233,8 @@ final class FileTree {
     }
 
     private func rebuildRows() {
-        var result: [Row] = []
-        append(children: root, depth: 0, into: &result)
+        var result = [Row(id: root + "/…root", depth: 0, kind: .root(isExpanded: isRootExpanded))]
+        if isRootExpanded { append(children: root, depth: 1, into: &result) }
         rows = result
     }
 

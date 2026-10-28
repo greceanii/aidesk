@@ -25,6 +25,7 @@ struct FilesPanel: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("files-panel")
             .task(id: context.workspace) { model.showFileTree() }
+            .fileDialogs(model: model)
         } else {
             Text("Choose a project to see its files.")
                 .foregroundStyle(DesignTokens.textMuted)
@@ -34,24 +35,21 @@ struct FilesPanel: View {
     }
 }
 
-/// Whose files these are: the same folder as the pane header (06.1).
+/// Whose files these are: the project and the environment (06.1).
 private struct FilesHeader: View {
     let context: FilesContext
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // The folder's path is on the tree's root row (phase 11).
+        HStack(spacing: 4) {
             Text(context.projectName)
                 .font(DesignTokens.bodyFont.weight(.semibold))
                 .foregroundStyle(DesignTokens.textPrimary)
-                .lineLimit(1)
-            Text("\(context.environment) · \(context.root.abbreviatingHome)")
-                .font(DesignTokens.secondaryFont)
+            Text("· \(context.environment)")
                 .foregroundStyle(DesignTokens.textMuted)
-                .lineLimit(1)
-                .truncationMode(.head)
-                .help(context.root)
-                .accessibilityIdentifier("files-root")
         }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, 6)
@@ -177,6 +175,8 @@ private struct FileSearchResults: View {
                             .contextMenu {
                                 PathActions(model: model, path: LocalFileWorkspace.join(search.root, match.path))
                             }
+                            .copyReferences(
+                                model: model, path: LocalFileWorkspace.join(search.root, match.path), isDirectory: false)
                         }
                     }
                     .padding(.horizontal, DesignTokens.rowSelectionInset)
@@ -294,6 +294,16 @@ private struct FileTreeList: View {
                     if let file = tree.activateSelection() { model.openFile(file) }
                     return .handled
                 }
+                .onKeyPress(keys: ["c"]) { press in
+                    guard press.modifiers == [.command, .shift] else { return .ignored }
+                    model.copySelectedPath()
+                    return .handled
+                }
+                .onKeyPress(keys: [.delete]) { press in
+                    guard press.modifiers == .command, let path = tree.selection else { return .ignored }
+                    model.requestDelete(path, isDirectory: tree.isFolder(path))
+                    return .handled
+                }
                 .onChange(of: tree.selection) { _, selection in
                     if let selection { proxy.scrollTo(selection) }
                 }
@@ -334,9 +344,19 @@ private struct TreeRow: View {
     @ViewBuilder
     private var content: some View {
         switch row.kind {
+        case .root(let isExpanded):
+            RootLabel(root: tree.root, isExpanded: isExpanded)
+                .contextMenu { PathActions(model: model, path: tree.root, isDirectory: true, isRoot: true) }
+                .copyReferences(model: model, path: tree.root, isDirectory: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("files-root")
+                .accessibilityLabel("\((tree.root as NSString).lastPathComponent) \(tree.root)")
+                .accessibilityValue(isExpanded ? "expanded" : "collapsed")
+                .accessibilityAddTraits(.isButton)
         case .entry(let entry, let isExpanded, let leadsBack):
             EntryLabel(entry: entry, isExpanded: isExpanded, leadsBack: leadsBack)
                 .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
+                .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
                 .accessibilityLabel(entry.name)
@@ -369,6 +389,11 @@ private struct TreeRow: View {
     }
 
     private func activate() {
+        if case .root = row.kind {
+            onSelect()
+            tree.toggleRoot()
+            return
+        }
         guard case .entry(let entry, _, _) = row.kind else { return }
         onSelect()
         tree.selection = entry.path
@@ -437,13 +462,118 @@ private struct EntryLabel: View {
     }
 }
 
+/// The tree's first row: the workspace's folder, its name and its path (phase 11).
+private struct RootLabel: View {
+    let root: String
+    let isExpanded: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                .font(DesignTokens.disclosureFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .frame(width: 12)
+            Image(systemName: isExpanded ? "folder.fill" : "folder")
+                .imageScale(.small)
+                .foregroundStyle(DesignTokens.textLink)
+            Text((root as NSString).lastPathComponent)
+                .font(DesignTokens.bodyFont.weight(.semibold))
+                .foregroundStyle(DesignTokens.textPrimary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Text(root.abbreviatingHome)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .lineLimit(1)
+                .truncationMode(.head)
+        }
+        .help(root)
+    }
+}
+
+extension View {
+    /// The Copy Path/Reference… list of a row, open while
+    /// `ShellState.copyingReference` is its path.
+    fileprivate func copyReferences(model: AppModel, path: String, isDirectory: Bool) -> some View {
+        popover(
+            isPresented: Binding(
+                get: { model.shell.copyingReference == path },
+                set: { if !$0, model.shell.copyingReference == path { model.shell.copyingReference = nil } }),
+            arrowEdge: .leading
+        ) {
+            CopyReferences(model: model, references: model.pathReferences(of: path, isDirectory: isDirectory))
+        }
+    }
+}
+
+/// Copy Path/Reference… (phase 11): each form of the path with its value;
+/// a click copies it and closes the list.
+private struct CopyReferences: View {
+    let model: AppModel
+    let references: PathReferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Copy")
+                .font(DesignTokens.bodyFont.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+            ForEach(references.items) { item in
+                Button {
+                    FileActions.copy(item.value)
+                    model.shell.copyingReference = nil
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(item.title)
+                            .foregroundStyle(DesignTokens.textPrimary)
+                            .frame(width: 170, alignment: .leading)
+                        Text(item.value)
+                            .font(DesignTokens.secondaryFont)
+                            .foregroundStyle(DesignTokens.textMuted)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: DesignTokens.rowHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background { HoverRow() }
+                .help(item.value)
+                .accessibilityIdentifier("copy-reference")
+                .accessibilityLabel("\(item.title): \(item.value)")
+            }
+        }
+        .padding(8)
+        .frame(width: 520)
+    }
+}
+
+/// A list row's hover background in a popover.
+private struct HoverRow: View {
+    @State private var isHovered = false
+
+    var body: some View {
+        RowBackground(isSelected: false, isHovered: isHovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
 /// What can be done to a path of the tree or the search.
 private struct PathActions: View {
     let model: AppModel
     let path: String
     var isDirectory = false
+    /// The workspace's own folder: no Rename or Delete.
+    var isRoot = false
 
     var body: some View {
+        Menu("New") {
+            Button("File…") { model.requestNewItem(folder: false, at: path, isDirectory: isDirectory) }
+            Button("Folder…") { model.requestNewItem(folder: true, at: path, isDirectory: isDirectory) }
+        }
+        Divider()
         if !isDirectory {
             Button("Open") { model.openFile(path) }
         }
@@ -457,7 +587,14 @@ private struct PathActions: View {
         }
         .disabled(target == nil)
         Divider()
-        Button("Copy Path") { FileActions.copy(path) }
+        Button("Copy Path/Reference…") { model.shell.copyingReference = path }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Show in Finder") { FileActions.reveal(path) }
+        if !isRoot {
+            Divider()
+            Button("Rename…") { model.requestRename(path, isDirectory: isDirectory) }
+            Button("Delete…") { model.requestDelete(path, isDirectory: isDirectory) }
+                .keyboardShortcut(.delete, modifiers: .command)
+        }
     }
 }
