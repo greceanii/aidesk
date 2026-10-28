@@ -23,6 +23,7 @@ Raw data: `validation/11-beta-acceptance/raw/` (outside Git); the measurements' 
 | T11 | `Scripts/perf-scale.sh e` (P-E, 11.4, A22) | No growth of descriptors, threads, runtime entries, live objects; footprint on a plateau | Descriptors 27 flat, threads 6–8, runtime 0 / 0, objects 0 settled, recording folders 0, zombies 0, footprint 50–72 MB without a trend | PASS |
 | T12 | `Scripts/test.sh recovery` on 2ceb89d (the phase 10 lifecycle, repeated for the retention change at launch) | 5 of 5 | "second-copy", "unlocked-copy", "kill-ui-children", "kill-ui-restart: relaunched in 2.5 s: 3 sessions restored, 3 runs interrupted (unknown), 0 runs started", "events-after-restart" — PASS | PASS |
 | T13 | `Scripts/check.sh` on 2ceb89d, 22:05, the screen locked | Lint, core, unit, Debug, Release | Lint, layering and design tokens clean; core "313 tests in 58 suites passed"; unit "276 tests in 43 suites failed … with 4 issues", all four in `ReadabilityMeasureTests.theMeasurementFindsTheLowContrastColours` (a picture of a terminal window: "textCells → 0"): the Mac's screen was locked (`IOConsoleLocked`), so no window drew; the test passed in T01 on 28bc6b3 and phase 11 changes no drawing. To run again with the screen on | PARTIAL |
+| T14 | `Scripts/test.sh ui` (11.2, M1), run by the user on 2026-10-28 05:46–05:58 with Automation Mode approved; app code 2ceb89d (HEAD 17d7d13) | Every UI test passes in both themes | "Executed 36 tests, with 0 failures (0 unexpected) in 674.394 seconds", "** TEST SUCCEEDED **" (`app/build/logs/test-ui.log`) | PASS |
 
 ## Performance
 
@@ -61,7 +62,9 @@ Row added to `validation/perf-smoke.md`: yes — 2ceb89d, profile v2, 21:49, the
 
 ## Manual checks
 
-None yet. The user's checks (UI tests with Automation Mode, the Release app from Finder, the end-to-end scenario of 11.2, the soak, the working day) are listed in the handoff and are never marked done without the user's confirmation.
+- M1 (the UI tests): run by the user, 36 of 36 passed (T14).
+
+The rest pending. The user's checks (UI tests with Automation Mode, the Release app from Finder, the end-to-end scenario of 11.2, the soak, the working day) are listed in the handoff and are never marked done without the user's confirmation.
 
 ## Limitations
 
