@@ -117,8 +117,11 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // Taller than a laptop's screen at its full height (phase 11, the
+        // user): the window opens at a height that fits, can be resized, and
+        // the form scrolls.
         .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 320, idealHeight: 640)
         .accessibilityIdentifier("settings")
         .task(id: RecordingChoice(bytes: recordings.totalLimitBytes, days: recordings.maxAgeDays)) {
             storedBytes = await persistence.storedBytes()
@@ -149,8 +152,10 @@ struct SettingsView: View {
         days.map { "\($0) days" } ?? "Never"
     }
 
+    /// The limits are binary (2 << 30 is "2 GB", not "2.15 GB" as the file
+    /// count style would say), and "Used now" is counted the same way.
     private static func size(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory)
     }
 
     private func toggle(_ title: String, _ key: AttentionSettings.Key, _ explanation: String?) -> some View {
