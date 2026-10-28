@@ -231,6 +231,12 @@ struct IslandMenuView: View {
     @State private var path: [Int] = []
     @State private var highlighted: Position?
     @State private var rowTops: [Position: CGFloat] = [:]
+    @State private var boxHeights: [Int: CGFloat] = [:]
+    /// Near the screen's right edge the submenus open to the left of their
+    /// rows, as a native menu's; the menu itself stays under the pointer.
+    @State private var cascadesLeft = false
+    /// From the menu's top to the screen's bottom: a submenu is lifted to fit.
+    @State private var roomBelow = CGFloat.infinity
     @FocusState private var isFocused: Bool
 
     /// `opening`: the submenus open from the start (the window pictures).
@@ -249,22 +255,28 @@ struct IslandMenuView: View {
 
     var body: some View {
         let levels = self.levels
+        let order = cascadesLeft ? Array(levels.indices.reversed()) : Array(levels.indices)
         HStack(alignment: .top, spacing: DesignTokens.space2) {
-            ForEach(levels.indices, id: \.self) { level in
+            ForEach(order, id: \.self) { level in
                 box(levels[level], level: level)
-                    .padding(
-                        .top,
-                        level == 0
-                            ? 0
-                            : max(
-                                0,
-                                (rowTops[Position(level: level - 1, index: path[level - 1])] ?? 0) - DesignTokens.space4
-                            )
-                    )
+                    .background {
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: MenuBoxHeights.self, value: [level: geometry.size.height])
+                        }
+                    }
+                    .padding(.top, top(of: level))
             }
         }
+        .fixedSize()
         .coordinateSpace(name: Self.space)
         .onPreferenceChange(MenuRowTops.self) { rowTops = $0 }
+        .onPreferenceChange(MenuBoxHeights.self) { boxHeights = $0 }
+        .background(
+            MenuPanelProbe { left, room in
+                cascadesLeft = left
+                roomBelow = room
+            }
+        )
         .focusable()
         .focusEffectDisabled()
         .focused($isFocused)
@@ -274,6 +286,14 @@ struct IslandMenuView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("island-menu")
+    }
+
+    /// A submenu's box beside its row, lifted when it would pass the screen's bottom.
+    private func top(of level: Int) -> CGFloat {
+        guard level > 0, path.count >= level else { return 0 }
+        let wanted = (rowTops[Position(level: level - 1, index: path[level - 1])] ?? 0) - DesignTokens.space4
+        let fitting = roomBelow - (boxHeights[level] ?? 0) - DesignTokens.space4
+        return max(0, min(wanted, fitting))
     }
 
     /// The rows of each open level: the menu, then each opened submenu.
@@ -295,8 +315,9 @@ struct IslandMenuView: View {
             }
         }
         .padding(.vertical, DesignTokens.space4)
-        .fixedSize(horizontal: true, vertical: false)
+        // As wide as its widest row, never narrower: no title or shortcut is cut.
         .frame(minWidth: 200, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
         return IslandPopupChrome {
             if rows.count > 24 {
                 ScrollView { list }.frame(height: 520)
@@ -490,5 +511,51 @@ private struct MenuRowTops: PreferenceKey {
         value: inout [IslandMenuView.Position: CGFloat], nextValue: () -> [IslandMenuView.Position: CGFloat]
     ) {
         value.merge(nextValue()) { $1 }
+    }
+}
+
+/// The heights of a menu's boxes, by level.
+private struct MenuBoxHeights: PreferenceKey {
+    static let defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// Tells the menu where its panel is on the screen once the presenter has
+/// placed it, and has the panel keep the menu's corner while submenus
+/// open: its top-left, or its top-right when they open to the left.
+private struct MenuPanelProbe: NSViewRepresentable {
+    let report: (_ cascadesLeft: Bool, _ roomBelow: CGFloat) -> Void
+
+    func makeNSView(context: Context) -> MenuPanelProbeView {
+        let view = MenuPanelProbeView()
+        view.report = report
+        return view
+    }
+
+    func updateNSView(_ view: MenuPanelProbeView, context: Context) {}
+}
+
+final class MenuPanelProbeView: NSView {
+    var report: ((Bool, CGFloat) -> Void)?
+    /// A submenu's box needs about this much beside the menu.
+    static let submenuRoom: CGFloat = 280
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        // After the presenter has put the panel at its place.
+        Task { @MainActor [weak self] in self?.measure() }
+    }
+
+    func measure() {
+        guard let panel = window as? IslandPopupPanel, let screen = panel.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        let left = visible.maxX - panel.frame.maxX < Self.submenuRoom
+        panel.keepCorner(growingLeading: left)
+        report?(left, panel.frame.maxY - visible.minY)
     }
 }

@@ -122,6 +122,8 @@ final class IslandPopupPresenter {
     private static let offset: CGFloat = 4
 
     var isShown: Bool { panel != nil }
+    /// The shown panel, for the tests.
+    var shownPanel: IslandPopupPanel? { panel }
 
     func show(_ content: some View, at anchor: NSView, edge: Edge) {
         guard panel == nil else { return }
@@ -167,10 +169,17 @@ final class IslandPopupPresenter {
     private func fitToContent() {
         guard let panel, let host = panel.contentView, let anchor, let parent = panel.parent else { return }
         let size = host.fittingSize
-        guard abs(size.width - panel.frame.width) > 0.5 || abs(size.height - panel.frame.height) > 0.5 else { return }
-        panel.setFrame(
-            Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent),
-            display: true)
+        // The hosting view may have resized the panel already (from its
+        // bottom-left corner): the place is set again from the corner kept
+        // or the anchor, whatever the panel's size is now.
+        let frame =
+            panel.corner.map { corner in
+                NSRect(
+                    x: panel.growsLeading ? corner.x - size.width : corner.x, y: corner.y - size.height,
+                    width: size.width, height: size.height)
+            } ?? Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent)
+        guard !NSEqualRects(frame.integral, panel.frame.integral) else { return }
+        panel.setFrame(frame, display: true)
         panel.invalidateShadow()
     }
 
@@ -245,6 +254,17 @@ final class IslandPopupHost<Content: View>: NSHostingView<Content> {
 /// cannot by default).
 final class IslandPopupPanel: NSPanel {
     var onCancel: (() -> Void)?
+    /// A menu's panel keeps its top corner while it grows (a submenu opens):
+    /// the rows under the pointer stay where they are. On the screen: the
+    /// top-left, or the top-right when it grows to the left.
+    var corner: NSPoint?
+    var growsLeading = false
+
+    /// Keeps the panel's top-left corner, or its top-right one.
+    func keepCorner(growingLeading: Bool) {
+        growsLeading = growingLeading
+        corner = NSPoint(x: growingLeading ? frame.maxX : frame.minX, y: frame.maxY)
+    }
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
