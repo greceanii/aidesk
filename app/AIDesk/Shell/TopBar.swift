@@ -50,6 +50,8 @@ struct TopBar: View {
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
         .windowTitleBarBehaviour()
+        // The branch actions of the popup and of a repository's menu (phase 11).
+        .branchDialogs(model: model)
     }
 }
 
@@ -349,11 +351,10 @@ private struct BranchButton: View {
         .accessibilityValue(head?.title ?? "")
         .accessibilityIdentifier("project-branch")
         .islandPopup(
-            isPresented: model.shell.isBranchPopupShown, edge: .bottom,
+            isPresented: model.shell.isBranchPopupShown, edge: .bottom, alignsLeading: true, drawsChrome: false,
             onClose: { model.shell.isBranchPopupShown = false },
             content: { BranchPopup(model: model) }
         )
-        .branchDialogs(model: model)
     }
 
     private func label(_ head: GitHead?) -> some View {

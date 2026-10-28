@@ -211,6 +211,45 @@ struct ProjectRepositoriesTests {
             AppModel.checkout(for: GitBranch(name: "origin/new", kind: .remote), in: list) == .remote("origin/new"))
     }
 
+    @Test func aRepositoryRowHoldsItsBranchesAndSwitchesWhileAnotherProjectIsShown() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        // The row's menu reads no Git: the branches come with the list.
+        #expect(
+            await eventually {
+                model.projectRepositories.repository(at: setup.app, in: project)?.branches?.recent
+                    == ["f30a-icons-meta"]
+            })
+        let row = try #require(model.projectRepositories.repository(at: setup.app, in: project))
+        #expect(row.branches?.local.map(\.name) == ["f30a-icons-meta", "f30c-site-icons"])
+        #expect(row.branches?.branches.first(where: \.isCurrent)?.name == "f30c-site-icons")
+        let app = try #require(model.branchRepository(row, in: project))
+        #expect(
+            GitPaths.same(app.id, setup.app) && app.index == model.markIndex(of: row, in: project)
+                && app.head == .branch("f30c-site-icons"))
+        // A session runs in this project; another project is shown: still asked first.
+        _ = try model.addResolvedSession(title: "shell", in: project) {
+            FixtureLaunch.zsh("silent.sh", in: setup.app, run: $0)
+        }
+        let other = try await GitRepoFixture(name: "other")
+        defer { other.remove() }
+        _ = model.addProject(directory: other.root)
+        #expect(model.currentProjectID != project)
+        #expect(await eventually { model.runningSessions(touching: app.id) == 1 })
+        model.requestCheckout(.branch("f30a-icons-meta"), in: app)
+        #expect(model.shell.branchRequest?.kind == .confirmCheckout(.branch("f30a-icons-meta"), running: 1))
+        model.shell.branchRequest = nil
+        model.performCheckout(.branch("f30a-icons-meta"), in: app)
+        #expect(await eventually { app.location.readHead() == .branch("f30a-icons-meta") })
+        #expect(
+            await eventually {
+                model.projectRepositories.repository(at: setup.app, in: project)?.branches?.recent
+                    == ["f30c-site-icons"]
+            })
+    }
+
     // MARK: P4.A Colour in the marks
 
     @Test func aProjectKeepsItsColourAndTheChoiceIsKept() throws {

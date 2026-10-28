@@ -65,6 +65,15 @@ extension AppModel {
         return list.first
     }
 
+    /// A repository of the projects island as the branch actions take it.
+    func branchRepository(_ repository: ProjectRepository, in project: ProjectID) -> BranchRepository? {
+        repository.location.map {
+            BranchRepository(
+                id: repository.id, name: repository.name, index: markIndex(of: repository, in: project), location: $0,
+                head: repository.head)
+        }
+    }
+
     /// ⌥⌘B or a click on the top bar's branch.
     func showBranches() {
         guard !branchRepositories.isEmpty else { return }
@@ -138,12 +147,14 @@ extension AppModel {
     /// The sessions running in the repository's folder, in a folder inside
     /// it, or in a folder that holds it: they see its files change.
     func runningSessions(touching folder: String) -> Int {
-        guard let project = currentProjectID else { return 0 }
-        return sessions(of: project).filter { item in
-            guard item.isLive else { return false }
-            let directory = GitPaths.canonical(item.workingDirectory)
-            return GitPaths.contains(folder, directory) || GitPaths.contains(directory, folder)
-        }.count
+        projects.projects.reduce(0) { total, project in
+            total
+                + sessions(of: project.id).filter { item in
+                    guard item.isLive else { return false }
+                    let directory = GitPaths.canonical(item.workingDirectory)
+                    return GitPaths.contains(folder, directory) || GitPaths.contains(directory, folder)
+                }.count
+        }
     }
 
     /// After a switch (done or refused): the top bar, the Changes tab, the
@@ -152,6 +163,7 @@ extension AppModel {
         for state in listeningGitStates { state.probe() }
         for (key, state) in nestedGitStates where GitPaths.same(key.folder, repository.id) { state.probe() }
         projectRepositories.reload(git: git)
+        projectRepositories.repositoryChanged(at: repository.id, git: git)
         if let project = projects.project(currentProjectID) { worktreeLists.reload(project, git: git) }
     }
 

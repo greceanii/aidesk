@@ -528,8 +528,11 @@ struct RepositoryRow: View {
         .onHover { isHovered = $0 }
         .help(repository.id)
         .contextMenu {
+            if let target = model.branchRepository(repository, in: project) {
+                RepositoryBranchMenu(model: model, repository: target, branches: repository.branches)
+                Divider()
+            }
             Button("Show Changes") { model.showRepository(repository, in: project) }
-            Divider()
             Button("Show in Finder") { FileActions.reveal(repository.id) }
             Button("Copy Path") { FileActions.copy(repository.id) }
         }

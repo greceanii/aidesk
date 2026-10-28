@@ -393,6 +393,54 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 11 (the user's list before the beta day): a project whose
+    /// folder holds three repositories, and the branch popup with one
+    /// repository's list open beside it.
+    @Test(arguments: [false, true])
+    func repositoriesAndBranches(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let repo = try await GitRepoFixture(name: "lumen-suite")
+        defer {
+            NSApp.appearance = nil
+            repo.remove()
+        }
+        try repo.write(".gitignore", "lumen-app/\nlumen-landing/\n")
+        try repo.write("README.md", "# Suite\n")
+        try await repo.commitAll()
+        try await repo.run("branch", "release")
+        for (name, branches) in [
+            ("lumen-app", ["f30c-site-icons", "f30a-icons-meta", "f28b-lead-delete"]),
+            ("lumen-landing", ["f30b-locale-urls", "main"]),
+        ] {
+            let folder = LocalFileWorkspace.join(repo.root, name)
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try await repo.run("init", "-q", "-b", branches[0], in: folder)
+            try repo.write("index.php", "<?php\n", in: folder)
+            try await repo.run("add", "-A", in: folder)
+            try await repo.run("commit", "-q", "-m", name, in: folder)
+            for branch in branches.dropFirst() { try await repo.run("branch", branch, in: folder) }
+            try await repo.run("switch", "-q", branches[1], in: folder)
+            try await repo.run("switch", "-q", branches[0], in: folder)
+        }
+        try repo.write("lumen-app/SiteIcons.php", "<?php\n")
+        let model = AppModel(gitTool: repo.tool)
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        model.projects.rename(project.id, to: "lumen-suite")
+        _ = try model.addResolvedSession(title: "Site icons", in: project.id, provider: .claude) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: repo.root, run: $0)
+        }
+        #expect(await eventually { model.branchRepositories.count == 3 })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "repositories-\(theme)")
+        let app = try #require(model.branchRepositories.first { $0.name == "lumen-app" })
+        try await render(
+            BranchPopup(model: model, opening: app.id).padding(20), model: model,
+            size: NSSize(width: 900, height: 520), dark: dark, name: "branch-popup-\(theme)", chrome: false)
+        await stop(model)
+    }
+
     /// Phase 07: the Changes tab and a PHP diff in a worktree of a fixture repository.
     @Test(arguments: [false, true])
     func gitChangesAndDiff(dark: Bool) async throws {

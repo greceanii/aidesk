@@ -3,74 +3,118 @@ import SwiftUI
 
 /// The branch popup (phase 11, P3.A, as the IDE's): a search; New Branch…
 /// and Checkout Tag or Revision…; the project's repositories with their
-/// squares and branches; the chosen repository's recent, local and remote
-/// branches. A branch opens its actions: Checkout, New Branch from it…,
-/// Copy Branch Name. Typing filters the branches of every repository.
+/// squares and branches; the shown repository's recent, local and remote
+/// branches. A repository opens its own list in a second box beside it (the
+/// user, 2026-10-28, as the IDE). A branch opens its actions: Checkout, New
+/// Branch from it…, Copy Branch Name. Typing filters every repository's
+/// branches.
 struct BranchPopup: View {
     let model: AppModel
     @State private var query = ""
-    @State private var chosen: String?
+    /// The repository whose list is open beside the first box.
+    @State private var side: String?
     @State private var lists: [String: Result<GitBranches, GitProblem>] = [:]
-    @State private var openSections: Set<String> = ["recent"]
+    /// Sections the user folded or unfolded, by repository and kind.
+    @State private var toggled: Set<String> = []
     @State private var expanded: String?
+    /// Where each repository's row is in the popup, for the second box.
+    @State private var rowTops: [String: CGFloat] = [:]
     @FocusState private var isSearchFocused: Bool
+
+    /// `opening`: a repository whose list is open from the start (the window pictures).
+    init(model: AppModel, opening: String? = nil) {
+        self.model = model
+        _side = State(initialValue: opening)
+    }
 
     var body: some View {
         let repositories = model.branchRepositories
-        let current = repositories.first { $0.id == chosen } ?? model.currentBranchRepository
-        VStack(alignment: .leading, spacing: 0) {
-            TextField("Search for branches and repositories", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .focused($isSearchFocused)
-                .padding(DesignTokens.space8)
-                .accessibilityIdentifier("branch-search")
-            Rectangle().fill(DesignTokens.separator).frame(height: DesignTokens.strokeHairline)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if query.isEmpty {
-                        if let current {
-                            PopupItem(icon: "plus", title: "New Branch…") {
-                                model.requestNewBranch(from: current.head?.branchName ?? "HEAD", in: current)
-                            }
-                            .accessibilityIdentifier("branch-new")
-                            PopupItem(icon: "tag", title: "Checkout Tag or Revision…") {
-                                model.requestRevision(in: current)
-                            }
-                            .accessibilityIdentifier("branch-revision")
-                        }
-                        if repositories.count > 1 {
-                            PopupDivider()
-                            ForEach(repositories) { repository in
-                                PopupItem(
-                                    square: repository.index, title: repository.name,
-                                    end: repository.head?.title ?? "", isOn: repository.id == current?.id
-                                ) {
-                                    chosen = repository.id
-                                    expanded = nil
-                                    load(repository)
+        let current = model.currentBranchRepository
+        let opened = repositories.count > 1 && query.isEmpty ? repositories.first { $0.id == side } : nil
+        HStack(alignment: .top, spacing: DesignTokens.space4) {
+            IslandPopupChrome {
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("Search for branches and repositories", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($isSearchFocused)
+                        .padding(DesignTokens.space8)
+                        .accessibilityIdentifier("branch-search")
+                    Rectangle().fill(DesignTokens.separator).frame(height: DesignTokens.strokeHairline)
+                    FittingScroll {
+                        if query.isEmpty {
+                            if let current { actions(for: current) }
+                            if repositories.count > 1 {
+                                PopupDivider()
+                                ForEach(repositories) { repository in
+                                    repositoryRow(repository, isOpen: repository.id == opened?.id)
                                 }
-                                .accessibilityIdentifier("branch-repository")
                             }
+                            if let current { sections(of: current) }
+                        } else {
+                            searchResults(repositories)
                         }
-                        if let current { sections(of: current) }
-                    } else {
-                        searchResults(repositories)
                     }
                 }
-                .padding(.vertical, DesignTokens.space4)
+                .frame(width: 420)
             }
-            .frame(maxHeight: 460)
+            if let opened {
+                IslandPopupChrome {
+                    FittingScroll {
+                        actions(for: opened)
+                        sections(of: opened)
+                    }
+                    .frame(width: 400)
+                }
+                .padding(.top, max(0, (rowTops[opened.id] ?? 0) - DesignTokens.space4))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("branch-popup-repository")
+            }
         }
-        .frame(width: 440)
+        .coordinateSpace(name: Self.space)
+        .onPreferenceChange(RowTops.self) { rowTops = $0 }
         .onAppear {
             isSearchFocused = true
             if let current { load(current) }
+            if let opened { load(opened) }
         }
         .onChange(of: query) {
             if !query.isEmpty { repositories.forEach(load) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("branch-popup")
+    }
+
+    private static let space = "branch-popup"
+
+    // MARK: Rows
+
+    @ViewBuilder private func actions(for repository: BranchRepository) -> some View {
+        PopupItem(icon: "plus", title: "New Branch…") {
+            model.requestNewBranch(from: repository.head?.branchName ?? "HEAD", in: repository)
+        }
+        .accessibilityIdentifier("branch-new")
+        PopupItem(icon: "tag", title: "Checkout Tag or Revision…") {
+            model.requestRevision(in: repository)
+        }
+        .accessibilityIdentifier("branch-revision")
+    }
+
+    private func repositoryRow(_ repository: BranchRepository, isOpen: Bool) -> some View {
+        PopupItem(
+            square: repository.index, title: repository.name, end: repository.head?.title ?? "", isOn: isOpen,
+            chevron: true
+        ) {
+            side = isOpen ? nil : repository.id
+            expanded = nil
+            load(repository)
+        }
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(
+                    key: RowTops.self, value: [repository.id: geometry.frame(in: .named(Self.space)).minY])
+            }
+        }
+        .accessibilityIdentifier("branch-repository")
     }
 
     // MARK: Sections
@@ -84,26 +128,27 @@ struct BranchPopup: View {
             PopupNote(text: problem.description, isProblem: true)
         case .success(let list):
             let local = Dictionary(uniqueKeysWithValues: list.local.map { ($0.name, $0) })
-            section("recent", title: "Recent Branches in \(repository.name)") {
-                let recent =
-                    ([list.local.first(where: \.isCurrent)].compactMap { $0 }) + list.recent.compactMap { local[$0] }
+            let recent = [list.local.first(where: \.isCurrent)].compactMap { $0 } + list.recent.compactMap { local[$0] }
+            section(repository, "recent", title: "Recent Branches in \(repository.name)") {
                 rows(recent, in: repository, list: list)
             }
-            section("local", title: "Local Branches in \(repository.name)") {
+            section(repository, "local", title: "Local Branches in \(repository.name)") {
                 rows(list.local, in: repository, list: list)
             }
-            section("remote", title: "Remote Branches in \(repository.name)") {
+            section(repository, "remote", title: "Remote Branches in \(repository.name)") {
                 rows(list.remote, in: repository, list: list)
             }
         }
     }
 
-    @ViewBuilder private func section(_ key: String, title: String, @ViewBuilder content: () -> some View)
-        -> some View
-    {
-        let isOpen = openSections.contains(key)
+    @ViewBuilder private func section(
+        _ repository: BranchRepository, _ kind: String, title: String, @ViewBuilder content: () -> some View
+    ) -> some View {
+        let key = repository.id + "|" + kind
+        // Recent is open until folded; Local and Remote are folded until opened.
+        let isOpen = (kind == "recent") != toggled.contains(key)
         Button {
-            if isOpen { openSections.remove(key) } else { openSections.insert(key) }
+            if toggled.contains(key) { toggled.remove(key) } else { toggled.insert(key) }
         } label: {
             HStack(spacing: DesignTokens.space6) {
                 Image(systemName: isOpen ? "chevron.down" : "chevron.right")
@@ -131,36 +176,35 @@ struct BranchPopup: View {
             PopupNote(text: "None")
         }
         ForEach(branches) { branch in
-            BranchItem(branch: branch, isExpanded: expanded == repository.id + branch.id) {
-                expanded = expanded == repository.id + branch.id ? nil : repository.id + branch.id
+            let key = repository.id + "|" + branch.id
+            BranchItem(branch: branch, isExpanded: expanded == key) {
+                expanded = expanded == key ? nil : key
             } checkout: {
                 model.requestCheckout(AppModel.checkout(for: branch, in: list), in: repository)
             }
-            if expanded == repository.id + branch.id {
-                actions(for: branch, in: repository, list: list)
+            if expanded == key {
+                branchActions(for: branch, in: repository, list: list)
             }
         }
     }
 
-    @ViewBuilder private func actions(for branch: GitBranch, in repository: BranchRepository, list: GitBranches)
+    @ViewBuilder private func branchActions(for branch: GitBranch, in repository: BranchRepository, list: GitBranches)
         -> some View
     {
-        Group {
-            PopupItem(title: "Checkout", indent: true) {
-                model.requestCheckout(AppModel.checkout(for: branch, in: list), in: repository)
-            }
-            .disabled(branch.isCurrent)
-            .accessibilityIdentifier("branch-checkout")
-            PopupItem(title: "New Branch from “\(branch.name)”…", indent: true) {
-                model.requestNewBranch(from: branch.name, in: repository)
-            }
-            .accessibilityIdentifier("branch-new-from")
-            PopupItem(title: "Copy Branch Name", indent: true) {
-                FileActions.copy(branch.name)
-                model.shell.isBranchPopupShown = false
-            }
-            .accessibilityIdentifier("branch-copy")
+        PopupItem(title: "Checkout", indent: true) {
+            model.requestCheckout(AppModel.checkout(for: branch, in: list), in: repository)
         }
+        .disabled(branch.isCurrent)
+        .accessibilityIdentifier("branch-checkout")
+        PopupItem(title: "New Branch from “\(branch.name)”…", indent: true) {
+            model.requestNewBranch(from: branch.name, in: repository)
+        }
+        .accessibilityIdentifier("branch-new-from")
+        PopupItem(title: "Copy Branch Name", indent: true) {
+            FileActions.copy(branch.name)
+            model.shell.isBranchPopupShown = false
+        }
+        .accessibilityIdentifier("branch-copy")
     }
 
     // MARK: Search
@@ -203,7 +247,37 @@ struct BranchPopup: View {
     }
 }
 
-/// A branch: a star for the current one, its name, what it tracks.
+/// The tops of the repository rows in the popup.
+private struct RowTops: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// A list as tall as its rows, scrolling above `maxHeight`: the popup's
+/// panel takes the height it needs.
+private struct FittingScroll<Content: View>: View {
+    var maxHeight: CGFloat = 460
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.vertical, DesignTokens.space4)
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear
+                            .onAppear { height = geometry.size.height }
+                            .onChange(of: geometry.size.height) { height = geometry.size.height }
+                    }
+                }
+        }
+        .frame(height: min(max(height, DesignTokens.rowHeight), maxHeight))
+    }
+}
+
 private struct BranchItem: View {
     let branch: GitBranch
     let isExpanded: Bool
@@ -258,6 +332,8 @@ private struct PopupItem: View {
     var end = ""
     var isOn = false
     var indent = false
+    /// A row that opens more: a repository's own list.
+    var chevron = false
     let action: () -> Void
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -275,7 +351,6 @@ private struct PopupItem: View {
                 }
                 Text(title)
                     .foregroundStyle(isEnabled ? DesignTokens.textPrimary : DesignTokens.textDisabled)
-                    .fontWeight(isOn ? .semibold : .regular)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: DesignTokens.space8)
@@ -286,6 +361,11 @@ private struct PopupItem: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(DesignTokens.disclosureFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                }
             }
             .padding(
                 .leading,
@@ -293,7 +373,7 @@ private struct PopupItem: View {
             )
             .padding(.trailing, DesignTokens.space8)
             .frame(height: DesignTokens.rowHeight)
-            .background(RowBackground(isSelected: false, isHovered: isHovered && isEnabled))
+            .background(RowBackground(isSelected: isOn, isHovered: isHovered && isEnabled))
             .padding(.horizontal, DesignTokens.space4)
             .contentShape(Rectangle())
         }
@@ -424,5 +504,54 @@ private struct BranchDialogs: ViewModifier {
         Binding(
             get: { model.shell.branchProblem != nil },
             set: { if !$0 { model.shell.branchProblem = nil } })
+    }
+}
+
+/// A repository's branches in its menu (phase 11, the user's request of
+/// 2026-10-28, as the IDE's): New Branch…, Checkout Tag or Revision…, the
+/// recent branches, then Local and Remote as submenus; each branch opens
+/// Checkout, New Branch from it…, Copy Branch Name. The list is the one
+/// read with the repository (a menu is made at once when it opens).
+struct RepositoryBranchMenu: View {
+    let model: AppModel
+    let repository: BranchRepository
+    let branches: GitBranches?
+
+    var body: some View {
+        Button("New Branch…") { model.requestNewBranch(from: repository.head?.branchName ?? "HEAD", in: repository) }
+        Button("Checkout Tag or Revision…") { model.requestRevision(in: repository) }
+        Divider()
+        if let branches {
+            let local = Dictionary(uniqueKeysWithValues: branches.local.map { ($0.name, $0) })
+            let recent =
+                [branches.local.first(where: \.isCurrent)].compactMap { $0 } + branches.recent.compactMap { local[$0] }
+            Section("Recent Branches in \(repository.name)") {
+                ForEach(recent) { item($0, in: branches) }
+            }
+            Menu("Local Branches in \(repository.name)") {
+                ForEach(branches.local) { item($0, in: branches) }
+            }
+            .disabled(branches.local.isEmpty)
+            Menu("Remote Branches in \(repository.name)") {
+                ForEach(branches.remote) { item($0, in: branches) }
+            }
+            .disabled(branches.remote.isEmpty)
+        } else {
+            Text("Reading the branches…")
+        }
+    }
+
+    private func item(_ branch: GitBranch, in list: GitBranches) -> some View {
+        Menu {
+            Button("Checkout") { model.requestCheckout(AppModel.checkout(for: branch, in: list), in: repository) }
+                .disabled(branch.isCurrent)
+            Button("New Branch from “\(branch.name)”…") { model.requestNewBranch(from: branch.name, in: repository) }
+            Divider()
+            Button("Copy Branch Name") { FileActions.copy(branch.name) }
+        } label: {
+            Label(
+                branch.upstream.map { "\(branch.name)    \($0)" } ?? branch.name,
+                systemImage: branch.isCurrent ? "star.fill" : "arrow.triangle.branch")
+        }
     }
 }

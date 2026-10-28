@@ -16,6 +16,9 @@ struct ProjectRepository: Identifiable, Hashable {
     var head: GitHead?
     /// Changed files from the last status; nil before one was read.
     var changes: Int?
+    /// Its branches for the row's menu (phase 11: the user, 2026-10-28);
+    /// nil before they were read.
+    var branches: GitBranches?
 }
 
 /// The repositories of each project, for the projects island and the
@@ -105,6 +108,27 @@ final class ProjectRepositories {
         read(project, root: root, git: git)
     }
 
+    /// A branch was switched in `folder` from a row of a project not shown:
+    /// that row alone reads its head, count and branches again.
+    func repositoryChanged(at folder: String, git: (any GitService)?) {
+        guard let git else { return }
+        for (project, list) in lists where project != shownProject {
+            guard let entry = list.first(where: { GitPaths.same($0.id, folder) }), let location = entry.location
+            else { continue }
+            Task { [weak self] in
+                let status = try? await git.status(of: location, limit: 10_000)
+                let branches = try? await git.branches(of: location)
+                guard let self, var list = self.lists[project],
+                    let index = list.firstIndex(where: { $0.id == entry.id })
+                else { return }
+                list[index].head = status?.head ?? location.readHead()
+                list[index].changes = status.map { $0.changes.count + $0.omittedChanges }
+                list[index].branches = branches
+                if self.lists[project] != list { self.lists[project] = list }
+            }
+        }
+    }
+
     private func read(_ project: ProjectID, root: String, git: any GitService) {
         reading?.cancel()
         lastRead = .now
@@ -143,6 +167,8 @@ final class ProjectRepositories {
             if list.count < statusLimit, let status = try? await git.status(of: location, limit: 10_000) {
                 repository.changes = status.changes.count + status.omittedChanges
                 repository.head = status.head
+                // A menu is made at once when it opens, so its branches are read here.
+                repository.branches = try? await git.branches(of: location)
             }
             if !list.contains(where: { $0.id == repository.id }) { list.append(repository) }
         }

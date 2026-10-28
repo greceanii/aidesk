@@ -596,6 +596,16 @@ private struct PathActions: View {
     var isRoot = false
 
     var body: some View {
+        // A folder that is a repository: its branches (phase 11, the user, 2026-10-28).
+        if isDirectory, let project = model.currentProjectID,
+            let repository = model.projectRepositories.repository(at: path, in: project),
+            let target = model.branchRepository(repository, in: project)
+        {
+            Menu("Branches") {
+                RepositoryBranchMenu(model: model, repository: target, branches: repository.branches)
+            }
+            Divider()
+        }
         Menu("New") {
             Button("File…") { model.requestNewItem(folder: false, at: path, isDirectory: isDirectory) }
             Button("Folder…") { model.requestNewItem(folder: true, at: path, isDirectory: isDirectory) }

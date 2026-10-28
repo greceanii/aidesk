@@ -9,10 +9,19 @@ extension View {
     /// It behaves as the popover of phase 03 did: it takes the keyboard
     /// focus, a click anywhere outside it closes it (`onClose`), and the
     /// window under it gets the focus back when it closes.
+    ///
+    /// `alignsLeading` puts a popup below its anchor from the anchor's left
+    /// edge (it grows to the right); `drawsChrome` false leaves the look to
+    /// the content (the branch popup draws two boxes side by side). The
+    /// panel follows the content's size while it is shown.
     func islandPopup(
-        isPresented: Bool, edge: Edge, onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
+        isPresented: Bool, edge: Edge, alignsLeading: Bool = false, drawsChrome: Bool = true,
+        onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
     ) -> some View {
-        background(IslandPopupAnchor(isPresented: isPresented, edge: edge, onClose: onClose, content: content))
+        background(
+            IslandPopupAnchor(
+                isPresented: isPresented, edge: edge, alignsLeading: alignsLeading, drawsChrome: drawsChrome,
+                onClose: onClose, content: content))
     }
 }
 
@@ -34,6 +43,8 @@ struct IslandPopupChrome<Content: View>: View {
 private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
     let isPresented: Bool
     let edge: Edge
+    let alignsLeading: Bool
+    let drawsChrome: Bool
     let onClose: () -> Void
     let content: () -> Content
 
@@ -54,7 +65,12 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
             // The content watches the model itself; a shown popup keeps its
             // view, so its search text and filter survive model changes.
             if !presenter.isShown {
-                presenter.show(IslandPopupChrome { content() }, at: anchor, edge: edge)
+                presenter.alignsLeading = alignsLeading
+                if drawsChrome {
+                    presenter.show(IslandPopupChrome { content() }, at: anchor, edge: edge)
+                } else {
+                    presenter.show(content(), at: anchor, edge: edge)
+                }
             }
         } else {
             presenter.close()
@@ -88,6 +104,10 @@ final class IslandPopupPresenter {
     /// with nothing focused that handles it, or the app going to the background.
     var onClose: (() -> Void)?
     private var panel: IslandPopupPanel?
+    /// Below the anchor from its left edge, instead of from its right one.
+    var alignsLeading = false
+    private weak var anchor: NSView?
+    private var edge: Edge = .bottom
     private var observers: [NSObjectProtocol] = []
     /// A popup asked for while its anchor was not in a window yet; it is
     /// shown when the anchor joins one (`IslandPopupAnchorView`).
@@ -107,7 +127,10 @@ final class IslandPopupPresenter {
             return
         }
         pending = nil
-        let host = NSHostingView(rootView: content)
+        self.anchor = anchor
+        self.edge = edge
+        let host = IslandPopupHost(rootView: content)
+        host.onSizeChange = { [weak self] in self?.fitToContent() }
         let size = host.fittingSize
         let panel = IslandPopupPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
@@ -118,7 +141,8 @@ final class IslandPopupPresenter {
         panel.hidesOnDeactivate = true
         panel.contentView = host
         panel.onCancel = { [weak self] in self?.closeByItself() }
-        panel.setFrame(Self.frame(for: size, at: anchor, edge: edge, in: parent), display: false)
+        panel.setFrame(
+            Self.frame(for: size, at: anchor, edge: edge, alignsLeading: alignsLeading, in: parent), display: false)
         parent.addChildWindow(panel, ordered: .above)
         panel.makeKeyAndOrderFront(nil)
         self.panel = panel
@@ -130,6 +154,17 @@ final class IslandPopupPresenter {
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.closeByItself() }
             })
+    }
+
+    /// The content grew or shrank (a list read, a section opened): the
+    /// panel takes its new size and stays at its anchor.
+    private func fitToContent() {
+        guard let panel, let host = panel.contentView, let anchor, let parent = panel.parent else { return }
+        let size = host.fittingSize
+        guard abs(size.width - panel.frame.width) > 0.5 || abs(size.height - panel.frame.height) > 0.5 else { return }
+        panel.setFrame(
+            Self.frame(for: size, at: anchor, edge: edge, alignsLeading: alignsLeading, in: parent), display: true)
+        panel.invalidateShadow()
     }
 
     func showPending() {
@@ -161,7 +196,9 @@ final class IslandPopupPresenter {
 
     /// Below the anchor (`.bottom`) or beside it (`.trailing`), kept on the
     /// anchor's screen.
-    private static func frame(for size: NSSize, at anchor: NSView, edge: Edge, in window: NSWindow) -> NSRect {
+    private static func frame(
+        for size: NSSize, at anchor: NSView, edge: Edge, alignsLeading: Bool, in window: NSWindow
+    ) -> NSRect {
         let anchorRect = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         var origin: NSPoint
         switch edge {
@@ -172,13 +209,26 @@ final class IslandPopupPresenter {
         case .top:
             origin = NSPoint(x: anchorRect.minX, y: anchorRect.maxY + offset)
         case .bottom:
-            origin = NSPoint(x: anchorRect.maxX - size.width, y: anchorRect.minY - offset - size.height)
+            origin = NSPoint(
+                x: alignsLeading ? anchorRect.minX : anchorRect.maxX - size.width,
+                y: anchorRect.minY - offset - size.height)
         }
         if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
             origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
             origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
         }
         return NSRect(origin: origin, size: size)
+    }
+}
+
+/// The popup's content view: it says when SwiftUI changed its size.
+final class IslandPopupHost<Content: View>: NSHostingView<Content> {
+    var onSizeChange: (() -> Void)?
+
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        // After the update that changed it, so the new size is known.
+        Task { @MainActor [weak self] in self?.onSizeChange?() }
     }
 }
 
