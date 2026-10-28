@@ -156,10 +156,14 @@ extension AppModel {
             let projectWorktree = projectFolder.flatMap { folder in
                 list.filter { GitPaths.contains($0.path, folder) }.max { $0.path.count < $1.path.count }?.path
             }
+            // Each record's folder as Git writes it: two records of one folder
+            // (an older attach, a path written another way) are one row.
+            let folders = attached.map { GitPaths.canonical($0.workingDirectory) }
             entries = list.map { worktree in
                 let isProjectFolder = worktree.path == projectWorktree
                 let workspace =
-                    isProjectFolder ? shared : attached.first { GitPaths.same($0.workingDirectory, worktree.path) }
+                    isProjectFolder
+                    ? shared : folders.firstIndex { GitPaths.same($0, worktree.path) }.map { attached[$0] }
                 return WorktreeEntry(
                     id: worktree.path,
                     name: worktree.branch ?? (worktree.path as NSString).lastPathComponent, branch: worktree.branch,
@@ -168,10 +172,12 @@ extension AppModel {
             }
             // A worktree attached in AIDesk but no longer listed by Git keeps
             // its row while its folder is there; removed, it leaves the tree.
-            for workspace in attached
-            where !list.contains(where: { GitPaths.same($0.path, workspace.workingDirectory) })
-                && workspace.availability == .available
+            var appended: [String] = []
+            for (workspace, folder) in zip(attached, folders)
+            where !list.contains(where: { GitPaths.same($0.path, folder) }) && workspace.availability == .available
+                && !appended.contains(where: { GitPaths.same($0, folder) })
             {
+                appended.append(folder)
                 entries.append(entry(for: workspace))
             }
         } else {
@@ -184,30 +190,32 @@ extension AppModel {
                         branch: nil, isMain: true, isProjectFolder: true, workspace: shared.id, isMissing: false)
                 ] + attached.filter { $0.availability == .available }.map(entry(for:))
         }
-        // Hidden worktrees (gate 3) leave the tree unless the project shows them for now.
+        // Hidden rows (gate 3; a main folder too, the user, 2026-10-28) leave
+        // the tree unless the project shows them for now.
         if !sidebarVisibility.showsHiddenWorktrees.contains(project) {
-            entries.removeAll { $0.isWorktree && sidebarVisibility.isHidden(worktree: $0.id, in: project) }
+            entries.removeAll { !$0.isProjectFolder && sidebarVisibility.isHidden(worktree: $0.id, in: project) }
         }
         return entries.count > 1 ? entries : []
     }
 
     /// The rows under a repository's row when the project's folder holds
-    /// several (the user, 2026-10-28: a repository is its main folder, its
-    /// worktrees nested under it): the project's worktree tree without the
-    /// project's folder for the repository the folder is in; for one
-    /// inside, its other work trees, attached in this project when chosen.
+    /// several: the repository's worktrees made or opened in this project
+    /// (attached). As the IDE, the repositories are the project's own
+    /// folders; Git's other work trees elsewhere are not listed, their
+    /// branches are in the branch popup (the user, 2026-10-28, after the
+    /// repositories of airadar listed every worktree of theirs).
     func worktreeEntries(of repository: ProjectRepository, in project: ProjectID) -> [WorktreeEntry] {
         if repository.holdsProjectFolder {
-            return worktreeEntries(of: project).filter { !$0.isProjectFolder }
+            return worktreeEntries(of: project).filter { !$0.isProjectFolder && $0.workspace != nil }
         }
         let showsHidden = sidebarVisibility.showsHiddenWorktrees.contains(project)
         return repository.worktrees.compactMap { worktree in
-            let workspace = attachedWorktree(at: worktree.path, of: project)
+            guard let workspace = attachedWorktree(at: worktree.path, of: project) else { return nil }
             let entry = WorktreeEntry(
                 id: worktree.path, name: worktree.branch ?? (worktree.path as NSString).lastPathComponent,
-                branch: worktree.branch, isMain: worktree.isMain, workspace: workspace?.id,
-                isMissing: worktree.isPrunable || workspace?.availability == .unavailable, repository: repository.id)
-            let isHidden = entry.isWorktree && sidebarVisibility.isHidden(worktree: entry.id, in: project)
+                branch: worktree.branch, isMain: worktree.isMain, workspace: workspace.id,
+                isMissing: worktree.isPrunable || workspace.availability == .unavailable, repository: repository.id)
+            let isHidden = sidebarVisibility.isHidden(worktree: entry.id, in: project)
             return isHidden && !showsHidden ? nil : entry
         }
     }

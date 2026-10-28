@@ -299,26 +299,32 @@ struct ProjectRepositoriesTests {
         // The worktree inside the folder is no repository row of its own.
         let list = model.projectRepositories.shownRepositories(of: project)
         #expect(list.map(\.name) == ["suite é", "app", "landing site"])
-        // The folder's repository: its worktrees without the project's folder.
+        // As the IDE: Git's work trees elsewhere are not listed under a
+        // repository's row until made or opened in this project.
+        #expect(list.allSatisfy { model.worktreeEntries(of: $0, in: project).isEmpty })
+        // Opened here: one of the folder's repository and one of the inside one.
+        guard case .success = await model.attachWorktree(at: outside, to: projectRecord),
+            case .success(let attached) = await model.attachWorktree(
+                at: appWorktree, to: projectRecord, repository: list[1].id)
+        else {
+            Issue.record("not attached")
+            return
+        }
         let root = model.worktreeEntries(of: list[0], in: project)
-        #expect(root.map(\.name).sorted() == ["f32-inside", "f33-outside"])
+        #expect(root.map(\.name) == ["f33-outside"])
         #expect(root.allSatisfy { $0.repository == nil })
         // The inside repository: its own worktree, its Git actions in it.
         let app = model.worktreeEntries(of: list[1], in: project)
         #expect(app.map(\.name) == ["f31-icons"])
         #expect(app.first.map { GitPaths.same($0.id, appWorktree) } == true)
         #expect(app.first?.repository == list[1].id)
-        // A linked worktree whose main folder is elsewhere: that main folder under it.
-        let landing = model.worktreeEntries(of: list[2], in: project)
-        #expect(landing.map(\.isMain) == [true])
-        // Chosen: attached in this project, with that repository; not in the folder's tree.
+        #expect(app.first?.workspace == attached.id)
+        #expect(model.worktreeEntries(of: list[2], in: project).isEmpty)
+        // Chosen: shown; not in the folder's tree.
         let entry = try #require(app.first)
         model.show(entry, in: project)
-        #expect(await eventually { model.attachedWorktree(at: appWorktree, of: project) != nil })
-        let attached = try #require(model.attachedWorktree(at: appWorktree, of: project))
-        #expect(model.currentWorkspaceID == attached.id)
+        #expect(await eventually { model.currentWorkspaceID == attached.id })
         #expect(model.worktreeEntries(of: project).allSatisfy { !GitPaths.same($0.id, appWorktree) })
-        #expect(model.worktreeEntries(of: list[1], in: project).first?.workspace == attached.id)
         // Removed with `git worktree remove` in the inside repository.
         model.selectProject(project)
         let target = WorktreeTarget(
@@ -356,13 +362,18 @@ struct ProjectRepositoriesTests {
         let project = model.addProject(directory: folder).id
         #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 2 })
         let root = try #require(model.projectRepositories.shownRepositories(of: project).first)
-        #expect(await eventually { model.worktreeEntries(of: root, in: project).count == 1 })
+        // Not listed until opened in the project (as the IDE); opened, it is.
+        #expect(await eventually { model.worktreeEntries(of: project).count == 2 })
+        #expect(model.worktreeEntries(of: root, in: project).isEmpty)
+        let record = try #require(model.projects.project(project))
+        guard case .success(let attached) = await model.attachWorktree(at: combined.root, to: record) else {
+            Issue.record("not attached")
+            return
+        }
         let main = try #require(model.worktreeEntries(of: root, in: project).first)
         #expect(main.isMain && GitPaths.same(main.id, combined.root))
         // Chosen: shown, and its row is the one selected.
         model.show(main, in: project)
-        #expect(await eventually { model.attachedWorktree(at: combined.root, of: project) != nil })
-        let attached = try #require(model.attachedWorktree(at: combined.root, of: project))
         #expect(await eventually { model.currentWorkspaceID == attached.id })
         #expect(
             await eventually { model.worktreeEntries(of: root, in: project).first?.workspace == attached.id },
@@ -392,6 +403,10 @@ struct ProjectRepositoriesTests {
         // The project's own folder shown: the row is not selected.
         model.switchEnvironment(to: try #require(model.workspaceIDs[project]), in: project)
         #expect(!model.isShown(row, in: project))
+        // A main folder elsewhere can be hidden from its menu, as a worktree.
+        model.sidebarVisibility.setHidden(worktree: row.id, in: project, true)
+        #expect(model.worktreeEntries(of: root, in: project).isEmpty)
+        model.sidebarVisibility.setHidden(worktree: row.id, in: project, false)
         await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
     }
 

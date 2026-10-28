@@ -252,12 +252,16 @@ enum WorktreeActions {
         MenuEntry.button("Show in Finder", isEnabled: !entry.isMissing) { FileActions.reveal(entry.id) }
         MenuEntry.button("Copy Path") { FileActions.copy(entry.id) }
         MenuEntry.button("Copy Branch Name", isEnabled: entry.branch != nil) { entry.branch.map(FileActions.copy) }
-        if entry.isWorktree {
+        // Any row but the project's own folder can leave the tree (a main
+        // folder elsewhere too, the user, 2026-10-28); a worktree can be removed.
+        if !entry.isProjectFolder {
             MenuEntry.divider
             let hidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: target.project)
             MenuEntry.button(hidden ? "Unhide" : "Hide") {
                 model.sidebarVisibility.setHidden(worktree: entry.id, in: target.project, !hidden)
             }
+        }
+        if entry.isWorktree {
             MenuEntry.button("Remove Worktree…", isDestructive: true) { model.shell.removingWorktree = target }
         }
     }

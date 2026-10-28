@@ -464,7 +464,8 @@ struct SnapshotTests {
 
     /// The user's airadar (2026-10-28): the project's folder is a linked
     /// worktree of a repository whose main folder and another worktree are
-    /// elsewhere, and holds a repository with worktrees of its own.
+    /// elsewhere, and holds a repository with a worktree of its own; only the
+    /// worktree opened in the project is under its repository's row.
     @Test(arguments: [false])
     func linkedWorktreeProject(dark: Bool) async throws {
         let theme = dark ? "dark" : "light"
@@ -493,12 +494,13 @@ struct SnapshotTests {
         let stars = model.addProject(directory: combined.sibling("starsinfloo"))
         #expect(await eventually { model.worktreeEntries(of: stars.id).count == 3 })
         let project = model.addProject(directory: folder)
-        #expect(
-            await eventually {
-                let list = model.projectRepositories.shownRepositories(of: project.id)
-                return list.count == 2 && model.worktreeEntries(of: list[0], in: project.id).count == 2
-                    && model.worktreeEntries(of: list[1], in: project.id).count == 1
-            })
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project.id).count == 2 })
+        // As the IDE, a repository's row holds only the worktrees opened in the
+        // project: here the other one, which is in the first project's tree too.
+        _ = await model.attachWorktree(at: combined.sibling("starsinfloo"), to: project)
+        let list = model.projectRepositories.shownRepositories(of: project.id)
+        #expect(model.worktreeEntries(of: list[0], in: project.id).count == 1)
+        #expect(model.worktreeEntries(of: list[1], in: project.id).isEmpty)
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "linked-worktree-\(theme)")
