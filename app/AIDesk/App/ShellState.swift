@@ -128,6 +128,12 @@ final class ShellState {
     var copyingReference: String?
     /// Why the last of those could not be done.
     var fileActionProblem: String?
+    /// The branch popup is open (phase 11, P3.A: the top bar's branch, ⌥⌘B).
+    var isBranchPopupShown = false
+    /// A branch action waiting for the user: a confirmation or a name.
+    var branchRequest: BranchRequest?
+    /// What Git refused or could not do, in its own words.
+    var branchProblem: String?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.

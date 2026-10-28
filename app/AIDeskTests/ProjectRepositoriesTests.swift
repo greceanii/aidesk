@@ -33,6 +33,10 @@ struct ProjectRepositoriesTests {
         try suite.write("index.php", "<?php\n", in: app)
         try await suite.run("add", "-A", in: app)
         try await suite.run("commit", "-q", "-m", "app", in: app)
+        try await suite.run("switch", "-q", "-c", "f30a-icons-meta", in: app)
+        try suite.write("index.php", "<?php // meta\n", in: app)
+        try await suite.run("commit", "-q", "-am", "meta", in: app)
+        try await suite.run("switch", "-q", "f30c-site-icons", in: app)
         // A linked worktree of a repository that lives elsewhere.
         let source = suite.sibling("landing source")
         try FileManager.default.createDirectory(atPath: source, withIntermediateDirectories: true)
@@ -50,6 +54,7 @@ struct ProjectRepositoriesTests {
 
     private func cleanUp(_ setup: Setup) async {
         setup.model.fileWatcher?.stop()
+        await setup.model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1))))
         setup.suite.remove()
     }
 
@@ -134,5 +139,75 @@ struct ProjectRepositoriesTests {
         try await Task.sleep(for: .seconds(3))
         #expect(model.projectRepositories.reads == reads)
         #expect(model.projectRepositories.shownRepositories(of: project).count == 3)
+    }
+
+    // MARK: P3.A The branch popup
+
+    @Test func aBranchIsCheckedOutAfterAskingWhileSessionsRun() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.branchRepositories.count == 3 })
+        let app = try #require(model.branchRepositories.first { $0.name == "app" })
+        model.showRepository(try #require(model.projectRepositories.repository(at: app.id, in: project)), in: project)
+        #expect(model.currentBranchRepository?.id == app.id)
+        let list = try await model.branches(of: app).get()
+        #expect(list.local.map(\.name) == ["f30a-icons-meta", "f30c-site-icons"])
+        #expect(list.recent == ["f30a-icons-meta"])
+        // No session: switched at once.
+        model.requestCheckout(.branch("f30a-icons-meta"), in: app)
+        #expect(model.shell.branchRequest == nil)
+        #expect(await eventually { app.location.readHead() == .branch("f30a-icons-meta") })
+        #expect(
+            await eventually {
+                model.projectRepositories.repository(at: app.id, in: project)?.head == .branch("f30a-icons-meta")
+            })
+        // A session runs in the project's folder, which holds the repository: asked first.
+        _ = try model.addResolvedSession(title: "shell", in: project) {
+            FixtureLaunch.zsh("silent.sh", in: setup.suite.root, run: $0)
+        }
+        #expect(await eventually { model.runningSessions(touching: app.id) == 1 })
+        model.requestCheckout(.branch("f30c-site-icons"), in: app)
+        #expect(model.shell.branchRequest?.kind == .confirmCheckout(.branch("f30c-site-icons"), running: 1))
+        #expect(app.location.readHead() == .branch("f30a-icons-meta"), "nothing switched before the answer")
+        model.shell.branchRequest = nil
+        model.performCheckout(.branch("f30c-site-icons"), in: app)
+        #expect(await eventually { app.location.readHead() == .branch("f30c-site-icons") })
+        // The top bar keeps the folder's own branch.
+        #expect(model.workspaceGit?.head == .branch("main"))
+    }
+
+    @Test func gitsRefusalIsShownAndANewBranchIsSwitchedTo() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        #expect(await eventually { model.branchRepositories.count == 3 })
+        let app = try #require(model.branchRepositories.first { $0.name == "app" })
+        // A change the other branch would overwrite: Git refuses, nothing moves.
+        try setup.suite.write("index.php", "<?php // mine\n", in: setup.app)
+        model.performCheckout(.branch("f30a-icons-meta"), in: app)
+        #expect(await eventually { model.shell.branchProblem != nil })
+        #expect(
+            model.shell.branchProblem?.contains("would be overwritten") == true, "\(model.shell.branchProblem ?? "")")
+        #expect(app.location.readHead() == .branch("f30c-site-icons"))
+        #expect(
+            try String(contentsOfFile: setup.app + "/index.php", encoding: .utf8) == "<?php // mine\n",
+            "the user's change stays")
+        // New Branch… from the current branch keeps the change in the folder.
+        model.shell.branchProblem = nil
+        model.createBranch(" f31-icons ", from: "f30c-site-icons", in: app)
+        #expect(await eventually { app.location.readHead() == .branch("f31-icons") })
+        #expect(try String(contentsOfFile: setup.app + "/index.php", encoding: .utf8) == "<?php // mine\n")
+        // A name Git does not take is refused.
+        model.createBranch("bad..name", from: "f31-icons", in: app)
+        #expect(await eventually { model.shell.branchProblem != nil })
+        // A remote branch whose local one exists switches to the local one.
+        let list = GitBranches(
+            branches: [GitBranch(name: "f31-icons", kind: .local), GitBranch(name: "origin/f31-icons", kind: .remote)],
+            recent: [])
+        #expect(AppModel.checkout(for: list.remote[0], in: list) == .branch("f31-icons"))
+        #expect(
+            AppModel.checkout(for: GitBranch(name: "origin/new", kind: .remote), in: list) == .remote("origin/new"))
     }
 }

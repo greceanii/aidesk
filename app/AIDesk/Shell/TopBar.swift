@@ -122,14 +122,8 @@ struct ProjectTitle: View {
                 .truncationMode(.head)
                 .help(folder)
                 .accessibilityIdentifier("project-path")
-            if let head = model.workspaceGit?.head {
-                Label(head.title, systemImage: "arrow.triangle.branch")
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help("Checked out in this folder")
-                    .accessibilityIdentifier("project-branch")
+            if !model.branchRepositories.isEmpty {
+                BranchButton(model: model)
             }
             if !FileManager.default.directoryExists(atPath: folder) {
                 // Nothing is recreated: new sessions fail with this reason (`UX.md`, errors).
@@ -270,5 +264,54 @@ private struct RunningSummary: View {
         Text(verbatim: live == 0 ? "Nothing running" : live == 1 ? "1 session running" : "\(live) sessions running")
             .lineLimit(1)
             .accessibilityIdentifier("running-summary")
+    }
+}
+
+/// The shown folder's branch (phase 07); since phase 11 (P3.A) a button
+/// that opens the branch popup, as ⌥⌘B does.
+private struct BranchButton: View {
+    let model: AppModel
+    @State private var isHovered = false
+
+    var body: some View {
+        let head = model.workspaceGit?.head
+        Button {
+            model.showBranches()
+        } label: {
+            label(head)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Branches (⌥⌘B)")
+        .accessibilityLabel("Branches")
+        .accessibilityValue(head?.title ?? "")
+        .accessibilityIdentifier("project-branch")
+        .islandPopup(
+            isPresented: model.shell.isBranchPopupShown, edge: .bottom,
+            onClose: { model.shell.isBranchPopupShown = false },
+            content: { BranchPopup(model: model) }
+        )
+        .branchDialogs(model: model)
+    }
+
+    private func label(_ head: GitHead?) -> some View {
+        let isLit = isHovered || model.shell.isBranchPopupShown
+        return HStack(spacing: DesignTokens.space4) {
+            Image(systemName: "arrow.triangle.branch")
+            Text(head?.title ?? "Branches")
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Image(systemName: "chevron.down")
+                .font(DesignTokens.disclosureFont)
+        }
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(DesignTokens.textMuted)
+        .padding(.horizontal, DesignTokens.space4)
+        .padding(.vertical, DesignTokens.space2)
+        .background {
+            RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                .fill(isLit ? AnyShapeStyle(DesignTokens.hoverBackground) : AnyShapeStyle(.clear))
+        }
+        .contentShape(Rectangle())
     }
 }

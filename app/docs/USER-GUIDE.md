@@ -35,6 +35,8 @@ The first launch with projects shows your earlier projects and sessions as histo
 | The next agent that waits | ⌘⇧U |
 | Find file | ⌘P |
 | Side panel | ⌘B |
+| Branches (switch, new branch) | ⌥⌘B |
+| Copy path / reference of the tree's row | ⇧⌘C |
 | Split / close the split | ⌘D / ⌘⇧D |
 | Back to the terminal from the tree or the editor | ⌘J |
 | Save the file now | ⌘S |

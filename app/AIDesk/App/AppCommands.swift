@@ -121,6 +121,9 @@ struct AppCommands: Commands {
                         && model.files.flatMap { model.documents.diffs[$0.workspace] } == nil)
             Button("Show Changes") { model.showChanges() }
                 .disabled(model.selectedProject == nil || !windowIsOpen)
+            Button("Branches…") { model.showBranches() }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(model.branchRepositories.isEmpty || !windowIsOpen)
             Button("Show Timeline") { model.showTimelineTab() }
                 .disabled(model.selectedProject == nil || !windowIsOpen)
             Divider()
