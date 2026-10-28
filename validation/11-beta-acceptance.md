@@ -70,8 +70,9 @@ Row added to `validation/perf-smoke.md`: yes — 2ceb89d, profile v2, 21:49, the
 
 - M1 (the UI tests): run by the user, 36 of 36 passed (T14).
 - M2 (the user's go, 2026-10-28 06:03–06:23): T15–T19; the incident of RISKS Q45 told to the user.
+- M3 (the user, 2026-10-28, the Release app of 0c27e9d opened from Finder; the end-to-end scenario of 11.2 on the fixture `/private/tmp/aidesk-fixtures/phase-11/e2e`): every step passed — the launch from Finder with the user's data (histories, nothing started), Settings → Terminal history (2 GB, 90 days, "Used now"), a project added, a Claude session waiting → the ring, the badge, the Attention island, the notification and the Dock counter → ⇧⌘U to it, ⌘E and ⌘K to a distant session, a worktree with its own Shell, the tree, Find File, edit and save as you type, the conflict banner, Changes and the diff, the split, `/exit` → the history → Resume continued the conversation, the Timeline. One note, not a defect: a second double-click on the running AIDesk.app brought the open window to the front without "AIDesk is already running" — macOS does not start a second process for a running app, so the guard is not reached; the guard itself was shown in phase 10 (`validation/10-recovery.md`, M3, a Debug copy beside the Release one). The guide's wording was wrong and is corrected (`app/docs/USER-GUIDE.md`, Start).
 
-The rest pending. The user's checks (UI tests with Automation Mode, the Release app from Finder, the end-to-end scenario of 11.2, the soak, the working day) are listed in the handoff and are never marked done without the user's confirmation.
+The rest pending. The user's checks (the soak, the working day) are listed in the handoff and are never marked done without the user's confirmation.
 
 ## Limitations
 

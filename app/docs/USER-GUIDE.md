@@ -6,7 +6,7 @@ AIDesk is one window for the terminals of many projects: Claude Code, Codex and 
 
 1. Build: `cd /Users/macbook/Sites/aidesk/app && Scripts/build.sh Release`.
 2. Open it from Finder: `open -R build/DerivedData/Build/Products/Release/AIDesk.app`, then double-click **AIDesk.app**. A Finder launch reads PATH and LANG from your login shell, so `claude` and `codex` are found as in Terminal.
-3. Only one AIDesk runs on your data: a second copy says "AIDesk is already running", switches to the first one and quits without touching anything.
+3. Only one AIDesk runs on your data. Opening AIDesk.app again while it runs just brings the open window to the front (macOS starts no second process). A second copy that does start (`open -n`, or a build at another path, such as a Debug run) says "AIDesk is already running", switches to the first one and quits without touching anything.
 
 The first launch with projects shows your earlier projects and sessions as histories; **nothing starts by itself**.
 
