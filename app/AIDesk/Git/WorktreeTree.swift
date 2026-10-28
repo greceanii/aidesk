@@ -123,6 +123,10 @@ struct WorktreeEntry: Identifiable, Hashable {
     let workspace: WorkspaceID?
     /// The folder is gone (also what Git calls prunable).
     let isMissing: Bool
+    /// The work tree of the repository inside the project's folder this
+    /// one belongs to (the user, 2026-10-28); nil for the project's own
+    /// repository. Its Git actions run in that repository.
+    var repository: String?
 
     /// The main folder and the project's own folder are never hidden or removed.
     var isWorktree: Bool { !isMain && !isProjectFolder }
@@ -139,7 +143,11 @@ extension AppModel {
     /// repository's main folder as a row of its own, attached when chosen.
     func worktreeEntries(of project: ProjectID) -> [WorktreeEntry] {
         let shared = workspaceIDs[project].flatMap { workspaces[$0] }
-        let attached = worktrees(of: project)
+        // A worktree of a repository inside the folder is under that repository's row.
+        let attached = worktrees(of: project).filter { workspace in
+            guard let own = workspace.gitCommonDirectory, let common = shared?.gitCommonDirectory else { return true }
+            return GitPaths.same(own, common)
+        }
         var entries: [WorktreeEntry]
         if let list = worktreeLists.lists[project] {
             // The project's folder may also be a folder inside a worktree:
@@ -183,6 +191,27 @@ extension AppModel {
         return entries.count > 1 ? entries : []
     }
 
+    /// The rows under a repository's row when the project's folder holds
+    /// several (the user, 2026-10-28: a repository is its main folder, its
+    /// worktrees nested under it): the project's worktree tree without the
+    /// project's folder for the repository the folder is in; for one
+    /// inside, its other work trees, attached in this project when chosen.
+    func worktreeEntries(of repository: ProjectRepository, in project: ProjectID) -> [WorktreeEntry] {
+        if repository.holdsProjectFolder {
+            return worktreeEntries(of: project).filter { !$0.isProjectFolder }
+        }
+        let showsHidden = sidebarVisibility.showsHiddenWorktrees.contains(project)
+        return repository.worktrees.compactMap { worktree in
+            let workspace = attachedWorktree(at: worktree.path, of: project)
+            let entry = WorktreeEntry(
+                id: worktree.path, name: worktree.branch ?? (worktree.path as NSString).lastPathComponent,
+                branch: worktree.branch, isMain: worktree.isMain, workspace: workspace?.id,
+                isMissing: worktree.isPrunable || workspace?.availability == .unavailable, repository: repository.id)
+            let isHidden = entry.isWorktree && sidebarVisibility.isHidden(worktree: entry.id, in: project)
+            return isHidden && !showsHidden ? nil : entry
+        }
+    }
+
     private func entry(for workspace: Workspace) -> WorktreeEntry {
         WorktreeEntry(
             id: workspace.workingDirectory,
@@ -212,7 +241,9 @@ extension AppModel {
         }
         guard let owner = projects.project(project) else { return }
         Task {
-            if case .success(let workspace) = await attachWorktree(at: entry.id, to: owner) {
+            if case .success(let workspace) = await attachWorktree(
+                at: entry.id, to: owner, repository: entry.repository)
+            {
                 switchEnvironment(to: workspace.id, in: project)
             }
         }

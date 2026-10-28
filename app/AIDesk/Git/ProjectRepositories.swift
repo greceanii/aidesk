@@ -16,6 +16,11 @@ struct ProjectRepository: Identifiable, Hashable {
     var head: GitHead?
     /// Changed files from the last status; nil before one was read.
     var changes: Int?
+    /// The repository's other work trees (Git's main one and its linked
+    /// worktrees, wherever they are), nested under its row (the user,
+    /// 2026-10-28). Read for a repository inside the folder; the one the
+    /// folder is in has the project's worktree tree (`WorktreeLists`).
+    var worktrees: [GitWorktree] = []
 }
 
 /// The repositories of each project, for the projects island and the
@@ -159,11 +164,17 @@ final class ProjectRepositories {
                 index: list.count,
                 holdsProjectFolder: GitPaths.contains(location.topLevel, root),
                 location: location, head: location.readHead())
+            // A worktree of a repository listed already is nested under its row.
+            guard !list.contains(where: { $0.id == repository.id || $0.location?.sameRepository(as: location) == true })
+            else { continue }
             if list.count < statusLimit, let status = try? await git.status(of: location, limit: 10_000) {
                 repository.changes = status.changes.count + status.omittedChanges
                 repository.head = status.head
+                if !repository.holdsProjectFolder, let worktrees = try? await git.worktrees(of: location) {
+                    repository.worktrees = worktrees.filter { !GitPaths.same($0.path, location.topLevel) && !$0.isBare }
+                }
             }
-            if !list.contains(where: { $0.id == repository.id }) { list.append(repository) }
+            list.append(repository)
         }
         return list
     }

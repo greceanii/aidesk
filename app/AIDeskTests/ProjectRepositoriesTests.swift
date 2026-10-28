@@ -255,6 +255,71 @@ struct ProjectRepositoriesTests {
             })
     }
 
+    // MARK: The tree: a repository and its worktrees (the user, 2026-10-28)
+
+    @Test func eachRepositoryHoldsItsWorktreesAndTheirGitActionsRunInIt() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        let suite = setup.suite
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 3 })
+        // A worktree of the inside repository, elsewhere; one of the folder's
+        // own repository inside the folder (ignored by it) and one elsewhere.
+        let appWorktree = suite.sibling("app f31")
+        try await suite.run("worktree", "add", "-q", "-b", "f31-icons", appWorktree, in: setup.app)
+        try suite.write(".gitignore", "app/\nlanding site/\nwt/\n")
+        try await suite.commitAll()
+        let inside = LocalFileWorkspace.join(suite.root, "wt/f32")
+        try await suite.run("worktree", "add", "-q", "-b", "f32-inside", inside)
+        let outside = suite.sibling("suite f33")
+        try await suite.run("worktree", "add", "-q", "-b", "f33-outside", outside)
+        model.projectRepositories.reload(git: model.git)
+        let projectRecord = try #require(model.projects.project(project))
+        model.worktreeLists.reload(projectRecord, git: model.git)
+        #expect(
+            await eventually {
+                model.projectRepositories.repository(at: setup.app, in: project)?.worktrees.count == 1
+                    && model.worktreeEntries(of: project).count == 3
+            })
+        // The worktree inside the folder is no repository row of its own.
+        let list = model.projectRepositories.shownRepositories(of: project)
+        #expect(list.map(\.name) == ["suite é", "app", "landing site"])
+        // The folder's repository: its worktrees without the project's folder.
+        let root = model.worktreeEntries(of: list[0], in: project)
+        #expect(root.map(\.name).sorted() == ["f32-inside", "f33-outside"])
+        #expect(root.allSatisfy { $0.repository == nil })
+        // The inside repository: its own worktree, its Git actions in it.
+        let app = model.worktreeEntries(of: list[1], in: project)
+        #expect(app.map(\.name) == ["f31-icons"])
+        #expect(app.first.map { GitPaths.same($0.id, appWorktree) } == true)
+        #expect(app.first?.repository == list[1].id)
+        // A linked worktree whose main folder is elsewhere: that main folder under it.
+        let landing = model.worktreeEntries(of: list[2], in: project)
+        #expect(landing.map(\.isMain) == [true])
+        // Chosen: attached in this project, with that repository; not in the folder's tree.
+        let entry = try #require(app.first)
+        model.show(entry, in: project)
+        #expect(await eventually { model.attachedWorktree(at: appWorktree, of: project) != nil })
+        let attached = try #require(model.attachedWorktree(at: appWorktree, of: project))
+        #expect(model.currentWorkspaceID == attached.id)
+        #expect(model.worktreeEntries(of: project).allSatisfy { !GitPaths.same($0.id, appWorktree) })
+        #expect(model.worktreeEntries(of: list[1], in: project).first?.workspace == attached.id)
+        // Removed with `git worktree remove` in the inside repository.
+        model.selectProject(project)
+        let target = WorktreeTarget(
+            project: project, entry: try #require(model.worktreeEntries(of: list[1], in: project).first))
+        #expect(await model.removeWorktree(target) == nil)
+        #expect(!FileManager.default.fileExists(atPath: appWorktree))
+        #expect(
+            await eventually {
+                model.projectRepositories.repository(at: setup.app, in: project)?.worktrees.isEmpty == true
+            })
+        #expect(
+            try await suite.run("branch", "--list", "f31-icons", in: setup.app).contains("f31-icons"),
+            "the branch stays")
+    }
+
     // MARK: P4.A Colour in the marks
 
     @Test func aProjectKeepsItsColourAndTheChoiceIsKept() throws {

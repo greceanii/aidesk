@@ -138,7 +138,7 @@ extension AppModel {
         defer { worktreeLists.removing.remove(target.entry.id) }
         guard let git, let project = projects.project(target.project) else { return GitProblem.gitNotFound.description }
         let location: GitLocation
-        switch await repository(of: project) {
+        switch await repository(of: project, nested: target.entry.repository) {
         case .failure(let error): return error.text
         case .success(let found): location = found
         }
@@ -166,6 +166,7 @@ extension AppModel {
         sidebarVisibility.forget(worktree: target.entry.id)
         navigationChanged()
         worktreeLists.reload(project, git: git)
+        if target.entry.repository != nil { projectRepositories.reload(git: git) }
         return nil
     }
 
@@ -214,7 +215,9 @@ extension AppModel {
         }
         guard let project = projects.project(target.project) else { return }
         Task {
-            if case .success(let workspace) = await attachWorktree(at: target.entry.id, to: project) {
+            if case .success(let workspace) = await attachWorktree(
+                at: target.entry.id, to: project, repository: target.entry.repository)
+            {
                 newSession(provider, in: target.project, workspace: workspace.id)
             }
         }
@@ -239,11 +242,14 @@ struct WorktreeActions: View {
             model.shell.branchingFrom = target
         }
         .disabled(entry.isMissing || entry.branch == nil)
-        Button(entry.branch.map { "New Worktree from “\($0)”…" } ?? "New Worktree…") {
-            model.shell.worktreeSheetBase = entry.branch
-            model.shell.worktreeSheet = target.project
+        // The worktree sheet makes worktrees of the project's own repository.
+        if entry.repository == nil {
+            Button(entry.branch.map { "New Worktree from “\($0)”…" } ?? "New Worktree…") {
+                model.shell.worktreeSheetBase = entry.branch
+                model.shell.worktreeSheet = target.project
+            }
+            .disabled(entry.branch == nil)
         }
-        .disabled(entry.branch == nil)
         Divider()
         Button("Show in Finder") { FileActions.reveal(entry.id) }
             .disabled(entry.isMissing)

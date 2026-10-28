@@ -423,6 +423,11 @@ struct SnapshotTests {
             try await repo.run("switch", "-q", branches[0], in: folder)
         }
         try repo.write("lumen-app/SiteIcons.php", "<?php\n")
+        // Worktrees nested under their repositories' rows.
+        try await repo.run(
+            "worktree", "add", "-q", "-b", "f31-cache-headers", repo.sibling("lumen-app-f31"),
+            in: LocalFileWorkspace.join(repo.root, "lumen-app"))
+        try await repo.run("worktree", "add", "-q", "-b", "f29-release-notes", repo.sibling("lumen-suite-f29"))
         let model = AppModel(gitTool: repo.tool)
         await model.loadProjects()
         let project = model.addProject(directory: repo.root)
@@ -430,7 +435,11 @@ struct SnapshotTests {
         _ = try model.addResolvedSession(title: "Site icons", in: project.id, provider: .claude) {
             FixtureLaunch.zsh("ansi-colors.sh", in: repo.root, run: $0)
         }
-        #expect(await eventually { model.branchRepositories.count == 3 })
+        #expect(
+            await eventually {
+                model.branchRepositories.count == 3 && model.worktreeEntries(of: project.id).count == 2
+                    && model.projectRepositories.shownRepositories(of: project.id).contains { !$0.worktrees.isEmpty }
+            })
         try await render(
             MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
             name: "repositories-\(theme)")

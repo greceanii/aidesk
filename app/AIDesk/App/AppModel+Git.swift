@@ -169,11 +169,17 @@ extension AppModel {
             .sorted { $0.workingDirectory.localizedStandardCompare($1.workingDirectory) == .orderedAscending }
     }
 
-    /// The repository of the project's shared folder, or why there is none.
-    func repository(of project: Project) async -> Result<GitLocation, GitWorktreeError> {
+    /// The repository of the project's shared folder, or why there is none;
+    /// with `nested`, that repository inside the project's folder.
+    func repository(of project: Project, nested: String? = nil) async -> Result<GitLocation, GitWorktreeError> {
         guard let git else { return .failure(.message(GitProblem.gitNotFound.description)) }
+        if let nested {
+            guard GitPaths.contains(GitPaths.canonical(project.rootPath), GitPaths.canonical(nested)) else {
+                return .failure(.message("The repository is not inside the project's folder."))
+            }
+        }
         do throws(GitProblem) {
-            guard let location = try await git.location(of: project.rootPath) else {
+            guard let location = try await git.location(of: nested ?? project.rootPath) else {
                 return .failure(.message("The project folder is not in a Git repository."))
             }
             return .success(location)
@@ -205,12 +211,16 @@ extension AppModel {
 
     /// Attaches an existing worktree of the project's repository (07.4):
     /// only its top folder, only of the same repository, never the
-    /// project's own folder. Nothing in Git changes.
-    func attachWorktree(at path: String, to project: Project) async -> Result<Workspace, GitWorktreeError> {
+    /// project's own folder. Nothing in Git changes. `repository`: the work
+    /// tree of a repository inside the project's folder the worktree
+    /// belongs to instead (the user, 2026-10-28).
+    func attachWorktree(at path: String, to project: Project, repository nested: String? = nil) async
+        -> Result<Workspace, GitWorktreeError>
+    {
         if let known = attachedWorktree(at: path, of: project.id) { return .success(known) }
         guard let git else { return .failure(.message(GitProblem.gitNotFound.description)) }
         let projectRepository: GitLocation
-        switch await repository(of: project) {
+        switch await repository(of: project, nested: nested) {
         case .failure(let error): return .failure(error)
         case .success(let location): projectRepository = location
         }
