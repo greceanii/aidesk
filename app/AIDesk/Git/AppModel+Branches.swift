@@ -43,7 +43,8 @@ extension AppModel {
                 return list.compactMap { repository in
                     repository.location.map {
                         BranchRepository(
-                            id: repository.id, name: repository.name, index: repository.index, location: $0,
+                            id: repository.id, name: repository.name,
+                            index: markIndex(of: repository, in: project), location: $0,
                             head: repository.head)
                     }
                 }

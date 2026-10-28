@@ -30,6 +30,12 @@ extension AppModel {
         return list.first(where: \.holdsProjectFolder)
     }
 
+    /// A repository's mark colour: the project's colour for the first, the
+    /// next colours for the others (phase 11, P4.A).
+    func markIndex(of repository: ProjectRepository, in project: ProjectID) -> Int {
+        projectColors.index(of: project) + repository.index
+    }
+
     /// The repository whose work tree is `folder`, inside the shown
     /// project's folder: the Files tree marks it.
     func nestedRepository(at folder: String) -> ProjectRepository? {

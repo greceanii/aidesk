@@ -113,7 +113,7 @@ struct TabButton: View {
                 StatusDot(indicator: item.indicator, isUnread: needsAttention)
                 Text(item.provider.mark)
                     .font(DesignTokens.markFont)
-                    .foregroundStyle(DesignTokens.textMuted)
+                    .foregroundStyle(item.provider.markColor)
                 Text(item.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -220,6 +220,16 @@ extension SessionProvider {
         case .shell: "$"
         case .claude: "✳"
         case .codex: "›"
+        }
+    }
+
+    /// The mark's colour (phase 11, P4.A): Claude Code orange, Codex teal,
+    /// the shell green. The mark itself still tells them apart.
+    var markColor: ThemeColor {
+        switch self {
+        case .shell: DesignTokens.mark4
+        case .claude: DesignTokens.mark2
+        case .codex: DesignTokens.mark5
         }
     }
 }

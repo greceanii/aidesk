@@ -131,7 +131,7 @@ struct DesignTokensTests {
     @Test(arguments: [false, true])
     func everyNamedPairMeetsItsThreshold(dark: Bool) throws {
         let pairs = Self.tokens.contrastPairs
-        #expect(pairs.count == 142, "pairs named by the notes: \(pairs.count)")
+        #expect(pairs.count == 158, "pairs named by the notes: \(pairs.count)")
         let byName = Dictionary(uniqueKeysWithValues: DesignTokens.allColors.map { ($0.name, $0) })
         for pair in pairs {
             let foreground = try #require(byName[pair.foreground], "\(pair.foreground)")

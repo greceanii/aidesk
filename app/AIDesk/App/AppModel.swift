@@ -99,6 +99,8 @@ final class AppModel {
     var changesRepositoryByWorkspace: [WorkspaceID: String] = [:]
     /// The projects whose Changes tab is grouped by directory (phase 15).
     var changesGrouping: ChangesGrouping
+    /// Each project's mark colour (phase 11, P4.A).
+    let projectColors: ProjectColors
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -196,6 +198,7 @@ final class AppModel {
         terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
         sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
         changesGrouping: ChangesGrouping = ChangesGrouping(store: nil),
+        projectColors: ProjectColors = ProjectColors(store: nil),
         editorSettings: EditorSettings = EditorSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
@@ -207,6 +210,7 @@ final class AppModel {
         self.terminalFont = terminalFont
         self.sidebarVisibility = sidebarVisibility
         self.changesGrouping = changesGrouping
+        self.projectColors = projectColors
         self.editorSettings = editorSettings
         self.recordingSettings = recordingSettings
         self.notifier = notifier

@@ -123,7 +123,7 @@ private struct RepositoryPicker: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    if let shown { RepositorySquare(index: shown.index) }
+                    if let shown { RepositorySquare(index: model.markIndex(of: shown, in: project)) }
                     Text(shown?.name ?? "Choose a repository")
                         .font(DesignTokens.secondaryFont)
                         .foregroundStyle(DesignTokens.textMuted)

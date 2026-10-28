@@ -216,7 +216,7 @@ private struct SearchRow: View {
         HStack(spacing: 6) {
             Image(systemName: "doc.text")
                 .imageScale(.small)
-                .foregroundStyle(DesignTokens.textMuted)
+                .foregroundStyle(DesignTokens.fileTypeColor(of: name))
             Text(name)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
@@ -357,7 +357,10 @@ private struct TreeRow: View {
         case .entry(let entry, let isExpanded, let leadsBack):
             EntryLabel(
                 entry: entry, isExpanded: isExpanded, leadsBack: leadsBack,
-                repository: entry.isDirectory ? model.nestedRepository(at: entry.path) : nil
+                repository: entry.isDirectory ? model.nestedRepository(at: entry.path) : nil,
+                markIndex: model.currentProjectID.flatMap { project in
+                    model.nestedRepository(at: entry.path).map { model.markIndex(of: $0, in: project) }
+                }
             )
             .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
             .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
@@ -425,6 +428,7 @@ private struct EntryLabel: View {
     /// A repository inside the project's folder is marked with its square
     /// and branch (phase 11, P2.A).
     var repository: ProjectRepository?
+    var markIndex: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -433,11 +437,10 @@ private struct EntryLabel: View {
                 .foregroundStyle(DesignTokens.textMuted)
                 .frame(width: 12)
                 .opacity(entry.isDirectory && !leadsBack ? 1 : 0)
-            if let repository { RepositorySquare(index: repository.index) }
+            if let markIndex { RepositorySquare(index: markIndex) }
             Image(systemName: icon)
                 .imageScale(.small)
-                .foregroundStyle(
-                    entry.isDirectory && !entry.isGenerated ? DesignTokens.textLink : DesignTokens.textMuted)
+                .foregroundStyle(iconColor)
             Text(entry.name)
                 .foregroundStyle(
                     entry.isGenerated || entry.kind == .other ? DesignTokens.textMuted : DesignTokens.textPrimary
@@ -462,6 +465,12 @@ private struct EntryLabel: View {
             }
         }
         .help(entry.isGenerated ? "\(entry.name) — generated; left out of Find File" : entry.path)
+    }
+
+    /// Folders blue, a file in the colour of its type (phase 11, P4.A).
+    private var iconColor: ThemeColor {
+        if entry.isDirectory { return entry.isGenerated ? DesignTokens.textMuted : DesignTokens.textLink }
+        return entry.isGenerated ? DesignTokens.textMuted : DesignTokens.fileTypeColor(of: entry.name)
     }
 
     private var icon: String {

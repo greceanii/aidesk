@@ -106,6 +106,23 @@ enum DesignTokens {
     /// after the eighth the colours repeat.
     static func markColor(_ index: Int) -> ThemeColor { markColors[((index % 8) + 8) % 8] }
 
+    /// A file's symbol in the colour of its type (phase 11, P4.A, as the
+    /// IDE's file icons); other files `textMuted`. The name beside it
+    /// tells the type.
+    static func fileTypeColor(of name: String) -> ThemeColor {
+        switch (name.lowercased() as NSString).pathExtension {
+        case "php", "phtml": mark7
+        case "js", "mjs", "cjs", "jsx": mark3
+        case "ts", "tsx", "md", "markdown", "py": mark6
+        case "json", "swift", "html", "htm", "rs": mark2
+        case "css", "scss", "sass", "less": mark8
+        case "sh", "zsh", "bash", "xml", "yml", "yaml", "toml", "go": mark5
+        case "vue", "svelte": mark4
+        case "rb": mark1
+        default: textMuted
+        }
+    }
+
     // MARK: Terminal palette
 
     static let terminalBackground = ThemeColor("terminalBackground", light: "#FFFFFF", dark: "#18191C")

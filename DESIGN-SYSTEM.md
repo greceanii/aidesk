@@ -91,7 +91,11 @@ Each kind of row has an SF Symbol and a colour token (`TimelineStyle.swift`; `Ti
 
 ## Mark colours
 
-- `mark1` … `mark8` (phase 11): red, orange, yellow, green, teal, blue, purple, pink. A repository inside a project's folder takes the mark of its place in the project (`DesignTokens.markColor(index)`; the ninth repeats the first): an 8 pt square with half the control radius, in the projects island's repository rows, the Changes tab's repository picker and the Files tree. A mark is never the only sign: the name is beside it. Each meets 3:1 as a mark on the island, the popup and both selections.
+- `mark1` … `mark8` (phase 11): red, orange, yellow, green, teal, blue, purple, pink. Colour only in marks (the user's choice P4.A, 2026-10-28): surfaces, the selection and the accent keep their tokens. A mark is never the only sign: a name, a letter or the agent's mark is beside it. Each meets 3:1 as a mark on the island, the popup, both selections and the selected tab.
+- **A project's colour:** its folder symbol in the projects island. Chosen by itself from the project's id (`ProjectColors.automatic`, the same in every launch and order) or in the project's menu → Colour (Automatic, Red … Pink), kept for the user, not in the database.
+- **A repository's square** (8 pt, half the control radius): the project's colour for the first of its repositories, the next colours for the others (`AppModel.markIndex`; the ninth repeats the first) — in the repository rows, the Changes tab's repository picker, the Files tree and the branch popup.
+- **A file's symbol** in the Files tree and Find File (`DesignTokens.fileTypeColor`): PHP `mark7`; JavaScript `mark3`; TypeScript, Markdown, Python `mark6`; JSON, Swift, HTML, Rust `mark2`; CSS and its kin `mark8`; shell, XML, YAML, TOML, Go `mark5`; Vue, Svelte `mark4`; Ruby `mark1`; other files `textMuted`, folders `textLink`, generated ones `textMuted`.
+- **An agent's mark** in a tab and in the sessions popup: Claude Code ✳ `mark2`, Codex › `mark5`, Shell $ `mark4`.
 
 ## Layout and geometry
 

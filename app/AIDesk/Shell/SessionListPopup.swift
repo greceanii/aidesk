@@ -312,7 +312,7 @@ struct SessionRowContent: View {
                 StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
                 Text(item.provider.mark)
                     .font(DesignTokens.markFont)
-                    .foregroundStyle(DesignTokens.textSecondary)
+                    .foregroundStyle(item.provider.markColor)
                 Text(item.title)
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)

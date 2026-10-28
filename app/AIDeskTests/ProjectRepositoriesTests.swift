@@ -210,4 +210,36 @@ struct ProjectRepositoriesTests {
         #expect(
             AppModel.checkout(for: GitBranch(name: "origin/new", kind: .remote), in: list) == .remote("origin/new"))
     }
+
+    // MARK: P4.A Colour in the marks
+
+    @Test func aProjectKeepsItsColourAndTheChoiceIsKept() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "colours-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = ProjectID(try #require(UUID(uuidString: "6B1D3F0E-1C2B-4A5D-9E8F-0123456789AB")))
+        let colors = ProjectColors(store: FilePreferenceStore(url: url))
+        let automatic = ProjectColors.automatic(for: first)
+        #expect((0..<8).contains(automatic))
+        #expect(colors.index(of: first) == automatic, "the same in every launch, whatever the order")
+        #expect(!colors.isChosen(first))
+        colors.setIndex(10, for: first)
+        #expect(colors.index(of: first) == 2)
+        #expect(ProjectColors(store: FilePreferenceStore(url: url)).index(of: first) == 2, "kept for the next launch")
+        colors.setIndex(nil, for: first)
+        #expect(ProjectColors(store: FilePreferenceStore(url: url)).index(of: first) == automatic)
+        #expect(ProjectColors.names.count == DesignTokens.markColors.count)
+    }
+
+    @Test func filesAndAgentsTakeTheirMarkColours() {
+        #expect(DesignTokens.fileTypeColor(of: "SiteIcons.php").name == "mark7")
+        #expect(DesignTokens.fileTypeColor(of: "vite.config.TS").name == "mark6")
+        #expect(DesignTokens.fileTypeColor(of: "composer.json").name == "mark2")
+        #expect(DesignTokens.fileTypeColor(of: "task.sh").name == "mark5")
+        #expect(DesignTokens.fileTypeColor(of: "Makefile").name == "textMuted")
+        #expect(DesignTokens.markColor(9).name == "mark2")
+        #expect(DesignTokens.markColor(-1).name == "mark8")
+        #expect(SessionProvider.claude.markColor.name == "mark2")
+        #expect(SessionProvider.codex.markColor.name == "mark5")
+        #expect(SessionProvider.shell.markColor.name == "mark4")
+    }
 }

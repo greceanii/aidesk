@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             terminalFont: TerminalFontSetting(store: preferences),
             sidebarVisibility: SidebarVisibility(store: preferences),
             changesGrouping: ChangesGrouping(store: preferences),
+            projectColors: ProjectColors(store: preferences),
             editorSettings: EditorSettings(store: preferences),
             notifier: options.usesSystemNotifications ? SystemAttentionNotifier() : RecordingAttentionNotifier(),
             agentEventsRoot: unlocked == nil ? options.agentEventsRoot() : nil)

@@ -241,8 +241,9 @@ struct ProjectRow: View {
                             .onTapGesture(perform: toggleTree)
                             .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
                     }
+                    // The project's colour (phase 11, P4.A); the name beside it tells it.
                     Image(systemName: project.isFavorite ? "pin.fill" : "folder")
-                        .foregroundStyle(DesignTokens.textMuted)
+                        .foregroundStyle(DesignTokens.markColor(model.projectColors.index(of: project.id)))
                         .imageScale(.small)
                         .frame(width: DesignTokens.space16)
                     Text(project.name)
@@ -360,8 +361,32 @@ struct SidebarVisibilityActions: View {
             }
         }
         Divider()
+        ProjectColorMenu(colors: model.projectColors, project: project)
+        Divider()
         let hidden = visibility.isHidden(project)
         Button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+    }
+}
+
+/// The project's menu → Colour (phase 11, P4.A): Automatic or one of the
+/// eight mark colours, checked at the current choice.
+struct ProjectColorMenu: View {
+    let colors: ProjectColors
+    let project: ProjectID
+
+    var body: some View {
+        let chosen = colors.isChosen(project) ? colors.index(of: project) : nil
+        Menu("Colour") {
+            Toggle(
+                "Automatic (\(ProjectColors.names[ProjectColors.automatic(for: project)]))",
+                isOn: Binding(get: { chosen == nil }, set: { _ in colors.setIndex(nil, for: project) }))
+            Divider()
+            ForEach(ProjectColors.names.indices, id: \.self) { index in
+                Toggle(
+                    ProjectColors.names[index],
+                    isOn: Binding(get: { chosen == index }, set: { _ in colors.setIndex(index, for: project) }))
+            }
+        }
     }
 }
 
@@ -476,7 +501,7 @@ struct RepositoryRow: View {
         } label: {
             VStack(alignment: .leading, spacing: DesignTokens.space2) {
                 HStack(spacing: DesignTokens.space6) {
-                    RepositorySquare(index: repository.index)
+                    RepositorySquare(index: model.markIndex(of: repository, in: project))
                         .frame(width: DesignTokens.space16)
                     Text(repository.name)
                         .foregroundStyle(DesignTokens.textPrimary)
