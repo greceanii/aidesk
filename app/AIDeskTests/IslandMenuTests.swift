@@ -135,6 +135,51 @@ struct IslandMenuPlacementTests {
         #expect(panel.frame.maxX <= visible.maxX + 0.5)
     }
 
+    /// The menu itself, its submenu opened from the keyboard near the right
+    /// edge (the user's look, 2026-10-28: New › in the Files menu): the
+    /// hosting view resized the panel to the right and the place was not
+    /// set again; now the submenu is on the left and the menu stays put.
+    @Test func aMenusSubmenuNearTheRightEdgeOpensToTheLeftOnTheScreen() async throws {
+        let visible = try #require(NSScreen.main).visibleFrame
+        let parent = NSWindow(
+            contentRect: NSRect(x: visible.minX + 40, y: visible.minY + 40, width: 300, height: 200),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        parent.isReleasedWhenClosed = false
+        let presenter = IslandPopupPresenter()
+        presenter.point = CGPoint(x: visible.maxX - 260, y: visible.midY)
+        presenter.alignsLeading = true
+        let entries: [MenuEntry] = [
+            .submenu("New") {
+                MenuEntry.button("File…") {}
+                MenuEntry.button("Folder…") {}
+            },
+            .button("Copy Path") {},
+        ]
+        presenter.show(IslandMenuView(entries: entries) {}, at: try #require(parent.contentView), edge: .bottom)
+        let panel = try #require(presenter.shownPanel)
+        defer {
+            presenter.close()
+            parent.close()
+        }
+        #expect(await eventually { panel.corner != nil })
+        #expect(panel.growsLeading)
+        let before = panel.frame
+        func press(_ keyCode: UInt16, _ key: Int) throws {
+            let text = String(try #require(UnicodeScalar(key)))
+            panel.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: panel.windowNumber, context: nil, characters: text,
+                        charactersIgnoringModifiers: text, isARepeat: false, keyCode: keyCode)))
+        }
+        try press(125, NSDownArrowFunctionKey)
+        try press(124, NSRightArrowFunctionKey)
+        #expect(await eventually { panel.frame.width > before.width + 100 })
+        #expect(await eventually { abs(panel.frame.maxX - before.maxX) < 1 })
+        #expect(panel.frame.minX >= visible.minX && panel.frame.maxX <= visible.maxX)
+    }
+
     @Test func withRoomOnTheRightSubmenusOpenThereAndTheTopLeftStays() async throws {
         let visible = try #require(NSScreen.main).visibleFrame
         let size = Size()

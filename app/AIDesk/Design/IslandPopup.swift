@@ -271,6 +271,15 @@ final class IslandPopupHost<Content: View>: NSHostingView<Content> {
         // After the update that changed it, so the new size is known.
         Task { @MainActor [weak self] in self?.onSizeChange?() }
     }
+
+    /// The hosting view also resizes the panel itself, from its bottom-left
+    /// corner, without the call above (a menu's submenu opening): the panel
+    /// is put at its place again then too (the user's look, 2026-10-28).
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed { Task { @MainActor [weak self] in self?.onSizeChange?() } }
+    }
 }
 
 /// A borderless panel that can take the keyboard focus (a borderless window
