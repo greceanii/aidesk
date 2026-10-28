@@ -162,6 +162,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
                 options.seed(model)
                 await options.applyWindowSize(model)
+                // The beta's load and counts, from the launch on (phase 11, the user, 2026-10-28).
+                if options.keepsActivityLog, let folder = ActivityLog.standardFolder() {
+                    let log = ActivityLog(model: model, folder: folder)
+                    model.activityLog = log
+                    log.start()
+                }
             }
         }
         // SwiftTerm's keyDown is not overridable, so key handlers of the app
@@ -183,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        model.activityLog?.stop()
         model.hub.stop()
     }
 

@@ -83,7 +83,7 @@ Nothing here is marked done without the user's confirmation. Before M3 / the wor
 ## Next actions
 
 1. Wait for the user: M4 (the soak, overnight; the command and conditions in "Running and manual checks").
-2. 11.6 (asked 2026-10-28 after 11.5a): ask the user which projects; give the guide and the checklist (`app/docs/USER-GUIDE.md`, "Beta working day").
+2. 11.6 (asked 2026-10-28 after 11.5a): the user's day is planned on a second Mac (M1 Pro, 32 GB), "light", 2–4 projects in AIDesk beside PhpStorm; the build as a zip (`app/build/AIDesk-beta-<commit>.zip`, ad-hoc signed: Open Anyway or `xattr -dr com.apple.quarantine`); the activity log (T39) writes the load and counts from the launch; after the day: the day's `activity-….jsonl`, the user's notes, Export Diagnostics. Which projects: the user's choice on that Mac.
 3. After the day: 11.7 (classify), 11.8 (fix blockers, re-run only the affected tests), 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10.
 
 ## Completion criteria

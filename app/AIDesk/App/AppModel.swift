@@ -62,6 +62,8 @@ final class AppModel {
     var fileSearches: [WorkspaceID: FileSearch] = [:]
     /// The one watcher of the shown workspace and the open documents (06.8).
     @ObservationIgnored var fileWatcher: FileWatcher?
+    /// The beta's activity log; nil in the tests and the measurements.
+    @ObservationIgnored var activityLog: ActivityLog?
     /// Reports of the watcher handled, for the side panel and the measurements.
     var fileChangeReports = 0
     /// Reports that held a save of the app's own (10.11), for the measurements.

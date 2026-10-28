@@ -172,6 +172,9 @@ struct LaunchOptions {
         return DefaultsPreferenceStore()
     }
 
+    /// The activity log of the beta (`ActivityLog`) only for the user's own launches.
+    var keepsActivityLog: Bool { dataRoot == nil && !isPerfSmoke && !isTestHost }
+
     /// macOS notifications only for the user's own launches.
     var usesSystemNotifications: Bool {
         if let notifications { return notifications == "system" }

@@ -187,6 +187,8 @@ As added in phase 11 (the user's list before the beta day, 2026-10-28; the proto
 
 ## Errors and empty states
 
+Phase 11 adds Help → Show Activity Log: the folder of the beta's activity log (`ActivityLog`: numbers only, one line every 5 minutes, kept 30 days; `ARCHITECTURE.md`, "Data files").
+
 Phase 10 adds: a second AIDesk on the same data ("AIDesk is already running": it brings the first one to the front and quits without writing anything); a full disk or a denied write (the recording stops with its banner, the store's problem banner in the sidebar, the editor's "Not saved" banner — each says what was not written, the runs go on, nothing retries in a loop); a missing part of a recording (the history banner); Help → Export Diagnostics… (versions, settings and counters only, saved where the user chooses; nothing is sent). After the Mac wakes, open files, the shown tree and Git are checked again.
 
 No projects; the project was moved; the CLI was not found; PATH differs; the worktree was deleted externally; the process exited; unknown status; no saved history; a damaged archive; the file was deleted; access denied. In every case there is a concrete explanation and action, without an invented result / automatic re-creation of the working directory.

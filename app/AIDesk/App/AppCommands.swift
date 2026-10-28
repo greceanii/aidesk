@@ -156,6 +156,10 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .help) {
             // Phase 10 (10.9): versions and counters only, saved where the user chooses.
             Button("Export Diagnostics…") { DiagnosticsExport.export(model) }
+            // Phase 11: the beta's activity log, kept by the user's own launches.
+            Button("Show Activity Log") {
+                if let folder = model.activityLog?.folder { NSWorkspace.shared.open(folder) }
+            }
         }
     }
 

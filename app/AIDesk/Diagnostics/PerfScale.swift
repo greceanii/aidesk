@@ -560,9 +560,15 @@ final class Heartbeat {
     private var lateness: [Double] = []
 
     func start(interval: Duration) {
+        lateness.removeAll(keepingCapacity: true)
+        resume(interval: interval)
+    }
+
+    /// Starts the ticks again, keeping the lateness noted so far (the
+    /// activity log pauses while the app is in the background).
+    func resume(interval: Duration) {
         stop()
         self.interval = interval
-        lateness.removeAll(keepingCapacity: true)
         last = .now
         let timer = Timer(timeInterval: interval.timeInterval, repeats: true) {
             [weak self] _ in

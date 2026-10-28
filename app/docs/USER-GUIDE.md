@@ -71,6 +71,7 @@ Everything is in `~/Library/Application Support/dev.aidesk.AIDesk/`, readable by
 - **Quit with sessions running** asks first ("Stop and Quit" / Cancel); closing the window does not quit.
 - **For a bug report or the resources:** Help → Export Diagnostics… saves a text file with versions, settings and counters only (no names, paths, output or environment), and the memory and CPU of AIDesk itself and of the terminals' programs (the CLIs, their MCP servers, shells) apart. Look at it before sending it anywhere.
 - **The app's log:** `log show --last 30m --info --predicate 'subsystem == "dev.aidesk.AIDesk"'`.
+- **The activity log (beta):** from the launch on, AIDesk writes one line every 5 minutes to `~/Library/Logs/dev.aidesk.AIDesk/activity-YYYY-MM-DD.jsonl` (Help → Show Activity Log opens the folder): the memory and CPU of AIDesk and, apart, of the terminals' programs; how many projects, sessions, live sessions by agent, agents by state, agents waiting for you; the main window's worst hang while AIDesk was in front; the Mac's free memory, load and heat (PhpStorm or anything else running shows there too); plus a line at the launch (the Mac's model, chip, memory, macOS), at sleep, at wake and at Quit. Numbers, states and versions only — no names, paths, output or environment; nothing is sent anywhere. A day is about 250 KB; days older than 30 are deleted. After a working day, send the day's file; `python3 -I app/Scripts/activity-summary.py <file>` prints it by hour.
 
 ## Beta working day: what to notice
 
@@ -81,7 +82,7 @@ Write down, with the time, anything in these groups (the categories of phase 11.
 3. **Dates and times** — a time you could not understand or that was wrong, a timeline row in the wrong place.
 4. **Distant tabs** — a session that was hard to find or to reach (⌘E, ⌘K, ⇧⌘U, the Attention island).
 5. **Editor and conflicts** — a save you did not expect, a conflict banner, text you think was lost, a file an agent read in the middle of your typing.
-6. **Resources** — the Mac getting slow or warm, AIDesk's memory in Activity Monitor (note the morning and the evening number), Settings → Terminal history "Used now" at the start and the end of the day.
+6. **Resources** — the Mac getting slow or warm, with the time (the activity log notes AIDesk's memory and CPU and the Mac's load by itself every 5 minutes; note what you felt). At the end of the day send that day's `activity-….jsonl` (Help → Show Activity Log).
 7. **Anything else** — something missing, confusing or ugly; a crash (what you did just before).
 
 Mark each one **blocking** (it lost data, a process or input, or stops the work) or not. Blocking ones are fixed before the beta is accepted; the rest go to the backlog.
