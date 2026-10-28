@@ -30,6 +30,7 @@ struct TopBar: View {
                     .layoutPriority(-1)
                 Spacer(minLength: 12)
             }
+            ToolIcons(model: model)
             if model.selectedProject != nil {
                 NewSessionMenu(model: model, label: "Session")
                     .topBarControl("new-session", shell: model.shell)
@@ -158,6 +159,67 @@ struct HeaderToggle: View {
         .help(label)
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "on" : "off")
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The top bar's tool icons (phase 11, P5.C): Search (⌘K), Branches
+/// (⌥⌘B), Attention with a dot while a session waits (⇧⌘U), Settings (⌘,).
+/// Monochrome; each names itself and its shortcut in its tooltip.
+private struct ToolIcons: View {
+    let model: AppModel
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        HStack(spacing: DesignTokens.space2) {
+            ToolIcon(symbol: "magnifyingglass", label: "Search Projects and Sessions (⌘K)", identifier: "tool-search") {
+                model.shell.isSidebarVisible = true
+                model.shell.sessionList = model.shell.sessionList == .everything ? nil : .everything
+            }
+            if !model.branchRepositories.isEmpty {
+                ToolIcon(symbol: "arrow.triangle.branch", label: "Branches (⌥⌘B)", identifier: "tool-branches") {
+                    model.showBranches()
+                }
+            }
+            let waiting = model.attention.items.count
+            ToolIcon(
+                symbol: "bell", label: waiting == 0 ? "No session waits" : "Show the next waiting session (⇧⌘U)",
+                identifier: "tool-attention", hasDot: waiting > 0, value: "\(waiting)"
+            ) { model.showNextAttention() }
+            .disabled(waiting == 0)
+            ToolIcon(symbol: "gearshape", label: "Settings (⌘,)", identifier: "tool-settings") { openSettings() }
+        }
+    }
+}
+
+private struct ToolIcon: View {
+    let symbol: String
+    let label: String
+    let identifier: String
+    var hasDot = false
+    var value = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(
+                    width: DesignTokens.iconButtonSize + DesignTokens.space6,
+                    height: DesignTokens.iconButtonSize + DesignTokens.space4
+                )
+                .overlay(alignment: .topTrailing) {
+                    if hasDot {
+                        Circle()
+                            .fill(DesignTokens.statusWarning)
+                            .frame(width: DesignTokens.statusDotSize, height: DesignTokens.statusDotSize)
+                            .offset(x: -DesignTokens.space2, y: DesignTokens.space2)
+                    }
+                }
+        }
+        .buttonStyle(HoverButtonStyle())
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
         .accessibilityIdentifier(identifier)
     }
 }

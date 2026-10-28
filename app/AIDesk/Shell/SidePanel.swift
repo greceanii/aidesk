@@ -9,15 +9,19 @@ struct SidePanel: View {
     var body: some View {
         @Bindable var shell = model.shell
         VStack(spacing: 0) {
+            // Monochrome symbols (phase 11, P5.C); each segment says its name to VoiceOver.
             Picker("Side panel", selection: $shell.sidePanelTab) {
-                Text("Files").tag(SidePanelTab.files)
-                Text("Changes").tag(SidePanelTab.changes)
-                Text("Session").tag(SidePanelTab.session)
-                Text("Timeline").tag(SidePanelTab.timeline)
+                ForEach(SidePanelTab.shown, id: \.self) { tab in
+                    Image(systemName: tab.symbol)
+                        .accessibilityLabel(tab.title)
+                        .help(tab.title)
+                        .tag(tab)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
+            .help("Files · Changes · Session · Timeline — now \(model.shell.sidePanelTab.title)")
             .padding(.horizontal, 8)
             .padding(.top, 8)
             .accessibilityIdentifier("side-panel-tab")
@@ -27,6 +31,30 @@ struct SidePanel: View {
             case .session: SessionDetailsPanel(model: model)
             case .timeline: TimelinePanel(model: model)
             }
+        }
+    }
+}
+
+extension SidePanelTab {
+    /// The segments, in their order.
+    static let shown: [SidePanelTab] = [.files, .changes, .session, .timeline]
+
+    var title: String {
+        switch self {
+        case .files: "Files"
+        case .changes: "Changes"
+        case .session: "Session"
+        case .timeline: "Timeline"
+        }
+    }
+
+    /// The segment's monochrome symbol (phase 11, P5.C).
+    var symbol: String {
+        switch self {
+        case .files: "folder"
+        case .changes: "plus.forwardslash.minus"
+        case .session: "text.bubble"
+        case .timeline: "clock"
         }
     }
 }

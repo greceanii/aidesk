@@ -112,6 +112,7 @@ struct PaneHeader: View {
                     .truncationMode(.tail)
                     .help(item.stateDescription)
                     .accessibilityIdentifier(role == .primary ? "run-state" : "run-state.secondary")
+                PaneActionIcons(model: model, role: role, item: item)
                 Menu {
                     SessionActions(model: model, item: item)
                 } label: {
@@ -146,6 +147,43 @@ struct PaneHeader: View {
         .frame(minHeight: DesignTokens.barHeight)
     }
 
+}
+
+/// The pane header's actions as icons (phase 11, P5.C), beside its ⋯ menu:
+/// Stop (asks first, as the menu's), Resume while the agent's
+/// conversation can continue, Split in the main pane.
+private struct PaneActionIcons: View {
+    let model: AppModel
+    let role: TerminalPaneRole
+    let item: SessionItem
+
+    var body: some View {
+        if item.isLive {
+            icon("stop.circle", "Stop Session…", "pane-stop") {
+                model.shell.stopping = .init(item: item, forced: false)
+            }
+        } else if model.canResume(item) {
+            icon("arrow.uturn.forward", "Resume \(item.provider.displayName) Conversation", "pane-resume") {
+                model.startNewRun(item, resuming: true)
+            }
+        }
+        if role == .primary, !model.isSplitOpen {
+            icon("rectangle.split.2x1", "Split (⌘D)", "pane-split") { model.openSplit() }
+        }
+    }
+
+    private func icon(_ symbol: String, _ label: String, _ identifier: String, action: @escaping () -> Void)
+        -> some View
+    {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
+        }
+        .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(role == .primary ? identifier : identifier + ".secondary")
+    }
 }
 
 /// The second pane's session: any session of the project except the one in
