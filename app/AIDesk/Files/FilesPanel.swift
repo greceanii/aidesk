@@ -176,9 +176,6 @@ private struct FileSearchResults: View {
                                 PathActions.entries(
                                     model: model, path: LocalFileWorkspace.join(search.root, match.path))
                             }
-                            .copyReferences(
-                                model: model, path: LocalFileWorkspace.join(search.root, match.path), isDirectory: false
-                            )
                         }
                     }
                     .padding(.horizontal, DesignTokens.rowSelectionInset)
@@ -351,7 +348,6 @@ private struct TreeRow: View {
                 .islandContextMenu(model: model) {
                     PathActions.entries(model: model, path: tree.root, isDirectory: true, isRoot: true)
                 }
-                .copyReferences(model: model, path: tree.root, isDirectory: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("files-root")
                 .accessibilityLabel("\((tree.root as NSString).lastPathComponent) \(tree.root)")
@@ -368,7 +364,6 @@ private struct TreeRow: View {
             .islandContextMenu(model: model) {
                 PathActions.entries(model: model, path: entry.path, isDirectory: entry.isDirectory)
             }
-            .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
             .accessibilityLabel(entry.name)
@@ -523,78 +518,9 @@ private struct RootLabel: View {
     }
 }
 
-extension View {
-    /// The Copy Path/Reference… list of a row, open while
-    /// `ShellState.copyingReference` is its path.
-    fileprivate func copyReferences(model: AppModel, path: String, isDirectory: Bool) -> some View {
-        popover(
-            isPresented: Binding(
-                get: { model.shell.copyingReference == path },
-                set: { if !$0, model.shell.copyingReference == path { model.shell.copyingReference = nil } }),
-            arrowEdge: .leading
-        ) {
-            CopyReferences(model: model, references: model.pathReferences(of: path, isDirectory: isDirectory))
-        }
-    }
-}
-
-/// Copy Path/Reference… (phase 11): each form of the path with its value;
-/// a click copies it and closes the list.
-private struct CopyReferences: View {
-    let model: AppModel
-    let references: PathReferences
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Copy")
-                .font(DesignTokens.bodyFont.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 4)
-            ForEach(references.items) { item in
-                Button {
-                    FileActions.copy(item.value)
-                    model.shell.copyingReference = nil
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(item.title)
-                            .foregroundStyle(DesignTokens.textPrimary)
-                            .frame(width: 170, alignment: .leading)
-                        Text(item.value)
-                            .font(DesignTokens.secondaryFont)
-                            .foregroundStyle(DesignTokens.textMuted)
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(height: DesignTokens.rowHeight)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .background { HoverRow() }
-                .help(item.value)
-                .accessibilityIdentifier("copy-reference")
-                .accessibilityLabel("\(item.title): \(item.value)")
-            }
-        }
-        .padding(8)
-        .frame(width: 520)
-    }
-}
-
-/// A list row's hover background in a popover.
-private struct HoverRow: View {
-    @State private var isHovered = false
-
-    var body: some View {
-        RowBackground(isSelected: false, isHovered: isHovered)
-            .onHover { isHovered = $0 }
-    }
-}
-
 /// What can be done to a path of the tree or the search.
 @MainActor
-private enum PathActions {
+enum PathActions {
     /// `isRoot`: the workspace's own folder, without Rename or Delete.
     @MenuBuilder static func entries(model: AppModel, path: String, isDirectory: Bool = false, isRoot: Bool = false)
         -> [MenuEntry]
@@ -624,8 +550,17 @@ private enum PathActions {
             target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal", isEnabled: target != nil
         ) { model.insertPath(path, asMention: false) }
         MenuEntry.divider
-        MenuEntry.button("Copy Path/Reference…", shortcut: KeyboardShortcut("c", modifiers: [.command, .shift])) {
-            model.shell.copyingReference = path
+        // Each form of the path with its value; a click copies it (phase 11; the
+        // user, 2026-10-28: a submenu in the Islands look, as New).
+        MenuEntry.submenu("Copy Path/Reference") {
+            for item in model.pathReferences(of: path, isDirectory: isDirectory).items {
+                // ⇧⌘C in the tree copies the absolute path.
+                MenuEntry.button(
+                    item.title,
+                    shortcut: item.value == path ? KeyboardShortcut("c", modifiers: [.command, .shift]) : nil,
+                    detail: item.value, identifier: "copy-reference"
+                ) { FileActions.copy(item.value) }
+            }
         }
         MenuEntry.button("Show in Finder") { FileActions.reveal(path) }
         if !isRoot {

@@ -453,6 +453,13 @@ struct SnapshotTests {
         try await render(
             IslandMenuView(entries: menu, opening: [0]) {}.padding(20), model: model,
             size: NSSize(width: 560, height: 300), dark: dark, name: "island-menu-\(theme)", chrome: false)
+        // A file's right click in Files, Copy Path/Reference open: each form with its value.
+        let files = PathActions.entries(
+            model: model, path: LocalFileWorkspace.join(project.rootPath, "lumen-app/README.md"))
+        let copy = try #require(MenuEntry.tidy(files).firstIndex { $0.title == "Copy Path/Reference" })
+        try await render(
+            IslandMenuView(entries: files, opening: [copy]) {}.padding(20), model: model,
+            size: NSSize(width: 820, height: 420), dark: dark, name: "copy-reference-\(theme)", chrome: false)
         // A repository row's right click: the same look, with the row's actions.
         let row = try #require(model.projectRepositories.repository(at: app.id, in: project.id))
         let request = RepositoryPopupRequest(repository: app, project: project.id, row: row, point: .zero)

@@ -124,8 +124,6 @@ final class ShellState {
     var worktreeActionProblem: String?
     /// The file tree's New File… / New Folder… / Rename… / Delete… being asked (phase 11).
     var fileRequest: FileRequest?
-    /// The tree row whose Copy Path/Reference… list is open.
-    var copyingReference: String?
     /// Why the last of those could not be done.
     var fileActionProblem: String?
     /// The branch popup is open (phase 11, P3.A: the top bar's branch, ⌥⌘B).

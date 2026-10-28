@@ -86,7 +86,7 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Find file | Cmd+P |
 | Show / hide tree | Cmd+B |
 | Branches of the shown folder (phase 11) | Cmd+Option+B |
-| Copy Path/Reference… of the tree's row (phase 11) | Cmd+Shift+C |
+| Copy the absolute path of the tree's row (phase 11; the other forms are in its menu, Copy Path/Reference ›) | Cmd+Shift+C |
 | Split / close split (the processes keep running) | Cmd+D / Cmd+Shift+D |
 | Focus the terminal from the tree / editor | Cmd+J |
 | Save file (editor only) | Cmd+S |

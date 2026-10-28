@@ -24,17 +24,19 @@ struct MenuEntry {
     var isChecked: Bool?
     var isDestructive = false
     var shortcut: KeyboardShortcut?
+    /// A value on the right, muted, cut at its start when long (a path to copy).
+    var detail: String?
     /// A repository's colour square before the title.
     var square: Int?
     var identifier: String?
 
     static func button(
-        _ title: String, shortcut: KeyboardShortcut? = nil, isEnabled: Bool = true, isDestructive: Bool = false,
-        identifier: String? = nil, action: @escaping () -> Void
+        _ title: String, shortcut: KeyboardShortcut? = nil, detail: String? = nil, isEnabled: Bool = true,
+        isDestructive: Bool = false, identifier: String? = nil, action: @escaping () -> Void
     ) -> MenuEntry {
         MenuEntry(
             title: title, kind: .action(action), isEnabled: isEnabled, isDestructive: isDestructive,
-            shortcut: shortcut, identifier: identifier)
+            shortcut: shortcut, detail: detail, identifier: identifier)
     }
 
     static func toggle(
@@ -443,6 +445,10 @@ private struct MenuRow: View {
     let isOpen: Bool
     let hover: (Bool) -> Void
     let choose: () -> Void
+    /// A long detail (an absolute path) is cut here, not the menu made wider.
+    static let detailWidth: CGFloat = 320
+    /// The title of a row with a detail ("Path from Repository Root").
+    static let titleWidth: CGFloat = 180
 
     var body: some View {
         let isSubmenu: Bool = {
@@ -467,6 +473,16 @@ private struct MenuRow: View {
                 )
                 .lineLimit(1)
                 .truncationMode(.middle)
+                // The values of a box start in one column.
+                .frame(width: entry.detail == nil ? nil : MenuRow.titleWidth, alignment: .leading)
+            if let detail = entry.detail {
+                Text(detail)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .frame(maxWidth: MenuRow.detailWidth, alignment: .leading)
+            }
             Spacer(minLength: DesignTokens.space20)
             if let shortcut = entry.shortcut {
                 Text(MenuEntry.text(of: shortcut))
@@ -489,7 +505,9 @@ private struct MenuRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(entry.title)
-        .accessibilityValue(entry.isChecked == true ? "checked" : entry.shortcut.map(MenuEntry.text(of:)) ?? "")
+        .accessibilityValue(
+            entry.isChecked == true ? "checked" : entry.detail ?? entry.shortcut.map(MenuEntry.text(of:)) ?? ""
+        )
         .accessibilityAction(.default, choose)
         .modifier(OptionalIdentifier(identifier: entry.identifier))
         .disabled(!entry.isEnabled)
