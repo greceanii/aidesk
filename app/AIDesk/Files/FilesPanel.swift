@@ -355,14 +355,17 @@ private struct TreeRow: View {
                 .accessibilityValue(isExpanded ? "expanded" : "collapsed")
                 .accessibilityAddTraits(.isButton)
         case .entry(let entry, let isExpanded, let leadsBack):
-            EntryLabel(entry: entry, isExpanded: isExpanded, leadsBack: leadsBack)
-                .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
-                .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
-                .accessibilityLabel(entry.name)
-                .accessibilityValue(accessibilityValue(entry, isExpanded: isExpanded, leadsBack: leadsBack))
-                .accessibilityAddTraits(.isButton)
+            EntryLabel(
+                entry: entry, isExpanded: isExpanded, leadsBack: leadsBack,
+                repository: entry.isDirectory ? model.nestedRepository(at: entry.path) : nil
+            )
+            .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
+            .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
+            .accessibilityLabel(entry.name)
+            .accessibilityValue(accessibilityValue(entry, isExpanded: isExpanded, leadsBack: leadsBack))
+            .accessibilityAddTraits(.isButton)
         case .loading:
             Text("Loading…")
                 .font(DesignTokens.secondaryFont)
@@ -419,6 +422,9 @@ private struct EntryLabel: View {
     let entry: FileEntry
     let isExpanded: Bool
     let leadsBack: Bool
+    /// A repository inside the project's folder is marked with its square
+    /// and branch (phase 11, P2.A).
+    var repository: ProjectRepository?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -427,6 +433,7 @@ private struct EntryLabel: View {
                 .foregroundStyle(DesignTokens.textMuted)
                 .frame(width: 12)
                 .opacity(entry.isDirectory && !leadsBack ? 1 : 0)
+            if let repository { RepositorySquare(index: repository.index) }
             Image(systemName: icon)
                 .imageScale(.small)
                 .foregroundStyle(
@@ -442,6 +449,16 @@ private struct EntryLabel: View {
                     .imageScale(.small)
                     .foregroundStyle(DesignTokens.textMuted)
                     .help(linkHelp)
+            }
+            if let head = repository?.head {
+                Spacer(minLength: 4)
+                Label(head.title, systemImage: "arrow.triangle.branch")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help("A repository of its own, on \(head.title)")
+                    .accessibilityIdentifier("tree-repository-branch")
             }
         }
         .help(entry.isGenerated ? "\(entry.name) — generated; left out of Find File" : entry.path)

@@ -26,7 +26,20 @@ final class GitCommandCounter: Sendable {
 /// AIDesk never changes the Git state, except `git worktree add` when the
 /// user creates a worktree (user decision 2026-10-20, `PRODUCT.md`).
 extension AppModel {
-    var shownGit: WorkspaceGit? { files.flatMap { gitStates[$0.workspace] } }
+    /// The Git state of the shown workspace's folder: the top bar's branch.
+    var workspaceGit: WorkspaceGit? { files.flatMap { gitStates[$0.workspace] } }
+
+    /// The Git state the Changes tab and the diffs show: the workspace's
+    /// folder, or a repository inside it chosen in the projects island.
+    var shownGit: WorkspaceGit? {
+        guard let workspace = files?.workspace else { return nil }
+        if let folder = changesRepositoryByWorkspace[workspace],
+            let nested = nestedGitStates[NestedGitKey(workspace: workspace, folder: folder)]
+        {
+            return nested
+        }
+        return gitStates[workspace]
+    }
 
     /// The side panel shows the Changes tab.
     var isChangesPanelShown: Bool {
@@ -37,15 +50,20 @@ extension AppModel {
     /// before stops, the shown one is probed when it is new or shown again.
     func updateGit(previous: WorkspaceID?) {
         let shown = files?.workspace
-        if let previous, previous != shown, let old = gitStates[previous] {
-            old.wantsStatus = false
-            old.hidden()
+        if let previous, previous != shown {
+            for old in [gitStates[previous]] + nestedGitStates.filter({ $0.key.workspace == previous }).map(\.value) {
+                old?.wantsStatus = false
+                old?.hidden()
+            }
         }
         guard let context = files else { return }
         let state: WorkspaceGit
         if let known = gitStates[context.workspace] {
             state = known
-            if previous != shown { state.probe() }
+            if previous != shown {
+                state.probe()
+                if let nested = shownGit, nested !== state { nested.probe() }
+            }
         } else {
             state = WorkspaceGit(
                 workspace: context.workspace, folder: context.root, git: git,
@@ -71,7 +89,11 @@ extension AppModel {
     /// A probe or a status finished: the workspace record follows its
     /// branch and repository, an open diff follows its change.
     func gitChanged(_ state: WorkspaceGit) {
-        if var workspace = workspaces[state.workspace] {
+        if let status = state.status, let location = state.location {
+            projectRepositories.statusRead(status, at: location.topLevel)
+        }
+        // A repository inside the folder says nothing about the workspace's record.
+        if gitStates[state.workspace] === state, var workspace = workspaces[state.workspace] {
             var changed = false
             let availability: Workspace.Availability = state.state == .folderMissing ? .unavailable : .available
             if workspace.availability != availability {
@@ -91,7 +113,7 @@ extension AppModel {
                 persistence.save(workspace)
             }
         }
-        if let status = state.status, let diff = documents.diffs[state.workspace],
+        if state === shownGit, let status = state.status, let diff = documents.diffs[state.workspace],
             diff.seenStatusGeneration != state.statusGeneration
         {
             diff.seenStatusGeneration = state.statusGeneration

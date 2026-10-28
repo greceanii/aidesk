@@ -113,7 +113,7 @@ extension AppModel {
             folders.insert(root)
         }
         if let git, git.wantsStatus || fileTree?.rootListing != nil {
-            folders.formUnion(git.watchedGitFolders)
+            for state in listeningGitStates { folders.formUnion(state.watchedGitFolders) }
         }
         // A folder inside another watched one would only report twice (the
         // repository above a project holds the project's folder).
@@ -153,7 +153,8 @@ extension AppModel {
             Task { await document.checkDisk() }
         }
         if batch.searchIndexIsStale { fileSearch?.markStale() }
-        shownGit?.filesChanged(report.paths, rescan: report.mustRescan)
+        for state in listeningGitStates { state.filesChanged(report.paths, rescan: report.mustRescan) }
+        projectRepositories.filesChanged(report.paths, rescan: report.mustRescan, git: git)
     }
 
     /// The Mac woke from sleep (10.8): the watcher may have missed changes
@@ -166,8 +167,9 @@ extension AppModel {
         for document in documents.documents.values { Task { await document.checkDisk() } }
         fileTree?.refreshAll()
         fileSearch?.markStale()
-        shownGit?.filesChanged([], rescan: true)
+        for state in listeningGitStates { state.filesChanged([], rescan: true) }
         updateWorktreeList()
+        projectRepositories.reload(git: git)
     }
 
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.

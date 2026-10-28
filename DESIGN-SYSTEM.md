@@ -89,6 +89,10 @@ Each kind of row has an SF Symbol and a colour token (`TimelineStyle.swift`; `Ti
 - The unified diff paints removed lines `diffDeletedBackground`, added lines `diffInsertedBackground` (also inside a change that does both), marks such a block in the line-number gutter with `diffModifiedBackground`, and the `@@` row `diffSeparatorBackground`; context lines have no background. The numbers of added and removed rows use `editorLineNumberCurrent`, the others `editorLineNumber`.
 - A file status takes its token: added and copied `fileStatusAdded`, modified and type change `fileStatusModified`, deleted `fileStatusDeleted`, renamed `fileStatusRenamed`, untracked `fileStatusUntracked`, conflicted `fileStatusConflict`. The letter and the accessible value say the status in words too.
 
+## Mark colours
+
+- `mark1` … `mark8` (phase 11): red, orange, yellow, green, teal, blue, purple, pink. A repository inside a project's folder takes the mark of its place in the project (`DesignTokens.markColor(index)`; the ninth repeats the first): an 8 pt square with half the control radius, in the projects island's repository rows, the Changes tab's repository picker and the Files tree. A mark is never the only sign: the name is beside it. Each meets 3:1 as a mark on the island, the popup and both selections.
+
 ## Layout and geometry
 
 The prototype's boards are the visual reference for every screen; these are the rules the code follows. The token names are in `tokens.json`; the ASCII picture is in `design/system/README.md`, "The islands layout".

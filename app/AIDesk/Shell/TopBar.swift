@@ -122,7 +122,7 @@ struct ProjectTitle: View {
                 .truncationMode(.head)
                 .help(folder)
                 .accessibilityIdentifier("project-path")
-            if let head = model.shownGit?.head {
+            if let head = model.workspaceGit?.head {
                 Label(head.title, systemImage: "arrow.triangle.branch")
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textMuted)

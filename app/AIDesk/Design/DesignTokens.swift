@@ -88,6 +88,24 @@ enum DesignTokens {
         successBackground, successBorder, statusBrand, statusWarning, statusError, statusSuccess, statusNeutral,
     ]
 
+    // MARK: Marks
+
+    /// The eight mark colours (phase 11): a repository's square, a project's
+    /// colour. Never the only sign; the name is beside it.
+    static let mark1 = ThemeColor("mark1", light: "#D9434B", dark: "#F0646B")
+    static let mark2 = ThemeColor("mark2", light: "#C8601A", dark: "#EE8A45")
+    static let mark3 = ThemeColor("mark3", light: "#9C7400", dark: "#D9B341")
+    static let mark4 = ThemeColor("mark4", light: "#2F8F55", dark: "#55BE7C")
+    static let mark5 = ThemeColor("mark5", light: "#0E8C93", dark: "#3CC2C2")
+    static let mark6 = ThemeColor("mark6", light: "#3369DB", dark: "#6A98F7")
+    static let mark7 = ThemeColor("mark7", light: "#7550D6", dark: "#A58BF5")
+    static let mark8 = ThemeColor("mark8", light: "#C93C93", dark: "#E874BA")
+    static let markColors: [ThemeColor] = [mark1, mark2, mark3, mark4, mark5, mark6, mark7, mark8]
+
+    /// The mark colour of a number (a repository's place in its project);
+    /// after the eighth the colours repeat.
+    static func markColor(_ index: Int) -> ThemeColor { markColors[((index % 8) + 8) % 8] }
+
     // MARK: Terminal palette
 
     static let terminalBackground = ThemeColor("terminalBackground", light: "#FFFFFF", dark: "#18191C")
@@ -343,7 +361,8 @@ enum DesignTokens {
 
     /// Every colour token, for the test against `tokens.json`.
     static var allColors: [ThemeColor] {
-        colors + terminalColors + ansi + editorColors + syntaxColors + diffColors + fileStatusColors
+        colors + markColors + terminalColors + ansi + editorColors + syntaxColors + diffColors
+            + fileStatusColors
     }
 }
 

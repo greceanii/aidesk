@@ -89,6 +89,14 @@ final class AppModel {
     /// The worktrees of the shown project's repository, for the projects
     /// island's tree (phase 15, `WorktreeTree.swift`).
     let worktreeLists = WorktreeLists()
+    /// The repositories inside the shown project's folder (phase 11, `ProjectRepositories.swift`).
+    let projectRepositories = ProjectRepositories()
+    /// The Git state of a repository inside a workspace's folder whose
+    /// changes the Changes tab shows (phase 11), by workspace and folder.
+    var nestedGitStates: [NestedGitKey: WorkspaceGit] = [:]
+    /// The repository inside its folder each workspace's Changes tab shows;
+    /// none: the repository of the workspace's folder.
+    var changesRepositoryByWorkspace: [WorkspaceID: String] = [:]
     /// The projects whose Changes tab is grouped by directory (phase 15).
     var changesGrouping: ChangesGrouping
     /// Git through its command line, or nil when this Mac has no `git`.
@@ -275,6 +283,7 @@ final class AppModel {
         keepShownHistories()
         updateFiles()
         updateWorktreeList()
+        updateRepositoryList()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the
@@ -592,6 +601,11 @@ final class AppModel {
         for workspace in workspaces.values where workspace.projectID == id {
             gitStates[workspace.id]?.hidden()
             gitStates[workspace.id] = nil
+            for (key, state) in nestedGitStates where key.workspace == workspace.id {
+                state.hidden()
+                nestedGitStates[key] = nil
+            }
+            changesRepositoryByWorkspace[workspace.id] = nil
             workspaces[workspace.id] = nil
         }
         // Its view and every write waiting go to the queue before its delete.

@@ -201,7 +201,7 @@ extension AppModel {
             return error.description
         }
         if let project = projects.project(target.project) { worktreeLists.reload(project, git: git) }
-        shownGit?.probe()
+        workspaceGit?.probe()
         return nil
     }
 

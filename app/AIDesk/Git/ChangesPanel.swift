@@ -43,11 +43,15 @@ private struct ChangesHeader: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(context.environment)
-                    .font(DesignTokens.bodyFont.weight(.semibold))
-                    .foregroundStyle(DesignTokens.textPrimary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("changes-environment")
+                HStack(spacing: 6) {
+                    Text(context.environment)
+                        .font(DesignTokens.bodyFont.weight(.semibold))
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                        .accessibilityIdentifier("changes-environment")
+                    RepositoryPicker(model: model)
+                }
                 Text(branchLine)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(DesignTokens.textMuted)
@@ -88,6 +92,66 @@ private struct ChangesHeader: View {
             parts.append(count == 0 ? "no changes" : count == 1 ? "1 change" : "\(count) changes")
         }
         return parts.isEmpty ? (context.root as NSString).abbreviatingWithTildeInPath : parts.joined(separator: " · ")
+    }
+}
+
+/// Which repository inside the project's folder the tab shows (phase 11,
+/// P2.A): only when the folder holds two or more.
+private struct RepositoryPicker: View {
+    let model: AppModel
+
+    var body: some View {
+        if let project = model.currentProjectID, let workspace = model.files?.workspace,
+            workspace == model.workspaceIDs[project],
+            !model.projectRepositories.shownRepositories(of: project).isEmpty
+        {
+            let list = model.projectRepositories.shownRepositories(of: project)
+            // A folder that is no repository itself shows none until one is chosen.
+            let shown = model.changesRepository
+            Menu {
+                ForEach(list) { repository in
+                    Toggle(
+                        isOn: Binding(
+                            get: { repository.id == shown?.id },
+                            set: { _ in
+                                model.chooseChangesRepository(
+                                    repository.holdsProjectFolder ? nil : repository.id, for: workspace)
+                            })
+                    ) {
+                        Text(repository.name + (repository.head.map { "  ⎇ " + $0.title } ?? ""))
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    if let shown { RepositorySquare(index: shown.index) }
+                    Text(shown?.name ?? "Choose a repository")
+                        .font(DesignTokens.secondaryFont)
+                        .foregroundStyle(DesignTokens.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
+            .fixedSize(horizontal: false, vertical: true)
+            .help("The repository whose changes are shown")
+            .accessibilityLabel("Repository")
+            .accessibilityValue(shown?.name ?? "none")
+            .accessibilityIdentifier("changes-repository")
+        }
+    }
+}
+
+/// A repository's colour square (phase 11): its mark colour, beside its name.
+struct RepositorySquare: View {
+    let index: Int
+    var size: CGFloat = 8
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: DesignTokens.controlRadius / 2)
+            .fill(DesignTokens.markColor(index))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

@@ -16,6 +16,8 @@ struct ProjectSidebar: View {
     @State private var foldedTrees: Set<ProjectID> = []
     /// The "Hidden" group is folded unless opened.
     @State private var showsHiddenProjects = false
+    /// Projects whose "Other worktrees" group is open (phase 11).
+    @State private var openOtherWorktrees: Set<ProjectID> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,9 +83,14 @@ struct ProjectSidebar: View {
         }
     }
 
-    /// A project's row and, unfolded, its worktree tree.
+    /// A project's row and, unfolded, its tree: the worktrees of its
+    /// repository, or — when its folder holds two or more repositories
+    /// (phase 11, P2.A) — those repositories, then the worktrees elsewhere
+    /// in a folded "Other worktrees" group.
     @ViewBuilder private func projectRows(_ project: Project) -> some View {
+        let repositories = model.projectRepositories.shownRepositories(of: project.id)
         let entries = model.worktreeEntries(of: project.id)
+        let others = repositories.isEmpty ? entries : entries.filter { !$0.isProjectFolder }
         let isCurrent = project.id == model.currentProjectID
         // The environment the window shows: the active session's, or the one chosen in the tree.
         let shownWorkspace = isCurrent ? model.currentWorkspaceID : nil
@@ -93,7 +100,7 @@ struct ProjectSidebar: View {
         // the quieter inactive colour.
         ProjectRow(
             model: model, project: project, isSelected: isCurrent,
-            tree: entries.isEmpty ? nil : !isFolded
+            tree: repositories.isEmpty && entries.isEmpty ? nil : !isFolded
         ) {
             if foldedTrees.contains(project.id) {
                 foldedTrees.remove(project.id)
@@ -101,13 +108,43 @@ struct ProjectSidebar: View {
                 foldedTrees.insert(project.id)
             }
         }
-        if !entries.isEmpty, !isFolded {
+        if !isFolded {
             // Read once for the whole tree, not once per row.
             let attention = model.attentionItems(in: project.id)
-            ForEach(entries) { entry in
-                WorktreeRow(
-                    model: model, project: project.id, entry: entry, projectAttention: attention,
-                    isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+            if repositories.isEmpty {
+                ForEach(entries) { entry in
+                    WorktreeRow(
+                        model: model, project: project.id, entry: entry, projectAttention: attention,
+                        isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+                }
+            } else {
+                let isProjectFolderShown = shownWorkspace != nil && shownWorkspace == model.workspaceIDs[project.id]
+                let chosen = isProjectFolderShown ? model.changesRepository?.id : nil
+                ForEach(repositories) { repository in
+                    RepositoryRow(
+                        model: model, project: project.id, repository: repository,
+                        isSelected: repository.id == chosen)
+                }
+                if !others.isEmpty {
+                    // Open while one of its worktrees is shown, so the selection is seen.
+                    let showsOne = others.contains { $0.workspace != nil && $0.workspace == shownWorkspace }
+                    let isOpen = showsOne || openOtherWorktrees.contains(project.id)
+                    OtherWorktreesRow(count: others.count, isOpen: isOpen) {
+                        if openOtherWorktrees.contains(project.id) {
+                            openOtherWorktrees.remove(project.id)
+                        } else {
+                            openOtherWorktrees.insert(project.id)
+                        }
+                    }
+                    .disabled(showsOne)
+                    if isOpen {
+                        ForEach(others) { entry in
+                            WorktreeRow(
+                                model: model, project: project.id, entry: entry, projectAttention: attention,
+                                isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+                        }
+                    }
+                }
             }
         }
     }
@@ -418,6 +455,116 @@ struct WorktreeRow: View {
                 ? summary : "\(summary) · \(attention.count) need\(attention.count == 1 ? "s" : "") attention"
         )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A repository inside the project's folder (phase 11, P2.A): its colour
+/// square, name, and its branch (or commit) with its changes. Chosen, the
+/// Changes tab shows that repository's changes; nothing starts.
+struct RepositoryRow: View {
+    let model: AppModel
+    let project: ProjectID
+    let repository: ProjectRepository
+    let isSelected: Bool
+    @State private var isHovered = false
+    @Environment(\.appearsActive) private var windowIsKey
+
+    var body: some View {
+        let detail = Self.detail(of: repository)
+        Button {
+            model.showRepository(repository, in: project)
+        } label: {
+            VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                HStack(spacing: DesignTokens.space6) {
+                    RepositorySquare(index: repository.index)
+                        .frame(width: DesignTokens.space16)
+                    Text(repository.name)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: DesignTokens.space4)
+                }
+                Text(detail)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.leading, DesignTokens.space16 + DesignTokens.space6)
+            }
+            .padding(.leading, DesignTokens.space8 + DesignTokens.treeIndent + DesignTokens.space6)
+            .padding(.trailing, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, DesignTokens.rowSelectionInset)
+        .onHover { isHovered = $0 }
+        .help(repository.id)
+        .contextMenu {
+            Button("Show Changes") { model.showRepository(repository, in: project) }
+            Divider()
+            Button("Show in Finder") { FileActions.reveal(repository.id) }
+            Button("Copy Path") { FileActions.copy(repository.id) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("repository-row")
+        .accessibilityLabel("\(repository.name), repository")
+        .accessibilityValue(detail)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// "f30c-site-icons · 3 changed", "067e5f5 · detached".
+    static func detail(of repository: ProjectRepository) -> String {
+        var parts: [String] = []
+        switch repository.head {
+        case .branch(let name): parts.append(name)
+        case .detached(let commit): parts.append(commit + " · detached")
+        case nil: parts.append((repository.id as NSString).abbreviatingWithTildeInPath)
+        }
+        if let changes = repository.changes, changes > 0 { parts.append("\(changes) changed") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// "Other worktrees · 2" (phase 11, P2.A): the worktrees of the project's
+/// repository that live elsewhere, folded under its repositories.
+struct OtherWorktreesRow: View {
+    let count: Int
+    let isOpen: Bool
+    let toggle: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: DesignTokens.space6) {
+                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .imageScale(.small)
+                    .frame(width: DesignTokens.space16)
+                Text("Other worktrees")
+                    .foregroundStyle(DesignTokens.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: DesignTokens.space4)
+                Text("\(count)")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textSecondary)
+            }
+            .padding(.leading, DesignTokens.space8 + DesignTokens.treeIndent + DesignTokens.space6)
+            .padding(.trailing, DesignTokens.space8)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: false, isHovered: isHovered, isActive: true))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, DesignTokens.rowSelectionInset)
+        .onHover { isHovered = $0 }
+        .help("Worktrees of the project's repository in other folders")
+        .accessibilityIdentifier("other-worktrees")
+        .accessibilityLabel("Other worktrees")
+        .accessibilityValue("\(count)")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
