@@ -462,6 +462,49 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// The user's airadar (2026-10-28): the project's folder is a linked
+    /// worktree of a repository whose main folder and another worktree are
+    /// elsewhere, and holds a repository with worktrees of its own.
+    @Test(arguments: [false])
+    func linkedWorktreeProject(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let combined = try await GitRepoFixture(name: "combined")
+        defer {
+            NSApp.appearance = nil
+            combined.remove()
+        }
+        try combined.write(".gitignore", "lumen-app/\n")
+        try combined.write("README.md", "# Combined\n")
+        try await combined.commitAll()
+        let folder = combined.sibling("lumen")
+        try await combined.run("worktree", "add", "-q", "--detach", folder)
+        try await combined.run("worktree", "add", "-q", "-b", "stars", combined.sibling("starsinfloo"))
+        let app = LocalFileWorkspace.join(folder, "lumen-app")
+        try FileManager.default.createDirectory(atPath: app, withIntermediateDirectories: true)
+        try await combined.run("init", "-q", "-b", "production", in: app)
+        try combined.write("index.php", "<?php\n", in: app)
+        try await combined.run("add", "-A", in: app)
+        try await combined.run("commit", "-q", "-m", "app", in: app)
+        try await combined.run(
+            "worktree", "add", "-q", "-b", "f18c-search", combined.sibling("lumen-app-f18c"), in: app)
+        let model = AppModel(gitTool: combined.tool)
+        await model.loadProjects()
+        // Another project at a worktree of the same repository: its tree lists the same folders.
+        let stars = model.addProject(directory: combined.sibling("starsinfloo"))
+        #expect(await eventually { model.worktreeEntries(of: stars.id).count == 3 })
+        let project = model.addProject(directory: folder)
+        #expect(
+            await eventually {
+                let list = model.projectRepositories.shownRepositories(of: project.id)
+                return list.count == 2 && model.worktreeEntries(of: list[0], in: project.id).count == 2
+                    && model.worktreeEntries(of: list[1], in: project.id).count == 1
+            })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "linked-worktree-\(theme)")
+        await stop(model)
+    }
+
     /// Phase 07: the Changes tab and a PHP diff in a worktree of a fixture repository.
     @Test(arguments: [false, true])
     func gitChangesAndDiff(dark: Bool) async throws {

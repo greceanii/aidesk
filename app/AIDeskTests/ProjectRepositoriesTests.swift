@@ -257,6 +257,20 @@ struct ProjectRepositoriesTests {
 
     // MARK: The tree: a repository and its worktrees (the user, 2026-10-28)
 
+    /// One folder in two projects' trees (worktrees of one repository) has a
+    /// row in each and under each parent: the rows are keyed by both (the
+    /// user, 2026-10-28: a row was drawn at the wrong depth, others not at all).
+    @Test func oneFolderInSeveralTreesHasARowInEach() {
+        let repository = ProjectRepository(id: "/r/combined", name: "combined", index: 0, holdsProjectFolder: true)
+        let first = TreeItem.keyed([repository], under: "project 1")
+        let second = TreeItem.keyed([repository], under: "project 2")
+        let nested = TreeItem.keyed([repository], under: first[0].id)
+        let ids = (first + second + nested).map(\.id)
+        #expect(Set(ids).count == 3)
+        #expect(!ids.contains(repository.id))
+        #expect((first + second + nested).allSatisfy { $0.value == repository })
+    }
+
     @Test func eachRepositoryHoldsItsWorktreesAndTheirGitActionsRunInIt() async throws {
         let setup = try await setUp()
         defer { Task { await cleanUp(setup) } }

@@ -16,7 +16,7 @@ struct ProjectSidebar: View {
     @State private var foldedTrees: Set<ProjectID> = []
     /// The "Hidden" group is folded unless opened.
     @State private var showsHiddenProjects = false
-    /// Repositories whose worktrees are folded (the user, 2026-10-28).
+    /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
     @State private var foldedRepositories: Set<String> = []
 
     var body: some View {
@@ -110,35 +110,36 @@ struct ProjectSidebar: View {
             // Read once for the whole tree, not once per row.
             let attention = model.attentionItems(in: project.id)
             if repositories.isEmpty {
-                ForEach(entries) { entry in
+                ForEach(TreeItem.keyed(entries, under: "\(project.id)")) { item in
                     WorktreeRow(
-                        model: model, project: project.id, entry: entry, projectAttention: attention,
-                        isSelected: model.isShown(entry, in: project.id))
+                        model: model, project: project.id, entry: item.value, projectAttention: attention,
+                        isSelected: model.isShown(item.value, in: project.id))
                 }
             } else {
                 let isProjectFolderShown = shownWorkspace != nil && shownWorkspace == model.workspaceIDs[project.id]
                 let chosen = isProjectFolderShown ? model.changesRepository?.id : nil
-                ForEach(repositories) { repository in
+                ForEach(TreeItem.keyed(repositories, under: "\(project.id)")) { item in
                     // A repository is its main folder; its worktrees are nested
                     // under it (the user, 2026-10-28), open while one is shown.
+                    let repository = item.value
                     let children = model.worktreeEntries(of: repository, in: project.id)
                     let showsOne = children.contains { model.isShown($0, in: project.id) }
-                    let isOpen = showsOne || !foldedRepositories.contains(repository.id)
+                    let isOpen = showsOne || !foldedRepositories.contains(item.id)
                     RepositoryRow(
                         model: model, project: project.id, repository: repository,
                         isSelected: repository.id == chosen, tree: children.isEmpty ? nil : isOpen
                     ) {
-                        if foldedRepositories.contains(repository.id) {
-                            foldedRepositories.remove(repository.id)
+                        if foldedRepositories.contains(item.id) {
+                            foldedRepositories.remove(item.id)
                         } else {
-                            foldedRepositories.insert(repository.id)
+                            foldedRepositories.insert(item.id)
                         }
                     }
                     if isOpen {
-                        ForEach(children) { entry in
+                        ForEach(TreeItem.keyed(children, under: item.id)) { child in
                             WorktreeRow(
-                                model: model, project: project.id, entry: entry, projectAttention: attention,
-                                isSelected: model.isShown(entry, in: project.id), depth: 2)
+                                model: model, project: project.id, entry: child.value, projectAttention: attention,
+                                isSelected: model.isShown(child.value, in: project.id), depth: 2)
                         }
                     }
                 }
@@ -160,6 +161,18 @@ struct ProjectSidebar: View {
     private func toggle(_ section: ProjectSection) {
         guard case .group(let name) = section.kind else { return }
         if collapsedGroups.contains(name) { collapsedGroups.remove(name) } else { collapsedGroups.insert(name) }
+    }
+}
+
+/// A tree row keyed by its project and its parent row: one folder can be in
+/// several projects' trees (worktrees of one repository), and the lazy stack
+/// drops a row whose ID another row has (the user, 2026-10-28).
+struct TreeItem<Value: Identifiable<String>>: Identifiable {
+    let id: String
+    let value: Value
+
+    static func keyed(_ values: [Value], under parent: String) -> [TreeItem] {
+        values.map { TreeItem(id: parent + "|" + $0.id, value: $0) }
     }
 }
 
