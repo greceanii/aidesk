@@ -50,8 +50,8 @@ struct TopBar: View {
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
         .windowTitleBarBehaviour()
-        // A repository row's branches at the pointer, and the branch actions
-        // of both popups (phase 11).
+        // A repository row's branches and the right-click menus at the
+        // pointer, and the branch actions of both popups (phase 11).
         .islandPopup(
             isPresented: model.shell.repositoryPopup != nil, edge: .bottom, alignsLeading: true,
             at: model.shell.repositoryPopup?.point,
@@ -60,6 +60,7 @@ struct TopBar: View {
                 if let request = model.shell.repositoryPopup { BranchPopup(model: model, request: request) }
             }
         )
+        .islandMenuHost(model: model)
         .branchDialogs(model: model)
     }
 }
@@ -243,48 +244,47 @@ struct NewSessionMenu: View {
     var label: String?
 
     var body: some View {
-        Menu {
-            Section("Shared folder") {
-                Button("Shell") { model.newSession(.shell) }
-                    .accessibilityIdentifier("new-shell")
-                Button("Claude Code") { model.newSession(.claude) }
-                    .accessibilityIdentifier("new-claude")
-                Button("Codex") { model.newSession(.codex) }
-                    .accessibilityIdentifier("new-codex")
-            }
+        IslandMenuButton(alignsLeading: label == nil) {
+            MenuEntry.header("Shared folder")
+            MenuEntry.button("Shell", identifier: "new-shell") { model.newSession(.shell) }
+            MenuEntry.button("Claude Code", identifier: "new-claude") { model.newSession(.claude) }
+            MenuEntry.button("Codex", identifier: "new-codex") { model.newSession(.codex) }
             if let project = model.selectedProject {
                 let worktrees = model.worktrees(of: project.id)
                 if !worktrees.isEmpty {
-                    Section("Worktrees") {
-                        ForEach(worktrees) { workspace in
-                            let missing = model.isMissingWorktree(workspace.id)
-                            Menu(menuTitle(workspace, missing: missing)) {
-                                ForEach(SessionProvider.allCases, id: \.self) { provider in
-                                    Button(provider.displayName) {
-                                        model.newSession(provider, in: project.id, workspace: workspace.id)
-                                    }
+                    MenuEntry.divider
+                    MenuEntry.header("Worktrees")
+                    for workspace in worktrees {
+                        let missing = model.isMissingWorktree(workspace.id)
+                        MenuEntry.submenu(menuTitle(workspace, missing: missing), isEnabled: !missing) {
+                            for provider in SessionProvider.allCases {
+                                MenuEntry.button(provider.displayName) {
+                                    model.newSession(provider, in: project.id, workspace: workspace.id)
                                 }
                             }
-                            .disabled(missing)
                         }
                     }
                 }
-                Divider()
-                Button("New Session in Worktree…") { model.shell.worktreeSheet = project.id }
-                    .accessibilityIdentifier("new-worktree-session")
+                MenuEntry.divider
+                MenuEntry.button("New Session in Worktree…", identifier: "new-worktree-session") {
+                    model.shell.worktreeSheet = project.id
+                }
             }
         } label: {
-            if let label {
-                Label(label, systemImage: "plus")
-            } else {
+            HStack(spacing: DesignTokens.space4) {
                 Image(systemName: "plus")
+                if let label {
+                    Text(label)
+                    Image(systemName: "chevron.down")
+                        .font(DesignTokens.disclosureFont)
+                }
             }
+            .padding(.horizontal, 6)
+            .frame(height: 26)
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(label == nil ? .hidden : .visible)
+        .buttonStyle(.plain)
         .fixedSize()
-        .padding(.horizontal, 6)
-        .frame(height: 26)
         .modifier(HoverBackground())
         .help("New session in this project: its shared folder or a worktree (⌘T repeats the current agent)")
         .accessibilityLabel("New Session")

@@ -108,17 +108,14 @@ private struct RepositoryPicker: View {
             let list = model.projectRepositories.shownRepositories(of: project)
             // A folder that is no repository itself shows none until one is chosen.
             let shown = model.changesRepository
-            Menu {
-                ForEach(list) { repository in
-                    Toggle(
-                        isOn: Binding(
-                            get: { repository.id == shown?.id },
-                            set: { _ in
-                                model.chooseChangesRepository(
-                                    repository.holdsProjectFolder ? nil : repository.id, for: workspace)
-                            })
+            IslandMenuButton(alignsLeading: true) {
+                for repository in list {
+                    MenuEntry.toggle(
+                        repository.name + (repository.head.map { "  ⎇ " + $0.title } ?? ""),
+                        isOn: repository.id == shown?.id, square: model.markIndex(of: repository, in: project)
                     ) {
-                        Text(repository.name + (repository.head.map { "  ⎇ " + $0.title } ?? ""))
+                        model.chooseChangesRepository(
+                            repository.holdsProjectFolder ? nil : repository.id, for: workspace)
                     }
                 }
             } label: {
@@ -131,7 +128,6 @@ private struct RepositoryPicker: View {
                         .truncationMode(.middle)
                 }
             }
-            .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize(horizontal: false, vertical: true)
             .help("The repository whose changes are shown")
@@ -163,22 +159,18 @@ private struct ViewOptionsButton: View {
     var body: some View {
         let project = model.currentProjectID
         let isGrouped = model.changesGrouping.isGrouped(project)
-        Menu {
-            Section("Group By") {
-                Toggle(
-                    "Directory",
-                    isOn: Binding(
-                        get: { isGrouped },
-                        set: { isOn in project.map { model.changesGrouping.setGrouped($0, isOn) } }))
+        IslandMenuButton {
+            MenuEntry.header("Group By")
+            MenuEntry.toggle("Directory", isOn: isGrouped) {
+                project.map { model.changesGrouping.setGrouped($0, !isGrouped) }
             }
         } label: {
             Image(systemName: "eye")
                 .foregroundStyle(isGrouped ? DesignTokens.accent : DesignTokens.textMuted)
                 .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
+                .contentShape(Rectangle())
         }
-        .menuStyle(.button)
         .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius, isOn: isGrouped))
-        .menuIndicator(.hidden)
         .fixedSize()
         .disabled(project == nil)
         .help("View Options")
@@ -335,7 +327,7 @@ private struct ChangesList: View {
             change: change, group: group, isSelected: open?.path == change.path && open?.group == group, depth: depth
         )
         .onTapGesture { model.openDiff(change, in: group) }
-        .contextMenu { ChangeActions(model: model, change: change, group: group) }
+        .islandContextMenu(model: model) { ChangeActions.entries(model: model, change: change, group: group) }
     }
 
     private func key(_ group: GitChangeGroup, _ path: String) -> String { group.rawValue + "/" + path }
@@ -486,21 +478,16 @@ private struct ChangeRow: View {
 }
 
 /// A change's menu: its diff, the file, its path. Nothing that changes Git.
-private struct ChangeActions: View {
-    let model: AppModel
-    let change: GitChange
-    let group: GitChangeGroup
-
-    var body: some View {
+@MainActor
+private enum ChangeActions {
+    @MenuBuilder static func entries(model: AppModel, change: GitChange, group: GitChangeGroup) -> [MenuEntry] {
         let path = model.shownGit?.location.map { LocalFileWorkspace.join($0.topLevel, change.path) }
         let exists = path.map { FileManager.default.fileExists(atPath: $0) } ?? false
-        Button("Show Diff") { model.openDiff(change, in: group) }
-        Button("Open File") { model.openChangedFile(change) }
-            .disabled(!exists)
-        Divider()
-        Button("Copy Path") { path.map(FileActions.copy) }
-        Button("Copy Relative Path") { FileActions.copy(change.path) }
-        Button("Show in Finder") { path.map(FileActions.reveal) }
-            .disabled(!exists)
+        MenuEntry.button("Show Diff") { model.openDiff(change, in: group) }
+        MenuEntry.button("Open File", isEnabled: exists) { model.openChangedFile(change) }
+        MenuEntry.divider
+        MenuEntry.button("Copy Path") { path.map(FileActions.copy) }
+        MenuEntry.button("Copy Relative Path") { FileActions.copy(change.path) }
+        MenuEntry.button("Show in Finder", isEnabled: exists) { path.map(FileActions.reveal) }
     }
 }

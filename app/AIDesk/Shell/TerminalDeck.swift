@@ -113,16 +113,17 @@ struct PaneHeader: View {
                     .help(item.stateDescription)
                     .accessibilityIdentifier(role == .primary ? "run-state" : "run-state.secondary")
                 PaneActionIcons(model: model, role: role, item: item)
-                Menu {
-                    SessionActions(model: model, item: item)
+                IslandMenuButton {
+                    SessionActions.entries(model: model, item: item)
                 } label: {
                     Image(systemName: "ellipsis")
+                        .frame(
+                            width: DesignTokens.iconButtonSize + DesignTokens.space2,
+                            height: DesignTokens.iconButtonSize
+                        )
+                        .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
-                .modifier(HoverBackground(radius: DesignTokens.controlRadius))
+                .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .help("Session actions")
                 .accessibilityLabel("Session Actions")
                 .accessibilityIdentifier(role == .primary ? "session-actions" : "session-actions.secondary")
@@ -196,16 +197,22 @@ struct SecondaryPicker: View {
     var body: some View {
         let main = model.activeSession(of: project.id)?.id
         let choices = model.sessions(of: project.id).filter { $0.id != main && $0.visibility != .archived }
-        Menu {
-            ForEach(choices) { choice in
-                Button(choice.title) { model.showInSecondPane(choice) }
+        IslandMenuButton(alignsLeading: true) {
+            for choice in choices {
+                MenuEntry.button(choice.title) { model.showInSecondPane(choice) }
             }
-            if choices.isEmpty { Text("No other session") }
+            if choices.isEmpty { MenuEntry.note("No other session") }
         } label: {
-            Text(item.map { "\($0.provider.displayName) · \($0.title)" } ?? "Choose a session")
-                .lineLimit(1)
+            HStack(spacing: DesignTokens.space4) {
+                Text(item.map { "\($0.provider.displayName) · \($0.title)" } ?? "Choose a session")
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(DesignTokens.disclosureFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+            }
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 220, alignment: .leading)
         .help("The session in the second pane")

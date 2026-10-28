@@ -95,22 +95,23 @@ struct DiffPane: View {
                 .disabled(!FileManager.default.fileExists(atPath: diff.absolutePath))
                 .help("Open the file as it is in the work tree, read-only")
                 .accessibilityIdentifier("diff-open-file")
-            Menu {
-                Button("Copy Path") { FileActions.copy(diff.absolutePath) }
-                Button("Copy Relative Path") { FileActions.copy(diff.change.path) }
-                Button("Show in Finder") { FileActions.reveal(diff.absolutePath) }
-                    .disabled(!FileManager.default.fileExists(atPath: diff.absolutePath))
-                Divider()
-                Button("Reload Diff") { diff.load() }
-                Button("Close Diff") { model.closeDiff() }
+            IslandMenuButton {
+                MenuEntry.button("Copy Path") { FileActions.copy(diff.absolutePath) }
+                MenuEntry.button("Copy Relative Path") { FileActions.copy(diff.change.path) }
+                MenuEntry.button(
+                    "Show in Finder", isEnabled: FileManager.default.fileExists(atPath: diff.absolutePath)
+                ) { FileActions.reveal(diff.absolutePath) }
+                MenuEntry.divider
+                MenuEntry.button("Reload Diff") { diff.load() }
+                MenuEntry.button("Close Diff") { model.closeDiff() }
             } label: {
                 Image(systemName: "ellipsis")
+                    .frame(
+                        width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize
+                    )
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
-            .modifier(HoverBackground(radius: DesignTokens.controlRadius))
+            .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
             .help("Diff actions")
             .accessibilityLabel("Diff Actions")
             .accessibilityIdentifier("diff-actions")

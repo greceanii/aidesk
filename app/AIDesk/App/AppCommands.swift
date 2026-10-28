@@ -194,37 +194,43 @@ struct SessionActions: View {
     let item: SessionItem?
 
     var body: some View {
-        Button("Rename Session…") { model.shell.renaming = item }
-            .disabled(item == nil)
-        Button("Close Tab") { if let item { model.closeTab(item) } }
-            .disabled(item?.hasTab != true)
+        NativeMenuContent(entries: Self.entries(model: model, item: item))
+    }
+
+    /// The rows, also of the tab's and the pane's Islands menus (phase 11).
+    @MenuBuilder static func entries(model: AppModel, item: SessionItem?) -> [MenuEntry] {
+        MenuEntry.button("Rename Session…", isEnabled: item != nil) { model.shell.renaming = item }
+        MenuEntry.button("Close Tab", isEnabled: item?.hasTab == true) { if let item { model.closeTab(item) } }
         if let item, model.attentionItem(of: item) != nil {
-            Button("Mark as Read") { model.markRead(item.id) }
+            MenuEntry.button("Mark as Read") { model.markRead(item.id) }
         } else {
-            Button("Mark as Unread") { if let item { model.markUnread(item) } }
-                .disabled(item == nil)
+            MenuEntry.button("Mark as Unread", isEnabled: item != nil) { if let item { model.markUnread(item) } }
         }
-        Divider()
-        Button(resumeTitle) { if let item { model.startNewRun(item, resuming: true) } }
-            .disabled(item.map { !model.canResume($0) } ?? true)
-        Button("Start New Run") { if let item { model.startNewRun(item, resuming: false) } }
-            .disabled(item == nil || item?.isLive == true)
-        Divider()
-        Button("Archive Session") {
+        MenuEntry.divider
+        MenuEntry.button(resumeTitle(item), isEnabled: item.map { model.canResume($0) } ?? false) {
+            if let item { model.startNewRun(item, resuming: true) }
+        }
+        MenuEntry.button("Start New Run", isEnabled: item != nil && item?.isLive != true) {
+            if let item { model.startNewRun(item, resuming: false) }
+        }
+        MenuEntry.divider
+        MenuEntry.button("Archive Session", isEnabled: item != nil && item?.visibility != .archived) {
             guard let item else { return }
             if !model.archive(item) { model.shell.archivingLive = item }
         }
-        .disabled(item == nil || item?.visibility == .archived)
-        Button("Stop Session…") { if let item { model.shell.stopping = .init(item: item, forced: false) } }
-            .disabled(item?.isLive != true)
-        Button("Force Stop Session…") { if let item { model.shell.stopping = .init(item: item, forced: true) } }
-            .disabled(item?.isLive != true)
-        Button("Delete Session…") { model.shell.deleting = item }
-            .disabled(item == nil || item?.isLive == true)
+        MenuEntry.button("Stop Session…", isEnabled: item?.isLive == true) {
+            if let item { model.shell.stopping = .init(item: item, forced: false) }
+        }
+        MenuEntry.button("Force Stop Session…", isEnabled: item?.isLive == true) {
+            if let item { model.shell.stopping = .init(item: item, forced: true) }
+        }
+        MenuEntry.button("Delete Session…", isEnabled: item != nil && item?.isLive != true, isDestructive: true) {
+            model.shell.deleting = item
+        }
     }
 
     /// "Resume Claude Code Conversation": the agent's own resume, in a new run.
-    private var resumeTitle: String {
+    private static func resumeTitle(_ item: SessionItem?) -> String {
         guard let item, item.provider != .shell else { return "Resume Conversation" }
         return "Resume \(item.provider.displayName) Conversation"
     }
@@ -237,25 +243,33 @@ struct ProjectActions: View {
     let project: Project
 
     var body: some View {
-        Button("Rename Project…") { model.shell.renamingProject = project.id }
-        Button(project.isFavorite ? "Unpin" : "Pin") { model.projects.setPinned(project.id, !project.isFavorite) }
-        Menu("Move to Group") {
-            ForEach(model.projects.groups, id: \.self) { group in
-                Button(group) { model.projects.setGroup(project.id, group) }
-                    .disabled(project.groupName == group)
-            }
-            if !model.projects.groups.isEmpty { Divider() }
-            Button("New Group…") { model.shell.groupingProject = project.id }
-            Button("No Group") { model.projects.setGroup(project.id, nil) }
-                .disabled(project.groupName == nil)
+        NativeMenuContent(entries: Self.entries(model: model, project: project))
+    }
+
+    @MenuBuilder static func entries(model: AppModel, project: Project) -> [MenuEntry] {
+        MenuEntry.button("Rename Project…") { model.shell.renamingProject = project.id }
+        MenuEntry.button(project.isFavorite ? "Unpin" : "Pin") {
+            model.projects.setPinned(project.id, !project.isFavorite)
         }
-        Button("Show in Finder") {
+        MenuEntry.submenu("Move to Group") {
+            for group in model.projects.groups {
+                MenuEntry.button(group, isEnabled: project.groupName != group) {
+                    model.projects.setGroup(project.id, group)
+                }
+            }
+            if !model.projects.groups.isEmpty { MenuEntry.divider }
+            MenuEntry.button("New Group…") { model.shell.groupingProject = project.id }
+            MenuEntry.button("No Group", isEnabled: project.groupName != nil) {
+                model.projects.setGroup(project.id, nil)
+            }
+        }
+        MenuEntry.button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([
                 URL(filePath: project.rootPath, directoryHint: .isDirectory)
             ])
         }
-        Divider()
-        Button("Remove from List…") { model.shell.removingProject = project.id }
+        MenuEntry.divider
+        MenuEntry.button("Remove from List…") { model.shell.removingProject = project.id }
     }
 }
 

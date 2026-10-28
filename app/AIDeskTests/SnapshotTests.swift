@@ -447,6 +447,12 @@ struct SnapshotTests {
         try await render(
             BranchPopup(model: model, opening: app.id).padding(20), model: model,
             size: NSSize(width: 900, height: 520), dark: dark, name: "branch-popup-\(theme)", chrome: false)
+        // A worktree row's right click: an Islands menu with a submenu open (the user, 2026-10-28).
+        let worktree = try #require(model.worktreeEntries(of: project.id).first { $0.isWorktree })
+        let menu = WorktreeActions.entries(model: model, target: WorktreeTarget(project: project.id, entry: worktree))
+        try await render(
+            IslandMenuView(entries: menu, opening: [0]) {}.padding(20), model: model,
+            size: NSSize(width: 560, height: 300), dark: dark, name: "island-menu-\(theme)", chrome: false)
         // A repository row's right click: the same look, with the row's actions.
         let row = try #require(model.projectRepositories.repository(at: app.id, in: project.id))
         let request = RepositoryPopupRequest(repository: app, project: project.id, row: row, point: .zero)

@@ -278,9 +278,9 @@ struct ProjectRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help("\(project.name)\n\(project.rootPath)")
-        .contextMenu {
-            ProjectActions(model: model, project: project)
-            SidebarVisibilityActions(model: model, project: project.id)
+        .islandContextMenu(model: model) {
+            ProjectActions.entries(model: model, project: project)
+            SidebarVisibilityActions.entries(model: model, project: project.id)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
@@ -341,16 +341,14 @@ struct HiddenWorktreesToggle: View {
 }
 
 /// Hide or show a project, and its hidden worktrees (phase 15, gate 3).
-struct SidebarVisibilityActions: View {
-    let model: AppModel
-    let project: ProjectID
-
-    var body: some View {
+@MainActor
+enum SidebarVisibilityActions {
+    @MenuBuilder static func entries(model: AppModel, project: ProjectID) -> [MenuEntry] {
         let visibility = model.sidebarVisibility
         let hiddenWorktrees = visibility.hiddenWorktrees[project]?.count ?? 0
         if hiddenWorktrees > 0 {
             let shown = visibility.showsHiddenWorktrees.contains(project)
-            Button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
+            MenuEntry.button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
                 if shown {
                     visibility.showsHiddenWorktrees.remove(project)
                 } else {
@@ -358,31 +356,26 @@ struct SidebarVisibilityActions: View {
                 }
             }
         }
-        Divider()
-        ProjectColorMenu(colors: model.projectColors, project: project)
-        Divider()
+        MenuEntry.divider
+        colour(model.projectColors, project: project)
+        MenuEntry.divider
         let hidden = visibility.isHidden(project)
-        Button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+        MenuEntry.button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
     }
-}
 
-/// The project's menu → Colour (phase 11, P4.A): Automatic or one of the
-/// eight mark colours, checked at the current choice.
-struct ProjectColorMenu: View {
-    let colors: ProjectColors
-    let project: ProjectID
-
-    var body: some View {
+    /// Colour (phase 11, P4.A): Automatic or one of the eight mark colours,
+    /// checked at the current choice.
+    static func colour(_ colors: ProjectColors, project: ProjectID) -> MenuEntry {
         let chosen = colors.isChosen(project) ? colors.index(of: project) : nil
-        Menu("Colour") {
-            Toggle(
-                "Automatic (\(ProjectColors.names[ProjectColors.automatic(for: project)]))",
-                isOn: Binding(get: { chosen == nil }, set: { _ in colors.setIndex(nil, for: project) }))
-            Divider()
-            ForEach(ProjectColors.names.indices, id: \.self) { index in
-                Toggle(
-                    ProjectColors.names[index],
-                    isOn: Binding(get: { chosen == index }, set: { _ in colors.setIndex(index, for: project) }))
+        return MenuEntry.submenu("Colour") {
+            MenuEntry.toggle(
+                "Automatic (\(ProjectColors.names[ProjectColors.automatic(for: project)]))", isOn: chosen == nil
+            ) { colors.setIndex(nil, for: project) }
+            MenuEntry.divider
+            for index in ProjectColors.names.indices {
+                MenuEntry.toggle(ProjectColors.names[index], isOn: chosen == index, square: index) {
+                    colors.setIndex(index, for: project)
+                }
             }
         }
     }
@@ -466,7 +459,9 @@ struct WorktreeRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(isHidden ? "\(entry.id)\nHidden from the tree" : entry.id)
-        .contextMenu { WorktreeActions(model: model, target: WorktreeTarget(project: project, entry: entry)) }
+        .islandContextMenu(model: model) {
+            WorktreeActions.entries(model: model, target: WorktreeTarget(project: project, entry: entry))
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worktree-row")
         .accessibilityLabel(
@@ -664,9 +659,9 @@ struct AttentionRow: View {
         .buttonStyle(.plain)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
-        .contextMenu {
-            Button("Open") { model.open(item) }
-            Button("Mark as Read") { model.markRead(item.id) }
+        .islandContextMenu(model: model) {
+            MenuEntry.button("Open") { model.open(item) }
+            MenuEntry.button("Mark as Read") { model.markRead(item.id) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("attention-row")

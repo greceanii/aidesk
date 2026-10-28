@@ -136,11 +136,10 @@ struct TabButton: View {
         .onHover { isHovered = $0 }
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
         .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
-        .contextMenu {
-            SessionActions(model: model, item: item)
-            Divider()
-            Button("Show in Split") { model.showInSecondPane(item) }
-                .disabled(isInSecondPane)
+        .islandContextMenu(model: model) {
+            SessionActions.entries(model: model, item: item)
+            MenuEntry.divider
+            MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
         }
         .id(item.id)
         .accessibilityIdentifier("tab")

@@ -135,6 +135,8 @@ final class ShellState {
     /// One repository's branches in a popup at the pointer (a repository
     /// row's right click; the user, 2026-10-28).
     var repositoryPopup: RepositoryPopupRequest?
+    /// A right click's Islands menu at the pointer (the user, 2026-10-28).
+    var islandMenu: IslandMenuRequest?
     /// A branch action waiting for the user: a confirmation or a name.
     var branchRequest: BranchRequest?
     /// What Git refused or could not do, in its own words.

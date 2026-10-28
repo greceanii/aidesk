@@ -172,8 +172,9 @@ private struct FileSearchResults: View {
                             )
                             .id(match.path)
                             .onTapGesture { model.openFile(LocalFileWorkspace.join(search.root, match.path)) }
-                            .contextMenu {
-                                PathActions(model: model, path: LocalFileWorkspace.join(search.root, match.path))
+                            .islandContextMenu(model: model) {
+                                PathActions.entries(
+                                    model: model, path: LocalFileWorkspace.join(search.root, match.path))
                             }
                             .copyReferences(
                                 model: model, path: LocalFileWorkspace.join(search.root, match.path), isDirectory: false
@@ -347,7 +348,9 @@ private struct TreeRow: View {
         switch row.kind {
         case .root(let isExpanded):
             RootLabel(root: tree.root, isExpanded: isExpanded)
-                .contextMenu { PathActions(model: model, path: tree.root, isDirectory: true, isRoot: true) }
+                .islandContextMenu(model: model) {
+                    PathActions.entries(model: model, path: tree.root, isDirectory: true, isRoot: true)
+                }
                 .copyReferences(model: model, path: tree.root, isDirectory: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("files-root")
@@ -362,7 +365,9 @@ private struct TreeRow: View {
                     model.nestedRepository(at: entry.path).map { model.markIndex(of: $0, in: project) }
                 }
             )
-            .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
+            .islandContextMenu(model: model) {
+                PathActions.entries(model: model, path: entry.path, isDirectory: entry.isDirectory)
+            }
             .copyReferences(model: model, path: entry.path, isDirectory: entry.isDirectory)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
@@ -588,49 +593,47 @@ private struct HoverRow: View {
 }
 
 /// What can be done to a path of the tree or the search.
-private struct PathActions: View {
-    let model: AppModel
-    let path: String
-    var isDirectory = false
-    /// The workspace's own folder: no Rename or Delete.
-    var isRoot = false
-
-    var body: some View {
+@MainActor
+private enum PathActions {
+    /// `isRoot`: the workspace's own folder, without Rename or Delete.
+    @MenuBuilder static func entries(model: AppModel, path: String, isDirectory: Bool = false, isRoot: Bool = false)
+        -> [MenuEntry]
+    {
         // A folder that is a repository: its branches (phase 11, the user, 2026-10-28).
         if isDirectory, let project = model.currentProjectID,
             let repository = model.projectRepositories.repository(at: path, in: project),
             model.branchRepositories.contains(where: { $0.id == repository.id })
         {
             // The top bar's branch popup with this repository's branches open (the user, 2026-10-28).
-            Button("Branches…") { model.showBranches(opening: repository.id) }
-            Divider()
+            MenuEntry.button("Branches…") { model.showBranches(opening: repository.id) }
+            MenuEntry.divider
         }
-        Menu("New") {
-            Button("File…") { model.requestNewItem(folder: false, at: path, isDirectory: isDirectory) }
-            Button("Folder…") { model.requestNewItem(folder: true, at: path, isDirectory: isDirectory) }
+        MenuEntry.submenu("New") {
+            MenuEntry.button("File…") { model.requestNewItem(folder: false, at: path, isDirectory: isDirectory) }
+            MenuEntry.button("Folder…") { model.requestNewItem(folder: true, at: path, isDirectory: isDirectory) }
         }
-        Divider()
+        MenuEntry.divider
         if !isDirectory {
-            Button("Open") { model.openFile(path) }
+            MenuEntry.button("Open") { model.openFile(path) }
         }
         let target = model.pathTarget
-        Button(target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal") {
-            model.insertPath(path, asMention: true)
+        MenuEntry.button(
+            target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(path, asMention: true) }
+        MenuEntry.button(
+            target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(path, asMention: false) }
+        MenuEntry.divider
+        MenuEntry.button("Copy Path/Reference…", shortcut: KeyboardShortcut("c", modifiers: [.command, .shift])) {
+            model.shell.copyingReference = path
         }
-        .disabled(target == nil)
-        Button(target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal") {
-            model.insertPath(path, asMention: false)
-        }
-        .disabled(target == nil)
-        Divider()
-        Button("Copy Path/Reference…") { model.shell.copyingReference = path }
-            .keyboardShortcut("c", modifiers: [.command, .shift])
-        Button("Show in Finder") { FileActions.reveal(path) }
+        MenuEntry.button("Show in Finder") { FileActions.reveal(path) }
         if !isRoot {
-            Divider()
-            Button("Rename…") { model.requestRename(path, isDirectory: isDirectory) }
-            Button("Delete…") { model.requestDelete(path, isDirectory: isDirectory) }
-                .keyboardShortcut(.delete, modifiers: .command)
+            MenuEntry.divider
+            MenuEntry.button("Rename…") { model.requestRename(path, isDirectory: isDirectory) }
+            MenuEntry.button("Delete…", shortcut: KeyboardShortcut(.delete, modifiers: .command), isDestructive: true) {
+                model.requestDelete(path, isDirectory: isDirectory)
+            }
         }
     }
 }

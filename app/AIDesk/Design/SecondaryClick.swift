@@ -4,8 +4,8 @@ import SwiftUI
 extension View {
     /// A right click or a Control-click on this view calls `action` with the
     /// pointer's place on the screen, instead of a native context menu: the
-    /// repository row's menu is an Islands popup (phase 11, the user's
-    /// request of 2026-10-28: one look for the branches everywhere).
+    /// menus are Islands popups (phase 11, the user's request of
+    /// 2026-10-28: one look for every menu).
     func onSecondaryClick(_ action: @escaping (CGPoint) -> Void) -> some View {
         background(SecondaryClickCatcher(action: action))
     }
@@ -25,36 +25,71 @@ private struct SecondaryClickCatcher: NSViewRepresentable {
     }
 }
 
-/// A view in the clicked view's place. It takes no click itself: while it is
-/// in a window, a local event monitor sees the window's secondary clicks and
-/// keeps those that land in its visible part, so SwiftUI's own gestures
-/// (the row's click, hover) stay as they are.
+/// A view in the clicked view's place. It takes no click itself (SwiftUI's
+/// own gestures stay as they are); while it is in a window, `SecondaryClicks`
+/// gives it the secondary clicks that land in its visible part.
 final class SecondaryClickView: NSView {
     var action: ((CGPoint) -> Void)?
-    private var monitor: Any?
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        guard window != nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
-            let isTaken = MainActor.assumeIsolated { self?.handle(event) ?? false }
+        if window == nil { SecondaryClicks.shared.remove(self) } else { SecondaryClicks.shared.add(self) }
+    }
+
+    /// The event is in this view's visible part of its own window.
+    func contains(_ event: NSEvent) -> Bool {
+        guard let window, event.window === window, !isHiddenOrHasHiddenAncestor else { return false }
+        let point = convert(event.locationInWindow, from: nil)
+        return bounds.intersection(visibleRect).contains(point)
+    }
+
+    var visibleArea: CGFloat {
+        let rect = bounds.intersection(visibleRect)
+        return rect.width * rect.height
+    }
+}
+
+/// One local event monitor for every `SecondaryClickView`: a secondary
+/// click goes to the innermost one under the pointer (a row inside a
+/// panel that has a menu of its own), and is then taken from the window.
+@MainActor
+final class SecondaryClicks {
+    static let shared = SecondaryClicks()
+    private let views = NSHashTable<SecondaryClickView>.weakObjects()
+    private var monitor: Any?
+
+    func add(_ view: SecondaryClickView) {
+        views.add(view)
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
+            let isTaken = MainActor.assumeIsolated { SecondaryClicks.shared.dispatch(event) }
             return isTaken ? nil : event
         }
     }
 
-    /// Calls the action for a secondary click inside the view; true when it did.
-    func handle(_ event: NSEvent) -> Bool {
+    func remove(_ view: SecondaryClickView) {
+        views.remove(view)
+    }
+
+    /// Calls the innermost view's action; true when one took the click.
+    func dispatch(_ event: NSEvent) -> Bool {
         let isSecondary =
             event.type == .rightMouseDown
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        guard isSecondary, let window, event.window === window, !isHiddenOrHasHiddenAncestor else { return false }
-        let point = convert(event.locationInWindow, from: nil)
-        guard bounds.intersection(visibleRect).contains(point) else { return false }
-        action?(window.convertPoint(toScreen: event.locationInWindow))
+        guard isSecondary, let window = event.window else { return false }
+        // A text field or text view keeps its own menu (Cut, Copy, Paste).
+        if let content = window.contentView,
+            let hit = content.hitTest(
+                content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
+            hit is NSText || hit is NSTextField
+        {
+            return false
+        }
+        let candidates = views.allObjects.filter { $0.contains(event) }
+        guard let target = candidates.min(by: { $0.visibleArea < $1.visibleArea }) else { return false }
+        target.action?(window.convertPoint(toScreen: event.locationInWindow))
         return true
     }
 }
