@@ -1,6 +1,6 @@
 # Phase 11 handoff — full acceptance and personal beta
 
-Updated: 2026-10-27 (checkpoint after the automated 11.4 runs)
+Updated: 2026-10-28 (the user's list before the beta day: P1, P2 done; P3–P5 next)
 Status: IN_PROGRESS
 Phase file: [phases/11-beta-acceptance.md](../phases/11-beta-acceptance.md)
 Phase start commit: 17cb57f (branch `phase-11`, created from `main` fast-forwarded to `origin/main` 17cb57f — the merge of PR #16 with the closing of phase 10)
@@ -19,6 +19,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 11.3 | IN_PROGRESS | T17–T19 | cli-look, cli-resume, cli-kill (Claude; Codex from phase 10's T20) passed; Codex's update prompt took a test's Return and upgraded Codex 0.164.0 → 0.165.0 (RISKS Q45), fixed in the tests; the Release app from Finder passed (M3, 2026-10-28) |
 | 11.4 | IN_PROGRESS | T08, T09, T11, T15 (P-B / P-C again: within the budgets) | The soak is the user's (M4) |
 | 11.5 | DONE | 2ceb89d; T06 | `app/docs/USER-GUIDE.md` (start, hotkeys, data / retention / backups, recovery, the beta-day checklist), `app/docs/KNOWN-ISSUES.md` ("proposed" rows wait for the user's agreement, A28), `BACKLOG.md`; the diagnostics report separates AIDesk from the terminals' programs (A27) |
+| 11.5a | IN_PROGRESS | 2f126ca (boards), 9a78aed, 58df40e + 529025d (P1), b9f789f (P2) | The user's list before the beta day (2026-10-28), decided on the boards "Proposals · phase 11": Settings fits the screen and scrolls, binary units — DONE (the user to look at it); P1 the Files tab starts with the project's folder, New / Copy Path/Reference… / Rename… / Delete… — DONE; P2.A the repositories inside a project's folder — DONE; P3.A the branch popup — TODO; P4.A colour in the marks — TODO; P5.C monochrome tool icons — TODO |
 | 11.6 | TODO | | The user's working day on their own projects (the projects are asked at this step, not before) |
 | 11.7 | TODO | | The user's feedback classified by the categories of 11.7 |
 | 11.8 | TODO | | Blocking defects fixed; the rest in the prioritized backlog |
@@ -44,6 +45,8 @@ The user's answers to the phase questions (2026-10-27), not to be asked again:
   - The user's existing recordings are deleted at the first launch only by these rules; the user is told beforehand how many will be deleted, if any.
 - **Time Machine:** the recordings folder (`transcripts/`) is excluded from backups by an attribute on the folder itself (`NSURLIsExcludedFromBackupKey`), not with `tmutil` and not in the system settings; the database, the projects, the notes and the drafts stay in the backup. Described in the USER-GUIDE.
 - **Local History** (file version history, as in PhpStorm) goes to the backlog, not done in phase 11. Reason: a safety net for save as you type (RISKS Q44).
+- **The list before the beta day (2026-10-28):** the user chose on the boards P1 (as drawn), P2.A (repositories under the project), P3.A (the branch popup from the top bar's branch), P4.A (colour in the marks) and P5.C (monochrome tool icons), all **before** the working day. Branch checkout and New Branch from the UI are allowed (PRODUCT.md, extended 2026-10-28); commit / push / pull / merge still not.
+- **Codex 0.165.0** (the version the update prompt installed, RISKS Q45): the user keeps it (2026-10-28).
 - **The projects for the beta working day** are chosen by the user at the start of 11.6; ask then, not before.
 - **11.6 / 11.7, the working day:** the user works on their own real projects; nothing is launched or edited in them on the user's behalf. Before the day: a short USER-GUIDE and a checklist of what to notice. After it: the feedback collected and classified by the categories of 11.7; blocking defects fixed (11.8), the rest into a prioritized backlog. No DONE without the user's result of the working day.
 - **Real CLIs (11.3):** the installed Claude Code and Codex in fixture folders; the existing opt-in tests (`cli-resume`, `cli-kill`, `cli-look`). Paid: at most one short request per provider in each, the user told before a run. SHA-256 of the global configs before and after.
@@ -79,9 +82,10 @@ Nothing here is marked done without the user's confirmation. Before M3 / the wor
 
 ## Next actions
 
-1. Wait for the user: whether to keep Codex 0.165.0 (Q45), M4 (the soak, overnight).
-2. Then 11.6: ask the user which projects; give the guide and the checklist (`app/docs/USER-GUIDE.md`, "Beta working day").
-3. After the day: 11.7 (classify), 11.8 (fix blockers, re-run only the affected tests), 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10.
+1. The list before the beta day (step 11.5a): P3.A, P4.A, P5.C, a commit each; then republish the design system (tokens) and re-run only the affected tests and `Scripts/check.sh`; the user rebuilds Release and looks at Settings, Files, the repositories and the branches.
+2. Wait for the user: M4 (the soak, overnight).
+3. Then 11.6: ask the user which projects; give the guide and the checklist (`app/docs/USER-GUIDE.md`, "Beta working day").
+4. After the day: 11.7 (classify), 11.8 (fix blockers, re-run only the affected tests), 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10.
 
 ## Completion criteria
 
