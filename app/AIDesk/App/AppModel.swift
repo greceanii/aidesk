@@ -70,6 +70,11 @@ final class AppModel {
     var recoveredDrafts = 0
     /// Save as you type and its delay (Settings → Editor, phase 10).
     let editorSettings: EditorSettings
+    /// Arguments and variables added to every launch of a provider, resumes
+    /// included. Empty in the app; the real-CLI tests turn the CLIs' own
+    /// update checks off with them, so their typed input never answers an
+    /// update prompt (phase 11: a Return of a test chose "Update now").
+    @ObservationIgnored var launchAdditions: [SessionProvider: ProviderLaunchAdditions] = [:]
     /// Every workspace: each project's shared folder and the worktrees
     /// attached to it (phase 07), saved with the sessions.
     var workspaces: [WorkspaceID: Workspace] = [:]
@@ -316,8 +321,10 @@ final class AppModel {
     /// wants them and the app can receive them (ADR-005).
     func request(for item: SessionItem, arguments: [String] = [], resume: ProviderSessionRef? = nil) -> LaunchRequest {
         let wantsHooks = attentionSettings.hooksEnabled(for: item.provider)
+        let additions = launchAdditions[item.provider]
         return LaunchRequest(
-            provider: item.provider, workingDirectory: item.workingDirectory, arguments: arguments,
+            provider: item.provider, workingDirectory: item.workingDirectory,
+            arguments: (additions?.arguments ?? []) + arguments, environmentOverrides: additions?.environment ?? [:],
             hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil, resume: resume)
     }
 
@@ -749,4 +756,10 @@ final class AppModel {
             .init(name: "terminal engine", value: "SwiftTerm \(SwiftTermBuildInfo.version)"),
         ]
     }
+}
+
+/// What `AppModel.launchAdditions` adds to a provider's launches.
+struct ProviderLaunchAdditions {
+    var arguments: [String] = []
+    var environment: [String: String] = [:]
 }

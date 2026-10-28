@@ -64,6 +64,7 @@ enum RealCLIResume {
                 appEnvironment: RealCLI.finderEnvironment,
                 lang: SessionLocale.lang(for: Locale.current.identifier, available: SessionLocale.installedLocales())),
             store: try SQLiteSessionStore(url: paths.metadataDatabase), recordings: paths, agentEventsRoot: root)
+        model.launchAdditions = RealCLI.withoutUpdates
         model.shell.isWindowOpen = true
         return model
     }

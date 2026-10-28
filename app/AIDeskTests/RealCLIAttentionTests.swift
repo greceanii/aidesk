@@ -76,6 +76,7 @@ enum RealCLIAttention {
                 appEnvironment: RealCLI.finderEnvironment,
                 lang: SessionLocale.lang(for: Locale.current.identifier, available: SessionLocale.installedLocales())),
             notifier: notifier, agentEventsRoot: root)
+        model.launchAdditions = RealCLI.withoutUpdates
         defer { model.hub.stop() }
         let project = model.addProject(directory: RealCLI.fixture)
         let probePath = URL(filePath: RealCLI.fixture).appending(path: probe).path

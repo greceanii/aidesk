@@ -256,6 +256,12 @@ final class PersistenceTests {
         #expect(restored.run.session == restored.id)
         #expect(restored.resumed == agent.providerSessionRef)
         #expect(second.request(for: restored, resume: restored.resumed).resume == agent.providerSessionRef)
+        // Launch additions (the real-CLI tests' updates off) reach a resume too.
+        second.launchAdditions[.claude] = ProviderLaunchAdditions(
+            arguments: ["--flag"], environment: ["DISABLE_AUTOUPDATER": "1"])
+        let resumed = second.request(for: restored, arguments: ["--own"], resume: restored.resumed)
+        #expect(resumed.arguments == ["--flag", "--own"])
+        #expect(resumed.environmentOverrides == ["DISABLE_AUTOUPDATER": "1"])
         #expect(await eventually { restored.problem != nil })
         #expect(second.histories[restored.id] == nil)
         await second.persistence.flush()

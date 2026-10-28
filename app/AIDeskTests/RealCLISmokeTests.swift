@@ -81,6 +81,15 @@ enum RealCLI {
         return environment
     }
 
+    /// The CLIs' own updates off for one launch, nothing global changed: a
+    /// Codex that finds a newer version asks "Update now" first, and a
+    /// test's Return chose it and upgraded the user's Codex with Homebrew
+    /// (phase 11, 2026-10-28); Claude Code updates itself in the background.
+    static let withoutUpdates: [SessionProvider: ProviderLaunchAdditions] = [
+        .codex: ProviderLaunchAdditions(arguments: ["-c", "check_for_update_on_startup=false"]),
+        .claude: ProviderLaunchAdditions(environment: ["DISABLE_AUTOUPDATER": "1"]),
+    ]
+
     static let probe = LoginShellPathProbe(
         shell: LoginShell.current()?.commandWrapper ?? "/bin/zsh",
         environment: ChildEnvironment.make(
@@ -102,11 +111,16 @@ enum RealCLI {
             loginShell: LoginShell.current(), homeDirectory: NSHomeDirectory(), appEnvironment: finderEnvironment,
             lang: SessionLocale.lang(for: Locale.current.identifier, available: SessionLocale.installedLocales()))
         let resolver = LoginShellLaunchProfileResolver(host: host, pathSource: probe)
+        let quiet = withoutUpdates[provider]
         let arguments =
-            provider == .codex ? ["-c", "projects={\"\(fixture)\"={trust_level=\"trusted\"}}"] : []
+            (quiet?.arguments ?? [])
+            + (provider == .codex ? ["-c", "projects={\"\(fixture)\"={trust_level=\"trusted\"}}"] : [])
         let run = RunIdentity.make()
         let launch = try await resolver.resolve(
-            LaunchRequest(provider: provider, workingDirectory: fixture, arguments: arguments), for: run)
+            LaunchRequest(
+                provider: provider, workingDirectory: fixture, arguments: arguments,
+                environmentOverrides: quiet?.environment ?? [:]),
+            for: run)
         record("\(provider.rawValue): \(launch.executable) \(launch.arguments.joined(separator: " "))")
         if provider == .claude {
             #expect(launch.providerSessionRef?.provider == .claude)
