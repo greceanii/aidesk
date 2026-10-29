@@ -1,6 +1,6 @@
 # Phase 11 handoff — full acceptance and personal beta
 
-Updated: 2026-10-29 (11.8: F1–F8 fixed and checked, T41–T46; the zip built (3e4e049); `TabsUITests` and a short second beta day remain; F9–F12 in phase 16)
+Updated: 2026-10-29 (11.8: F1–F8 fixed and checked, T41–T46; Mark as Unread fixed (T48), the UI suite green (T52), the zip f04b719 built; a short second beta day remains; F9–F12 in phase 16)
 Status: IN_PROGRESS
 Phase file: [phases/11-beta-acceptance.md](../phases/11-beta-acceptance.md)
 Phase start commit: 17cb57f (branch `phase-11`, created from `main` fast-forwarded to `origin/main` 17cb57f — the merge of PR #16 with the closing of phase 10)
@@ -106,8 +106,8 @@ Nothing here is marked done without the user's confirmation. Before M3 / the wor
 ## Next actions
 
 1. (done, T47) 11.8, F4: the shown stages run by the user 2026-10-29 18:09 with the window uncovered: one shown agent 53.8% → 11.5% of a core, three working 61.2% → 12.2%.
-2. 11.8: `TabsUITests` (the tab's ×, "+") with the UI suite (`Scripts/test.sh ui`, Automation Mode, as M1) at the user's go.
-3. The zip again (`app/build/AIDesk-beta-<commit>.zip`) and a short second beta day on the M1 Pro with the checklist "The second beta day" in `app/docs/USER-GUIDE.md`; the day's `activity-….jsonl` and the user's notes after it.
+2. (done, T49–T52) The UI suite after phase 11's changes: 36 of 36 (the tab's accessibility, the Files root's label, F6's close in the tabs test, the split test's side panel by its button).
+3. The zip `app/build/AIDesk-beta-f04b719.zip` (the app code of HEAD) and a short second beta day on the M1 Pro with the checklist "The second beta day" in `app/docs/USER-GUIDE.md`; the day's `activity-….jsonl` and the user's notes after it.
 4. After the second day: 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10. Phase 16 (F9–F12) after phase 11 is DONE.
 
 ## Completion criteria
