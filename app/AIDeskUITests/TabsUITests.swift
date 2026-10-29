@@ -195,8 +195,12 @@ class TabsUITests: XCTestCase, ThemedUITest {
         waitForValue(second, "value == 'attached'")
         XCTAssertNotEqual(second.label, app.groups["terminal-host"].label, "one session in both panes")
 
-        // The side panel steps aside during a split; Cmd+B brings it back.
-        app.choose("Show Side Panel", inMenu: "View")
+        // The side panel steps aside during a split; its top bar button
+        // (Cmd+B) brings it back. Since phase 11 XCUITest finds View → Show
+        // Side Panel during a split but gets no point on the screen for it,
+        // while the item shows and works for a person (the user's check,
+        // 2026-10-29): the button runs the same action.
+        element(app, "toggle-side-panel").click()
         waitForValue(renderers, "value == '2'")
 
         second.click()
