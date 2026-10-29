@@ -141,6 +141,15 @@ struct TabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // On the tab's own button, not on what holds it and the close button
+        // (the overlay): the tab stays a button for VoiceOver and the UI tests.
+        .accessibilityIdentifier("tab")
+        .accessibilityLabel(item.title)
+        .accessibilityValue(
+            "\(item.provider.displayName), \(item.statusLine)\(needsAttention ? ", needs attention" : "")"
+                + (isActive ? ", selected" : "")
+        )
+        .accessibilityAddTraits(isActive ? .isSelected : [])
         .overlay(alignment: .trailing) {
             TabCloseButton(title: item.title, isEmphasized: isActive || isHovered) { model.closeSession(item) }
                 .padding(.trailing, 4)
@@ -155,13 +164,6 @@ struct TabButton: View {
             MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
         }
         .id(item.id)
-        .accessibilityIdentifier("tab")
-        .accessibilityLabel(item.title)
-        .accessibilityValue(
-            "\(item.provider.displayName), \(item.statusLine)\(needsAttention ? ", needs attention" : "")"
-                + (isActive ? ", selected" : "")
-        )
-        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     /// The colours of `IslandsTabPainter.getColors`.
