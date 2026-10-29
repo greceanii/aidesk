@@ -4,7 +4,7 @@ import OSLog
 
 /// The full-scale measurements of phase 09 (`PERFORMANCE.md` P-A…P-F), run
 /// by the Release app with `--data-root <dir> --perf-scale <result.json>
-/// --scale-profile <a|b|d|e|workday> --fixtures <dir>`; `Scripts/perf-scale.sh`
+/// --scale-profile <a|b|d|e|workday|agents> --fixtures <dir>`; `Scripts/perf-scale.sh`
 /// and `Scripts/perf-soak.sh` start it like Finder. Only fixture programs run,
 /// in fixture folders under the data directory; nothing reads the user's data.
 ///
@@ -20,13 +20,15 @@ import OSLog
 /// - `e` (P-E): 100 create / run / close cycles: descriptors, zombies,
 ///   threads, the objects and runtime entries left behind, the memory curve.
 /// - `workday` (P-F, `PerfWorkday`): hours of a working profile with samples.
+/// - `agents` (phase 11.8, F4): agents shaped like Claude Code's working
+///   screen with the window shown (`PerfScale+Agents`).
 ///
 /// Hidden runs are never stopped or frozen for a number (`AGENTS.md`, rule
 /// 10): every stop here ends a run the measurement itself started.
 @MainActor
 final class PerfScale {
     enum Profile: String {
-        case a, b, d, e, workday
+        case a, b, d, e, workday, agents
     }
 
     struct Options {
@@ -105,6 +107,7 @@ final class PerfScale {
             case .d: try await wideLoad(into: &result)
             case .e: try await cycles(into: &result)
             case .workday: try await PerfWorkday(scale: self).run(into: &result)
+            case .agents: try await workingAgents(into: &result)
             }
         } catch {
             result["error"] = "\(error)"

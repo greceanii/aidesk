@@ -64,6 +64,12 @@ def profile(r):
               f"footprint peak {b['footprintPeakMB']} MB, drain after "
               f"{json.dumps({k: (v['min'], v['max']) for k, v in b['drainAfter'].items()})}")
         print(f"  after: {snap(r['after'])}; recordings {r['recordingsMB']} MB")
+    elif p == "agents":
+        for name in ("quiet", "oneWorkingHidden", "oneWorkingShown", "threeWorking"):
+            if name in r:
+                stage(name, r[name])
+                if "agents" in r[name]:
+                    print(f"    agents {r[name]['agents']}")
     elif p == "e":
         for row in r["samples"]:
             print(f"  cycle {row['cycle']:3d}: items alive {row.get('itemsAlive', '-')}, terminals alive "
