@@ -1,6 +1,6 @@
 # Phase 11 handoff — full acceptance and personal beta
 
-Updated: 2026-10-29 (M4 the soak passed, 11.4 DONE; 11.6 the working day under way on the M1 Pro)
+Updated: 2026-10-29 (the first beta day done and classified; 11.8 waits for the user's approval of its list; the larger requests go to a new phase 16)
 Status: IN_PROGRESS
 Phase file: [phases/11-beta-acceptance.md](../phases/11-beta-acceptance.md)
 Phase start commit: 17cb57f (branch `phase-11`, created from `main` fast-forwarded to `origin/main` 17cb57f — the merge of PR #16 with the closing of phase 10)
@@ -20,8 +20,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 11.4 | DONE | T08, T09, T11, T15 (P-B / P-C again: within the budgets), T40 (the soak, M4) | The 8-hour soak by the user overnight 2026-10-28/29: footprint +2.66 MB/h with a plateau (~158 MB), descriptors / threads / database flat, recordings within the limit at every check — within the budget without phase 09's accepted deviation; `perf-soak.sh` takes its watchdog along when interrupted |
 | 11.5 | DONE | 2ceb89d; T06 | `app/docs/USER-GUIDE.md` (start, hotkeys, data / retention / backups, recovery, the beta-day checklist), `app/docs/KNOWN-ISSUES.md` ("proposed" rows wait for the user's agreement, A28), `BACKLOG.md`; the diagnostics report separates AIDesk from the terminals' programs (A27) |
 | 11.5a | DONE | 2f126ca (boards), 9a78aed, 58df40e + 529025d (P1), b9f789f (P2); 16e9928…63f11c3 (the user's looks, T28–T38) | The user's list before the beta day (2026-10-28), decided on the boards "Proposals · phase 11": Settings fits the screen and scrolls, binary units — DONE (the user to look at it); P1 the Files tab starts with the project's folder, New / Copy Path/Reference… / Rename… / Delete… — DONE; P2.A the repositories inside a project's folder — DONE; P3.A the branch popup — DONE (651f5ed); P4.A colour in the marks — DONE (401537f, tokens mark-1…mark-8); P5.C monochrome tool icons — DONE (71904b7). `Scripts/check.sh` passed after P5 (Core 324, unit 288, Debug and Release built); snapshots looked at (scratchpad, not kept). The Design System republished (1793195523-c0be, T27); validation T21–T27. The user's request of 2026-10-28 (screenshots of the IDE): a repository row's and a repository folder's context menu switch branches; with several repositories the popup lists them and a click opens that repository's branches beside it (the IDE's cascade) — DONE (T28); the user's look (2026-10-28): the native context menu and the popup differed in style — the row's right click is now the same Islands popup at the pointer, Branches… in Files opens the top bar's popup on that repository (the user's choice; T29). Then the user's request: every menu in the Islands look (dialogs stay native) and each repository's worktrees nested under its row (the user's choices 2026-10-28: a repository's row is its main folder; straight to code) — the tree DONE (T30); the menus DONE (T31); a submenu past the screen's right edge fixed (T32); a third-level row not selected when shown fixed (T33). A worktree in two projects' trees drawn at the wrong depth or not at all fixed (T34). Then the user's choice after the IDE's popup: under a repository only its worktrees opened in the project, any row but the project's folder hideable, one row per folder (T35). A menu at the screen's right edge kept on the screen after it grows (T36). Still past the edge in the user's build: the hosting view resized the panel without telling; fixed and tested with the menu itself (T37). Copy Path/Reference a submenu in the Islands look instead of a native popover (T38). The user's look at the Release build after T38 (2026-10-28): "all OK for now" — DONE |
-| 11.6 | IN_PROGRESS | | The user's working day on their own projects, started 2026-10-29 on the second Mac (M1 Pro, 32 GB) with the zip of 30feb93; the user's analysis comes after lunch (the activity log, notes, Export Diagnostics if needed) |
-| 11.7 | TODO | | The user's feedback classified by the categories of 11.7 |
+| 11.6 | DONE (first day) | `raw/beta-day-1/` (the activity log and Export Diagnostics, outside Git); 11.7 below | The user's day on the second Mac (M1 Pro, 32 GB, macOS 26.7.1) 2026-10-29 05:57–12:33 with the zip of 30feb93, 5–7 projects, up to 10 live sessions, 36 runs; "not at full strength, many tasks still in PhpStorm" (the user). A second, shorter day after 11.8 |
+| 11.7 | DONE | "11.7 — the first beta day" below | The user's 11 requests and the log's numbers classified; scope agreed with the user |
 | 11.8 | TODO | | Blocking defects fixed; the rest in the prioritized backlog |
 | 11.9 | TODO | | Accepted limits, unknown provider capabilities, the release checklist; A26 / A28 only after the working day and the user's agreement |
 | 11.10 | TODO | | STATUS and the handoff; DONE only with the user's result of the working day |
@@ -69,6 +69,29 @@ See the step table.
 
 Report: `validation/11-beta-acceptance.md`.
 
+## 11.7 — the first beta day (2026-10-29)
+
+The user: "the IDE did very well, but needs improvements". The log (`raw/beta-day-1/`, `Scripts/activity-summary.py`): footprint 160–178 MB without growth; up to 10 live sessions, 36 runs, 2031 agent events, 0 refused; store problems, failed recordings: none; Git commands 3012, file-watcher reports 670. **AIDesk's own CPU 4232 s in 6.6 h (18% of a core on average, 100–160 wakeups/s while agents work, also in the background) against 1875 s of the terminals' programs** — the fixture workday (soak: 2.7%) does not reproduce it; likely the real Claude TUI's constant redraws. Main thread: worst 906 ms, up to 120 ticks over 100 ms an hour, together with a system load average up to 990 on 10 cores from outside AIDesk (PhpStorm beside it). The user: "smooth, no hangs".
+
+Classified by the categories of 11.7:
+
+| # | The user's request | Category | Where |
+|---|---|---|---|
+| F1 | Links in a Claude session not highlighted, not clickable (`TERM_PROGRAM=AIDesk` makes Claude print them as text; only http/https/mailto opened) | defect (terminal) | 11.8 |
+| F2 | ⌘V does not paste an image into Claude (both CLIs paste an image with Ctrl+V and read the clipboard themselves) | loss of input | 11.8 |
+| F3 | A Claude session with background work shown as done (`Stop` carries `background_tasks`; `TaskCompleted`, `SubagentStop`) | false status / notification | 11.8 |
+| F4 | AIDesk's CPU twice the agents' own while they work | resource behaviour (R11) | 11.8 (profile, fix the measured cause) |
+| F5 | The right panel's segments as text again (Files, Changes, Session, Timeline), not icons (P5.C) | cosmetics, the user's request | 11.8 |
+| F6 | A close button on each tab (as the IDE); Yes/No; the session stopped and moved to History; Archive / Stop / Force Stop / Delete off the tab's menu | access to tabs | 11.8 |
+| F7 | The new-session `+` right after the last tab (as the IDE) | access to tabs | 11.8 |
+| F8 | About: version 1.0.0, developer Greceanii Nicolai, greceanii89@gmail.com | cosmetics | 11.8 |
+| F9 | Projects sorted by drag and drop | extension | phase 16 |
+| F10 | Hide project until… (30 min, 1 h, 3 h, tomorrow 9:00, Monday 9:00, Custom… date and time, as Slack); shown again after it | extension | phase 16 |
+| F11 | An app icon in the design system (prototypes, the user chooses) | extension, design | phase 16 |
+| F12 | The right panel split in height: the lower half Claude and Codex usage (5-hour and weekly limits) with their logos (prototypes) | extension, design | phase 16 |
+
+The user's decisions (2026-10-29): F1–F8 in 11.8, then a short second beta day and the phase closed; F9–F12 a new phase 16 (prototypes shown early). The tab's close button: Yes/No, a graceful stop that becomes a forced one after a few seconds, the session to History (resumable), Delete only in History. The usage limits only from AIDesk's own sessions — Claude's status-line data (`rate_limits.five_hour` / `seven_day`, Claude Code 2.1.312) with the user's own status line kept, Codex's `rate_limits` events — no tokens, no network.
+
 ## Running and manual checks
 
 Nothing here is marked done without the user's confirmation. Before M3 / the working day: no database migration in phase 11 and nothing of the user's recordings is deleted at the first launch (T07); a copy of the data folder is still advised.
@@ -82,8 +105,9 @@ Nothing here is marked done without the user's confirmation. Before M3 / the wor
 
 ## Next actions
 
-1. 11.6 (asked 2026-10-28 after 11.5a): the user's day is planned on a second Mac (M1 Pro, 32 GB), "light", 2–4 projects in AIDesk beside PhpStorm; the build as a zip (`app/build/AIDesk-beta-<commit>.zip`, ad-hoc signed: Open Anyway or `xattr -dr com.apple.quarantine`); the activity log (T39) writes the load and counts from the launch; after the day: the day's `activity-….jsonl`, the user's notes, Export Diagnostics. Which projects: the user's choice on that Mac.
-2. After the day: 11.7 (classify), 11.8 (fix blockers, re-run only the affected tests), 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10.
+1. 11.8: F1–F8 ("11.7 — the first beta day") after the user approves the list; then the zip again and a short second beta day; F9–F12 into a new phase 16.
+2. (done) 11.6 (asked 2026-10-28 after 11.5a): the user's day is planned on a second Mac (M1 Pro, 32 GB), "light", 2–4 projects in AIDesk beside PhpStorm; the build as a zip (`app/build/AIDesk-beta-<commit>.zip`, ad-hoc signed: Open Anyway or `xattr -dr com.apple.quarantine`); the activity log (T39) writes the load and counts from the launch; after the day: the day's `activity-….jsonl`, the user's notes, Export Diagnostics. Which projects: the user's choice on that Mac.
+3. After the second day: 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10. Earlier note — after the day: 11.7 (classify), 11.8 (fix blockers, re-run only the affected tests), 11.9 (KNOWN-ISSUES agreed, A26 / A28), 11.10.
 
 ## Completion criteria
 
