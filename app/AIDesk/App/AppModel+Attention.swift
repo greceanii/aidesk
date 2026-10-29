@@ -146,8 +146,11 @@ extension AppModel {
     }
 
     /// "Mark as Unread": the user's own mark, kept until the session is read.
+    /// A session shown in a pane is kept marked until it was out of sight
+    /// once, whatever has the key status now: the tab's Islands menu takes it
+    /// while it is open, and the window key again must not read the mark.
     func markUnread(_ item: SessionItem) {
-        if isSeen(item.id) { markedWhileShown.insert(item.id) }
+        if activeSession?.id == item.id || secondarySession?.id == item.id { markedWhileShown.insert(item.id) }
         attentionChanged(attention.markUnread(item.id, at: time.now().wall))
     }
 

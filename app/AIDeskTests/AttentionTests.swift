@@ -450,6 +450,25 @@ struct AttentionTests {
         await bench.finish()
     }
 
+    /// "Mark as Unread" from the tab's menu (the second beta day, 2026-10-29):
+    /// the menu's Islands panel takes the key status while it is open, so the
+    /// mark comes with the window not key; the window key again must not read
+    /// the session the user has just marked.
+    @Test func aMarkFromTheTabsMenuStays() async throws {
+        let bench = try Bench()
+        let item = try bench.agent("Marked", in: bench.projectA)
+        bench.look(at: item)
+        bench.model.focusChanged(windowIsKey: false)
+        bench.model.markUnread(item)
+        bench.model.focusChanged(windowIsKey: true)
+        #expect(bench.model.attention.item(for: item.id)?.reason == .userMark)
+        #expect(bench.notifier.badge == 1)
+        bench.look(at: try bench.agent("Other", in: bench.projectA))
+        bench.look(at: item)
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        await bench.finish()
+    }
+
     /// An archived session leaves the queue: no badge, no banner.
     @Test func anArchivedSessionLeavesTheQueue() async throws {
         let bench = try Bench()
