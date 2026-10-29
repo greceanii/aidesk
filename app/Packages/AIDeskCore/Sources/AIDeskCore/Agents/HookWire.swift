@@ -7,9 +7,10 @@ import Darwin
 enum HookWire {
     /// The payload fields the hook command keeps and the app accepts, each cut
     /// to `maximumFieldLength`. They name what happened, never what was said.
+    /// A list is kept as its count (Claude's `background_tasks` on Stop, F3).
     static let payloadFields: Set<String> = [
         "hook_event_name", "session_id", "notification_type", "source", "reason", "tool_name", "agent_id", "turn_id",
-        "error",
+        "error", "background_tasks",
     ]
     static let maximumFieldLength = 200
 

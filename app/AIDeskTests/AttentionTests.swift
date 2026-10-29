@@ -552,6 +552,16 @@ struct AttentionTests {
             ])
         #expect(abs(message.sentAt.timeIntervalSinceNow) < 10)
 
+        // F3: Claude's Stop names its background work; only how many leaves the hook.
+        let stop = """
+            {"hook_event_name":"Stop","session_id":"s-1","last_assistant_message":"secret reply",
+            "background_tasks":[{"id":"b1","command":"npm test"},{"id":"b2","command":"sleep 60"}]}
+            """
+        try await HookCommand.run(["claude", "Stop"], run: run, socket: socket, input: stop)
+        #expect(await eventually { lines.count == 2 })
+        let paused = try HookMessage.parse(try #require(lines.last))
+        #expect(paused.fields == ["hook_event_name": "Stop", "session_id": "s-1", "background_tasks": "2"])
+
         // No app: still nothing printed and exit 0, at once.
         server.stop()
         let clock = ContinuousClock()
@@ -613,4 +623,5 @@ private final class LineBox: @unchecked Sendable {
     func add(_ line: Data) { lock.withLock { lines.append(line) } }
     var count: Int { lock.withLock { lines.count } }
     var first: Data? { lock.withLock { lines.first } }
+    var last: Data? { lock.withLock { lines.last } }
 }

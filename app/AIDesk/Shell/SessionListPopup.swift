@@ -279,6 +279,15 @@ private struct SessionRows: View {
                     .modifier(PopupRowStyle(highlighted: isHighlighted))
             }
             .buttonStyle(.plain)
+            // Delete lives here, with History, not in a tab's menu (F6).
+            .islandContextMenu(model: model) {
+                MenuEntry.button("Open") { choose(row) }
+                MenuEntry.divider
+                MenuEntry.button("Delete Session…", isEnabled: !item.isLive, isDestructive: true) {
+                    model.shell.sessionList = nil
+                    model.shell.deleting = item
+                }
+            }
             .accessibilityIdentifier("session-row")
             .accessibilityLabel(item.title)
             .accessibilityValue(

@@ -24,6 +24,11 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     var onDirectory: ((String) -> Void)?
     /// Once, after the last output was parsed: the exit code, nil for a signal.
     var onTerminated: ((Int32?) -> Void)?
+    /// Cmd+V with only an image on the clipboard sends Ctrl+V, which makes
+    /// Claude Code and Codex attach the clipboard's image (F2).
+    var pastesImagesWithControlV = false
+    /// The clipboard Cmd+V looks at for an image; tests use one of their own.
+    var imagePasteboard = NSPasteboard.general
     private let tap: OutputTap
 
     init(frame: NSRect, font: NSFont, options: TerminalOptions) {
@@ -37,6 +42,8 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         tap.onTerminated = { [weak self] exitCode in self?.processTerminated(exitCode: exitCode) }
         terminalDelegate = self
         tap.windowSize.withLock { $0 = currentWindowSize() }
+        linkHighlightMode = .always
+        CommandKeyLinks.register(self)
     }
 
     @available(*, unavailable)
@@ -48,6 +55,17 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     var recorder: TranscriptRecorder? {
         get { tap.recorder.withLock { $0 } }
         set { tap.recorder.withLock { $0 = newValue } }
+    }
+
+    override func paste(_ sender: Any) {
+        if pastesImagesWithControlV, ClipboardImage.isImageOnly(imagePasteboard) {
+            // As the key would arrive: CSI 118;5u in the kitty mode both CLIs use.
+            send(
+                ControlKeyNormalizer.encoding(
+                    letter: "v", shift: false, alt: false, flags: keyboardEnhancementFlags))
+            return
+        }
+        super.paste(sender)
     }
 
     private func processTerminated(exitCode: Int32?) {
@@ -149,5 +167,32 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
 
     func getWindowSize() -> winsize {
         windowSize.withLock { $0 }
+    }
+}
+
+/// Links (F1): a program's own hyperlinks (OSC 8) are always underlined and
+/// open with a click; while Command is held, an address or a path in plain
+/// text is found under the pointer too, as before. SwiftTerm finds plain-text
+/// links only in its hover modes and does not let a subclass see the
+/// modifier keys, so one monitor of the app switches every terminal.
+@MainActor
+enum CommandKeyLinks {
+    private static let views = NSHashTable<PTYTerminalView>.weakObjects()
+    private static var monitor: Any?
+
+    static func register(_ view: PTYTerminalView) {
+        views.add(view)
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+            apply(commandHeld: event.modifierFlags.contains(.command))
+            return event
+        }
+    }
+
+    static func apply(commandHeld: Bool) {
+        let mode: LinkHighlightMode = commandHeld ? .hoverWithModifier : .always
+        for view in views.allObjects where view.linkHighlightMode != mode {
+            view.linkHighlightMode = mode
+        }
     }
 }

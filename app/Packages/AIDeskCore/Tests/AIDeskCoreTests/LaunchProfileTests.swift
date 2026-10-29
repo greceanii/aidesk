@@ -45,6 +45,7 @@ struct ChildEnvironmentTests {
         #expect(environment["TERM"] == "xterm-256color")
         #expect(environment["COLORTERM"] == "truecolor")
         #expect(environment["TERM_PROGRAM"] == "AIDesk")
+        #expect(environment["FORCE_HYPERLINK"] == "1", "Claude Code prints OSC 8 links only when told (F1)")
         #expect(environment["AIDESK_SESSION_ID"] == "00000000-0000-0000-0000-00000000000A")
         #expect(environment["AIDESK_RUN_ID"] == "00000000-0000-0000-0000-00000000000B")
     }

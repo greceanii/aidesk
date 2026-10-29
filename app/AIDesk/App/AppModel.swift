@@ -378,6 +378,10 @@ final class AppModel {
     /// terminal, for as long as it lives (04.6, 04.10).
     private func followSignals(of item: SessionItem) {
         guard let terminal = runtime.terminal(for: item.run) else { return }
+        terminal.onOpenLink = { [weak self, weak item] link in
+            guard let self, let item else { return }
+            openTerminalLink(link, from: item)
+        }
         let signals = terminal.signals()
         Task { [weak self, weak item] in
             for await timed in signals {

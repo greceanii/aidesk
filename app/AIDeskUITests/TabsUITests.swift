@@ -130,8 +130,9 @@ class TabsUITests: XCTestCase, ThemedUITest {
     }
 
     /// 3 and 9. Project A → B → A keeps the active session and starts no
-    /// run; Cmd+W hides a tab, its process keeps running, and the popup
-    /// brings it back.
+    /// run; Cmd+W asks before it closes a running session, Cancel keeps it,
+    /// Close stops it and moves it to History (F6), and the popup brings it
+    /// back without a run.
     @MainActor
     func testProjectSwitchAndCloseTabKeepTheRuns() throws {
         let (app, data) = try launchWith24Sessions(projects: ["ui-alpha", "ui-beta"])
@@ -152,11 +153,20 @@ class TabsUITests: XCTestCase, ThemedUITest {
         XCTAssertEqual(started.text, "24", "a switch started a run")
         XCTAssertEqual(live.text, "24")
 
-        app.choose("Close Tab", inMenu: "File")
+        app.choose("Close Session", inMenu: "File")
+        let cancel = app.sheets["alert"].buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Close Session (Cmd+W) did not ask")
+        cancel.click()
+        XCTAssertEqual(tabs(app).count, 24)
+        XCTAssertEqual(live.text, "24", "Cancel stopped the process")
+        app.choose("Close Session", inMenu: "File")
+        let close = app.sheets["alert"].buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.click()
         waitForValue(tabs(app), "count == 23")
         XCTAssertFalse(tabs(app)["Session 3"].exists)
-        XCTAssertEqual(live.text, "24", "Close Tab (Cmd+W) stopped the process")
-        XCTAssertTrue(app.windows["AIDesk"].exists, "Close Tab (Cmd+W) closed the window")
+        waitForValue(live, "value == '23'")
+        XCTAssertTrue(app.windows["AIDesk"].exists, "Close Session (Cmd+W) closed the window")
 
         app.choose("Show All Sessions", inMenu: "Session")
         let search = app.searchFields["session-search"]

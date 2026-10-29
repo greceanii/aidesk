@@ -9,19 +9,15 @@ struct SidePanel: View {
     var body: some View {
         @Bindable var shell = model.shell
         VStack(spacing: 0) {
-            // Monochrome symbols (phase 11, P5.C); each segment says its name to VoiceOver.
+            // The segments' names again, not symbols (the user after the first beta day, F5).
             Picker("Side panel", selection: $shell.sidePanelTab) {
                 ForEach(SidePanelTab.shown, id: \.self) { tab in
-                    Image(systemName: tab.symbol)
-                        .accessibilityLabel(tab.title)
-                        .help(tab.title)
-                        .tag(tab)
+                    Text(tab.title).tag(tab)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
-            .help("Files · Changes · Session · Timeline — now \(model.shell.sidePanelTab.title)")
             .padding(.horizontal, 8)
             .padding(.top, 8)
             .accessibilityIdentifier("side-panel-tab")
@@ -45,16 +41,6 @@ extension SidePanelTab {
         case .changes: "Changes"
         case .session: "Session"
         case .timeline: "Timeline"
-        }
-    }
-
-    /// The segment's monochrome symbol (phase 11, P5.C).
-    var symbol: String {
-        switch self {
-        case .files: "folder"
-        case .changes: "plus.forwardslash.minus"
-        case .session: "text.bubble"
-        case .timeline: "clock"
         }
     }
 }

@@ -158,7 +158,8 @@ final class ShellState {
     // Dialogs: the session or project each one asks about.
     var renaming: SessionItem?
     var stopping: StopRequest?
-    var archivingLive: SessionItem?
+    /// A live session whose close button or Cmd+W asks before it is stopped (F6).
+    var closingLive: SessionItem?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
     var groupingProject: ProjectID?

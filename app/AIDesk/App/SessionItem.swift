@@ -420,7 +420,7 @@ final class SessionItem: Identifiable {
             case .none, .attached: return "status unknown"
             }
         case .idle: return status.detail == .interrupted ? "interrupted" : "ready"
-        case .working: return "working"
+        case .working: return status.detail == .background ? "working in the background" : "working"
         case .waitingForInput:
             switch status.detail {
             case .permission: return "waiting for permission"

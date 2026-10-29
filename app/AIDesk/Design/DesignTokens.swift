@@ -252,6 +252,8 @@ enum DesignTokens {
     /// Secondary rows: paths, counts, times, the status bar, chips, banners' facts.
     static let secondaryFontSize: CGFloat = 11
     static let secondaryFont = Font.system(size: secondaryFontSize)
+    /// The same for AppKit text (the About panel's credits).
+    static var secondaryNSFont: NSFont { NSFont.systemFont(ofSize: secondaryFontSize) }
     /// Section headers of the sidebar, group headers, the attention badge's count.
     static let secondaryStrongFontSize: CGFloat = 11
     static let secondaryStrongFont = Font.system(size: secondaryStrongFontSize, weight: .semibold)

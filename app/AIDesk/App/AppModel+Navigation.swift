@@ -142,6 +142,14 @@ extension AppModel {
         releaseTerminalIfUnshown(item)
     }
 
+    /// The tab's close button and Cmd+W (the user after the first beta day,
+    /// F6): a finished session goes to History at once; a live one asks
+    /// first, then is stopped (`stopAndArchive`) and goes to History, where
+    /// Resume continues the agent's conversation.
+    func closeSession(_ item: SessionItem) {
+        if !archive(item) { shell.closingLive = item }
+    }
+
     /// Archives a session without a live process: it leaves "Open" and is
     /// listed under "History", and leaves the attention queue (badges, the
     /// banner, ⇧⌘U), as the user is done with it. Returns false for a live

@@ -27,6 +27,10 @@ public enum AgentStatusDetail: String, Hashable, Sendable, Codable {
     case interrupted
     /// The agent's session ended; its process is exiting.
     case ended
+    /// Working while the turn is over: the agent's background work (a shell
+    /// command or a subagent it started) is still in flight and will wake it
+    /// (Claude Code's Stop hook, F3). Nothing for the user yet.
+    case background
 }
 
 /// The agent state together with its evidence.

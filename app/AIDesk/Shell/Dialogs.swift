@@ -14,8 +14,9 @@ extension View {
 }
 
 /// The session dialogs of the agreed policy (`UX.md`, "Closing, archiving,
-/// stopping"): a stop always asks while something runs; archiving a live
-/// session offers to stop it first; deleting asks and never touches files.
+/// stopping"): a stop always asks while something runs; closing a live
+/// session asks before it is stopped and moved to History; deleting asks
+/// and never touches files.
 struct SessionDialogs: ViewModifier {
     @Bindable var model: AppModel
     @State private var draft = ""
@@ -49,12 +50,13 @@ struct SessionDialogs: ViewModifier {
                             + "if it is still running after 4 seconds, it and everything it started are ended.")
             }
             .alert(
-                archiveTitle, isPresented: isPresent(\.archivingLive), presenting: model.shell.archivingLive
+                closeTitle, isPresented: isPresent(\.closingLive), presenting: model.shell.closingLive
             ) { item in
-                Button("Stop and Archive", role: .destructive) { model.stopAndArchive(item) }
+                Button("Close", role: .destructive) { model.stopAndArchive(item) }
+                    .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Only a finished session can be archived. Stop it first? It is archived once it has stopped.")
+            } message: { item in
+                Text(Self.closeMessage(item))
             }
             .alert(deleteTitle, isPresented: isPresent(\.deleting), presenting: model.shell.deleting) { item in
                 Button("Delete", role: .destructive) { model.delete(item) }
@@ -74,8 +76,20 @@ struct SessionDialogs: ViewModifier {
         return "\(request.forced ? "Force stop" : "Stop") “\(request.item.title)”?"
     }
 
-    private var archiveTitle: String {
-        "“\(model.shell.archivingLive?.title ?? "")” is still running"
+    private var closeTitle: String {
+        "Close “\(model.shell.closingLive?.title ?? "")”?"
+    }
+
+    /// What closing a live session does (F6): the stop of the Stop dialog,
+    /// then History.
+    static func closeMessage(_ item: SessionItem) -> String {
+        let program = item.provider == .shell ? "The shell" : item.provider.displayName
+        let after =
+            item.provider == .shell
+            ? "The session moves to History with its output."
+            : "The session moves to History, where Resume continues the conversation."
+        return "\(program) is asked to exit; if it is still running after 4 seconds, it and everything it "
+            + "started are ended. \(after)"
     }
 
     private var deleteTitle: String {

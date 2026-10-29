@@ -303,6 +303,37 @@ struct NavigationWithRunsTests {
         }
     }
 
+    /// The tab's close button and Cmd+W (F6): a live session asks and stays
+    /// until the user agrees; then it is stopped and moved to History. A
+    /// finished one goes to History without a question.
+    @Test func closingASessionAsksWhileItRunsAndMovesItToHistory() async throws {
+        try await withModel { model in
+            let project = model.addProject(directory: NSTemporaryDirectory()).id
+            let item = try model.addResolvedSession(title: "silent", in: project) {
+                FixtureLaunch.zsh("silent.sh", run: $0)
+            }
+            model.activate(item)
+
+            model.closeSession(item)
+            #expect(model.shell.closingLive === item, "a live session is closed only after the question")
+            #expect(item.hasTab)
+            #expect(item.isLive)
+
+            model.shell.closingLive = nil
+            model.stopAndArchive(item)
+            #expect(await eventually { item.visibility == .archived })
+            #expect(!item.isLive)
+            #expect(!item.hasTab)
+            #expect(SessionScope.history.includes(item.visibility))
+
+            model.activate(item)
+            #expect(item.hasTab, "chosen from History it gets its tab back")
+            model.closeSession(item)
+            #expect(model.shell.closingLive == nil, "a finished session is closed without a question")
+            #expect(item.visibility == .archived)
+        }
+    }
+
     @Test func aProjectWithALiveSessionIsNotRemoved() async throws {
         try await withModel { model in
             let project = model.addProject(directory: NSTemporaryDirectory()).id

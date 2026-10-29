@@ -115,6 +115,29 @@ struct AgentStatusMachineTests {
         #expect(machine.status.source == .providerHook)
     }
 
+    /// F3: Claude's Stop with background work in flight keeps the agent
+    /// working; the terminal's own "done" and "idle" of that pause add
+    /// nothing, its next turn and the next Stop move it on.
+    @Test func backgroundWorkOutlivesTheTerminalsDone() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: 1), of: run, receivedAt: start)
+        _ = machine.apply(hook(.working, at: 2, .background), of: run, receivedAt: start)
+        #expect(machine.status.detail == .background)
+        func terminal(_ state: AgentState, at seconds: Double) -> AgentObservation {
+            AgentObservation(
+                kind: .agentStateReported, source: .terminalSignal, confidence: .confirmed, state: state,
+                occurredAt: start.addingTimeInterval(seconds))
+        }
+        #expect(machine.apply(terminal(.taskCompleted, at: 3), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.apply(terminal(.idle, at: 4), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.status.state == .working)
+        // The background work ended and woke the agent: a turn of its own.
+        _ = machine.apply(terminal(.working, at: 60), of: run, receivedAt: start)
+        #expect(machine.status.detail == nil)
+        _ = machine.apply(hook(.taskCompleted, at: 70), of: run, receivedAt: start)
+        #expect(machine.status.state == .taskCompleted)
+    }
+
     /// A19: another run's event never changes this session.
     @Test func refusesAnotherRun() {
         var machine = AgentStatusMachine(run: run)
@@ -320,6 +343,19 @@ struct ClaudeAdapterTests {
         #expect(observation.occurredAt == Date(timeIntervalSince1970: 1_800_000_000))
         #expect(observation.metadata["event"] == event)
         #expect(observation.metadata["providerSession"] == "s1")
+    }
+
+    /// F3: background work in flight at the end of a turn (the hook keeps
+    /// the list's count only) is no finished task.
+    @Test func aStopWithBackgroundWorkKeepsTheAgentWorking() throws {
+        let paused = try #require(
+            adapter.interpret(.hook(message("Stop", ["background_tasks": "2"])), for: run).first)
+        #expect(paused.state == .working)
+        #expect(paused.detail == .background)
+        #expect(paused.metadata["background_tasks"] == "2")
+        for fields in [["background_tasks": "0"], [:]] {
+            #expect(adapter.interpret(.hook(message("Stop", fields)), for: run).first?.state == .taskCompleted)
+        }
     }
 
     @Test func onlyAnElicitationNotificationIsNew() {

@@ -115,6 +115,7 @@ final class PTYSessionRuntime: SessionRuntime {
         let terminal = RunTerminal(
             run: run, size: size, optionAsMeta: optionAsMeta, palette: palette, fontSize: fontSize,
             recorder: recorder)
+        terminal.view.pastesImagesWithControlV = launch.pastesImagesWithControlV
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
         apply(.launchRequested, to: run)

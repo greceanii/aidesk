@@ -33,6 +33,8 @@ final class RunTerminal: TerminalAdapter {
     private var oscObservation: TerminalOscObservation?
     private var signalStreams: [UUID: AsyncStream<TimedTerminalSignal>.Continuation] = [:]
     private var geometry: Geometry
+    /// A link the user clicked in this terminal (F1), for the app to open.
+    var onOpenLink: ((String) -> Void)?
     /// Signals the consumers did not take before newer ones replaced them.
     private(set) var droppedSignals = 0
 
@@ -61,6 +63,7 @@ final class RunTerminal: TerminalAdapter {
         view.onTerminated = { [weak self] exitCode in self?.onTerminated?(exitCode) }
         delegateProxy.onBell = { [weak self] in self?.emit(.bell) }
         delegateProxy.onClipboardDenied = { [weak self] in self?.emit(.clipboardAccessDenied) }
+        delegateProxy.onOpenLink = { [weak self] link in self?.onOpenLink?(link) }
         surface.keyInterceptors = [ControlKeyNormalizer()]
         surface.fileDropHandler = PathDropHandler()
         oscObservation = view.observeOscEvents { [weak self] event in

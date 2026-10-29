@@ -10,8 +10,9 @@ import SwiftTerm
 ///   any terminal output, even a `cat` of an untrusted file, read the
 ///   clipboard back through the PTY or replace it silently. The user's own
 ///   Copy and Paste do not go through these calls.
-/// - Only web and mail links open; a link in terminal output must not launch
-///   an app or open a file.
+/// - A link goes to the app (`onOpenLink`, F1): web and mail links open in
+///   their apps, a file is shown in the editor or in Finder, never opened
+///   with its default app; a link in terminal output must not launch an app.
 ///
 /// Everything else goes to the view's own implementation unchanged.
 @MainActor
@@ -19,6 +20,9 @@ final class TerminalDelegateProxy: TerminalViewDelegate {
     weak var target: PTYTerminalView?
     var onBell: (() -> Void)?
     var onClipboardDenied: (() -> Void)?
+    /// A link the user clicked, as the terminal reported it (OSC 8 or found
+    /// in the text).
+    var onOpenLink: ((String) -> Void)?
 
     private var forward: (any TerminalViewDelegate)? { target }
 
@@ -43,9 +47,7 @@ final class TerminalDelegateProxy: TerminalViewDelegate {
     }
 
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
-        guard let scheme = URL(string: link)?.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme)
-        else { return }
-        forward?.requestOpenLink(source: source, link: link, params: params)
+        onOpenLink?(link)
     }
 
     func bell(source: TerminalView) {

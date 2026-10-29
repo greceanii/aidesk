@@ -116,6 +116,38 @@ struct KeyBytesTests {
         _ = await eventually { harness.runtime.lifecycle(of: run)?.state.isFinal == true }
     }
 
+    /// F2: Cmd+V with only an image on the clipboard reaches an agent as the
+    /// Ctrl+V key, in the keyboard mode the program chose (Claude Code and
+    /// Codex then read the image themselves); the user's clipboard is not used.
+    @Test func anImageOnlyPasteReachesAnAgentAsCtrlV() async throws {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("aidesk-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        let image = NSImage(size: NSSize(width: 4, height: 4))
+        pasteboard.writeObjects([image])
+        #expect(ClipboardImage.isImageOnly(pasteboard))
+
+        for (arguments, expected) in [(["--kitty", "5"], hex("\u{1B}[118;5u")), ([], "16")] {
+            let harness = RuntimeHarness()
+            let (run, terminal) = try await startKeyBytes(arguments, harness: harness)
+            terminal.view.pastesImagesWithControlV = true
+            terminal.view.imagePasteboard = pasteboard
+            terminal.view.paste(self)
+            #expect(await eventually { received(terminal).contains(expected) }, "got \(received(terminal))")
+            await quit(run, harness)
+        }
+    }
+
+    @Test func textOnTheClipboardIsPastedAsText() {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("aidesk-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.writeObjects([NSImage(size: NSSize(width: 4, height: 4)), "a name" as NSString])
+        #expect(!ClipboardImage.isImageOnly(pasteboard), "text wins over an image")
+        pasteboard.clearContents()
+        #expect(!ClipboardImage.isImageOnly(pasteboard), "an empty clipboard is no image")
+    }
+
     @Test func russianCtrlCReachesTheProgramAsTheLatinKey() async throws {
         let harness = RuntimeHarness()
         let (run, terminal) = try await startKeyBytes(["--kitty", "7"], harness: harness)

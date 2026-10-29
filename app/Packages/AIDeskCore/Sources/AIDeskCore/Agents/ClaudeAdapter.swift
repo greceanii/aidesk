@@ -74,7 +74,13 @@ public struct ClaudeAdapter: AgentAdapter {
         // run in parallel (subagents, parallel calls), so the tool says which
         // wait it ends.
         case "PostToolUse", "PostToolUseFailure": return observe(.agentStateReported, .working, tool: message.toolKey)
-        case "Stop": return observe(.taskCompleted, .taskCompleted)
+        case "Stop":
+            // Background work still in flight wakes the session again when it
+            // ends: the turn paused, the agent's work goes on (F3).
+            if let count = message.fields["background_tasks"].flatMap(Int.init), count > 0 {
+                return observe(.agentStateReported, .working, .background)
+            }
+            return observe(.taskCompleted, .taskCompleted)
         case "StopFailure": return observe(.taskCompleted, .error)
         case "SessionEnd": return observe(.agentStateReported, .unknown, .ended)
         case "Notification":
@@ -128,7 +134,7 @@ extension HookMessage {
     var summary: [String: String] {
         var summary = ["event": event]
         if let session = fields["session_id"] { summary["providerSession"] = session }
-        for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error"] {
+        for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error", "background_tasks"] {
             if let value = fields[key] { summary[key] = value }
         }
         return summary

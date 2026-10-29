@@ -69,7 +69,7 @@ struct HotkeyTests {
         let agreed: [(String, Shortcut)] =
             [
                 ("New Session", Shortcut(key: "t", modifiers: .command)),
-                ("Close Tab", Shortcut(key: "w", modifiers: .command)),
+                ("Close Session", Shortcut(key: "w", modifiers: .command)),
                 ("Show Next Tab", Shortcut(key: "]", modifiers: [.command, .shift])),
                 ("Show Previous Tab", Shortcut(key: "[", modifiers: [.command, .shift])),
                 ("Show All Sessions", Shortcut(key: "e", modifiers: .command)),

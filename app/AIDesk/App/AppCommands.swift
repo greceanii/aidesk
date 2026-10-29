@@ -20,6 +20,9 @@ struct AppCommands: Commands {
     var body: some Commands {
         // The only way to open a SwiftUI window from AppKit code (`MainWindow`).
         let _ = model.keepOpenMainWindow(openWindow)
+        CommandGroup(replacing: .appInfo) {
+            Button("About AIDesk") { AboutPanel.show() }
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Session") {
                 // The current tab's environment, or the one chosen in the tree (phase 15).
@@ -50,8 +53,9 @@ struct AppCommands: Commands {
             Button("Save") { model.saveFocusedDocument() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!model.shell.isEditorFocused || model.currentDocument?.isDirty != true)
-            // Cmd+W hides the tab; the process keeps running (`UX.md`).
-            Button("Close Tab") { closeTabOrWindow() }
+            // Cmd+W closes the session as the tab's close button does: asked
+            // first while it runs, then stopped and moved to History (F6).
+            Button("Close Session") { closeSessionOrWindow() }
                 .keyboardShortcut("w", modifiers: .command)
             Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
@@ -88,7 +92,7 @@ struct AppCommands: Commands {
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                     .disabled(model.attention.items.isEmpty)
                 Divider()
-                SessionActions(model: model, item: model.currentSession)
+                SessionActions(model: model, item: model.currentSession, includesStops: true)
             }
             .disabled(!windowIsOpen)
         }
@@ -181,9 +185,9 @@ struct AppCommands: Commands {
     /// With no tab to close, Cmd+W closes the window, as in other terminals;
     /// the app and its runs keep going (ADR-002). With the main window
     /// closed it closes the window in front, never a tab nobody sees.
-    private func closeTabOrWindow() {
+    private func closeSessionOrWindow() {
         if windowIsOpen, let item = model.currentSession {
-            model.closeTab(item)
+            model.closeSession(item)
         } else {
             NSApp.keyWindow?.performClose(nil)
         }
@@ -191,20 +195,27 @@ struct AppCommands: Commands {
 }
 
 /// What can be done to one session: the Session menu, a tab's context menu
-/// and the pane menu show the same items (`UX.md`, "Closing, archiving,
-/// stopping"). Stop has no hotkey and always asks first.
+/// and the pane menu (`UX.md`, "Closing, archiving, stopping"). Closing
+/// stops a live session and moves it to History, as the tab's close button
+/// (F6); the tab's and the pane's menus stop there, and only the Session menu
+/// keeps Stop, Force Stop and Delete for the rare case (a session stopped
+/// but kept, a stuck one, one deleted without History). Stop has no hotkey
+/// and always asks first.
 struct SessionActions: View {
     let model: AppModel
     let item: SessionItem?
+    var includesStops = false
 
     var body: some View {
-        NativeMenuContent(entries: Self.entries(model: model, item: item))
+        NativeMenuContent(entries: Self.entries(model: model, item: item, includesStops: includesStops))
     }
 
     /// The rows, also of the tab's and the pane's Islands menus (phase 11).
-    @MenuBuilder static func entries(model: AppModel, item: SessionItem?) -> [MenuEntry] {
+    @MenuBuilder static func entries(model: AppModel, item: SessionItem?, includesStops: Bool = false) -> [MenuEntry] {
         MenuEntry.button("Rename Session…", isEnabled: item != nil) { model.shell.renaming = item }
-        MenuEntry.button("Close Tab", isEnabled: item?.hasTab == true) { if let item { model.closeTab(item) } }
+        MenuEntry.button(item?.isLive == true ? "Close Session…" : "Close Session", isEnabled: item != nil) {
+            if let item { model.closeSession(item) }
+        }
         if let item, model.attentionItem(of: item) != nil {
             MenuEntry.button("Mark as Read") { model.markRead(item.id) }
         } else {
@@ -217,19 +228,17 @@ struct SessionActions: View {
         MenuEntry.button("Start New Run", isEnabled: item != nil && item?.isLive != true) {
             if let item { model.startNewRun(item, resuming: false) }
         }
-        MenuEntry.divider
-        MenuEntry.button("Archive Session", isEnabled: item != nil && item?.visibility != .archived) {
-            guard let item else { return }
-            if !model.archive(item) { model.shell.archivingLive = item }
-        }
-        MenuEntry.button("Stop Session…", isEnabled: item?.isLive == true) {
-            if let item { model.shell.stopping = .init(item: item, forced: false) }
-        }
-        MenuEntry.button("Force Stop Session…", isEnabled: item?.isLive == true) {
-            if let item { model.shell.stopping = .init(item: item, forced: true) }
-        }
-        MenuEntry.button("Delete Session…", isEnabled: item != nil && item?.isLive != true, isDestructive: true) {
-            model.shell.deleting = item
+        if includesStops {
+            MenuEntry.divider
+            MenuEntry.button("Stop Session…", isEnabled: item?.isLive == true) {
+                if let item { model.shell.stopping = .init(item: item, forced: false) }
+            }
+            MenuEntry.button("Force Stop Session…", isEnabled: item?.isLive == true) {
+                if let item { model.shell.stopping = .init(item: item, forced: true) }
+            }
+            MenuEntry.button("Delete Session…", isEnabled: item != nil && item?.isLive != true, isDestructive: true) {
+                model.shell.deleting = item
+            }
         }
     }
 
