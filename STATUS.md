@@ -19,7 +19,7 @@ Updated: 2026-10-27. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (pr
 
 ## Phases
 
-A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 12. A deviation from the order is recorded below in "Latest results".
+A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 12. A deviation from the order is recorded below in "Latest results".
 
 | ID | Phase | Hard dependencies | Status | Report / commit | Actual sessions / days |
 |---|---|---|---|---|---|
@@ -39,11 +39,13 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | DONE | [handoff](handoffs/10-recovery.md), [report](validation/10-recovery.md) | 2 / 2 |
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | IN_PROGRESS | [handoff](handoffs/11-beta-acceptance.md) | 1 / 1 (so far) |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
+| 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | TODO | — | — |
 
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
 
+- 2026-10-29, phase 11 — 11.8 IN_PROGRESS: the first beta day's F1–F8 fixed (02c72c5, 051410f, d09f0af): links clickable, image paste, background work kept as working, the working ring's redraw (F4: one hidden working agent 10.4% → 0.5% of a core), tab ×, "+" after the tabs, segments as words, About. The larger requests F9–F12 → new phase 16 (hard dependencies 11, 15). Next: the F4 shown stages with the window uncovered, the zip, a short second beta day.
 - 2026-10-27, phase 11 — **IN_PROGRESS** (branch `phase-11` from `main` fast-forwarded to `origin/main` 17cb57f, not pushed). The user's answers at the start (handoff, "Decisions"): recordings kept by the 2 GB total limit plus an age limit of 90 days (none / 30 / 90 / 180 / 365 in Settings), the history saying a recording was removed after the retention period, a recording run never touched; `transcripts/` excluded from Time Machine by an attribute on the folder; Local History to the backlog; the beta projects asked at 11.6.
 - 2026-10-27, phase 10 — **DONE** again after the review of PR #16, which reopened it: the fixed T20 had never run and its Codex expectation (`hooks == .attached`) proved no hook delivery. The test now asks the resumed Codex one more short question and waits for its Stop hook, ends the CLIs it started when a check fails and writes its screens to `validation/10-recovery/raw/cli/` (c48f1d7); run with the user's go: PASS for Claude Code 2.1.311 and Codex 0.164.0, both CLIs' hooks reached the new launch, global configs unchanged. T19: the first A/B could not decide against the base (B3 18.2 ms); repeated with three runs a side: switch p95 median +2.2 ms, CPU −5%, footprint the same; a base run got the grid 98x41 too, so the grid is not phase 10's. Report — `validation/10-recovery.md`.
 - 2026-10-27, phase 10 — **DONE** (first closing, reopened by the review of PR #16 above; PR #15 merged into `origin/main` 62f4f10; closed on the branch `phase-10-close` from it, not pushed: the user pushes it and opens the PR). The user's checks, "ok" for each: M1 the UI tests (36, every one passed on the phase's code; the first run's 4 failures were another app's macOS privacy prompt over the window), M2 the Release app from Finder and the diagnostics export, M3 a second copy refused and switching to the first, M4 save as you type with an agent's change on a fixture, M5 the draft after Force Quit, M6 sleep and wake with live sessions (4 min), M7 a macOS restart with live sessions. T20 with the real Claude Code 2.1.311 and Codex 0.164.0 (one short paid turn each, the user's go): resumed in the fixture folder after a kill, the test fixed (Codex reports its hooks only with a prompt); Codex leaves its 2 MCP servers after a kill — accepted as a limit of the base mode (RISKS Q22, ADR-002). T19 perf-smoke A/B with 24c3b6b after the restart: CPU −9%, footprint −9%, switch p95 +10.6 ms against the phase 15 row, no regression above the threshold. Global CLI configs unchanged (SHA-256 before and after). ACCEPTANCE: A10, A11, A13, A24, A25 met, A30 not applicable. Next ready phase: 11. Report — `validation/10-recovery.md`.

@@ -25,7 +25,10 @@ struct ActivityLogTests {
         _ = model.addProject(directory: projectFolder)
         let log = ActivityLog(model: model, folder: folder)
         log.start()
-        await log.sample()
+        // The launch's own sample runs in a task of its own: wait for its
+        // line, or it races the test's samples and the rates lack a second.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while log.written < 2, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         // Rates need a second between two samples.
         try await Task.sleep(for: .milliseconds(1100))
         await log.sample()
