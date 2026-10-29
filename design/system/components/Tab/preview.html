@@ -9,8 +9,8 @@ var A = window.AIDesk, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(
   h('div', { className: 'ad-preview-island' },
     h('div', { className: 'ad-stack' },
-      h('div', { className: 'ad-hrow', style: { gap: 0 } }, h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true }), h(A.Tab, { agent: 'codex', title: 'Fix flaky invoice test', state: 'waiting', unread: true }), h(A.Tab, { agent: 'shell', title: 'Dev server', state: 'running', hover: true }), h(A.Tab, { agent: 'codex', title: 'Refund webhook', state: 'idle', inSecondPane: true })),
-      h('div', { className: 'ad-hrow', style: { gap: 0 } }, h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true, inactive: true }), h(A.Tab, { title: 'Totals.php', dirty: true, selected: true, closable: true }), h(A.Tab, { title: 'Coupon.php', dirty: false, closable: true }))))
+      h('div', { className: 'ad-hrow', style: { gap: 0 } }, h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true, closable: true }), h(A.Tab, { agent: 'codex', title: 'Fix flaky invoice test', state: 'waiting', unread: true, closable: true }), h(A.Tab, { agent: 'shell', title: 'Dev server', state: 'running', hover: true, closable: true }), h(A.Tab, { agent: 'codex', title: 'Refund webhook', state: 'idle', inSecondPane: true, closable: true })),
+      h('div', { className: 'ad-hrow', style: { gap: 0 } }, h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true, inactive: true, closable: true }), h(A.Tab, { title: 'Totals.php', dirty: true, selected: true, closable: true }), h(A.Tab, { title: 'Coupon.php', dirty: false, closable: true }))))
 );
 </script>
 </body>

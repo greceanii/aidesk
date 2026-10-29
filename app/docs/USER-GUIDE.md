@@ -13,11 +13,13 @@ The first launch with projects shows your earlier projects and sessions as histo
 ## Everyday work
 
 - **Projects** — the left column. "+" (or File → Add Project…) adds a folder. Pin, group, rename and hide from the row's menu. Removing a project from the list deletes its finished sessions and their recordings, never the folder.
-- **Sessions** — the tabs. "+ Session" (⌘T for the current agent) starts Shell, Claude Code or Codex in the project's folder or one of its worktrees. ⌘W hides a tab: the program keeps running and the session stays in "All N" (⌘E). Stop and Force Stop are in the Session menu and always ask first.
+- **Sessions** — the tabs. The "+" right after the last tab (⌘T for the current agent) starts Shell, Claude Code or Codex in the project's folder or one of its worktrees. A tab's × (or ⌘W) closes the session: a running one asks "Close …?", then is stopped and moved to **History**, where Resume continues its conversation; a finished one goes there without a question. Delete Session… is in History (⌘E, the History filter, a row's right click) and in the Session menu, which also has Stop and Force Stop; they always ask first.
 - **Who waits for you** — an agent waiting for permission or input, or one that finished, gets a ring on its tab, a badge on its project, a row in the Attention island, a macOS notification (not for the session you are looking at) and the Dock counter. ⇧⌘U opens the next one. Statuses come only from the CLIs' own hooks and terminal signals; without them the state is "unknown", never guessed.
+- **Background work** — when Claude Code ends a turn but left commands running in the background, the session stays *working in the background* and does not call you; it does when that work wakes Claude and the turn after it ends.
+- **Links and images** — links in a terminal are underlined; a click opens them (hold ⌘ to also find plain-text addresses and file paths, then ⌘-click). A file of the project opens in the editor, any other file or folder in Finder. ⌘V with a screenshot on the clipboard attaches it in Claude Code and Codex (as their own ⌃V).
 - **Finding a session** — ⌘E lists the project's sessions, ⌘K searches every project by title, agent, folder and notes. Picking a distant session brings its tab into view.
 - **Split** — ⌘D shows a second session beside the first; ⌘⇧D closes the split, nothing stops.
-- **Files** — the side panel (⌘B): the tree of the shown session's folder, Find File (⌘P), the Changes tab with the Git diff, the Session tab and the Timeline. A file opens editable and **is saved as you type** (after 1.5 s, when the focus leaves, on close and at Quit). A file another program (an agent) changed is never written over: you get "The file changed on disk" and choose Reload from Disk or Overwrite. ⌘J returns to the terminal.
+- **Files** — the side panel (⌘B, its tabs Files, Changes, Session, Timeline): the tree of the shown session's folder, Find File (⌘P), the Changes tab with the Git diff, the Session tab and the Timeline. A file opens editable and **is saved as you type** (after 1.5 s, when the focus leaves, on close and at Quit). A file another program (an agent) changed is never written over: you get "The file changed on disk" and choose Reload from Disk or Overwrite. ⌘J returns to the terminal.
 - **Git** — AIDesk only reads Git, except what you ask: from a worktree's menu, create a worktree or a branch, or remove a worktree (`git worktree remove`, never forced); from the branch popup (the top bar's branch, ⌥⌘B) a right click on a repository row, or Branches… on a repository's folder in Files, switch branches or create one (`git switch`, never forced: when your uncommitted changes would be overwritten, Git refuses and AIDesk shows its words). With several repositories in the project, the popup lists them first; a click on one opens its branches beside it. The project's tree then lists those repositories as the IDE does, each with its branch; under one are only its worktrees made or opened in AIDesk, and any row but the project's own folder can be hidden from its menu. Commit, push and the rest stay in the terminal.
 - **History and resume** — a session whose program ended shows its recorded output read-only ("History"). **Resume** continues the agent's conversation in a new run with the CLI's own resume; **New Run** starts the program again. A history is never a live process.
 - **Dates** — the Timeline tab shows each event with its full date, time and zone; a tooltip gives UTC.
@@ -27,7 +29,7 @@ The first launch with projects shows your earlier projects and sessions as histo
 | Action | Keys |
 |---|---|
 | New session (the current tab's agent) | ⌘T |
-| Hide the tab (the program keeps running) | ⌘W |
+| Close the session (a running one asks, then stops; it goes to History) | ⌘W |
 | Tab 1–9 / previous / next | ⌘1…⌘9 / ⌘⇧[ / ⌘⇧] |
 | The project's sessions ("All N") | ⌘E |
 | Search projects and sessions | ⌘K |
@@ -43,7 +45,7 @@ The first launch with projects shows your earlier projects and sessions as histo
 | Terminal font bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
 | Settings | ⌘, |
 
-With the terminal focused, Ctrl, Option, Esc and Tab go to the program; ⌘C / ⌘V / ⌘A copy, paste and select. In Claude Code and Codex a new line is ⇧↩ or ⌥↩; Codex pastes an image with ⌃V.
+With the terminal focused, Ctrl, Option, Esc and Tab go to the program; ⌘C / ⌘V / ⌘A copy, paste and select. In Claude Code and Codex a new line is ⇧↩ or ⌥↩; an image on the clipboard is pasted with ⌘V (or the CLIs' own ⌃V). About AIDesk (the AIDesk menu) shows the version and the developer.
 
 ## Your data, retention and backups
 
@@ -86,3 +88,13 @@ Write down, with the time, anything in these groups (the categories of phase 11.
 7. **Anything else** — something missing, confusing or ugly; a crash (what you did just before).
 
 Mark each one **blocking** (it lost data, a process or input, or stops the work) or not. Blocking ones are fixed before the beta is accepted; the rest go to the backlog.
+
+## The second beta day (after the fixes of 11.8)
+
+A shorter day, the same notes as above, and in particular:
+
+- a link printed by Claude Code (underlined) opens with a click; a path in plain text opens with ⌘-click;
+- a screenshot pasted with ⌘V reaches Claude Code and Codex as an image;
+- an agent that left work in the background says "working in the background" and does not call you until it is done;
+- the tab's ×: the question, the session in History, Resume from there;
+- AIDesk's CPU while agents work (the activity log; it was about 20–35% of a core on the first day).

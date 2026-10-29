@@ -175,10 +175,10 @@
     return h('div', { className: 'ad-tabrow', role: 'tablist', 'aria-label': 'Sessions' },
       h(IconButton, { icon: 'chevron.left', label: 'Earlier tabs', small: true, disabled: !props.scrollBack }),
       h('div', { className: 'ad-tabs' }, kids(props.children)),
+      h(IconButton, { icon: 'plus', label: 'New session (⌘T)' }),
       h('div', { className: 'ad-tabrow-end' },
         h(IconButton, { icon: 'chevron.right', label: 'Later tabs', small: true, disabled: props.scrollForward === false }),
-        h(IconButton, { icon: 'list.bullet', label: 'All sessions (⌘E)', text: 'All ' + (props.count || 0) }),
-        h(IconButton, { icon: 'plus', label: 'New session (⌘T)' })));
+        h(IconButton, { icon: 'list.bullet', label: 'All sessions (⌘E)', text: 'All ' + (props.count || 0) })));
   }
 
   var MARKS = { shell: '$', claude: '✳', codex: '›' };
@@ -195,7 +195,7 @@
       h('span', { className: 'ad-tab-title' }, props.title),
       props.dirty ? h('span', { className: 'ad-tab-dirty', 'aria-label': 'unsaved changes' }) : null,
       props.inSecondPane ? h(Icon, { name: 'rectangle.righthalf.filled', size: 12, style: { color: 'var(--text-muted)' } }) : null,
-      props.closable ? h(Icon, { name: 'xmark', size: 10, style: { color: 'var(--text-muted)' } }) : null);
+      props.closable ? h('span', { className: 'ad-tab-close', title: props.dirty === undefined ? 'Close Session (⌘W)' : 'Close' }, h(Icon, { name: 'xmark', size: 10 })) : null);
   }
 
   function PaneHeader(props) {

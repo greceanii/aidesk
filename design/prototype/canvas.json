@@ -455,6 +455,14 @@
       "h": 900,
       "title": "P5.C Icons in the top bar and the tabs",
       "page": "proposals"
+    },
+    "Close-Session.dc.html": {
+      "x": 11440,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.4b Close a running session (the tab’s ×, ⌘W)",
+      "page": "screens"
     }
   },
   "order": [
@@ -497,6 +505,7 @@
     "Already-Running.dc.html",
     "Quit-Not-Saved.dc.html",
     "Diagnostics-Export.dc.html",
+    "Close-Session.dc.html",
     "Proposal-Files-Menu.dc.html",
     "Proposal-Copy-Path.dc.html",
     "Proposal-File-Dialogs.dc.html",

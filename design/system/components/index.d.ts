@@ -52,7 +52,9 @@ export interface TabProps {
   title: string; agent?: Agent; mark?: string; icon?: IconName; state?: SessionState; unread?: boolean;
   selected?: boolean; inactive?: boolean; hover?: boolean; inSecondPane?: boolean;
   /** A file tab: no state dot; true draws the accent dot of unsaved changes. */
-  dirty?: boolean; closable?: boolean;
+  dirty?: boolean;
+  /** The close mark: every session tab (phase 11.8, "Close Session (⌘W)") and a file tab. */
+  closable?: boolean;
 }
 export declare function Tab(props: TabProps): React.ReactElement;
 
