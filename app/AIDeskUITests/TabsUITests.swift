@@ -134,7 +134,7 @@ class TabsUITests: XCTestCase, ThemedUITest {
     /// Close stops it and moves it to History (F6), and the popup brings it
     /// back without a run.
     @MainActor
-    func testProjectSwitchAndCloseTabKeepTheRuns() throws {
+    func testProjectSwitchKeepsTheRunsAndCloseStopsOne() throws {
         let (app, data) = try launchWith24Sessions(projects: ["ui-alpha", "ui-beta"])
         defer { _ = data }
         let started = app.staticTexts["runtime.runs-started"]
@@ -175,8 +175,12 @@ class TabsUITests: XCTestCase, ThemedUITest {
         app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label == 'Session 3'"))
             .firstMatch.click()
         waitForValue(tabs(app), "count == 24")
-        waitForValue(app.groups["terminal-host"], "label == 'Terminal: Session 3'")
+        // Stopped: its ended run's output, read-only, and no new run.
+        waitForValue(tabs(app)["Session 3"], "value CONTAINS 'selected'")
+        waitForValue(
+            app.staticTexts["run-banner-title"], "value BEGINSWITH 'Run ended' OR value BEGINSWITH 'History'")
         XCTAssertEqual(started.text, "24")
+        XCTAssertEqual(live.text, "23")
     }
 
     /// 4. Split: two different terminals; closing the split stops nothing.
