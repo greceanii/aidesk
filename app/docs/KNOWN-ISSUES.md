@@ -1,6 +1,6 @@
 # Known issues and accepted limits of the beta
 
-What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each row names its source; "accepted" means the user agreed to it (with the date), "proposed" means it waits for the user's agreement at the end of the beta (A28). Ideas and wishes are in [`../../BACKLOG.md`](../../BACKLOG.md).
+What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each row names its source; "accepted" means the user agreed to it (with the date), "proposed" means it waits for the user's agreement. Every row was agreed with the user at the end of the beta, 2026-10-30 (A28). Ideas and wishes are in [`../../BACKLOG.md`](../../BACKLOG.md).
 
 ## Processes and recovery
 
@@ -16,20 +16,20 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 |---|---|---|---|
 | A status needs the CLI's hooks | Without hooks (Settings → Agent events off, or Codex refusing its trust hashes) a session's state is "unknown" with the reason; AIDesk never guesses from silence | by design | ADR-005, RISKS Q04, Q24 |
 | Your global CLI hooks run in AIDesk sessions too | Sounds or notifications of your own `~/.claude` / `~/.codex` hooks fire beside AIDesk's; AIDesk never edits them (a filter by `AIDESK_SESSION_ID` was given in phase 04) | by design | RISKS Q21 |
-| Codex does not follow a live theme switch | After View → Appearance changes, Codex's blocks keep the old background until a new session or a resume; Claude Code follows | proposed | RISKS Q29 |
+| Codex does not follow a live theme switch | After View → Appearance changes, Codex's blocks keep the old background until a new session or a resume; Claude Code follows | accepted 2026-10-30 | RISKS Q29 |
 | A wait for your answer does not survive Quit | The Attention list comes back after Quit with what you had not read and your own marks; a question or a permission request is not, because the agent that asked ended with the app | by design (F13) | the second beta day |
-| Hook order changes between CLI versions | A CLI update may change what a status shows until AIDesk is checked against it (`Scripts/test.sh cli-resume`) | proposed | RISKS Q39 |
+| Hook order changes between CLI versions | A CLI update may change what a status shows until AIDesk is checked against it (`Scripts/test.sh cli-resume`) | accepted 2026-10-30 | RISKS Q39 |
 
 ## Terminal
 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
 | A visible streaming terminal draws on the CPU | About 7–9% of a core while a shown terminal prints continuously on the Retina screen (two in a split ~16%); hidden terminals cost almost nothing | accepted as the budget of phase 09 | RISKS Q27, PERFORMANCE.md |
-| VoiceOver cannot read the terminal | SwiftTerm 1.99.0 exposes no text to accessibility; the rest of the window is accessible | proposed | RISKS Q25 |
+| VoiceOver cannot read the terminal | SwiftTerm 1.99.0 exposes no text to accessibility; the rest of the window is accessible | accepted 2026-10-30 | RISKS Q25 |
 | ⌘V attaches an image only when the clipboard holds just an image | ⌘V then sends the CLIs' own ⌃V and Claude Code or Codex attaches the image; a clipboard with text and an image pastes the text | by design (F2) | A03, the first beta day |
-| A plain address is blue only when the whole of it arrives at once | AIDesk draws a web address of plain text (your prompt, a log) as the agents draw their links; one cut between two pieces of output, or typed into Claude's input field letter by letter, stays plain until it is drawn again — a click still opens it | proposed | F15, T56 |
+| A plain address is blue only when the whole of it arrives at once | AIDesk draws a web address of plain text (your prompt, a log) as the agents draw their links; one cut between two pieces of output, or typed into Claude's input field letter by letter, stays plain until it is drawn again — a click still opens it | accepted 2026-10-30 | F15, T56 |
 | A history shows 2500 lines at a time | Earlier Output / Later Output page through a long run; a page that starts inside a full-screen program may lack that program's modes; a pane narrower than the recorded one re-wraps lines | accepted (phase 05 design) | ADR-004 |
-| No search inside terminal output | ⌘K searches titles, agents, folders and notes; a terminal or a history has no find bar (select and copy work), and no index of the recordings exists. The editor and the diff have ⌘F | proposed | PRODUCT.md |
+| No search inside terminal output | ⌘K searches titles, agents, folders and notes; a terminal or a history has no find bar (select and copy work), and no index of the recordings exists. The editor and the diff have ⌘F | accepted 2026-10-30 | PRODUCT.md, BACKLOG B03 |
 
 ## Files and editor
 
@@ -44,7 +44,7 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
-| Short stalls of the window under a heavily loaded Mac | The beta log showed a few main-thread pauses of 100–720 ms an hour with the system load at 20–70; not felt in the day's work. Measured again in phase 16 | proposed | F23, BACKLOG B02 |
+| Short stalls of the window under a heavily loaded Mac | The beta log showed a few main-thread pauses of 100–720 ms an hour with the system load at 20–70; not felt in the day's work. Measured again in phase 16 (BACKLOG B02) | accepted 2026-10-30 | F23, BACKLOG B02 |
 | The footprint grows for the first 2–3 hours, then holds | ~155 MB plateau in an 8-hour workday soak; memory the allocator keeps after peaks, not a leak | accepted 2026-10-21 | RISKS Q42 |
 | A large highlighted file costs memory while shown | ~60 MB for 1 MB of dense PHP, freed when closed | accepted (phase 09) | RISKS Q36 |
 | Recordings are deleted by age and size | 2 GB and 90 days by default; a change in Settings applies at once and cannot be undone | decided 2026-10-27 | ADR-004 |
@@ -54,8 +54,8 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
-| Codex has no "turn failed" event | A Codex turn that fails shows as finished; Claude Code reports it (StopFailure) | proposed | CLI-INTEGRATION.md, the status table |
-| Background work is read only from Claude Code | A Claude session with a background shell, subagent or workflow stays "working in the background"; a watch (an artifact's comment subscription, `monitor`) does not count. AIDesk reads no background work from Codex: its session is finished at its Stop | proposed | F3, F18; Claude Code 2.1.314 |
+| Codex has no "turn failed" event | A Codex turn that fails shows as finished; Claude Code reports it (StopFailure) | accepted 2026-10-30 | CLI-INTEGRATION.md, the status table |
+| Background work is read only from Claude Code | A Claude session with a background shell, subagent or workflow stays "working in the background"; a watch (an artifact's comment subscription, `monitor`) does not count. AIDesk reads no background work from Codex: its session is finished at its Stop | accepted 2026-10-30 | F3, F18; Claude Code 2.1.314 |
 | Other programs have no status | A shell or another CLI has no hooks: its state is unknown, a terminal's attention signal (OSC 9) still reaches Attention | by design | ADR-005 |
 
 ## Not in this beta
