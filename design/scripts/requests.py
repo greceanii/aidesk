@@ -89,7 +89,7 @@ CSS = X.CSS + """
 .rq-fig-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .rq-fig-value{font-size:20px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
 .rq-pill{font-size:11px;line-height:14px;padding:1px 6px;border-radius:8px;background:var(--island-background);color:var(--text-secondary);white-space:nowrap}
-.rq-fig .rq-track{height:6px;background:var(--island-background);box-shadow:none}
+.rq-fig .rq-track{height:var(--usage-bar-height);background:var(--island-background);box-shadow:none}
 .rq-fig-label{font-size:11px;line-height:14px;color:var(--text-secondary);white-space:nowrap}
 .rq-foot{margin-top:auto;padding:7px 12px 8px;display:flex;align-items:center;gap:6px;min-width:0}
 .rq-seghead{padding:7px 8px 1px}
@@ -755,8 +755,28 @@ def _usage_states(b):
 SYSTEM_CARDS = {
     "AppIcon": ("Brand", 330,
                 "The app icon — direction B, **Prompt and dot**, the user's choice of 2026-10-30 (phase 16, F11), with its drawing for 32 pt and below. The drawings are in `brand/app-icon`; the other directions stay on the prototype's page \"Requests · phase 16\".\n\nSwift: `AppIcon` in `AIDesk/Assets.xcassets`, written by `design/scripts/app_icon.py`.\n"),
-    "UsagePanel": ("Proposed · phase 16", 960,
-                   "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. The user chose layout F (tiles) with the agents' colour logos (`brand/agents`) and blue bars; A to E stay as the alternatives shown. The states are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
+    "AgentLogos": ("Brand", 170,
+                   "The agents' colour logos (phase 16, F12): only to name the agent in the Usage island; a tab and a row keep their marks `✳` and `›`. The files and their licence note are in `brand/agents`.\n\nSwift: `AgentClaude` and `AgentCodex` in `AIDesk/Assets.xcassets`, at 16 pt in a provider's line and 14 pt in a folded header.\n"),
+    "UsagePanel": ("Side column", 580,
+                   "The Usage island (phase 16, F12): layout F, the user's choice of 2026-10-30, with the agents' logos, blue bars and N1 for nothing yet. It sits under the side panel and hides with it.\n\n"
+                   "Swift: `UsageIsland`, its column `SideColumn`, the values `UsageBoard` and `ProviderUsage`.\n\n"
+                   "- **A provider:** its logo and name; two tiles, 5 hours and Week: the window's name, the % in `usage-figure`, a bar of `usage-bar-height`, the reset as \"17:40 · 3 h 18 min\". Under them the source: \"Reported 14:21:08 · Checkout totals\", after an hour \"Reported 3 h ago · Checkout totals, closed\". The tile's tooltip has the full moment and the session.\n"
+                   "- **The colour only repeats the words:** `status-brand`, `status-warning` and the word \"high\" from 80%, `status-error` and \"critical\" from 95%, \"limit\" at 100%.\n"
+                   "- **What it does not know it says:** a window with no report is a dash, never 0%; a reset that passed with no report since dims the old % (`text-secondary`, a `text-disabled` bar) and says \"Was reset 12:30\"; nothing yet is N1, one sentence for each provider; hooks off for a provider says so.\n"
+                   "- **The chevron** in its `bar-height` header folds it to one line: the higher % per agent with its colour and word. The gap above it resizes it (`usage-island-height` by default, at least 72 pt); it scrolls inside. Height and fold are kept with the window's layout; the values are not stored: \"nothing yet\" is true after a launch.\n"
+                   "- It changes only when a CLI reports; while a report is shown its words about time follow the minute.\n"),
+    "DragReorder": ("States", 280,
+                    "Reordering by drag (phase 16, F9 and F17). Dragging starts after 4 pt, so a click still selects.\n\n"
+                    "Swift: `ReorderDrag`, `ReorderRows` in `Shell/ReorderDrag.swift`; the rules in `Reorder` of AIDeskCore.\n\n"
+                    "- **A project row:** the row lifts under the pointer (`popup-background`, `popup-border`, `shadow-popup`), its place dims to 35%, a 2 pt `accent` line with a dot shows where it lands. It moves only within its own section (Pinned, a group, the rest); elsewhere there is no line and a drop puts it back.\n"
+                    "- **A tab:** it lifts, and the others open a gap of `selection-active` where it lands; they slide in at most 150 ms, with Reduce Motion they jump.\n"
+                    "- The list and the tab row scroll at their edges. The keyboard: Move Up / Move Down (⇧⌥⌘↑ ↓), Move Tab Left / Right (⇧⌥⌘[ ]); VoiceOver has the same actions on a row.\n"),
+    "HideUntil": ("States", 210,
+                  "Hide Until… (phase 16, F10): the times as in Slack, the user's decision of 2026-10-30. Only the row hides: its sessions keep running, and a waiting agent still reaches the Attention island and the notifications.\n\n"
+                  "Swift: `HideUntilChoice`, `HideUntilText` in AIDeskCore; `AppModel+HideUntil`; the sheet `HideUntilSheet`.\n\n"
+                  "- **The submenu** is native: 30 Minutes, 1 Hour, 3 Hours, Tomorrow 9:00, Monday 9:00, Custom…; on a row hidden until a time its first line says until when, and Show Now comes first.\n"
+                  "- **A hidden row** is in the folded Hidden group; its second line says until when, its tooltip the exact moment. At that moment it goes back to its place, with no notification.\n"
+                  "- **Custom…** is a native sheet with date and time; a moment in the past keeps Hide off and says why.\n"),
 }
 
 
@@ -766,21 +786,71 @@ def preview(title, group, height, body):
             f"<style>{style}</style></head>\n<body>\n{body}\n</body>\n</html>\n")
 
 
+def react_preview(title, group, height, script):
+    """A card drawn with the system's own components, as the other cards are."""
+    return (f'<!-- @dsCard group="{group}" height={height} -->\n<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>{title} — preview</title>'
+            f'<style>{CSS.replace(chr(10), "")}</style></head>\n<body class="ad-preview">\n<div id="root"></div>\n<script>\nvar A = window.AIDesk, h = React.createElement;\n'
+            f"ReactDOM.createRoot(document.getElementById('root')).render(\n{script}\n);\n</script>\n</body>\n</html>\n")
+
+
+DRAG_SCRIPT = """  h('div', { className: 'ad-stack', style: { gap: 16 } },
+    h('div', { className: 'ad-preview-island', style: { position: 'relative', width: 240 } },
+      h('div', { style: { width: 240 } },
+        h(A.SectionHeader, null, 'Projects'),
+        h('div', { className: 'rq-ghost' }, h(A.ListRow, { icon: 'folder', title: 'orbit-docs', detail: '2 sessions · 1 finished' })),
+        h(A.ListRow, { icon: 'folder', title: 'sandbox', detail: '1 session' }),
+        h('div', { className: 'rq-drop' }),
+        h(A.ListRow, { icon: 'folder', title: 'mercury-mail', detail: '2 sessions' }))),
+    h('div', { className: 'ad-preview-island' },
+      h('div', { className: 'ad-hrow', style: { gap: 0, alignItems: 'center' } },
+        h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true, closable: true }),
+        h('div', { className: 'rq-tabgap', 'aria-hidden': true }),
+        h(A.Tab, { agent: 'codex', title: 'Fix flaky invoice test', closable: true }),
+        h('div', { className: 'rq-lifttab', style: { position: 'static', marginLeft: 16 } }, h(A.Tab, { title: 'Dev server', mark: '$', closable: true })))))"""
+
+HIDE_SCRIPT = """  h('div', { className: 'ad-hrow', style: { gap: 16, alignItems: 'flex-start' } },
+    h(A.Menu, { sections: [{ items: [{ label: 'Hide Project' }, { label: 'Hide Until…', submenu: true, hover: true }] }] }),
+    h(A.Menu, { sections: [{ items: [{ label: '30 Minutes' }, { label: '1 Hour', hover: true }, { label: '3 Hours' }] }, { items: [{ label: 'Tomorrow 9:00' }, { label: 'Monday 9:00' }] }, { items: [{ label: 'Custom…' }] }] }),
+    h('div', { className: 'ad-preview-island' },
+      h('div', { style: { width: 240 } },
+        h(A.SectionHeader, { chevron: true, open: true, count: 3 }, 'Hidden'),
+        h(A.ListRow, { icon: 'folder', title: 'orbit-docs', detail: 'until 15:21 · 1 waiting', badge: { count: 1, kind: 'warning' } }),
+        h(A.ListRow, { icon: 'folder', title: 'quill-cms', detail: 'until tomorrow 9:00 · 1 running' }),
+        h(A.ListRow, { icon: 'folder', title: 'tide-tools', detail: 'hidden · no time' }))))"""
+
+
 def write_system_cards():
-    """The two proposals as cards of the design system, drawn with the same parts as the boards."""
+    """The cards of what phase 16 added, drawn with the same parts as the boards."""
     system = ROOT.parent / "system" / "components"
     cells = "".join(f'<div style="display:flex;flex-direction:column;align-items:center;gap:8px">{icon(key, 128)}'
                     f'<div style="display:flex;align-items:center;gap:8px">{icon(key, 32)}{icon(key, 16)}</div><b style="font-weight:600">{key} · {esc(ICONS[key][0])}</b></div>'
                     for key in ("B",))
-    bodies = {"AppIcon": f'<div class="ad-root" style="display:flex;gap:32px;padding:24px;justify-content:center">{cells}</div>',
-              "UsagePanel": ('<div class="ad-root" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start">'
-                             + "".join(f'<div style="width:260px;display:flex">{u}</div>' for u in (usage_cards(short=True), usage_table(), usage_rings().replace("rq-usage\"", "rq-usage is-short\""), usage_d(short=True), usage_e(short=True), usage_f(short=True)))
-                             + "</div>")}
+    high = dict(CLAUDE, five=(84, "17:40", "in 3 h 18 min"), week=(62, "Mon 9:00", "in 2 days"))
+    critical = dict(CLAUDE, five=(97, "17:40", "in 3 h 18 min"), week=(100, "Mon 9:00", "in 2 days"))
+    head = usage_head_f()
+    fold = ('<div class="rq-usage-head" style="border-bottom: 0">Usage'
+            f'<span class="rq-fold" style="margin-left: auto">{logo(CLAUDE, 14)}<b class="rq-num" style="font-weight: 600; color: var(--status-error)">97%</b><span class="rq-small">critical</span></span>'
+            f'<span class="rq-fold" style="margin-left: 8px">{logo(CODEX, 14)}<b class="rq-num" style="font-weight: 600">30%</b></span></div>')
+    states = [("Reported", head + tiles_f(CLAUDE) + tiles_f(CODEX)),
+              ("Nothing yet (N1)", head + nothing_f(CLAUDE, "No report yet in this launch. It comes with the first Claude Code session AIDesk starts.")
+               + nothing_f(CODEX, "No report yet in this launch. It comes with the first Codex turn in AIDesk.")),
+              ("One window not reported", head + tiles_f(dict(CODEX, week=None))),
+              ("High", head + tiles_f(high)), ("Critical and the limit", head + tiles_f(critical)),
+              ("The reset passed", head + tiles_f(CLAUDE, dim=True, five_note="Was reset 12:30", source="Reported 11:48:02 · Checkout totals")),
+              ("An old report", head + tiles_f(CLAUDE, source="Reported 3 h ago · Checkout totals, closed")),
+              ("Folded", fold)]
+    usage = "".join(f'<div class="rq-card"><p class="rq-caption" style="margin: 0">{esc(t)}</p><aside class="ad-island" aria-label="{esc(t)}">{inner}</aside></div>' for t, inner in states)
+    logos = "".join(f'<div style="display:flex;align-items:center;gap:8px">{logo(p, 32)}{logo(p, 16)}{logo(p, 14)}<b style="font-weight:600">{p["name"]}</b></div>' for p in (CLAUDE, CODEX))
+    pages = {"AppIcon": preview("AppIcon", "Brand", 330, f'<div class="ad-root" style="display:flex;gap:32px;padding:24px;justify-content:center">{cells}</div>'),
+             "AgentLogos": preview("AgentLogos", "Brand", 170, f'<div class="ad-root" style="display:flex;gap:32px;padding:24px;justify-content:center">{logos}</div>'),
+             "UsagePanel": preview("UsagePanel", "Side column", 580, f'<div class="ad-root rq-cards" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start">{usage}</div>'),
+             "DragReorder": react_preview("DragReorder", "States", 280, DRAG_SCRIPT),
+             "HideUntil": react_preview("HideUntil", "States", 210, HIDE_SCRIPT)}
     for name, (group, height, words) in SYSTEM_CARDS.items():
         folder = system / name
         folder.mkdir(exist_ok=True)
         (folder / "README.md").write_text(words, encoding="utf-8")
-        (folder / "preview.html").write_text(preview(name, group, height, bodies[name]), encoding="utf-8")
+        (folder / "preview.html").write_text(pages[name], encoding="utf-8")
 
 
 GROUPS = [
