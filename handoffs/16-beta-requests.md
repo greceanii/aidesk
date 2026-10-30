@@ -1,6 +1,6 @@
 # Phase 16 handoff — the beta days' larger requests
 
-Updated: 2026-10-30 (16.1: F11 and "nothing yet" chosen; layouts D, E, F published after the user's example, waiting for the F12 layout)
+Updated: 2026-10-30 (16.1: F11 B, F12 F with logos and blue bars, N1 chosen; the board of F's states published for the user to look at)
 Status: IN_PROGRESS
 Phase file: [phases/16-beta-requests.md](../phases/16-beta-requests.md)
 Phase start commit: d1bc5f6 (branch `phase-16`, created from `main` fast-forwarded to `origin/main` d1bc5f6: PR #17, phase 11 DONE, and PR #18, the plan of phases 16–19)
@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 16.1 | IN_PROGRESS | 8446b1a, 773203f; prototype `1793377646-3fff`, system `1793377650-7efa` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B** and **N1**, and for the layout asked for more variants after an example: D, E, F added (20 boards). **Waits for the user:** the F12 layout, A to F |
+| 16.1 | IN_PROGRESS | 8446b1a, 773203f; prototype `1793377646-3fff`, system `1793377650-7efa` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B**, **F12 F** (after asking for more variants: D, E, F added) with the agents' colour logos and blue bars, orange from 80% and red from 95%, and **N1**. 21 boards. **Waits for the user:** a look at the board of F's 12 states |
 | 16.2 | TODO | | F9 project order, F17 tab order; say what to copy before the first launch if the schema changes (Q38) |
 | 16.3 | TODO | | F10 Hide Until… |
 | 16.4 | TODO | | F11 the chosen icon, after the user's choice |
@@ -62,6 +62,8 @@ Report: `validation/16-beta-requests.md` (written at 16.7; evidence so far is in
 
 16.1, after the user's answer (2026-10-30): F11 B; N1; for the layout "a couple more variants" with a photo of a small device as a rough guide: a large %, the window in a pill, a thick bar, "Resets in …". Boards `Request-Usage-D`, `-E`, `-F` and `-Figures` drawn after it. Its moving status line is deliberately not taken (constant load). Bars in the provider's colour until 80%; `mark-2` is close to amber, so "high" and "limit" are said in words too. Rendered locally in both themes; defects fixed: the source line clipped, the segmented control's selection invisible outside `.ad-native`. Published and read back: the 21 changed prototype files and the 3 changed system files equal the repository by SHA-256. The live prototype version had moved from the published `1793376999-e43a` to `1793377130-feee` without a change of content: all 71 boards and `canvas.json` equalled the repository before this publish.
 
+16.1, the user's choice of F (2026-10-30): "F", "coloured logos of the agents", "the bar blue until the critical orange and red", "more states of this variant". The logos: `design/system/brand/agents/`, from `@lobehub/icons-static-svg` 1.101.0 (MIT); the marks belong to Anthropic and OpenAI, to be looked at again before any public distribution (phase 12). No script or link in the files. Board `Request-Usage-F-States`: 12 states in both themes, rendered locally and looked at. The words: "high" from 80%, "critical" from 95%, "limit" at 100%.
+
 Before any change of the design: both artifacts listed and every content file compared with `design/` by SHA-256: the prototype `1793365718-9d2e` 56 of 56 the same, the system `1793365712-face` 83 of 83 the same; no comments on the prototype. No page edit to take in.
 
 ## Running and manual checks
@@ -70,7 +72,7 @@ None yet.
 
 ## Next actions
 
-The session stopped for the user's choice of the F12 layout (A to F; D, E and F also: the provider's colour or the app's blue). Already chosen: F11 B, N1. Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
+The session stopped for the user's look at `Request-Usage-F-States`. Chosen: F11 B; F12 F with the logos and blue bars; N1. Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
 
 ## Completion criteria
 

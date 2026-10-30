@@ -609,11 +609,19 @@
       "y": 5600,
       "w": 1440,
       "h": 900,
-      "title": "F12.F Large figures, side by side",
+      "title": "F12.F Large figures, side by side (chosen)",
+      "page": "requests"
+    },
+    "Request-Usage-F-States.dc.html": {
+      "x": 9120,
+      "y": 5600,
+      "w": 1680,
+      "h": 1500,
+      "title": "F12.F Every state of the chosen layout",
       "page": "requests"
     },
     "Request-Usage-Figures.dc.html": {
-      "x": 9120,
+      "x": 10880,
       "y": 5600,
       "w": 2240,
       "h": 980,
@@ -621,7 +629,7 @@
       "page": "requests"
     },
     "Request-Usage-States.dc.html": {
-      "x": 11440,
+      "x": 13200,
       "y": 5600,
       "w": 1980,
       "h": 860,
@@ -703,6 +711,7 @@
     "Request-Usage-D.dc.html",
     "Request-Usage-E.dc.html",
     "Request-Usage-F.dc.html",
+    "Request-Usage-F-States.dc.html",
     "Request-Usage-Figures.dc.html",
     "Request-Usage-States.dc.html"
   ],
@@ -1146,9 +1155,9 @@
     "r-group-usage": {
       "x": 0,
       "y": 5340,
-      "text": "F12 · Usage in the lower half of the side panel — choose A to F; nothing reported yet: N1 chosen",
+      "text": "F12 · Usage in the lower half of the side panel — the user chose F with the agents' logos and blue bars, N1 for nothing yet",
       "kind": "title1",
-      "maxW": 13420,
+      "maxW": 15180,
       "page": "requests"
     },
     "r-note-Request-Usage-A": {
@@ -1186,7 +1195,7 @@
       "y": 6540,
       "w": 900,
       "maxH": 640,
-      "text": "F12.D Stacked, the closest to the example\n\nEach provider: two cards, one under the other, with everything in words. The tallest layout: at this window it takes about two thirds of the panel and leaves the tree the least; the panel's gap can give it more.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "text": "F12.D Stacked, the closest to the example\n\nEach provider: two cards, one under the other, with everything in words. The tallest layout: at this window it takes about two thirds of the panel and leaves the tree the least; the panel's gap can give it more.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The bar is blue, as the user decided; orange and \"high\" from 80%, red and \"critical\" from 95%, \"limit\" at 100%. The agents' own colour logos name them; the 20 px figure is a new type token.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports.",
       "size": "m",
       "fill": "gray",
       "page": "requests"
@@ -1196,7 +1205,7 @@
       "y": 6540,
       "w": 900,
       "maxH": 640,
-      "text": "F12.E One provider at a time\n\nThe example's picture at its full size, for the provider chosen in the control; the control's other side carries that provider's higher %, so nothing is out of sight entirely. About half of D's height, so the tree keeps its room; one click to read the other's windows and reset times. The choice is kept.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "text": "F12.E One provider at a time\n\nThe example's picture at its full size, for the provider chosen in the control; the control's other side carries that provider's higher %, so nothing is out of sight entirely. About half of D's height, so the tree keeps its room; one click to read the other's windows and reset times. The choice is kept.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The bar is blue, as the user decided; orange and \"high\" from 80%, red and \"critical\" from 95%, \"limit\" at 100%. The agents' own colour logos name them; the 20 px figure is a new type token.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports.",
       "size": "m",
       "fill": "gray",
       "page": "requests"
@@ -1206,13 +1215,23 @@
       "y": 6540,
       "w": 900,
       "maxH": 640,
-      "text": "F12.F Tiles\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "text": "F12.F Tiles — the user's choice (2026-10-30), with the agents' colour logos and blue bars\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The bar is blue, as the user decided; orange and \"high\" from 80%, red and \"critical\" from 95%, \"limit\" at 100%. The agents' own colour logos name them; the 20 px figure is a new type token.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-F-States": {
+      "x": 9120,
+      "y": 7140,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.F The states\n\n1 Reported. 2 One agent reported, the other not yet (N1 for that one). 3 Nothing yet (N1). 4 One window not reported: a dash, not 0%.\n5 High: orange from 80%. 6 Critical: red from 95%. 7 The limit reached: 100%, and when it comes back.\n8 The reset passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%. 9 An old report from a session already closed: the % stands, with its age.\n10 Folded by the chevron to one line: the higher % per agent, with its colour and word when it matters. 11 The tooltip: the full moment and the session. 12 The gap made the island short: it scrolls inside.\n\nA value stays as reported until a CLI reports again. Use from a terminal outside AIDesk is not seen until the next report.",
       "size": "m",
       "fill": "gray",
       "page": "requests"
     },
     "r-note-Request-Usage-Figures": {
-      "x": 9120,
+      "x": 10880,
       "y": 6620,
       "w": 900,
       "maxH": 640,
@@ -1222,7 +1241,7 @@
       "page": "requests"
     },
     "r-note-Request-Usage-States": {
-      "x": 11440,
+      "x": 13200,
       "y": 6500,
       "w": 900,
       "maxH": 640,

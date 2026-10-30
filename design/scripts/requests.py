@@ -20,6 +20,7 @@ Usage: python3 design/scripts/requests.py   (Python 3.9, standard library only)
 
 import importlib.util
 import json
+import re
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -92,6 +93,10 @@ CSS = X.CSS + """
 .rq-fig-label{font-size:11px;line-height:14px;color:var(--text-secondary);white-space:nowrap}
 .rq-foot{margin-top:auto;padding:7px 12px 8px;display:flex;align-items:center;gap:6px;min-width:0}
 .rq-seghead{padding:7px 8px 1px}
+.rq-fig-none{color:var(--text-secondary)}
+.rq-fold{display:inline-flex;align-items:center;gap:4px;font-weight:400}
+.rq-tip{position:absolute;left:24px;top:96px;width:214px;z-index:5;padding:8px 10px;border-radius:8px;background:var(--popup-background);border:1px solid var(--popup-border);box-shadow:var(--shadow-popup);display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:15px}
+.rq-scroll{position:absolute;right:2px;top:32px;width:4px;height:60px;border-radius:2px;background:var(--text-disabled)}
 .rq-empty{font-size:11px;line-height:14px;color:var(--text-secondary)}
 .rq-half{position:absolute;top:0;bottom:0;width:720px;background:var(--window-background);color:var(--text-primary);box-sizing:border-box;padding:20px 24px;display:flex;flex-direction:column;gap:18px}
 .rq-sizes{display:flex;align-items:flex-end;gap:16px}
@@ -421,9 +426,9 @@ def _icon_compare(b):
 
 # ---------- F12 ----------
 
-CLAUDE = dict(name="Claude Code", mark="✳", color="var(--mark-2)", five=(42, "17:40", "in 3 h 18 min"), week=(18, "Mon 9:00", "in 2 days"),
+CLAUDE = dict(name="Claude Code", mark="✳", logo="claude.svg", color="var(--mark-2)", five=(42, "17:40", "in 3 h 18 min"), week=(18, "Mon 9:00", "in 2 days"),
               source="Reported 14:21:08 · Checkout totals")
-CODEX = dict(name="Codex", mark="›", color="var(--mark-5)", five=(12, "16:05", "in 1 h 43 min"), week=(30, "Thu 11:20", "in 5 days"),
+CODEX = dict(name="Codex", mark="›", logo="codex.svg", color="var(--mark-5)", five=(12, "16:05", "in 1 h 43 min"), week=(30, "Thu 11:20", "in 5 days"),
              source="Reported 14:02:51 · Fix flaky invoice test")
 
 
@@ -492,13 +497,21 @@ def usage_rings():
     return f'<aside class="ad-island rq-usage" aria-label="Usage"><div class="rq-usage-head">Usage</div>{body}</aside>'
 
 
-def fig_fill(p, pct):
-    """The provider's own colour, as the user's example; the status colours keep their meaning from 80%."""
-    return "var(--status-error)" if pct >= 95 else "var(--status-warning)" if pct >= 80 else p["color"]
+def fig_fill(p, pct, dim=False):
+    """Blue until it matters, as the user decided: orange from 80%, red from 95%."""
+    return level(pct, dim)
 
 
 def fig_word(pct):
-    return "limit" if pct >= 95 else "high" if pct >= 80 else ""
+    return "limit" if pct >= 100 else "critical" if pct >= 95 else "high" if pct >= 80 else ""
+
+
+def logo(p, size=16):
+    """The agent's own colour logo, inline: design/system/brand/agents."""
+    text = (ROOT.parent / "system" / "brand" / "agents" / p["logo"]).read_text(encoding="utf-8")
+    text = re.sub(r"<title>.*?</title>", "", text)
+    text = re.sub(r'height="1em" style="[^"]*"', f'height="{size}"', text, count=1).replace('width="1em"', f'width="{size}" aria-hidden="true" style="flex: none"', 1)
+    return text
 
 
 def figure(p, label, value):
@@ -512,14 +525,18 @@ def figure(p, label, value):
             f'<span class="rq-fig-label">Resets {esc(at)} · {esc(rel)}</span></div>')
 
 
-def tile(p, label, value):
+def tile(p, label, value, dim=False, note=None):
     """The same in half the width: the window's name above the figure, a shorter reset."""
+    if value is None:
+        return (f'<div class="rq-fig" role="img" aria-label="{label}: no report yet"><span class="rq-fig-label">{label}</span><span class="rq-fig-value rq-fig-none">—</span>'
+                f'<div class="rq-track"></div><span class="rq-fig-label">{esc(note or "No report yet")}</span></div>')
     pct, at, rel = value
-    word = fig_word(pct)
-    return (f'<div class="rq-fig" role="img" title="Resets {esc(at)}, {esc(rel)}" aria-label="{label}: {pct}% used{", " + word if word else ""}. Resets {esc(at)}, {esc(rel)}">'
-            f'<span class="rq-fig-label">{label}{" · " + word if word else ""}</span><span class="rq-fig-value">{pct}%</span>'
-            f'<div class="rq-track"><span class="rq-fill" style="width: {pct}%; background: {fig_fill(p, pct)}"></span></div>'
-            f'<span class="rq-fig-label">{esc(at)} · {esc(rel.replace("in ", ""))}</span></div>')
+    word = "" if dim else fig_word(pct)
+    text = note or f'{at} · {rel.replace("in ", "")}'
+    return (f'<div class="rq-fig" role="img" title="Resets {esc(at)}, {esc(rel)}" aria-label="{label}: {pct}% used{", " + word if word else ""}. {esc(note or "Resets " + at + ", " + rel)}">'
+            f'<span class="rq-fig-label">{label}{" · " + word if word else ""}</span><span class="rq-fig-value{" rq-fig-none" if dim else ""}">{pct}%</span>'
+            f'<div class="rq-track"><span class="rq-fill" style="width: {pct}%; background: {fig_fill(p, pct, dim)}"></span></div>'
+            f'<span class="rq-fig-label">{esc(text)}</span></div>')
 
 
 def source_line(p, text=None):
@@ -530,7 +547,7 @@ def source_line(p, text=None):
 def usage_d(providers=None, short=False):
     body = ""
     for p in providers or (CLAUDE, CODEX):
-        body += (f'<div class="rq-pname">{mark(p)}{p["name"]}</div><div class="rq-figs">{figure(p, "5 hours", p["five"])}{figure(p, "Week", p["week"])}</div>' + source_line(p))
+        body += (f'<div class="rq-pname">{logo(p)}{p["name"]}</div><div class="rq-figs">{figure(p, "5 hours", p["five"])}{figure(p, "Week", p["week"])}</div>' + source_line(p))
     return f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{body}</aside>'
 
 
@@ -545,14 +562,26 @@ def usage_e(shown=None, other=None, short=False):
            f'<button role="tab">{seg_label(other)}</button></div></div>')
     return (f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{seg}'
             f'<div class="rq-figs">{figure(shown, "5 hours", shown["five"])}{figure(shown, "Week", shown["week"])}</div>'
-            f'<div class="rq-foot">{mark(shown)}<span class="rq-source">{esc(shown["source"])}</span></div></aside>')
+            f'<div class="rq-foot">{logo(shown, 14)}<span class="rq-source">{esc(shown["source"])}</span></div></aside>')
+
+
+def usage_head_f():
+    chevron = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="margin-left: auto; color: var(--text-secondary)"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    return f'<div class="rq-usage-head">Usage{chevron}</div>'
+
+
+def tiles_f(p, dim=False, five_note=None, week_note=None, source=None):
+    return (f'<div class="rq-pname">{logo(p)}{p["name"]}</div><div class="rq-figs is-row">{tile(p, "5 hours", p["five"], dim, five_note)}{tile(p, "Week", p["week"], False, week_note)}</div>'
+            + source_line(p, source))
+
+
+def nothing_f(p, words):
+    return f'<div class="rq-pname">{logo(p)}{p["name"]}</div><span class="rq-empty" style="display: block; padding: 4px 12px 10px">{esc(words)}</span>'
 
 
 def usage_f(providers=None, short=False):
-    body = ""
-    for p in providers or (CLAUDE, CODEX):
-        body += (f'<div class="rq-pname">{mark(p)}{p["name"]}</div><div class="rq-figs is-row">{tile(p, "5 hours", p["five"])}{tile(p, "Week", p["week"])}</div>' + source_line(p))
-    return f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{body}</aside>'
+    body = "".join(tiles_f(p) for p in providers or (CLAUDE, CODEX))
+    return f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head_f()}{body}</aside>'
 
 
 def split_panel(b, usage):
@@ -589,9 +618,10 @@ def _usage_c(b):
     return full_window(b, P.sidebar(b), right=split_panel(b, usage_rings()))
 
 
-FIGURES_COMMON = ("\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. "
+FIGURES_COMMON = ("\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar, the reset in words. "
                   "Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. "
-                  "The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen." + USAGE_COMMON)
+                  "The bar is blue, as the user decided; orange and \"high\" from 80%, red and \"critical\" from 95%, \"limit\" at 100%. The agents' own colour logos name them; the 20 px figure is a new type token."
+                  + USAGE_COMMON.replace(" ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.", ""))
 
 
 @board("Request-Usage-D.dc.html", "F12.D Large figures, stacked", "usage",
@@ -606,10 +636,54 @@ def _usage_e(b):
     return full_window(b, P.sidebar(b), right=split_panel(b, usage_e(short=True)))
 
 
-@board("Request-Usage-F.dc.html", "F12.F Large figures, side by side", "usage",
-       "F12.F Tiles\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip." + FIGURES_COMMON)
+@board("Request-Usage-F.dc.html", "F12.F Large figures, side by side (chosen)", "usage",
+       "F12.F Tiles — the user's choice (2026-10-30), with the agents' colour logos and blue bars\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip." + FIGURES_COMMON)
 def _usage_f(b):
     return full_window(b, P.sidebar(b), right=split_panel(b, usage_f(short=True)))
+
+
+@board("Request-Usage-F-States.dc.html", "F12.F Every state of the chosen layout", "usage",
+       "F12.F The states\n\n"
+       "1 Reported. 2 One agent reported, the other not yet (N1 for that one). 3 Nothing yet (N1). 4 One window not reported: a dash, not 0%.\n"
+       "5 High: orange from 80%. 6 Critical: red from 95%. 7 The limit reached: 100%, and when it comes back.\n"
+       "8 The reset passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%. 9 An old report from a session already closed: the % stands, with its age.\n"
+       "10 Folded by the chevron to one line: the higher % per agent, with its colour and word when it matters. 11 The tooltip: the full moment and the session. 12 The gap made the island short: it scrolls inside.\n\n"
+       "A value stays as reported until a CLI reports again. Use from a terminal outside AIDesk is not seen until the next report.", w=1680, h=1500)
+def _usage_f_states(b):
+    high = dict(CLAUDE, five=(84, "17:40", "in 3 h 18 min"), week=(62, "Mon 9:00", "in 2 days"))
+    critical = dict(CLAUDE, five=(97, "17:40", "in 3 h 18 min"), week=(88, "Mon 9:00", "in 2 days"))
+    limit = dict(CLAUDE, five=(100, "17:40", "in 3 h 18 min"), week=(88, "Mon 9:00", "in 2 days"))
+    one_window = dict(CODEX, week=None)
+    no_claude = "No report yet in this launch. It comes with the first Claude Code session AIDesk starts."
+    no_codex = "No report yet in this launch. It comes with the first Codex turn in AIDesk."
+    head = usage_head_f()
+    def fold(rows):
+        return ('<div class="rq-usage-head" style="border-bottom: 0">Usage' + "".join(
+            f'<span class="rq-fold" style="margin-left: {"auto" if i == 0 else "8px"}">{logo(p, 14)}<b class="rq-num" style="font-weight: 600; color: {colour}">{pct}%</b>{f"<span class=rq-small>{word}</span>" if word else ""}</span>'
+            for i, (p, pct, colour, word) in enumerate(rows)) + "</div>")
+    tooltip = ('<div class="rq-tip" role="tooltip"><b style="font-weight: 600">Claude Code · 5 hours</b><span>42% used</span><span>Resets today 17:40, in 3 h 18 min</span>'
+               '<span class="rq-small">Reported 30 Oct 2026, 14:21:08</span><span class="rq-small">From Checkout totals, lumen-shop</span></div>')
+    states = [
+        ("1 Reported", head + tiles_f(CLAUDE) + tiles_f(CODEX)),
+        ("2 The other agent: nothing yet", head + tiles_f(CLAUDE) + nothing_f(CODEX, no_codex)),
+        ("3 Nothing yet (N1, chosen)", head + nothing_f(CLAUDE, no_claude) + nothing_f(CODEX, no_codex)),
+        ("4 One window not reported", head + tiles_f(one_window)),
+        ("5 High: orange from 80%", head + tiles_f(high)),
+        ("6 Critical: red from 95%", head + tiles_f(critical)),
+        ("7 The limit reached", head + tiles_f(limit)),
+        ("8 The reset passed, no report since", head + tiles_f(CLAUDE, dim=True, five_note="Was reset 12:30", source="Reported 11:48:02 · Checkout totals")),
+        ("9 An old report, the session closed", head + tiles_f(CLAUDE, source="Reported 3 h ago · Checkout totals, closed")),
+        ("10 Folded", fold([(CLAUDE, 42, "var(--text-primary)", ""), (CODEX, 30, "var(--text-primary)", "")])
+         + '<div style="height: 1px; background: var(--separator)"></div>'
+         + fold([(CLAUDE, 97, "var(--status-error)", "critical"), (CODEX, 84, "var(--status-warning)", "high")])),
+        ("11 The tooltip of a tile", head + tiles_f(CLAUDE) + tooltip),
+        ("12 Short: it scrolls inside", f'<div style="height: 150px; overflow: hidden; position: relative">{head + tiles_f(CLAUDE)}<span class="rq-scroll"></span></div>'),
+    ]
+    out = ""
+    for theme in ("light", "dark"):
+        cells = "".join(f'<div class="rq-card"><p class="rq-caption" style="margin: 0">{esc(t)}</p><aside class="ad-island" aria-label="{esc(t)}" style="position: relative; overflow: visible">{inner}</aside></div>' for t, inner in states)
+        out += f'<div class="ad-root rq-cards" data-theme="{theme}" style="height: 750px; box-sizing: border-box; flex-wrap: wrap; align-content: flex-start">{cells}</div>'
+    return f'<div style="width: 1680px; height: 1500px; overflow: hidden">{out}</div>'
 
 
 @board("Request-Usage-Figures.dc.html", "F12 D, E and F compared · reported, high, nothing yet (N1)", "usage",
@@ -682,7 +756,7 @@ SYSTEM_CARDS = {
     "AppIcon": ("Proposed · phase 16", 330,
                 "The app icon — **proposed in phase 16, not chosen yet.** Four directions, each with its drawing for 32 pt and below; the boards are on the prototype's page \"Requests · phase 16\". After the user's choice this card keeps the chosen icon and the asset catalog takes every size.\n\nSwift: `AppIcon` in `AIDesk/Assets.xcassets`.\n"),
     "UsagePanel": ("Proposed · phase 16", 960,
-                   "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. Layouts A (cards), B (table), C (rings), D (large figures stacked), E (one provider at a time) and F (tiles); the states are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
+                   "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. The user chose layout F (tiles) with the agents' colour logos (`brand/agents`) and blue bars; A to E stay as the alternatives shown. The states are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
 }
 
 
@@ -713,7 +787,7 @@ GROUPS = [
     ("order", "F9 and F17 · The order of projects and tabs"),
     ("hide", "F10 · Hide Until…"),
     ("icon", "F11 · The app icon — the user chose B"),
-    ("usage", "F12 · Usage in the lower half of the side panel — choose A to F; nothing reported yet: N1 chosen"),
+    ("usage", "F12 · Usage in the lower half of the side panel — the user chose F with the agents' logos and blue bars, N1 for nothing yet"),
 ]
 
 
