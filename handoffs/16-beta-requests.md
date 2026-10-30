@@ -1,6 +1,6 @@
 # Phase 16 handoff — the beta days' larger requests
 
-Updated: 2026-10-30 (16.1 in progress)
+Updated: 2026-10-30 (16.1: boards published, waiting for the user's choice of F11 and F12)
 Status: IN_PROGRESS
 Phase file: [phases/16-beta-requests.md](../phases/16-beta-requests.md)
 Phase start commit: d1bc5f6 (branch `phase-16`, created from `main` fast-forwarded to `origin/main` d1bc5f6: PR #17, phase 11 DONE, and PR #18, the plan of phases 16–19)
@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 16.1 | IN_PROGRESS | | Boards F9 / F17, F10, F11, F12; both artifacts published; the session then stops for the user's choice of F11 and F12 |
+| 16.1 | IN_PROGRESS | 8446b1a; prototype `1793376999-e43a`, system `1793377003-b954` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. **Waits for the user:** the icon direction (F11) and the layout with the "nothing reported yet" state (F12) |
 | 16.2 | TODO | | F9 project order, F17 tab order; say what to copy before the first launch if the schema changes (Q38) |
 | 16.3 | TODO | | F10 Hide Until… |
 | 16.4 | TODO | | F11 the chosen icon, after the user's choice |
@@ -54,6 +54,12 @@ See the step table.
 
 Report: `validation/16-beta-requests.md` (written at 16.7; evidence so far is in the step table).
 
+16.1, the boards (`python3 design/scripts/requests.py`, 8446b1a):
+
+- Rendered locally with headless Chrome through a stand-in of the canvas runtime (13 of the 16 boards looked at, some in both themes); defects found and fixed before publishing: the lifted row hid the drop line, the lifted tab hid its gap, "Claude Code" ran into the table's first column. The published pages themselves were not opened in the claude.ai viewer.
+- `contrast.py`: 316 pairs in 2 themes, 0 failed (the tokens are unchanged). `validate_bundle.py`: no errors.
+- Published with `publish_files` (patch, base versions named, no force) and read back by SHA-256: all 17 changed prototype files and all 5 changed system files equal the repository; the installed system copy unchanged.
+
 Before any change of the design: both artifacts listed and every content file compared with `design/` by SHA-256: the prototype `1793365718-9d2e` 56 of 56 the same, the system `1793365712-face` 83 of 83 the same; no comments on the prototype. No page edit to take in.
 
 ## Running and manual checks
@@ -62,7 +68,7 @@ None yet.
 
 ## Next actions
 
-Finish 16.1: publish the boards, ask questions 1 and 2, stop for the choice.
+The session stopped for the user's choice: F11 (A, B, C, D or none) and F12 (A, B or C; N1, N2 or N3). Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
 
 ## Completion criteria
 

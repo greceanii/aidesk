@@ -194,6 +194,13 @@ As added in phase 11 (the user's list before the beta day, 2026-10-28; the proto
 - **Tool icons (P5.C).** The side panel's tabs are words since phase 11.8 (the user after the first beta day, F5: Files, Changes, Session, Timeline; until then monochrome symbols). The top bar has icon buttons on the right: Search (⌘K), Branches (⌥⌘B, when the folder is in Git), Attention (a dot while a session waits; a click shows the next one, ⇧⌘U), Settings (⌘,). The pane header has Stop (asks first) or Resume, and Split, beside its ⋯ menu.
 - **Cost.** The repositories are read when the project is shown (a `rev-parse` and a status each, at most 12 statuses), and their counts again at most every 10 s while files of the project change; a project not shown keeps its last list and runs nothing. Nothing here changes Git.
 
+## Hide Until… (phase 16, F10)
+
+The user's decision of 2026-10-30 (phase 16, question 3), before the implementation; the boards are F10.1–F10.3 on the prototype's page "Requests · phase 16":
+
+- **The times,** as in Slack: 30 minutes, 1 hour, 3 hours, tomorrow 9:00, Monday 9:00, and Custom… with a date and a time.
+- **A hidden project's waiting agent reaches the user as usual:** the Attention island and the notifications. Only the project's row is hidden; its sessions keep running.
+
 ## Errors and empty states
 
 Phase 11 adds Help → Show Activity Log: the folder of the beta's activity log (`ActivityLog`: numbers only, one line every 5 minutes, kept 30 days; `ARCHITECTURE.md`, "Data files").
