@@ -39,7 +39,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | DONE | [handoff](handoffs/10-recovery.md), [report](validation/10-recovery.md) | 2 / 2 |
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | DONE | [handoff](handoffs/11-beta-acceptance.md), [report](validation/11-beta-acceptance.md) | 1 / 4 |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
-| 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | TODO | — | — |
+| 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | IN_PROGRESS | [handoff](handoffs/16-beta-requests.md) | — |
 | 17 | [Security audit](phases/17-security-audit.md) | 11 | TODO | — | — |
 | 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17, 18 | TODO · last | — | — |
@@ -48,6 +48,7 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
+- 2026-10-30, phase 16 — **IN_PROGRESS** (branch `phase-16` from `main` fast-forwarded to `origin/main` d1bc5f6, not pushed). Question 3 (F10) answered by the user at the start; 16.1 the prototype boards first, the user then chooses F11 and F12. Handoff — `handoffs/16-beta-requests.md`.
 - 2026-10-30, phase 11 — **DONE** (branch `phase-11`, not pushed). After the short check the plain addresses are blue as the agents' links and About is on two lines (1ca767f, T56–T57); the known limits agreed with the user (T58): A26 and A28 met, terminal search to BACKLOG B03. Final perf-smoke 7cf1c0a (T59): against phase 10 footprint +5%, switch p95 −31%; against the phase's first row the footprint +22 MB (+20%), constant, within the budget — to phase 16.6 with the main-thread stalls (B02) by the user's decision. Next ready phase: 16.
 - 2026-10-30, phase 11 — the second beta day (almost the whole day in AIDesk; AIDesk's own CPU 1771 s against 3618 s of the terminals' programs, day 1: 4232 against 1875) classified as F13–F23 (10c27c8). Fixed in 11.8 (5e81bc6, 2360116; T53–T55): the attention queue survives Stop & Quit (a setting row, no migration), a Claude artifact subscription no longer counts as background work, plain web links in the prompt clickable, "N running" stronger, the session list by last activity, search by session ID, About and build 2. Tab reorder (F17) → phase 16; new phases 17 (security audit) and 18 (scenarios), order 16 → 17 → 18 → 12. Next: the user's short check of `AIDesk-beta-5e81bc6.zip`, then 11.9 / 11.10.
 - 2026-10-29, phase 11 — 11.8 IN_PROGRESS: the first beta day's F1–F8 fixed (02c72c5, 051410f, d09f0af): links clickable, image paste, background work kept as working, the working ring's redraw (F4: one hidden working agent 10.4% → 0.5% of a core), tab ×, "+" after the tabs, segments as words, About. The larger requests F9–F12 → new phase 16 (hard dependencies 11, 15). Next: the F4 shown stages with the window uncovered, the zip, a short second beta day.

@@ -7,7 +7,7 @@
   "title": "AIDesk — prototype",
   "launch": {
     "view": "canvas",
-    "page": "screens"
+    "page": "requests"
   },
   "pages": [
     {
@@ -21,6 +21,10 @@
     {
       "id": "proposals",
       "name": "Proposals · phase 11"
+    },
+    {
+      "id": "requests",
+      "name": "Requests · phase 16"
     }
   ],
   "boards": {
@@ -463,6 +467,134 @@
       "h": 900,
       "title": "8.4b Close a running session (the tab’s ×, ⌘W)",
       "page": "screens"
+    },
+    "Request-Project-Drag.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "F9.1 Dragging a project · the drop line",
+      "page": "requests"
+    },
+    "Request-Project-Rules.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 500,
+      "title": "F9.2 Within a section · refused across · Move Up / Move Down",
+      "page": "requests"
+    },
+    "Request-Tab-Drag.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "F17.1 Dragging a tab · its gap",
+      "page": "requests"
+    },
+    "Request-Tab-Menu.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "F17.2 Move Tab Left / Right · the tab's menu and the keyboard",
+      "page": "requests"
+    },
+    "Request-Hide-Menu.dc.html": {
+      "x": 0,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "F10.1 Hide Until… in the project's menu",
+      "page": "requests"
+    },
+    "Request-Hide-Custom.dc.html": {
+      "x": 1520,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "F10.2 Custom… a date and a time · a hidden row's menu",
+      "page": "requests"
+    },
+    "Request-Hide-Group.dc.html": {
+      "x": 3040,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "F10.3 Hidden until · a waiting agent still reaches you",
+      "page": "requests"
+    },
+    "Request-Icon-A.dc.html": {
+      "x": 0,
+      "y": 3920,
+      "w": 1440,
+      "h": 500,
+      "title": "F11.A Islands",
+      "page": "requests"
+    },
+    "Request-Icon-B.dc.html": {
+      "x": 1520,
+      "y": 3920,
+      "w": 1440,
+      "h": 500,
+      "title": "F11.B Prompt and dot",
+      "page": "requests"
+    },
+    "Request-Icon-C.dc.html": {
+      "x": 3040,
+      "y": 3920,
+      "w": 1440,
+      "h": 500,
+      "title": "F11.C Session tabs",
+      "page": "requests"
+    },
+    "Request-Icon-D.dc.html": {
+      "x": 4560,
+      "y": 3920,
+      "w": 1440,
+      "h": 500,
+      "title": "F11.D A with a cursor",
+      "page": "requests"
+    },
+    "Request-Icon-Compare.dc.html": {
+      "x": 6080,
+      "y": 3920,
+      "w": 1440,
+      "h": 620,
+      "title": "F11 The four directions side by side",
+      "page": "requests"
+    },
+    "Request-Usage-A.dc.html": {
+      "x": 0,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.A Two cards with bars, half of the panel (recommended)",
+      "page": "requests"
+    },
+    "Request-Usage-B.dc.html": {
+      "x": 1520,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.B One compact table",
+      "page": "requests"
+    },
+    "Request-Usage-C.dc.html": {
+      "x": 3040,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.C Rings",
+      "page": "requests"
+    },
+    "Request-Usage-States.dc.html": {
+      "x": 4560,
+      "y": 5600,
+      "w": 1980,
+      "h": 860,
+      "title": "F12 States · and three choices for \"nothing reported yet\"",
+      "page": "requests"
     }
   },
   "order": [
@@ -520,7 +652,23 @@
     "Proposal-Color-C.dc.html",
     "Proposal-Icons-A.dc.html",
     "Proposal-Icons-B.dc.html",
-    "Proposal-Icons-C.dc.html"
+    "Proposal-Icons-C.dc.html",
+    "Request-Project-Drag.dc.html",
+    "Request-Project-Rules.dc.html",
+    "Request-Tab-Drag.dc.html",
+    "Request-Tab-Menu.dc.html",
+    "Request-Hide-Menu.dc.html",
+    "Request-Hide-Custom.dc.html",
+    "Request-Hide-Group.dc.html",
+    "Request-Icon-A.dc.html",
+    "Request-Icon-B.dc.html",
+    "Request-Icon-C.dc.html",
+    "Request-Icon-D.dc.html",
+    "Request-Icon-Compare.dc.html",
+    "Request-Usage-A.dc.html",
+    "Request-Usage-B.dc.html",
+    "Request-Usage-C.dc.html",
+    "Request-Usage-States.dc.html"
   ],
   "notes": {
     "directions": {
@@ -814,6 +962,198 @@
       "size": "m",
       "fill": "gray",
       "page": "proposals"
+    },
+    "r-group-order": {
+      "x": 0,
+      "y": -260,
+      "text": "F9 and F17 · The order of projects and tabs",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "requests"
+    },
+    "r-note-Request-Project-Drag": {
+      "x": 0,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "F9 Projects by drag and drop\n\n• Drag a row: it lifts under the pointer, its place dims, an accent line shows where it lands; the list scrolls at its edges. Drop saves at once (the order survives a restart).\n• A project moves only within its own section: Pinned, a group, or the rest. Pin / group are still set from the menu.\n• Worktree rows follow their project and are not dragged. Hidden projects keep their place for when they come back.\n• Dragging starts after 4 pt of movement, so a click still selects.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Project-Rules": {
+      "x": 1520,
+      "y": 540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F9.2 The rules and the keyboard\n\n• Within Pinned; within a group: the drop line, as the rest.\n• Out of its section: no line, the row shows a refused sign, a drop puts it back where it was. No question.\n• The keyboard alternative: the project's menu has Move Up / Move Down (also the Project menu of the menu bar, ⇧⌥⌘↑ / ⇧⌥⌘↓); off at the ends of its section. ⌥⌘↑ / ↓ still switch projects.\n• VoiceOver: the same two actions on the row.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Tab-Drag": {
+      "x": 3040,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "F17 Tabs left and right\n\n• Drag a tab: it lifts under the pointer and the others open a gap where it lands (they slide in at most 150 ms; with Reduce Motion they jump). Drop saves the order for the project; it survives a restart.\n• At the row's edges the tabs scroll, as the arrows do. The \"+\" stays after the last tab.\n• Dragging never switches, stops or restarts a session. A click still selects; × still closes.\n• \"All N\" lists keep their own sort (last activity).",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Tab-Menu": {
+      "x": 4560,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "F17.2 The keyboard alternative\n\n• The tab's menu and the Window menu of the menu bar have Move Tab Left and Move Tab Right (⇧⌥⌘[ and ⇧⌥⌘]); off at the row's ends.\n• The moved tab stays selected and in view.\n• In a split, the second pane's tab moves the same way and keeps its mark.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-group-hide": {
+      "x": 0,
+      "y": 1700,
+      "text": "F10 · Hide Until…",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "requests"
+    },
+    "r-note-Request-Hide-Menu": {
+      "x": 0,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "F10.1 The project's menu\n\n• Hide Until ▸ 30 Minutes, 1 Hour, 3 Hours, Tomorrow 9:00, Monday 9:00, Custom…; each says the moment it means, so \"Tomorrow\" needs no thought.\n• Next to it stays Hide Project: hidden with no time, until Unhide, as today.\n• \"Monday\" on a Monday is the next Monday. The time is the Mac's wall clock.\n\nThe user's decision (2026-10-30): the times as in Slack. A hidden project's waiting agent reaches the user as usual; only its row is hidden and its sessions keep running.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Hide-Custom": {
+      "x": 1520,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "F10.2 Custom and changing the time\n\n• Custom… is a native sheet with the date and time pickers, today + 1 day by default at 9:00. A moment in the past keeps Hide off and says why.\n• A hidden row's menu: Show Now, Hide Until ▸ the same times (with the current one checked), Hide Project keeps it hidden with no time.\n• The moment is shown in the system zone; a change of zone keeps the absolute moment.\n\nThe user's decision (2026-10-30): the times as in Slack. A hidden project's waiting agent reaches the user as usual; only its row is hidden and its sessions keep running.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Hide-Group": {
+      "x": 3040,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "F10.3 Where a hidden project is\n\n• It moves to the folded Hidden group at the end of the list, as Hide Project does today; its second line says until when (the exact moment in its tooltip).\n• Its agents work on. A waiting one: the Attention island, the top bar's banner, the macOS notification, the Dock counter and ⇧⌘U as for any project; the Hidden group carries the count while folded. Opening it shows the session; the project stays hidden until its time.\n• At its time the row goes back to its place in its section, with nothing else changed, no notification. Checked at launch, after sleep and by one timer that sleeps until the nearest return: no polling.\n• A return missed while the Mac slept or the app was closed happens at once on the next wake or launch.\n\nThe user's decision (2026-10-30): the times as in Slack. A hidden project's waiting agent reaches the user as usual; only its row is hidden and its sessions keep running.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-group-icon": {
+      "x": 0,
+      "y": 3660,
+      "text": "F11 · The app icon — choose A, B, C, D or none",
+      "kind": "title1",
+      "maxW": 7520,
+      "page": "requests"
+    },
+    "r-note-Request-Icon-A": {
+      "x": 0,
+      "y": 4460,
+      "w": 900,
+      "maxH": 640,
+      "text": "F11.A Islands\n\nThe app's own layout: islands on a blue frame, with one amber dot for the session that waits. At 32 pt and below it is two blocks. Says \"this window\"; it is the most specific to AIDesk.\n\nDrawn in the 1024 grid of a macOS icon. 200, 128, 64, 48, 32 and 16 pt; the Dock and Finder's list and icon views, light and dark. The grey shapes stand for other apps. One icon for both appearances: macOS 15 has no separate dark app icon.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Icon-B": {
+      "x": 1520,
+      "y": 4460,
+      "w": 900,
+      "maxH": 640,
+      "text": "F11.B Prompt and dot\n\nA terminal prompt and cursor on the dark island colour, with the amber dot of a waiting agent. Reads as a terminal tool at once and stays clear at 16 pt. Recommended: it says the app's two ideas, terminals and who waits.\n\nDrawn in the 1024 grid of a macOS icon. 200, 128, 64, 48, 32 and 16 pt; the Dock and Finder's list and icon views, light and dark. The grey shapes stand for other apps. One icon for both appearances: macOS 15 has no separate dark app icon.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Icon-C": {
+      "x": 3040,
+      "y": 4460,
+      "w": 900,
+      "maxH": 640,
+      "text": "F11.C Session tabs\n\nThree stacked session tabs with their state dots: working, waiting (selected), finished. The only light icon; the most colour. At 32 pt and below the bars and dots only.\n\nDrawn in the 1024 grid of a macOS icon. 200, 128, 64, 48, 32 and 16 pt; the Dock and Finder's list and icon views, light and dark. The grey shapes stand for other apps. One icon for both appearances: macOS 15 has no separate dark app icon.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Icon-D": {
+      "x": 4560,
+      "y": 4460,
+      "w": 900,
+      "maxH": 640,
+      "text": "F11.D A with a cursor\n\nA monogram: the letter A whose crossbar is an amber cursor, on blue. The most logo-like and the least descriptive; it does not say what the app does.\n\nDrawn in the 1024 grid of a macOS icon. 200, 128, 64, 48, 32 and 16 pt; the Dock and Finder's list and icon views, light and dark. The grey shapes stand for other apps. One icon for both appearances: macOS 15 has no separate dark app icon.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Icon-Compare": {
+      "x": 6080,
+      "y": 4580,
+      "w": 900,
+      "maxH": 640,
+      "text": "F11 Choose one direction, or none\n\nA Islands · B Prompt and dot (recommended) · C Session tabs · D A with a cursor. The top row is the Dock's 64 pt on light, the second on dark; the small pair is Finder's 32 and 16 pt. A choice may be changed: another colour, or part of one with part of another.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-group-usage": {
+      "x": 0,
+      "y": 5340,
+      "text": "F12 · Usage in the lower half of the side panel — choose A, B or C, and N1, N2 or N3",
+      "kind": "title1",
+      "maxW": 6540,
+      "page": "requests"
+    },
+    "r-note-Request-Usage-A": {
+      "x": 0,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.A Cards — recommended\n\nEach provider: its name, 5-hour and weekly bars with the % and the reset in words, the source line. Half of the panel's height at this window; everything readable without a tooltip, including how long until the reset. The tree loses the most room.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-B": {
+      "x": 1520,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.B Table\n\nOne line per provider, the two windows as columns: %, a bar and the reset's clock time. Takes a third of the height and keeps the tree. The time since the report is its clock time; the session is in the tooltip; \"in 3 h\" is not shown.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-C": {
+      "x": 3040,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.C Rings\n\nTwo rings per provider. Glanceable and the most decorative; as tall as A with less written, and a ring is harder to compare than a bar. The ring repeats the % in its middle.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-States": {
+      "x": 4560,
+      "y": 6500,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12 The states, drawn on layout A\n\n• Reported: as the layouts.\n• High: amber from 80%, red from 95%; the words stay.\n• A window's reset has passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%.\n• An old report: the % stands, with its age; AIDesk cannot know what happened outside its sessions (another terminal uses the same limit).\n\nNothing reported yet in this launch — choose one:\n• N1 (recommended) Says so in one line per provider, and from what it will come. No number that could be wrong.\n• N2 Keeps the last launch's values, dimmed, with their moment. A number at once, but an old one; AIDesk then stores it (a setting row, no migration).\n• N3 No row for a provider with no report; the whole island folds to one line with none. The quietest, but the panel changes its height when a first report comes.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
     }
   },
   "designSystems": [
