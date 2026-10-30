@@ -41,6 +41,8 @@ public protocol SessionStore: ProjectStore {
     func save(_ attention: [SavedAttention]) async throws
     /// Replaces the saved order of the tabs (phase 16, F17).
     func save(_ tabOrder: [SavedTabOrder]) async throws
+    /// Replaces the saved Hide Until… moments (phase 16, F10).
+    func save(_ hiddenUntil: [SavedHiddenUntil]) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

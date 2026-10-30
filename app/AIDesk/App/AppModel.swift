@@ -170,6 +170,8 @@ final class AppModel {
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
     /// A tab moved by the keyboard: the row keeps it in view.
     var keyboardTabMoves = 0
+    /// Sleeps until the next Hide Until… moment (phase 16, F10).
+    @ObservationIgnored var hideUntilTimer: any HideUntilTimer = SleepingHideUntilTimer()
 
     @ObservationIgnored private let resolver: LoginShellLaunchProfileResolver
     @ObservationIgnored private let pathProbe: LoginShellPathProbe
@@ -630,6 +632,7 @@ final class AppModel {
         persistence.projectRemoved(id)
         projects.remove(id)
         sidebarVisibility.forget(id)
+        hiddenUntilChanged()
         return true
     }
 

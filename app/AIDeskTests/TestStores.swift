@@ -56,6 +56,7 @@ actor CountingStore: SessionStore {
     func save(_ layout: WindowLayout) async throws { await saved.save(layout) }
     func save(_ attention: [SavedAttention]) async throws { await saved.save(attention) }
     func save(_ tabOrder: [SavedTabOrder]) async throws { await saved.save(tabOrder) }
+    func save(_ hiddenUntil: [SavedHiddenUntil]) async throws { await saved.save(hiddenUntil) }
     func save(_ view: ProjectView) async throws { await saved.save(view) }
     func save(_ segment: TranscriptSegment) async throws { await saved.save(segment) }
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { await saved.segments(of: run) }
@@ -125,6 +126,7 @@ actor CrashableStore: SessionStore {
     func save(_ layout: WindowLayout) async throws { if !crashed { try await base.save(layout) } }
     func save(_ attention: [SavedAttention]) async throws { if !crashed { try await base.save(attention) } }
     func save(_ tabOrder: [SavedTabOrder]) async throws { if !crashed { try await base.save(tabOrder) } }
+    func save(_ hiddenUntil: [SavedHiddenUntil]) async throws { if !crashed { try await base.save(hiddenUntil) } }
     func save(_ view: ProjectView) async throws { if !crashed { try await base.save(view) } }
     func save(_ segment: TranscriptSegment) async throws { if !crashed { try await base.save(segment) } }
 

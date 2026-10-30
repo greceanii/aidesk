@@ -87,12 +87,14 @@ public struct SavedState: Hashable, Sendable {
     /// The tabs' order of the projects where the user changed it; of
     /// session that still exist.
     public var tabOrder: [SavedTabOrder]
+    /// The projects hidden until a moment (F10), of projects that still exist.
+    public var hiddenUntil: [SavedHiddenUntil]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
-        tabOrder: [SavedTabOrder] = []
+        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -103,5 +105,6 @@ public struct SavedState: Hashable, Sendable {
         self.projectViews = projectViews
         self.attention = attention
         self.tabOrder = tabOrder
+        self.hiddenUntil = hiddenUntil
     }
 }

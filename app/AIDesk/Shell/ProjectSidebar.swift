@@ -378,7 +378,7 @@ struct ProjectRow: View {
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
                 }
-                Self.summaryText(total: total, live: live)
+                summaryLine(total: total, live: live)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
@@ -396,7 +396,7 @@ struct ProjectRow: View {
         .buttonStyle(.plain)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
-        .help("\(project.name)\n\(project.rootPath)")
+        .help(helpText)
         .islandContextMenu(model: model) {
             ProjectActions.entries(model: model, project: project)
             SidebarVisibilityActions.entries(model: model, project: project.id)
@@ -408,6 +408,21 @@ struct ProjectRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Move Up") { move(up: true) }
         .accessibilityAction(named: "Move Down") { move(up: false) }
+    }
+
+    /// A project hidden until a moment says so on its second line (F10).
+    private func summaryLine(total: Int, live: Int) -> Text {
+        let summary = Self.summaryText(total: total, live: live)
+        guard let until = model.sidebarVisibility.hiddenUntil[project.id] else { return summary }
+        let moment = HideUntilText.row(until, now: model.time.now().wall)
+        return Text(verbatim: "\(moment) · ") + summary
+    }
+
+    private var helpText: String {
+        guard let until = model.sidebarVisibility.hiddenUntil[project.id] else {
+            return "\(project.name)\n\(project.rootPath)"
+        }
+        return "\(project.name)\n\(project.rootPath)\nHidden until \(HideUntilText.exact(until))"
     }
 
     private func move(up: Bool) {
@@ -498,7 +513,35 @@ enum SidebarVisibilityActions {
         colour(model.projectColors, project: project)
         MenuEntry.divider
         let hidden = visibility.isHidden(project)
-        MenuEntry.button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+        if hidden { MenuEntry.button("Show Now") { model.setHidden(project, false) } }
+        if !hidden || visibility.hiddenUntil[project] != nil {
+            MenuEntry.button("Hide Project") { model.setHidden(project, true) }
+        }
+        hideUntil(model: model, project: project)
+    }
+
+    /// Hide Until ▸ the times as in Slack, each with the moment it means (F10).
+    private static func hideUntil(model: AppModel, project: ProjectID) -> MenuEntry {
+        let now = model.time.now().wall
+        return MenuEntry.submenu("Hide Until") {
+            if let current = model.sidebarVisibility.hiddenUntil[project] {
+                MenuEntry.note("Now \(HideUntilText.row(current, now: now))")
+                MenuEntry.divider
+            }
+            for choice in [HideUntilChoice.thirtyMinutes, .oneHour, .threeHours] {
+                MenuEntry.button(choice.title, detail: choice.detail(after: now)) {
+                    model.hide(project, until: choice.moment(after: model.time.now().wall))
+                }
+            }
+            MenuEntry.divider
+            for choice in [HideUntilChoice.tomorrow, .monday] {
+                MenuEntry.button(choice.title, detail: choice.detail(after: now)) {
+                    model.hide(project, until: choice.moment(after: model.time.now().wall))
+                }
+            }
+            MenuEntry.divider
+            MenuEntry.button("Custom…") { model.shell.hidingUntilProject = project }
+        }
     }
 
     /// Colour (phase 11, P4.A): Automatic or one of the eight mark colours,

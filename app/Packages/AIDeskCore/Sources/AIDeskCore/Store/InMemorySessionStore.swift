@@ -13,6 +13,7 @@ public actor InMemorySessionStore: SessionStore {
     private var layout: WindowLayout?
     private var attention: [SavedAttention] = []
     private var tabOrder: [SavedTabOrder] = []
+    private var hiddenUntil: [SavedHiddenUntil] = []
     private var views: [ProjectID: ProjectView] = [:]
     private var segmentIndex: [RunIdentity: [Int: TranscriptSegment]] = [:]
     private var notesByID: [NoteID: SessionNote] = [:]
@@ -57,7 +58,8 @@ public actor InMemorySessionStore: SessionStore {
             projectViews: Array(views.values), attention: attention.filter { sessionsByID[$0.session] != nil },
             tabOrder: tabOrder.map { order in
                 SavedTabOrder(project: order.project, sessions: order.sessions.filter { sessionsByID[$0] != nil })
-            })
+            },
+            hiddenUntil: hiddenUntil.filter { projectsByID[$0.project] != nil })
     }
 
     public func workspaces(of project: ProjectID) -> [Workspace] {
@@ -129,6 +131,10 @@ public actor InMemorySessionStore: SessionStore {
 
     public func save(_ tabOrder: [SavedTabOrder]) {
         self.tabOrder = tabOrder
+    }
+
+    public func save(_ hiddenUntil: [SavedHiddenUntil]) {
+        self.hiddenUntil = hiddenUntil
     }
 
     public func save(_ view: ProjectView) {

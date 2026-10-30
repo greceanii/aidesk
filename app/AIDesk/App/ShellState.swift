@@ -163,6 +163,8 @@ final class ShellState {
     var deleting: SessionItem?
     var renamingProject: ProjectID?
     var groupingProject: ProjectID?
+    /// The project of the Custom… sheet of Hide Until (phase 16, F10).
+    var hidingUntilProject: ProjectID?
     var removingProject: ProjectID?
 
     struct StopRequest {

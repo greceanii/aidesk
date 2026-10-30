@@ -145,6 +145,11 @@ struct ProjectDialogs: ViewModifier {
                 Text("Projects of a group are listed together in the sidebar.")
             }
             .onChange(of: model.shell.groupingProject) { draft = "" }
+            .sheet(isPresented: isPresent(\.hidingUntilProject)) {
+                if let id = model.shell.hidingUntilProject, let project = model.projects.project(id) {
+                    HideUntilSheet(model: model, project: project)
+                }
+            }
             .alert(removeTitle, isPresented: isPresent(\.removingProject), presenting: model.shell.removingProject) {
                 id in
                 if liveSessions > 0 || unsavedFiles > 0 {
@@ -202,6 +207,54 @@ struct ProjectDialogs: ViewModifier {
         Binding(
             get: { model.shell[keyPath: path] != nil },
             set: { if !$0 { model.shell[keyPath: path] = nil } })
+    }
+}
+
+/// Hide Until ▸ Custom… (phase 16, F10): a date and a time; a moment already
+/// past keeps Hide off and says why.
+struct HideUntilSheet: View {
+    let model: AppModel
+    let project: Project
+    @State private var moment: Date
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: AppModel, project: Project) {
+        self.model = model
+        self.project = project
+        _moment = State(initialValue: HideUntilChoice.tomorrowMorning(after: model.time.now().wall))
+    }
+
+    var body: some View {
+        let isPast = moment <= model.time.now().wall
+        VStack(alignment: .leading, spacing: DesignTokens.space12) {
+            Text("Hide “\(project.name)” until")
+                .font(DesignTokens.bodyStrongFont)
+            Text("Its row comes back at this moment. Its sessions keep running, and a waiting agent still reaches you.")
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            DatePicker("Moment", selection: $moment, displayedComponents: [.date, .hourAndMinute])
+                .labelsHidden()
+                .accessibilityIdentifier("hide-until-moment")
+            if isPast {
+                Text("This moment has passed. Choose a later one.")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.statusError)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Hide") {
+                    model.hide(project.id, until: moment)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(isPast)
+            }
+        }
+        .padding(DesignTokens.space16 + DesignTokens.space4)
+        .frame(width: 380)
     }
 }
 
