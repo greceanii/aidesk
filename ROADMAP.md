@@ -19,6 +19,7 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 10 | [recovery](phases/10-recovery.md) | 2–4 | Reliable lifecycle and failure handling |
 | 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + personal beta | Acceptance and a real working day |
 | 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
+| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build, the very last phase: after every other change (the user, 2026-10-30) |
 | 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
 | 15 | [product-design](phases/15-product-design.md) | 4–7 | Own design system and prototype as claude.ai artifacts kept in `design/`, the app restyled to them (recommended right after 09, before 10) |
 | 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
