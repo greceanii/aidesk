@@ -133,13 +133,13 @@ public enum FileOperations {
 
     /// A change of case only ("readme.md" → "README.md") on a case-insensitive
     /// volume, where the new name "exists" as the old one. On a case-sensitive
-    /// volume the two names can be two files: then this is false.
+    /// volume the two names can be two entries, even of one file (hard links):
+    /// the folder then lists the new name itself, and this is false.
     private static func isCaseChange(of path: String, to target: String) -> Bool {
-        guard target.lowercased() == path.lowercased() else { return false }
-        var source = stat()
-        var existing = stat()
-        guard lstat(path, &source) == 0, lstat(target, &existing) == 0 else { return false }
-        return source.st_dev == existing.st_dev && source.st_ino == existing.st_ino
+        guard target.lowercased() == path.lowercased(), exists(target) else { return false }
+        let folder = (target as NSString).deletingLastPathComponent
+        let listed = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        return !listed.contains((target as NSString).lastPathComponent)
     }
 
     private static func checked(_ result: Result<String, NameProblem>, folder: String) throws(FileProblem) -> String {

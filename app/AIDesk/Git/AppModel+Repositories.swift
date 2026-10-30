@@ -88,14 +88,16 @@ extension AppModel {
         }
     }
 
-    /// A chosen repository that left the list (its folder was deleted, its
-    /// `.git` removed): the Changes tab goes back to the folder's own, as the
-    /// picker that could do it is gone when one repository is left.
+    /// A chosen repository that is gone (its folder was deleted, its `.git`
+    /// removed): the Changes tab goes back to the folder's own, as the picker
+    /// that could do it is gone when one repository is left. Leaving the list
+    /// is not enough: a Git command that failed once leaves a repository out
+    /// of one read, and the choice stays for the next.
     func dropMissingChangesRepositories(of project: ProjectID) {
-        let list = projectRepositories.shownRepositories(of: project)
         for workspace in workspaces.values where workspace.projectID == project {
             guard let folder = changesRepositoryByWorkspace[workspace.id],
-                !list.contains(where: { GitPaths.same($0.id, folder) })
+                projectRepositories.repository(at: folder, in: project) == nil,
+                !FileManager.default.fileExists(atPath: LocalFileWorkspace.join(folder, ".git"))
             else { continue }
             chooseChangesRepository(nil, for: workspace.id)
         }

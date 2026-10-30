@@ -100,22 +100,33 @@ struct FileMenuTests {
         #expect(await eventually { model.documents.tabs(of: document.key.workspace).isEmpty })
     }
 
-    /// PR 17 review: the Trash keeps only the disk's version, so text that
-    /// could not be written keeps the file and its tab.
-    @Test(arguments: [false, true])
-    func deleteStopsAtUnsavedText(conflict: Bool) async throws {
+    /// PR 17 review: the dialog promises the file is saved first, also with autosave off.
+    @Test func deleteSavesTheOpenFileFirst() async throws {
         let (model, folder, tree, trash) = try await model()
         defer { Task { await cleanUp(model, folder) } }
-        model.editorSettings.setAutosave(conflict)
         let readme = LocalFileWorkspace.join(tree.root, "README.md")
         let document = try #require(model.openFile(readme))
         #expect(await eventually { document.openedText != nil })
         document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "unsaved\n")
         #expect(document.isDirty)
-        if conflict {
-            try Data("another program's\n".utf8).write(to: URL(filePath: readme), options: .atomic)
-            await document.checkDisk()
-        }
+        model.trashItem(FileRequest(kind: .delete, path: readme, isDirectory: false))
+        #expect(await eventually { model.documents.documents[document.key] == nil })
+        #expect(try String(contentsOfFile: trash + "/README.md", encoding: .utf8).hasPrefix("unsaved\n"))
+        #expect(model.shell.fileActionProblem == nil)
+    }
+
+    /// PR 17 review: the Trash keeps only the disk's version, so text that
+    /// could not be written keeps the file and its tab.
+    @Test func deleteStopsAtAConflict() async throws {
+        let (model, folder, tree, trash) = try await model()
+        defer { Task { await cleanUp(model, folder) } }
+        let readme = LocalFileWorkspace.join(tree.root, "README.md")
+        let document = try #require(model.openFile(readme))
+        #expect(await eventually { document.openedText != nil })
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "unsaved\n")
+        #expect(document.isDirty)
+        try Data("another program's\n".utf8).write(to: URL(filePath: readme), options: .atomic)
+        await document.checkDisk()
         model.trashItem(FileRequest(kind: .delete, path: readme, isDirectory: false))
         #expect(await eventually { model.shell.fileActionProblem != nil })
         #expect(model.shell.fileActionProblem?.contains("could not be saved") == true)

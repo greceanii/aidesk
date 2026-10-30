@@ -356,9 +356,6 @@ struct AttentionTests {
 
     // MARK: Review of phase 04 (PR #6)
 
-    /// A tool finishing beside a permission request (a subagent, a parallel
-    /// call) keeps the wait, its item and its notice; the tool the permission
-    /// was for ends it.
     /// PR 17 review: background work killed by the user leaves no hook; the
     /// session does not stay "working" forever, and the silence asks nothing.
     @Test func backgroundWorkWithoutReportsEndsInAnUnknownStatus() async throws {
@@ -375,8 +372,12 @@ struct AttentionTests {
         #expect(await eventually { item.agentStatus.state == .unknown })
         #expect(bench.model.attention.item(for: item.id) == nil)
         #expect(item.agentDescription == "status unknown")
+        #expect(item.lastAgentEvent?.metadata[TaskRules.Key.state] == AgentState.unknown.rawValue, "in the log too")
     }
 
+    /// A tool finishing beside a permission request (a subagent, a parallel
+    /// call) keeps the wait, its item and its notice; the tool the permission
+    /// was for ends it.
     @Test func aParallelToolDoesNotEndAWaitForPermission() async throws {
         let bench = try Bench()
         bench.look(at: try bench.agent("Here", in: bench.projectA))

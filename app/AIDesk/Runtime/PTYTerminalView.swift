@@ -49,6 +49,7 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     /// True while a click without Command is handled (F15): SwiftTerm then
     /// also looks at the plain-text links under the pointer.
     private(set) var isPlainClick = false
+    private var didOpenLink = false
 
     /// An address in plain text, such as one in the user's own prompt (the
     /// agent prints its own as OSC 8 links), opens on a click as those do
@@ -56,17 +57,19 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     /// click only in a hover mode, so the click is handled in one; the agent's
     /// links stay underlined in `.always` before and after.
     override func mouseUp(with event: NSEvent) {
-        guard linkHighlightMode == .always, !event.modifierFlags.contains(.command) else {
+        if event.modifierFlags.contains(.command) {
+            commandClickEnded(event)
+            return
+        }
+        guard linkHighlightMode == .always else {
             super.mouseUp(with: event)
             return
         }
         // A program that reports the mouse (vim, htop) owns the click: SwiftTerm
         // opens a link instead of sending the release, which would leave the
-        // program in a drag. This mode opens links only with Command.
+        // program in a drag.
         if currentMouseMode != .off {
-            linkHighlightMode = .hoverWithModifier
-            defer { linkHighlightMode = .always }
-            super.mouseUp(with: event)
+            endClickWithoutLinks(event)
             return
         }
         isPlainClick = true
@@ -76,6 +79,34 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
             isPlainClick = false
         }
         super.mouseUp(with: event)
+    }
+
+    /// A Command-click opens the link under it. SwiftTerm then does not send
+    /// the release a program that reports the mouse waits for: it goes after.
+    private func commandClickEnded(_ event: NSEvent) {
+        didOpenLink = false
+        super.mouseUp(with: event)
+        guard didOpenLink, currentMouseMode != .off else { return }
+        let release = NSEvent.mouseEvent(
+            with: .leftMouseUp, location: event.locationInWindow,
+            modifierFlags: event.modifierFlags.subtracting(.command), timestamp: event.timestamp,
+            windowNumber: event.windowNumber, context: nil, eventNumber: event.eventNumber,
+            clickCount: event.clickCount, pressure: event.pressure)
+        if let release { endClickWithoutLinks(release) }
+    }
+
+    /// In this mode a click without Command opens no link: SwiftTerm goes on
+    /// to the mouse report.
+    private func endClickWithoutLinks(_ event: NSEvent) {
+        let mode = linkHighlightMode
+        linkHighlightMode = .hoverWithModifier
+        defer { linkHighlightMode = mode }
+        super.mouseUp(with: event)
+    }
+
+    /// The delegate passed a clicked link on (`TerminalDelegateProxy`).
+    func noteLinkOpened() {
+        didOpenLink = true
     }
 
     @available(*, unavailable)

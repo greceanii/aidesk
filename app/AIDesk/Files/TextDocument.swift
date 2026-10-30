@@ -399,6 +399,16 @@ final class TextDocument: Identifiable {
         return !isDirty && diskState == .inSync
     }
 
+    /// Before what the user confirmed and needs the file on disk (Rename…,
+    /// Delete…): as `flush`, also with autosave off. A conflict or a draft to
+    /// decide on is still the user's. True when no edit is left unwritten.
+    func saveBeforeFileAction() async -> Bool {
+        autosaveTask?.cancel()
+        autosaveTask = nil
+        if isEditable, isDirty, diskState == .inSync, recoveredDraft == nil { await save() }
+        return !isDirty
+    }
+
     // MARK: Saving (06.5, 06.10)
 
     enum SaveOutcome: Equatable {

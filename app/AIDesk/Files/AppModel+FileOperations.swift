@@ -67,7 +67,7 @@ extension AppModel {
 
     /// Moves to the Trash; open files of it are written first and closed.
     /// The Trash would keep only the disk's version: text that could not be
-    /// written (autosave off, a conflict, a failed write) keeps file and tab.
+    /// written (a conflict, a failed write) keeps file and tab.
     func trashItem(_ request: FileRequest) {
         Task {
             let open = await flushedDocuments(at: request.path)
@@ -106,7 +106,7 @@ extension AppModel {
         let open = documents.documents.values.filter {
             $0.key.canonicalPath == root || $0.key.canonicalPath.hasPrefix(root + "/")
         }
-        for document in open { _ = await document.flush() }
+        for document in open { _ = await document.saveBeforeFileAction() }
         return Array(open)
     }
 

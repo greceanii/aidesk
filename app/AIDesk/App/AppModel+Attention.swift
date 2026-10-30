@@ -102,7 +102,8 @@ extension AppModel {
         item.backgroundSilence = Task { [weak self, weak item] in
             try? await Task.sleep(for: limit)
             guard let self, let item, !Task.isCancelled else { return }
-            if case .changed = item.backgroundWorkWentSilent(at: self.time.now().wall) {
+            if let event = item.backgroundWorkWentSilent(at: self.time.now().wall, eventID: ids.makeID()) {
+                log(event)
                 attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
             }
         }

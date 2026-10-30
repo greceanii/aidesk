@@ -87,6 +87,11 @@ struct FileOperationsTests {
         #expect(throws: FileProblem.self) { _ = try FileOperations.rename(lower, to: "README.md") }
         #expect(try String(contentsOfFile: lower, encoding: .utf8) == "first")
         #expect(try String(contentsOfFile: upper, encoding: .utf8) == "second")
+        // Hard links of one file are two entries too: a rename of one over
+        // the other would do nothing and report success.
+        try FileManager.default.removeItem(atPath: upper)
+        try FileManager.default.linkItem(atPath: lower, toPath: upper)
+        #expect(FileOperations.renameTarget(of: lower, to: "README.md") == .failure(.exists(name: "README.md")))
         // With no other file there, the case changes.
         try FileManager.default.removeItem(atPath: upper)
         #expect(try FileOperations.rename(lower, to: "README.md") == upper)

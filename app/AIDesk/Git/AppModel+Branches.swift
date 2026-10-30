@@ -143,7 +143,8 @@ extension AppModel {
     func requestNewBranch(from base: String, in repository: BranchRepository) {
         closeBranchPopups()
         // From the current commit no file changes: nothing to warn the sessions' users of.
-        let isCurrent = base == "HEAD" || base == repository.head?.branchName
+        // Read now: the list's head can be behind an agent's own switch.
+        let isCurrent = base == "HEAD" || base == repository.location.readHead()?.branchName
         let running = isCurrent ? 0 : runningSessions(touching: repository.id)
         shell.branchRequest = BranchRequest(kind: .newBranch(base: base, running: running), repository: repository)
     }

@@ -116,6 +116,26 @@ struct PlainLinkClickTests {
         #expect(view.linkHighlightMode == .always)
     }
 
+    /// PR 17 review: a Command-click on a link opens it and the program still
+    /// gets the release; beside a link SwiftTerm sends it, and only once.
+    @Test func aCommandClickInAProgramThatReportsTheMouse() async {
+        let (view, _, window) = terminal(showing: "https://example.com/aidesk-f15 and more", marked: true)
+        defer { window.close() }
+        let spy = MouseReportSpy()
+        view.terminalDelegate = spy
+        view.feed(text: "\u{1b}[?1000h")
+        CommandKeyLinks.apply(commandHeld: true)
+        defer { CommandKeyLinks.apply(commandHeld: false) }
+        click(view, column: 4, command: true)
+        #expect(await eventually { spy.reports == 2 }, "the press and the release")
+        #expect(spy.opened == ["https://example.com/aidesk-f15"])
+        click(view, column: 36, command: true)
+        #expect(await eventually { spy.reports == 4 })
+        #expect(spy.opened.count == 1)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(spy.reports == 4)
+    }
+
     /// PR 17 review: Command released in another app is never seen here.
     @Test func leavingTheAppEndsTheModeOfAHeldCommand() {
         let (view, _, window) = terminal(showing: "text")
@@ -193,6 +213,7 @@ private final class MouseReportSpy: TerminalViewDelegate {
     }
 
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        (source as? PTYTerminalView)?.noteLinkOpened()
         opened.append(link)
     }
 

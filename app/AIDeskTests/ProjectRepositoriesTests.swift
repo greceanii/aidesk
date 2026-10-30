@@ -197,6 +197,32 @@ struct ProjectRepositoriesTests {
         #expect(model.changesRepositoryByWorkspace[workspace] == nil)
     }
 
+    /// PR 17 review: the choice stays while its repository is there, also
+    /// when it is the last one listed or a read left it out.
+    @Test func aChosenRepositoryStaysWhileItIsThere() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 3 })
+        let app = try #require(model.projectRepositories.shownRepositories(of: project).first { $0.name == "app" })
+        model.showRepository(app, in: project)
+        #expect(await eventually { model.shownGit?.folder == app.id })
+        // The only one left: no list is shown, the repository is still there.
+        try FileManager.default.removeItem(atPath: setup.landing)
+        try FileManager.default.removeItem(atPath: setup.suite.root + "/.git")
+        model.projectRepositories.reload(git: model.git)
+        #expect(await eventually { model.projectRepositories.lists[project]?.map(\.id) == [app.id] })
+        #expect(model.shownGit?.folder == app.id)
+        // Git does not take its `.git` in this read: left out of the list, not gone.
+        let git = setup.app + "/.git"
+        try FileManager.default.moveItem(atPath: git, toPath: git + ".saved")
+        try Data("gitdir: /nowhere\n".utf8).write(to: URL(filePath: git))
+        model.projectRepositories.reload(git: model.git)
+        #expect(await eventually { model.projectRepositories.lists[project]?.isEmpty == true })
+        #expect(model.shownGit?.folder == app.id)
+    }
+
     /// PR 17 review: a new branch from another commit changes the files of
     /// the sessions running there, as a checkout does; the dialog says so.
     @Test func aNewBranchFromAnotherCommitWarnsOfRunningSessions() async throws {
@@ -213,6 +239,10 @@ struct ProjectRepositoriesTests {
         #expect(model.shell.branchRequest?.kind == .newBranch(base: "f30a-icons-meta", running: 1))
         model.requestNewBranch(from: "f30c-site-icons", in: app)
         #expect(model.shell.branchRequest?.kind == .newBranch(base: "f30c-site-icons", running: 0))
+        // An agent switched meanwhile; the list's head is behind, the warning is not.
+        try await setup.suite.run("switch", "-q", "f30a-icons-meta", in: setup.app)
+        model.requestNewBranch(from: "f30c-site-icons", in: app)
+        #expect(model.shell.branchRequest?.kind == .newBranch(base: "f30c-site-icons", running: 1))
     }
 
     @Test func gitsRefusalIsShownAndANewBranchIsSwitchedTo() async throws {

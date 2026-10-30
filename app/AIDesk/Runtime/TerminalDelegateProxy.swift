@@ -50,6 +50,7 @@ final class TerminalDelegateProxy: TerminalViewDelegate {
         // A click without Command found a plain-text link: only an address
         // opens, a path needs Command (F1, F15).
         if (source as? PTYTerminalView)?.isPlainClick == true, !TerminalLink.isAddress(link) { return }
+        (source as? PTYTerminalView)?.noteLinkOpened()
         onOpenLink?(link)
     }
 

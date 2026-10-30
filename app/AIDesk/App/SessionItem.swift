@@ -402,10 +402,17 @@ final class SessionItem: Identifiable {
         return runLength <= RunSpan.failedResumeWindow
     }
 
-    func backgroundWorkWentSilent(at time: Date) -> AgentStatusMachine.Outcome {
-        let outcome = agentMachine.backgroundWorkWentSilent(at: time)
-        if case .changed = outcome { session.agentStatus = agentMachine.status }
-        return outcome
+    /// Nil when the status did not change; else the event for the log.
+    func backgroundWorkWentSilent(at time: Date, eventID: SessionEventID) -> SessionEvent? {
+        guard case .changed = agentMachine.backgroundWorkWentSilent(at: time) else { return nil }
+        session.agentStatus = agentMachine.status
+        let event = makeEvent(
+            .agentStateReported, id: eventID, at: time, confidence: .unknown,
+            metadata: [TaskRules.Key.state: AgentState.unknown.rawValue])
+        agentEvents.append(event)
+        if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
+        lastAgentEvent = event
+        return event
     }
 
     /// The run ended: the agent is gone, its status is unknown.
