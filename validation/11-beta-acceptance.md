@@ -1,6 +1,6 @@
 # Validation report 11 — full acceptance and personal beta
 
-Date / commit: 2026-10-27; phase start 17cb57f (branch `phase-11` from `main` fast-forwarded to `origin/main`); see `git log`.
+Date / commit: 2026-10-27 – 2026-10-30; phase start 17cb57f (branch `phase-11` from `main` fast-forwarded to `origin/main`); see `git log`.
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2; Xcode 26.3 (17C529), SDK 26.2, Swift 6.2.4, swift-format 6.2.3; Debug for the checks, Release for the measurements.
 Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); at the start of the phase Claude Code 2.1.311, Codex CLI 0.164.0 (phase 10's T20); on 2026-10-28 Codex 0.165.0 (upgraded by its own prompt during T17 / T18, RISKS Q45) and Claude Code 2.1.312 (its own background updater).
 Fixture paths used: temporary folders of each test (`aidesk-tests-*`, `aidesk-recovery-*`), a Time Machine fixture under `app/build/` (not `/private/tmp`, which macOS excludes from backups as a whole). The user's data in `~/Library/Application Support/dev.aidesk.AIDesk/` was never written; it was read once, at the user's request, for an aggregate count of what the new retention would delete (T07). The user's running AIDesk (pid 638) was never signalled.
@@ -68,6 +68,7 @@ Raw data: `validation/11-beta-acceptance/raw/` (outside Git); the measurements' 
 | T56 | The user's short check of build 2 (zip 5e81bc6), 2026-10-30: everything passed except two small requests — a plain address in the prompt opens but should be blue as Claude's own links; "with Claude & Codex" on its own line in About. Fixed in 1ca767f: `PlainLinkMarker` (AIDeskCore) wraps a plain `http(s)://` address in OSC 8 with ANSI blue on the output's way to the terminal, live and in History (Claude's own links are `ESC]8;;…` + `ESC[34m`, read in a fixture recording); `PlainLinkMarkerTests` (9 cases: the prompt, the colour restored for 16 / 256 / RGB colours, trailing punctuation, the program's own links and sequences, batch ends, words) and `PlainLinkClickTests.aMarkedAddressIsALinkOfTheTerminal` (SwiftTerm takes the sequence; a click opens it). Throughput of the marker (-O, 64 MB): 529 MB/s on coloured agent-like output, 1.1 GB/s on plain text, 203 MB/s with an address on every line. `Scripts/check.sh`: lint clean, core 336, app 314, both builds | The address blue and a link; About on two lines; nothing else changes | All pass; the zip `AIDesk-beta-1ca767f.zip` built (SHA-256 7f7d73ee…e8e5); the look on the user's Mac remains | PASS (automated) |
 | T57 | The user's look at `AIDesk-beta-1ca767f.zip`, 2026-10-30: an address in a new prompt blue as Claude's links, About on two lines | Both as asked | "да все ок" (the user) | PASS |
 | T58 | 11.9: the user's agreement with `app/docs/KNOWN-ISSUES.md` (M6), 2026-10-30, asked as four questions with the recommended choice first | Each "proposed" row accepted, moved or fixed | All four as recommended: the terminal's limits (Codex's live theme, VoiceOver, a plain address cut between outputs) accepted; no terminal search accepted, a find bar to BACKLOG B03; the CLIs' statuses (hook order by version, no Codex turn failure, background work only from Claude) accepted; the main-thread stalls measured again in phase 16 (16.6). Every row now accepted, decided or by design | PASS |
+| T59 | The final perf-smoke (`Scripts/perf-smoke.sh --phase 11`, profile v2, 2026-10-30 16:07–16:12, the user away at their go, load 2.8–6.0), the same screen as the phase 10 row | No regression above the `PERFORMANCE.md` threshold, or one analysed | Against 498cc37 (phase 10): footprint +5%, CPU −0.3%, switch p95 −31%, busy agents −9%. Against 2ceb89d (phase 11's first row): footprint +22 MB (+20%) at every stage, constant, not growing with output or agents, within the 150 MB budget; CPU +5%, switch p95 +1.3 ms. The user's decision: recorded, the A/B with a memory breakdown in phase 16.6 (`validation/perf-smoke.md`) | PASS (the footprint analysed, its cause open) |
 
 ## Performance
 
@@ -100,9 +101,11 @@ Release, the built-in Retina display at 120 Hz, the Mac idle (no input for 15–
 
 Row added to `validation/perf-smoke.md`: yes — 2ceb89d, profile v2, 21:49, the Mac idle (no input for 7 minutes, load 3.0 at the start), window visible at the start and the end. Against the phase 10 row 498cc37 (same profile and screen): footprint 110.0 against 125.7 MB (−12%), CPU 9.54 against 10.08% (−5%), switch p95 28.3 against 43.0 ms (−34%), 5 busy agents 5.15 against 6.21% during, the large output recorded 3.17 s with 0 bytes lost; no regression, so no A/B was needed. RSS of the descendants 85.8 against 33.4 MB (reported, not judged): the same 30 fixture processes; the phase 15 code (24c3b6b) gave 82–84 MB in the A/B of the same evening and 32–33 MB an hour earlier, the phase 10 code 72–90 MB — the state of the Mac's memory, not the code.
 
+Final row, added: yes — 7cf1c0a, profile v2, 2026-10-30 16:07 at the user's go, the window visible at the start and the end, load 2.8. Against the phase 10 row 498cc37: footprint 132.1 against 125.7 MB (+5%), CPU 10.05 against 10.08%, switch p95 29.6 against 43.0 ms (−31%) — no regression. Against the phase 11 row 2ceb89d the footprint is +22 MB (+20%) at every stage, a constant offset within the 150 MB budget; its cause goes to phase 16.6 by the user's decision (T59).
+
 ## Code quality
 
-`swift format lint`: no findings (T01, after 2ceb89d). New compiler warnings: none. Self-review of the phase diff: done for 11.0 and 11.5; the retain cycle of `RecordingSettings.onChange` capturing itself avoided (it reads the settings through the model).
+`swift format lint`: no findings (T01, after 2ceb89d; again in every `Scripts/check.sh` of 11.8 up to 1ca767f, T54, T56). New compiler warnings: none. Self-review of the phase diff: done for 11.0 and 11.5, and for each fix of 11.8 with its own test; the retain cycle of `RecordingSettings.onChange` capturing itself avoided (it reads the settings through the model). The plain-link marker measured on its own (-O): 529 MB/s on coloured output, 1.1 GB/s on plain text (T56).
 
 ## Manual checks
 
@@ -112,8 +115,15 @@ Row added to `validation/perf-smoke.md`: yes — 2ceb89d, profile v2, 21:49, the
 
 - M4 (the soak, run by the user overnight 2026-10-28/29; the user: "8 часовая проверка прошла"): T40, within the budget without the accepted deviation of phase 09.
 
-The rest pending. The user's checks (the working day) are listed in the handoff and are never marked done without the user's confirmation.
+- M5 (the working day): two beta days by the user on their own projects, 2026-10-29 and 2026-10-30 (the handoff's 11.6 / 11.7); the fixes checked by the user on the zips f04b719, 5e81bc6 and 1ca767f (T56, T57).
+- M6 (the known limits): agreed by the user 2026-10-30 (T58).
+
+Every manual check is done and confirmed by the user.
 
 ## Limitations
 
-Filled in at the end of the phase.
+- The accepted limits of the beta are `app/docs/KNOWN-ISSUES.md`, agreed with the user 2026-10-30 (A28).
+- The footprint offset of the final perf-smoke (+22 MB against the phase's start, within the budget) and the main-thread stalls of the second beta day are not attributed; phase 16.6 measures them (BACKLOG B02).
+- The real-CLI tests ran on Claude Code 2.1.311–2.1.314 and Codex 0.164.0–0.165.0; a newer CLI may change the hooks (KNOWN-ISSUES, RISKS Q39). F18's `monitor` type is read from Claude Code 2.1.314's schema, not from a real run with a subscription.
+- The beta ran on two Macs of the user (M2 Pro and M1 Pro); no other macOS version or Mac was tried.
+- The larger requests of the beta are phases 16 (F9–F12, F17), 17 (F19) and 18 (F14).

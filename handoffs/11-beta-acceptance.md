@@ -1,11 +1,11 @@
 # Phase 11 handoff — full acceptance and personal beta
 
-Updated: 2026-10-30 (the second beta day classified (F13–F23); 11.8: F13, F15, F16, F18, F20–F22 fixed and checked, T53–T55; the zip of build 2 `AIDesk-beta-5e81bc6.zip` built; the user's short check of the fixed items remains, then 11.9)
-Status: IN_PROGRESS
+Updated: 2026-10-30 (DONE: two beta days, their fixes checked by the user (T41–T57), the known limits agreed (T58, A26 / A28), the final perf-smoke recorded (T59; the footprint +22 MB against the phase's start to phase 16.6))
+Status: DONE
 Phase file: [phases/11-beta-acceptance.md](../phases/11-beta-acceptance.md)
 Phase start commit: 17cb57f (branch `phase-11`, created from `main` fast-forwarded to `origin/main` 17cb57f — the merge of PR #16 with the closing of phase 10)
 Last commit: see `git log`
-Actual effort: sessions — 1, days — 4 (so far: 2026-10-27, 28, 29 with the night soak between, 30)
+Actual effort: sessions — 1, days — 4 (2026-10-27, 28, 29 with the night soak between, 30)
 
 ## Phase steps
 
@@ -24,7 +24,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 11.7 | DONE | "11.7 — the first beta day", "11.7 — the second beta day" below; 10c27c8 | The user's requests and the logs' numbers classified (F1–F12, F13–F23); scope agreed with the user; phases 17 (security audit) and 18 (scenarios) created |
 | 11.8 | DONE | 02c72c5, 051410f, d09f0af, 5e81bc6, 2360116, 1ca767f; T41–T57 | Day 1: F1–F8 fixed (the user approved the list 2026-10-29). F4's cause: the working ring's SwiftUI `repeatForever` drew the window on every display frame (one hidden agent 10.4% → 0.5% of a core, 141 → 0.9 wakeups/s); shown, measured by the user with the window uncovered: one agent 53.8% → 11.5%, three 61.2% → 12.2% (T47). F9–F12 → `phases/16-beta-requests.md`. Day 2: F13 (the attention queue kept across Quit, a setting row, no migration), F15, F16, F18, F20–F22 fixed (T53–T55); F17 → phase 16; F23 → BACKLOG B02. The user's short check passed but for two small requests, fixed in 1ca767f (T56); the user's look at `AIDesk-beta-1ca767f.zip` passed (T57, "да все ок") |
 | 11.9 | DONE | T58; `app/docs/KNOWN-ISSUES.md`, `app/docs/BUILD.md` "A beta build for the user", BACKLOG B03 | The limits brought up to date after the beta and agreed with the user 2026-10-30 (M6; four questions, all as recommended); the release checklist of a beta zip; the unknown provider capabilities in "What the CLIs do not report"; A26 / A28 met |
-| 11.10 | IN_PROGRESS | | The final perf-smoke (the terminal's output path changed in 11.8: F4's ring, the link marker) on the same screen as the phase 10 row, compared with it; then STATUS, the report, DONE |
+| 11.10 | DONE | T59; `validation/perf-smoke.md` 7cf1c0a; STATUS | The final perf-smoke on the phase 10 row's screen: no regression against it (footprint +5%, switch p95 −31%); against the phase's first row the footprint +22 MB, analysed, its cause to phase 16.6 (the user's decision); STATUS, the report and the handoff updated; DONE with the user's result of the working days |
 
 ## Environment
 
@@ -130,11 +130,12 @@ Nothing here is marked done without the user's confirmation. Before M3 / the wor
 3. (done) The second beta day 2026-10-30 on the zip of f04b719; classified above (F13–F23).
 4. (done, T56) The user's short check of build 2 (zip 5e81bc6): all passed but two small requests, fixed in 1ca767f (plain addresses blue as links; About on two lines). The user looks at `app/build/AIDesk-beta-1ca767f.zip` (SHA-256 7f7d73ee…e8e5): an address in a new prompt is blue, About on two lines. Looked at by the user: "да все ок" (T57).
 5. (done, T58) 11.9: the known limits agreed with the user; A26 / A28 met.
-6. 11.10: the final perf-smoke with the Mac untouched for ~8 minutes (`cd /Users/macbook/Sites/aidesk/app && Scripts/perf-smoke.sh --phase 11 --note "…" --record`), compared with the phase 11 row 2ceb89d and the phase 10 row 498cc37 by profile v2 and the 20% threshold; then STATUS, the report, DONE. Then phases 16 → 17 → 18 → 12.
+6. (done, T59) 11.10: the final perf-smoke recorded; phase 11 DONE.
+7. Next: the user pushes `phase-11` and opens the PR. Then phase 16 (F9–F12, F17, and 16.6: B02 with the footprint offset), 17, 18, 12.
 
 ## Completion criteria
 
-- [ ] All mandatory acceptance rows are closed, or scope changes are agreed and marked separately.
-- [ ] No blocking loss of data / processes / input.
-- [ ] The personal working day is done and the feedback is classified.
-- [ ] The user has received clear limitations and recovery instructions.
+- [x] All mandatory acceptance rows are closed, or scope changes are agreed and marked separately.
+- [x] No blocking loss of data / processes / input.
+- [x] The personal working day is done and the feedback is classified.
+- [x] The user has received clear limitations and recovery instructions.
