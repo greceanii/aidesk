@@ -37,7 +37,20 @@ Hard: 11 (the beta accepted), 15 (the design system). Recommended after 17: scen
 - A scenario never types into a session that is working or waiting for a permission; a stopped scenario sends nothing more.
 - No new constant CPU while a scenario waits (it is woken by status changes).
 
+## Outputs
+
+- Prototype boards for scenarios in `design/`, both artifacts republished
+- Scenario model, store and runner in the app
+- `validation/18-scenarios.md` and the handoff
+
 ## Completion criteria
 
 - The user's choices from the prototypes built and looked at by the user; the user ran a scenario of their own.
 - `../ACCEPTANCE.md` rows unchanged or extended with the user's agreement.
+
+
+## Out of scope
+
+- A scenario that runs Git, writes files or calls an API itself.
+- Scheduled or unattended scenarios started without the user.
+- Sharing scenarios between users or Macs.

@@ -39,7 +39,21 @@ Hard: 11 (the beta accepted), 15 (the design system).
 - F12: the user's own status line is printed unchanged; the global CLI configuration unchanged (SHA-256 before and after); the values match what the CLI itself shows (`/usage` or its status line) at the same moment.
 - No new constant CPU while idle (the timer of F10 sleeps; F12 updates only when a CLI reports).
 
+## Outputs
+
+- Prototype boards for F9 / F17, F10, F11 and F12 in `design/`, both artifacts republished
+- Project and tab order, Hide Until…, the app icon, the usage panel in the app
+- B02 measured and its cause named
+- `validation/16-beta-requests.md` and the handoff
+
 ## Completion criteria
 
 - The user's choices from the prototypes built and looked at by the user.
 - `../ACCEPTANCE.md` rows unchanged or extended with the user's agreement.
+
+
+## Out of scope
+
+- Usage of sessions AIDesk did not start, any network call or reading of the CLIs' credentials for F12.
+- Stopping or pausing a project's running sessions on Hide Until….
+- The other second-day requests that went to phases 17 and 18.
