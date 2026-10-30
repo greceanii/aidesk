@@ -33,3 +33,5 @@ Phase 01 (01.3 deployment target, build scheme), phase 12 (distribution channel)
 ## Revision conditions
 
 A second Mac appears (Intel or older than macOS 15); a requirement to distribute the app to other people; the target Mac moves to macOS 26 with APIs worth raising the minimum for.
+
+The user's decision (2026-10-30): an Intel build is wanted, but only at the very end, after every other change — phase 19 (`phases/19-intel-build.md`), which revises the architectures here. Until then arm64 only.

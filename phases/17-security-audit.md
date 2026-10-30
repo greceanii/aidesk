@@ -46,7 +46,21 @@ Hard: 11 (the beta accepted). Recommended after 16 (the user's order 16 â†’ 17 â
 - Hostile fixtures (a repository with a malicious Git configuration and hooks, a program printing hostile escape sequences and links, a forged hook event) change nothing beyond what the threat model allows.
 - The user's data and global CLI configuration untouched (SHA-256 before and after).
 
+## Outputs
+
+- `SECURITY.md`: the threat model and the verdict of every area
+- The findings list with severities and decisions; fixes with their tests
+- Hostile fixtures kept for later phases
+- `validation/17-security-audit.md` and the handoff
+
 ## Completion criteria
 
 - `SECURITY.md` and the findings list agreed with the user; the agreed fixes built and tested.
 - `../ACCEPTANCE.md` rows unchanged or extended with the user's agreement.
+
+
+## Out of scope
+
+- Penetration testing of the CLIs themselves, Anthropic's or OpenAI's services, or the user's projects.
+- Buying a Developer ID or notarizing (phase 12), unless the user moves it here in question 3.
+- Fixing findings the user sent to the backlog.

@@ -19,6 +19,10 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 10 | [recovery](phases/10-recovery.md) | 2–4 | Reliable lifecycle and failure handling |
 | 11 | [beta-acceptance](phases/11-beta-acceptance.md) | 3–5 + personal beta | Acceptance and a real working day |
 | 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
+| 16 | [beta-requests](phases/16-beta-requests.md) | 3–5 | The beta days' larger requests: project and tab order, Hide Until…, the app icon, usage limits; B02 |
+| 17 | [security-audit](phases/17-security-audit.md) | 3–5 | Threat model, audit by area, agreed fixes with tests |
+| 18 | [scenarios](phases/18-scenarios.md) | 5–8 | Scenarios run across agent sessions |
+| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build, the very last phase: after every other change (the user, 2026-10-30) |
 | 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
 | 15 | [product-design](phases/15-product-design.md) | 4–7 | Own design system and prototype as claude.ai artifacts kept in `design/`, the app restyled to them (recommended right after 09, before 10) |
 | 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
@@ -49,6 +53,14 @@ graph LR
   P09 --> P11[11 beta]
   P10 --> P11
   P11 --> P12[12 distribution]
+  P11 --> P16[16 beta requests]
+  P15 --> P16
+  P11 --> P17[17 security]
+  P11 --> P18[18 scenarios]
+  P15 --> P18
+  P16 --> P19[19 intel build]
+  P17 --> P19
+  P18 --> P19
   P13[13 english, no hard deps]
 ```
 
@@ -59,7 +71,7 @@ graph LR
 - 15 (product design) needs the finished and measured functionality of 03–09; it is recommended right after 09 and before 10, so that the recovery UI (10) and the beta (11) use the final look (ADR-012).
 - 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 12. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 18 → 12 → 19. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
 
 ## Checkpoints
 
