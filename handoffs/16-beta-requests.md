@@ -18,8 +18,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 16.3 | IN_PROGRESS | 6c32463; `HideUntilTests`, `HideUntilAppTests` on an injected clock | Built. The submenu says "Now until …" instead of a checkmark, a small difference from the board. The native menus wait for the user's look |
 | 16.4 | IN_PROGRESS | f92e139; Release has `AppIcon.icns`, 256 and 16 px looked at | Built, every size. The Dock and Finder wait for the user's look |
 | 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. **Left:** one short paid request per provider with the user's go: the field names against the real CLIs (Codex's `transcript_path` above all), the values against `/usage` or the status line, SHA-256 before and after |
-| 16.6 | TODO | | B02: main-thread stalls under load, footprint +22 MB A/B against 2ceb89d |
-| 16.7 | TODO | | Tests, perf-smoke, documents, report; the user's look at F9–F12 / F17 in the built app; DONE only after it |
+| 16.6 | IN_PROGRESS | `validation/16-beta-requests.md` | Footprint: cause named, a ~15 MB chunk a run has or has not, plus ~6 MB of real growth; nothing avoidable, nothing changed. Stalls: not load, not reproduced by fixtures; **cause not named**, needs a Time Profiler run on the user's real working AIDesk, with their go |
+| 16.7 | IN_PROGRESS | check.sh green; perf-smoke row 6736d2d, analysed; report started; zip in Next actions | Left: `Scripts/test.sh ui` with Automation Mode, the real CLIs, the user's look; DONE only after it |
 
 ## Environment
 
@@ -76,7 +76,7 @@ Before any change of the design: both artifacts listed and every content file co
 
 ## Running and manual checks
 
-None yet.
+None confirmed yet by the user.
 
 ## Next actions
 
