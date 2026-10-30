@@ -94,10 +94,14 @@ final class HistoryTerminal {
         let replaySize = fontSize
         let replayed = Self.makeView(palette: palette, fontSize: replaySize)
         var sinceYield = 0
+        // The recording keeps the program's bytes; its addresses are marked
+        // as the live terminal marked them (F15).
+        var links = PlainLinkMarker()
         for record in loaded.records {
             switch record {
             case .output(let data, _):
-                replayed.feed(byteArray: [UInt8](data)[...])
+                let bytes = [UInt8](data)
+                replayed.feed(byteArray: links.mark(bytes[...])?[...] ?? bytes[...])
                 sinceYield += data.count
                 if sinceYield >= batchBytes {
                     sinceYield = 0

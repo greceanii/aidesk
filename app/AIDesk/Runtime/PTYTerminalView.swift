@@ -167,6 +167,8 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
 private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
     let recorder = Mutex<TranscriptRecorder?>(nil)
     let windowSize = Mutex(winsize())
+    /// Web addresses of the plain text drawn as links (F15).
+    private let links = Mutex(PlainLinkMarker())
     /// Set once on the main actor before the start; called there.
     nonisolated(unsafe) var onTerminated: (@MainActor (Int32?) -> Void)?
     nonisolated(unsafe) private weak var view: TerminalView?
@@ -180,7 +182,11 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
         // Recorded first, so the recording has the batch even if the parse
         // stops the program (it never does; the order only keeps them equal).
         recorder.withLock { $0 }?.record(slice)
-        view?.feed(byteArray: slice)
+        if let marked = links.withLock({ $0.mark(slice) }) {
+            view?.feed(byteArray: marked[...])
+        } else {
+            view?.feed(byteArray: slice)
+        }
     }
 
     /// On the main queue (the process's dispatch queue), after the last output.

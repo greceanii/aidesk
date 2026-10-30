@@ -5,7 +5,8 @@ import AppKit
 /// beta day). The version, the build and the copyright come from the bundle.
 @MainActor
 enum AboutPanel {
-    static let developer = "Greceanii Nicolai with Claude & Codex"
+    static let developer = "Greceanii Nicolai"
+    static let partners = "with Claude & Codex"
     static let email = "greceanii89@gmail.com"
 
     static func show() {
@@ -21,7 +22,8 @@ enum AboutPanel {
             .foregroundColor: DesignTokens.textPrimary.nsColor,
             .paragraphStyle: centered,
         ]
-        let text = NSMutableAttributedString(string: "Developer: \(developer)\n", attributes: plain)
+        // The partners on a line of their own (the user after the short check).
+        let text = NSMutableAttributedString(string: "Developer: \(developer)\n\(partners)\n", attributes: plain)
         var link = plain
         link[.link] = URL(string: "mailto:\(email)")
         text.append(NSAttributedString(string: email, attributes: link))

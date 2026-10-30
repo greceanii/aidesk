@@ -1,3 +1,4 @@
+import AIDeskCore
 import AppKit
 import Foundation
 import SwiftTerm
@@ -63,7 +64,9 @@ struct PlainLinkClickTests {
         }
     }
 
-    private func terminal(showing line: String) -> (PTYTerminalView, TerminalDelegateProxy, NSWindow) {
+    private func terminal(showing line: String, marked: Bool = false) -> (
+        PTYTerminalView, TerminalDelegateProxy, NSWindow
+    ) {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: [.titled], backing: .buffered,
             defer: false)
@@ -78,8 +81,23 @@ struct PlainLinkClickTests {
         let proxy = TerminalDelegateProxy()
         proxy.target = view
         view.terminalDelegate = proxy
-        view.feed(text: Array(repeating: line, count: Self.rows).joined(separator: "\r\n"))
+        let text = Array(Array(repeating: line, count: Self.rows).joined(separator: "\r\n").utf8)
+        var marker = PlainLinkMarker()
+        view.feed(byteArray: (marked ? marker.mark(text[...]) ?? text : text)[...])
         return (view, proxy, window)
+    }
+
+    /// The live output's addresses become the terminal's own links (F15):
+    /// SwiftTerm takes the marked sequence, and a click opens the address.
+    @Test func aMarkedAddressIsALinkOfTheTerminal() {
+        let (view, proxy, window) = terminal(showing: "❯ review https://example.com/aidesk-f15 now", marked: true)
+        defer { window.close() }
+        var opened: [String] = []
+        proxy.onOpenLink = { opened.append($0) }
+        click(view, column: 12)
+        #expect(opened == ["https://example.com/aidesk-f15"])
+        click(view, column: 2)
+        #expect(opened.count == 1)
     }
 
     @Test func aPlainAddressOpensOnAClickAndAPathOnlyWithCommand() throws {
