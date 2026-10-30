@@ -25,11 +25,42 @@ extension AppModel {
         return sessionIndex.byProject[project] ?? []
     }
 
-    /// The tab row of a project: its visible sessions in creation order.
+    /// The tab row of a project: its visible sessions, in the order the user
+    /// put them (F17) and new ones after them in creation order.
     func tabs(of project: ProjectID?) -> [SessionItem] {
         _ = navigationRevision
         guard let project else { return [] }
-        return sessions(of: project).filter(\.hasTab)
+        return Reorder.arranged(
+            sessions(of: project).filter(\.hasTab), by: \.id, order: tabOrderByProject[project] ?? [])
+    }
+
+    /// Moves a tab in its row and saves the order; never touches a run or the selection.
+    func moveTab(_ item: SessionItem, before target: SessionID?) {
+        let project = item.session.projectID
+        let current = tabs(of: project).map(\.id)
+        let moved = Reorder.moved(current, moving: item.id, before: target)
+        guard moved != current else { return }
+        tabOrderByProject[project] = moved
+        persistence.save(
+            tabOrderByProject.map { SavedTabOrder(project: $0.key, sessions: $0.value) }
+                .sorted { $0.project.description < $1.project.description })
+        navigationChanged()
+    }
+
+    /// Where Move Tab Left / Right puts the tab; nil at the row's end.
+    func tabStep(of item: SessionItem, left: Bool) -> SessionID?? {
+        let current = tabs(of: item.session.projectID).map(\.id)
+        guard let index = current.firstIndex(of: item.id) else { return nil }
+        if left { return index > 0 ? .some(current[index - 1]) : nil }
+        guard index + 1 < current.count else { return nil }
+        return .some(index + 2 < current.count ? current[index + 2] : nil)
+    }
+
+    /// Move Tab Left / Right; the tab stays in view.
+    func moveTab(_ item: SessionItem, left: Bool) {
+        guard let step = tabStep(of: item, left: left) else { return }
+        moveTab(item, before: step)
+        keyboardTabMoves += 1
     }
 
     func session(_ id: SessionID?) -> SessionItem? {

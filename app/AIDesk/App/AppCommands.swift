@@ -150,6 +150,18 @@ struct AppCommands: Commands {
                 .disabled(model.terminalFont.isActualSize)
             Divider()
         }
+        CommandGroup(before: .windowList) {
+            Group {
+                Button("Move Tab Left") { if let item = model.currentSession { model.moveTab(item, left: true) } }
+                    .keyboardShortcut("[", modifiers: [.shift, .option, .command])
+                    .disabled(model.currentSession.flatMap { model.tabStep(of: $0, left: true) } == nil)
+                Button("Move Tab Right") { if let item = model.currentSession { model.moveTab(item, left: false) } }
+                    .keyboardShortcut("]", modifiers: [.shift, .option, .command])
+                    .disabled(model.currentSession.flatMap { model.tabStep(of: $0, left: false) } == nil)
+            }
+            .disabled(!windowIsOpen)
+            Divider()
+        }
         CommandMenu("Terminal") {
             // Option as Meta sends Option+B as ESC b (word back in both CLIs);
             // off, Option types the layout's characters (phase 02.6).
@@ -276,6 +288,18 @@ struct ProjectActions: View {
                 model.projects.setGroup(project.id, nil)
             }
         }
+        let sections = model.projects.sections
+        let hidden = model.sidebarVisibility.hiddenProjects
+        let up = ProjectSection.step(of: project.id, up: true, in: sections, hidden: hidden)
+        let down = ProjectSection.step(of: project.id, up: false, in: sections, hidden: hidden)
+        MenuEntry.button(
+            "Move Up", shortcut: KeyboardShortcut(.upArrow, modifiers: [.shift, .option, .command]),
+            isEnabled: up != nil
+        ) { if let up { model.projects.move(project.id, before: up.before) } }
+        MenuEntry.button(
+            "Move Down", shortcut: KeyboardShortcut(.downArrow, modifiers: [.shift, .option, .command]),
+            isEnabled: down != nil
+        ) { if let down { model.projects.move(project.id, before: down.before) } }
         MenuEntry.button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([
                 URL(filePath: project.rootPath, directoryHint: .isDirectory)

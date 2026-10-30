@@ -60,6 +60,17 @@ public struct ProjectView: Hashable, Sendable, Codable {
 
 /// Everything the window needs at launch, read at once (phase 05): metadata
 /// only, never a recording or the event log.
+/// The tabs of a project in the order the user put them (F17, phase 16).
+public struct SavedTabOrder: Hashable, Sendable, Codable {
+    public let project: ProjectID
+    public let sessions: [SessionID]
+
+    public init(project: ProjectID, sessions: [SessionID]) {
+        self.project = project
+        self.sessions = sessions
+    }
+}
+
 public struct SavedState: Hashable, Sendable {
     public var projects: [Project]
     public var workspaces: [Workspace]
@@ -73,11 +84,15 @@ public struct SavedState: Hashable, Sendable {
     public var projectViews: [ProjectView]
     /// The attention queue when the last launch ended, of sessions that still exist.
     public var attention: [SavedAttention]
+    /// The tabs' order of the projects where the user changed it; of
+    /// session that still exist.
+    public var tabOrder: [SavedTabOrder]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
-        projectViews: [ProjectView] = [], attention: [SavedAttention] = []
+        projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
+        tabOrder: [SavedTabOrder] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -87,5 +102,6 @@ public struct SavedState: Hashable, Sendable {
         self.layout = layout
         self.projectViews = projectViews
         self.attention = attention
+        self.tabOrder = tabOrder
     }
 }

@@ -63,6 +63,7 @@ extension AppModel {
         }
         restoreViews(saved)
         restoreAttention(saved.attention)
+        for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }
         // The user's existing recordings meet the retention at the launch
         // (phase 11), then every few hours while the app runs.
         persistence.enforceRetention()

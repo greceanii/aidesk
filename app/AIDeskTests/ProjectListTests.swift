@@ -22,6 +22,51 @@ struct ProjectListTests {
         #expect(model.selectedProject?.lastOpenedAt != nil)
     }
 
+    /// Phase 16: the projects' and the tabs' order come back in a new launch;
+    /// a move never touches the selection.
+    @Test func theOrderSurvivesARelaunch() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-order")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "metadata.sqlite")
+        let first = AppModel(store: try SQLiteSessionStore(url: url))
+        await first.loadProjects()
+        let lumen = first.addProject(directory: "/private/tmp/aidesk-order/lumen").id
+        let harbor = first.addProject(directory: "/private/tmp/aidesk-order/harbor").id
+        let quill = first.addProject(directory: "/private/tmp/aidesk-order/quill").id
+        first.projects.move(quill, before: lumen)
+        #expect(first.projects.projects.map(\.id) == [quill, lumen, harbor])
+
+        first.selectProject(lumen)
+        let tabs = (1...4).compactMap {
+            first.addRecord(title: "Task \($0)", provider: .claude, in: lumen, visibility: .visible)
+        }
+        first.activate(tabs[1])
+        first.moveTab(tabs[3], before: tabs[0].id)
+        first.moveTab(tabs[0], left: false)
+        #expect(first.tabs(of: lumen).map(\.id) == [tabs[3], tabs[1], tabs[0], tabs[2]].map(\.id))
+        #expect(first.tabStep(of: tabs[3], left: true) == nil)
+        #expect(first.tabStep(of: tabs[2], left: false) == nil)
+        #expect(first.activeSession === tabs[1])
+        await first.projects.flush()
+        await first.persistence.flush()
+
+        let second = AppModel(store: try SQLiteSessionStore(url: url))
+        await second.loadProjects()
+        #expect(second.projects.projects.map(\.id) == [quill, lumen, harbor])
+        #expect(second.tabs(of: lumen).map(\.id) == [tabs[3], tabs[1], tabs[0], tabs[2]].map(\.id))
+        // A new tab comes after them.
+        let added = second.addRecord(title: "New", provider: .shell, in: lumen, visibility: .visible)
+        #expect(second.tabs(of: lumen).last === added)
+    }
+
+    /// The drag of a row carries the one type the lists accept, known to this process only.
+    @Test func aReorderDragCarriesItsOwnType() {
+        #expect(ReorderDrag.type.identifier == "dev.aidesk.AIDesk.reorder-row")
+        let provider = ReorderDrag.itemProvider()
+        #expect(provider.hasItemConformingToTypeIdentifier(ReorderDrag.type.identifier))
+        #expect(!provider.hasItemConformingToTypeIdentifier("public.text"))
+    }
+
     /// Changes reach the database in order and come back in a new launch.
     @Test func theListSurvivesARelaunch() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-list")

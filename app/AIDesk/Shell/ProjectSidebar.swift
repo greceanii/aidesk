@@ -18,6 +18,23 @@ struct ProjectSidebar: View {
     @State private var showsHiddenProjects = false
     /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
     @State private var foldedRepositories: Set<String> = []
+    /// The project being dragged, set when the drag begins (F9). A drag has
+    /// no end to report, so what the list shows follows `slot` only.
+    @State private var dragged: ProjectID?
+    /// Where it would land in its section, while the pointer is there.
+    @State private var slot: DropSlot?
+    @State private var rows = ReorderRows<ProjectID>()
+    @State private var position = ScrollPosition()
+    @State private var scrollY: CGFloat = 0
+    @State private var listHeight: CGFloat = 0
+
+    nonisolated private static let space = "project-list"
+
+    /// `before` nil is the section's end.
+    private struct DropSlot: Equatable {
+        let section: ProjectSection.Kind
+        var before: ProjectID?
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,7 +70,7 @@ struct ProjectSidebar: View {
                             ) { toggle(section) }
                             if isExpanded(section) {
                                 ForEach(shown) { project in
-                                    projectRows(project)
+                                    draggableRows(project, in: section, isLast: project.id == shown.last?.id)
                                 }
                             }
                         }
@@ -75,11 +92,101 @@ struct ProjectSidebar: View {
                 }
                 .padding(.bottom, DesignTokens.space6)
             }
+            .coordinateSpace(.named(Self.space))
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentOffset.y
+            } action: { _, new in
+                scrollY = new
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                listHeight = $0
+            }
+            .onDrop(
+                of: [ReorderDrag.type],
+                delegate: ReorderDropDelegate(
+                    isDragging: { dragged != nil }, update: updateSlot, exited: { slot = nil },
+                    drop: {
+                        defer {
+                            slot = nil
+                            dragged = nil
+                        }
+                        guard let dragged, let slot else { return false }
+                        model.projects.move(dragged, before: slot.before)
+                        return true
+                    })
+            )
             .accessibilityIdentifier("projects")
             SidebarFooter(model: model)
                 .overlay(alignment: .top) {
                     Rectangle().fill(DesignTokens.separator).frame(height: DesignTokens.strokeHairline)
                 }
+        }
+    }
+
+    /// A row of a section with what moving it needs (F9): the row itself
+    /// starts a drag, its tree follows it, and the accent line shows the place.
+    private func draggableRows(_ project: Project, in section: ProjectSection, isLast: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            projectRows(project)
+        }
+        .opacity(slot != nil && dragged == project.id ? 0.35 : 1)
+        .overlay(alignment: .top) {
+            if slot?.before == project.id { dropLine.offset(y: -1) }
+        }
+        .overlay(alignment: .bottom) {
+            if isLast, slot == DropSlot(section: section.kind, before: nil) { dropLine.offset(y: 1) }
+        }
+        .onDrag {
+            dragged = project.id
+            return ReorderDrag.itemProvider()
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: { frame in
+            rows.set(project.id, frame.minY, frame.maxY)
+        }
+        .onDisappear { rows.spans[project.id] = nil }
+    }
+
+    private var dropLine: some View {
+        Rectangle()
+            .fill(DesignTokens.accent)
+            .frame(height: DesignTokens.strokeFocus)
+            .padding(.horizontal, DesignTokens.space8)
+    }
+
+    /// The place for the pointer: within the dragged project's own section,
+    /// a little around its rows; elsewhere the drop is refused (`UX.md`).
+    private func updateSlot(_ point: CGPoint) -> Bool {
+        defer { scrollAtEdges(point.y) }
+        guard let dragged, let section = ProjectSection.section(of: dragged, in: model.projects.sections) else {
+            slot = nil
+            return false
+        }
+        let hidden = model.sidebarVisibility.hiddenProjects
+        let shown = section.projects.map(\.id).filter { !hidden.contains($0) }
+        let spans = shown.compactMap { rows.spans[$0] }
+        guard let top = spans.map(\.lowerBound).min(), let bottom = spans.map(\.upperBound).max(),
+            Double(point.y) >= top - Double(DesignTokens.space8),
+            Double(point.y) <= bottom + Double(DesignTokens.space8)
+        else {
+            slot = nil
+            return false
+        }
+        slot = DropSlot(
+            section: section.kind,
+            before: Reorder.target(at: Double(point.y), rows: shown, spans: rows.spans, moving: dragged))
+        return true
+    }
+
+    private func scrollAtEdges(_ y: CGFloat) {
+        if y < ReorderDrag.edge, scrollY > 0 {
+            position.scrollTo(y: max(0, scrollY - ReorderDrag.scrollStep))
+        } else if y > listHeight - ReorderDrag.edge {
+            position.scrollTo(y: scrollY + ReorderDrag.scrollStep)
         }
     }
 
@@ -299,6 +406,16 @@ struct ProjectRow: View {
         .accessibilityLabel(project.name)
         .accessibilityValue(summary(total: total, live: live, attention: attention.count))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Move Up") { move(up: true) }
+        .accessibilityAction(named: "Move Down") { move(up: false) }
+    }
+
+    private func move(up: Bool) {
+        guard
+            let step = ProjectSection.step(
+                of: project.id, up: up, in: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects)
+        else { return }
+        model.projects.move(project.id, before: step.before)
     }
 
     private func summary(total: Int, live: Int, attention: Int = 0) -> String {

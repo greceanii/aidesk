@@ -166,6 +166,10 @@ final class AppModel {
     /// Projects with the split open, and the session of each one's second pane.
     var splitProjects: Set<ProjectID> = []
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
+    /// The order of the tabs where the user changed it (phase 16, F17).
+    var tabOrderByProject: [ProjectID: [SessionID]] = [:]
+    /// A tab moved by the keyboard: the row keeps it in view.
+    var keyboardTabMoves = 0
 
     @ObservationIgnored private let resolver: LoginShellLaunchProfileResolver
     @ObservationIgnored private let pathProbe: LoginShellPathProbe

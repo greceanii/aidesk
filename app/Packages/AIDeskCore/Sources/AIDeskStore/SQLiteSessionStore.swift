@@ -150,11 +150,18 @@ public final class SQLiteSessionStore: SessionStore {
             let attention = try SettingRow.fetchOne(db, key: Self.attentionKey).flatMap { row in
                 try? JSONDecoder().decode([SavedAttention].self, from: Data(row.value.utf8))
             }?.filter { known.contains($0.session) }
+            // The same, for the tabs' order (phase 16, F17).
+            let tabOrder = try SettingRow.fetchOne(db, key: Self.tabOrderKey).flatMap { row in
+                try? JSONDecoder().decode([SavedTabOrder].self, from: Data(row.value.utf8))
+            }?.map { order in
+                SavedTabOrder(project: order.project, sessions: order.sessions.filter(known.contains))
+            }.filter { !$0.sessions.isEmpty }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
                 lastEventSequences: sequences, layout: layout,
-                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [])
+                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [],
+                tabOrder: tabOrder ?? [])
         }
     }
 
@@ -235,6 +242,13 @@ public final class SQLiteSessionStore: SessionStore {
         let data = try JSONEncoder().encode(attention)
         try await pool.write { db in
             try SettingRow(key: Self.attentionKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
+    public func save(_ tabOrder: [SavedTabOrder]) async throws {
+        let data = try JSONEncoder().encode(tabOrder)
+        try await pool.write { db in
+            try SettingRow(key: Self.tabOrderKey, value: String(decoding: data, as: UTF8.self)).save(db)
         }
     }
 
@@ -357,6 +371,7 @@ public final class SQLiteSessionStore: SessionStore {
 
     static let layoutKey = "windowLayout"
     static let attentionKey = "attentionQueue"
+    static let tabOrderKey = "tabOrder"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

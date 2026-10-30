@@ -39,6 +39,8 @@ public protocol SessionStore: ProjectStore {
     func save(_ view: ProjectView) async throws
     /// Replaces the saved attention queue (the second beta day, F13).
     func save(_ attention: [SavedAttention]) async throws
+    /// Replaces the saved order of the tabs (phase 16, F17).
+    func save(_ tabOrder: [SavedTabOrder]) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

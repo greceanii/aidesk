@@ -90,6 +90,21 @@ final class ProjectList {
         change(id) { $0.group = trimmed.isEmpty ? nil : trimmed }
     }
 
+    /// Moves a project within its section (F9) and saves the rows whose place
+    /// changed. Nil moves it to the section's end.
+    func move(_ id: ProjectID, before target: ProjectID?) {
+        let moved = Project.moved(id, before: target, in: projects)
+        let changed = moved.filter { project($0.id)?.sortOrder != $0.sortOrder }.map(\.id)
+        guard !changed.isEmpty else { return }
+        projects = moved
+        enqueue { [weak self] store in
+            for id in changed {
+                guard let current = await self?.project(id) else { continue }
+                try await store.save(current)
+            }
+        }
+    }
+
     /// Remembers when the project was opened, for selecting it at the next
     /// launch (`AppModel.loadProjects`). The list order does not depend on
     /// it, so nothing is sorted. Switching through projects faster than the

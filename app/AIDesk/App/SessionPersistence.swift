@@ -42,6 +42,8 @@ final class SessionPersistence {
     @ObservationIgnored private var savedLayout: WindowLayout?
     @ObservationIgnored private var attention: [SavedAttention]?
     @ObservationIgnored private var savedAttention: [SavedAttention] = []
+    @ObservationIgnored private var tabOrder: [SavedTabOrder]?
+    @ObservationIgnored private var savedTabOrder: [SavedTabOrder] = []
     /// Sessions the user deleted: a late report about one (a title, a
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
@@ -80,6 +82,7 @@ final class SessionPersistence {
     func remember(_ saved: SavedState) {
         savedLayout = saved.layout
         savedAttention = saved.attention
+        savedTabOrder = saved.tabOrder
         savedViews = Dictionary(saved.projectViews.map { ($0.projectID, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -120,6 +123,12 @@ final class SessionPersistence {
     func save(_ attention: [SavedAttention]) {
         self.attention = attention == savedAttention ? nil : attention
         if self.attention != nil { scheduleBatch() }
+    }
+
+    /// The tabs' order after a move (phase 16, F17), written with the next batch.
+    func save(_ tabOrder: [SavedTabOrder]) {
+        self.tabOrder = tabOrder == savedTabOrder ? nil : tabOrder
+        if self.tabOrder != nil { scheduleBatch() }
     }
 
     func save(_ view: ProjectView) {
@@ -168,6 +177,7 @@ final class SessionPersistence {
         let layout = self.layout
         let views = Array(self.views.values)
         let attention = self.attention
+        let tabOrder = self.tabOrder
         self.workspaces = [:]
         self.sessions = [:]
         self.runs = [:]
@@ -176,12 +186,14 @@ final class SessionPersistence {
         self.layout = nil
         self.views = [:]
         self.attention = nil
+        self.tabOrder = nil
         if let layout { savedLayout = layout }
         if let attention { savedAttention = attention }
+        if let tabOrder { savedTabOrder = tabOrder }
         for view in views { savedViews[view.projectID] = view }
         guard
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
-                || layout != nil || !views.isEmpty || attention != nil
+                || layout != nil || !views.isEmpty || attention != nil || tabOrder != nil
         else { return }
         let ordered = events.sorted {
             ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
@@ -206,6 +218,7 @@ final class SessionPersistence {
             if let layout { await attempt { try await store.save(layout) } }
             // After the sessions: the queue names only saved ones.
             if let attention { await attempt { try await store.save(attention) } }
+            if let tabOrder { await attempt { try await store.save(tabOrder) } }
             if let first = failures.first { throw first }
         }
     }
