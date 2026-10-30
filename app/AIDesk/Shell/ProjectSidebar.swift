@@ -271,7 +271,7 @@ struct ProjectRow: View {
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
                 }
-                Text(summary(total: total, live: live))
+                Self.summaryText(total: total, live: live)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
@@ -311,6 +311,15 @@ struct ProjectRow: View {
         var text = live > 0 ? "\(sessions) · \(live) running" : sessions
         if attention > 0 { text += " · \(attention) need\(attention == 1 ? "s" : "") attention" }
         return text
+    }
+
+    /// The summary as the row shows it: "N running" a little stronger, so the
+    /// live sessions stand out (the second beta day, F16).
+    static func summaryText(total: Int, live: Int) -> Text {
+        guard total > 0, live > 0 else { return Text(verbatim: summary(total: total, live: live)) }
+        let sessions = total == 1 ? "1 session" : "\(total) sessions"
+        let running = Text(verbatim: "\(live) running").font(DesignTokens.secondaryStrongFont)
+        return Text("\(sessions) · \(running)")
     }
 }
 
@@ -452,7 +461,8 @@ struct WorktreeRow: View {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                     }
                 }
-                Text(summary)
+                (isRemoving || entry.isMissing
+                    ? Text(verbatim: summary) : ProjectRow.summaryText(total: sessions.count, live: live))
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)

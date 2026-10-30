@@ -3,7 +3,7 @@ import Foundation
 /// A session that needs the user.
 public struct AttentionItem: Hashable, Sendable {
     /// Why, most urgent first.
-    public enum Reason: String, Hashable, Sendable, CaseIterable {
+    public enum Reason: String, Hashable, Sendable, CaseIterable, Codable {
         /// The agent asks for a permission or an answer.
         case inputRequired
         /// The agent's turn failed.
@@ -36,6 +36,23 @@ public struct AttentionItem: Hashable, Sendable {
         self.session = session
         self.reason = reason
         self.since = since
+    }
+}
+
+/// An item of the queue as the store keeps it across a restart (the second
+/// beta day, F13): with whether the user had marked the session too, so a
+/// mark under an agent's reason comes back.
+public struct SavedAttention: Hashable, Sendable, Codable {
+    public let session: SessionID
+    public let reason: AttentionItem.Reason
+    public let since: Date
+    public let marked: Bool
+
+    public init(session: SessionID, reason: AttentionItem.Reason, since: Date, marked: Bool) {
+        self.session = session
+        self.reason = reason
+        self.since = since
+        self.marked = marked
     }
 }
 

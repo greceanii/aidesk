@@ -571,15 +571,26 @@ struct AttentionTests {
             ])
         #expect(abs(message.sentAt.timeIntervalSinceNow) < 10)
 
-        // F3: Claude's Stop names its background work; only how many leaves the hook.
+        // F3: Claude's Stop names its background work; only how many leaves
+        // the hook. F18: a watch (`monitor`) is not work that ends.
         let stop = """
             {"hook_event_name":"Stop","session_id":"s-1","last_assistant_message":"secret reply",
-            "background_tasks":[{"id":"b1","command":"npm test"},{"id":"b2","command":"sleep 60"}]}
+            "background_tasks":[{"id":"b1","type":"shell","status":"running","command":"npm test"},
+            {"id":"b2","type":"shell","status":"running","command":"sleep 60"},
+            {"id":"m1","type":"monitor","status":"running","description":"artifact comments"}]}
             """
         try await HookCommand.run(["claude", "Stop"], run: run, socket: socket, input: stop)
         #expect(await eventually { lines.count == 2 })
         let paused = try HookMessage.parse(try #require(lines.last))
         #expect(paused.fields == ["hook_event_name": "Stop", "session_id": "s-1", "background_tasks": "2"])
+        let watching = """
+            {"hook_event_name":"Stop","session_id":"s-1",
+            "background_tasks":[{"id":"m1","type":"monitor","status":"running","description":"artifact comments"}]}
+            """
+        try await HookCommand.run(["claude", "Stop"], run: run, socket: socket, input: watching)
+        #expect(await eventually { lines.count == 3 })
+        let finished = try HookMessage.parse(try #require(lines.last))
+        #expect(finished.fields == ["hook_event_name": "Stop", "session_id": "s-1", "background_tasks": "0"])
 
         // No app: still nothing printed and exit 0, at once.
         server.stop()

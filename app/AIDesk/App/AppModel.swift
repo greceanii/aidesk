@@ -304,6 +304,7 @@ final class AppModel {
                 .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
             selectedProjectID = opened?.id ?? ProjectSection.sidebarOrder(of: projects.projects).first
         }
+        keepShownMarks()
     }
 
     // MARK: Sessions

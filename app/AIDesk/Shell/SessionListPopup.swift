@@ -136,11 +136,19 @@ struct SessionListPopup: View {
 
     // MARK: Content
 
+    /// Newest activity first, the date the "Last activity" column shows
+    /// (the second beta day, F20).
     private var sessionsInScope: [SessionItem] {
-        switch scope {
-        case .project(let id): model.sessions(of: id)
-        case .everything: model.sessions
-        }
+        let sessions =
+            switch scope {
+            case .project(let id): model.sessions(of: id)
+            case .everything: model.sessions
+            }
+        return Self.byLastActivity(sessions)
+    }
+
+    static func byLastActivity(_ sessions: [SessionItem]) -> [SessionItem] {
+        sessions.map { ($0, $0.lastActivity.date) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
     /// Cmd+K also finds projects, listed before the sessions; "History"
@@ -172,7 +180,8 @@ struct SessionListPopup: View {
     private func fields(_ item: SessionItem, projectName: String?) -> SessionSearchFields {
         SessionSearchFields(
             title: item.title, provider: item.provider, workingDirectory: item.workingDirectory,
-            projectName: projectName ?? "", worktreeName: model.worktreeName(of: item.session.workspaceID))
+            projectName: projectName ?? "", worktreeName: model.worktreeName(of: item.session.workspaceID),
+            identifiers: [item.id.description] + [item.providerSessionRef?.value].compactMap { $0 })
     }
 
     // MARK: Keyboard

@@ -62,6 +62,7 @@ extension AppModel {
             }
         }
         restoreViews(saved)
+        restoreAttention(saved.attention)
         // The user's existing recordings meet the retention at the launch
         // (phase 11), then every few hours while the app runs.
         persistence.enforceRetention()

@@ -46,6 +46,29 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         CommandKeyLinks.register(self)
     }
 
+    /// True while a click without Command is handled (F15): SwiftTerm then
+    /// also looks at the plain-text links under the pointer.
+    private(set) var isPlainClick = false
+
+    /// An address in plain text, such as one in the user's own prompt (the
+    /// agent prints its own as OSC 8 links), opens on a click as those do
+    /// (the second beta day, F15). SwiftTerm finds plain-text links for a
+    /// click only in a hover mode, so the click is handled in one; the agent's
+    /// links stay underlined in `.always` before and after.
+    override func mouseUp(with event: NSEvent) {
+        guard linkHighlightMode == .always, !event.modifierFlags.contains(.command) else {
+            super.mouseUp(with: event)
+            return
+        }
+        isPlainClick = true
+        linkHighlightMode = .hover
+        defer {
+            linkHighlightMode = .always
+            isPlainClick = false
+        }
+        super.mouseUp(with: event)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("not used")

@@ -633,6 +633,42 @@ struct AttentionQueueTests {
         #expect(queue.statusChanged(of: a, to: status(.taskCompleted, at: 3)) == nil)
     }
 
+    /// The second beta day (F13): the queue outlives Quit. Back in event
+    /// order with each reason; a wait for input is gone with its agent, the
+    /// user's mark under it stays, as at a run's end.
+    @Test func theSavedQueueComesBackWithoutTheWaitsOfEndedAgents() {
+        let queue = AttentionQueue()
+        let finished = SessionID(UUID())
+        let failed = SessionID(UUID())
+        let waiting = SessionID(UUID())
+        let markedWaiting = SessionID(UUID())
+        let marked = SessionID(UUID())
+        _ = queue.statusChanged(of: failed, to: status(.error, at: 2))
+        _ = queue.statusChanged(of: finished, to: status(.taskCompleted, at: 1))
+        _ = queue.statusChanged(of: waiting, to: status(.waitingForInput, at: 3))
+        _ = queue.markUnread(markedWaiting, at: start.addingTimeInterval(4))
+        _ = queue.statusChanged(of: markedWaiting, to: status(.waitingForInput, at: 5))
+        _ = queue.markUnread(marked, at: start.addingTimeInterval(6))
+        let saved = queue.saved
+        #expect(saved.map(\.marked) == [false, false, false, true, true])
+
+        let next = AttentionQueue()
+        next.restore(saved.reversed())
+        #expect(next.items.map(\.session) == [finished, failed, markedWaiting, marked])
+        #expect(next.items.map(\.reason) == [.taskCompleted, .agentError, .userMark, .userMark])
+        #expect(next.items.first?.since == start.addingTimeInterval(1))
+        // The mark is the user's again: the agent finishing over it and
+        // working again gives the mark back.
+        _ = next.statusChanged(of: marked, to: status(.taskCompleted, at: 7))
+        #expect(next.statusChanged(of: marked, to: status(.working, at: 8)) != .removed(marked))
+        #expect(
+            next.saved
+                == next.items.map {
+                    SavedAttention(
+                        session: $0.session, reason: $0.reason, since: $0.since, marked: $0.reason == .userMark)
+                })
+    }
+
     @Test func readUnreadAndNextWrapAround() {
         let queue = AttentionQueue()
         let a = SessionID(UUID())

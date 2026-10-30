@@ -5,7 +5,8 @@ import Observation
 import Synchronization
 
 /// What the app saves and how (phase 05): sessions, runs, the event log, the
-/// recording index and the window's layout, written in batches through the
+/// recording index, the window's layout and the attention queue (the second
+/// beta day), written in batches through the
 /// one write queue (`StoreWriter`), and each run's terminal recording.
 ///
 /// Changes are collected for a moment (`batchDelay`) and written together:
@@ -39,6 +40,8 @@ final class SessionPersistence {
     @ObservationIgnored private var views: [ProjectID: ProjectView] = [:]
     @ObservationIgnored private var savedViews: [ProjectID: ProjectView] = [:]
     @ObservationIgnored private var savedLayout: WindowLayout?
+    @ObservationIgnored private var attention: [SavedAttention]?
+    @ObservationIgnored private var savedAttention: [SavedAttention] = []
     /// Sessions the user deleted: a late report about one (a title, a
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
@@ -76,6 +79,7 @@ final class SessionPersistence {
     /// What the last launch saved, so unchanged view state is not written again.
     func remember(_ saved: SavedState) {
         savedLayout = saved.layout
+        savedAttention = saved.attention
         savedViews = Dictionary(saved.projectViews.map { ($0.projectID, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -109,6 +113,13 @@ final class SessionPersistence {
     func save(_ layout: WindowLayout) {
         self.layout = layout == savedLayout ? nil : layout
         if self.layout != nil { scheduleBatch() }
+    }
+
+    /// The attention queue after a change (the second beta day, F13): the
+    /// whole queue, a few rows, written with the next batch.
+    func save(_ attention: [SavedAttention]) {
+        self.attention = attention == savedAttention ? nil : attention
+        if self.attention != nil { scheduleBatch() }
     }
 
     func save(_ view: ProjectView) {
@@ -156,6 +167,7 @@ final class SessionPersistence {
         let removed = removedRecordings
         let layout = self.layout
         let views = Array(self.views.values)
+        let attention = self.attention
         self.workspaces = [:]
         self.sessions = [:]
         self.runs = [:]
@@ -163,11 +175,13 @@ final class SessionPersistence {
         dirtySegments = []
         self.layout = nil
         self.views = [:]
+        self.attention = nil
         if let layout { savedLayout = layout }
+        if let attention { savedAttention = attention }
         for view in views { savedViews[view.projectID] = view }
         guard
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
-                || layout != nil || !views.isEmpty
+                || layout != nil || !views.isEmpty || attention != nil
         else { return }
         let ordered = events.sorted {
             ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
@@ -190,6 +204,8 @@ final class SessionPersistence {
             }
             for view in views { await attempt { try await store.save(view) } }
             if let layout { await attempt { try await store.save(layout) } }
+            // After the sessions: the queue names only saved ones.
+            if let attention { await attempt { try await store.save(attention) } }
             if let first = failures.first { throw first }
         }
     }

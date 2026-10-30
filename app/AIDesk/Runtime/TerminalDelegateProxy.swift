@@ -47,6 +47,9 @@ final class TerminalDelegateProxy: TerminalViewDelegate {
     }
 
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        // A click without Command found a plain-text link: only an address
+        // opens, a path needs Command (F1, F15).
+        if (source as? PTYTerminalView)?.isPlainClick == true, !TerminalLink.isAddress(link) { return }
         onOpenLink?(link)
     }
 

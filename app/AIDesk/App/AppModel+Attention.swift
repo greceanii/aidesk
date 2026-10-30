@@ -98,6 +98,8 @@ extension AppModel {
 
     func attentionChanged(_ change: AttentionChange?) {
         guard let change else { return }
+        // Kept across Quit and a restart (the second beta day, F13).
+        persistence.save(attention.saved)
         switch change {
         case .added(let entry), .escalated(let entry):
             if entry.reason != .userMark, isSeen(entry.session) {
@@ -138,6 +140,24 @@ extension AppModel {
         guard shell.isWindowOpen, shell.isWindowKey, shell.isAppActive else { return }
         for session in shown where attention.item(for: session) != nil && !markedWhileShown.contains(session) {
             markRead(session)
+        }
+    }
+
+    /// The last launch's queue: what the user has not seen yet comes back
+    /// with its badge and the Dock counter, never with a notification.
+    func restoreAttention(_ saved: [SavedAttention]) {
+        attention.restore(saved.filter { session($0.session) != nil })
+        updateBadge()
+    }
+
+    /// After the launch chose what the window shows: a restored mark of a
+    /// shown session stays until it was out of sight once, as a mark set
+    /// while looking at it; anything else shown is read once the window has
+    /// the focus.
+    func keepShownMarks() {
+        let shown = Set([activeSession?.id, secondarySession?.id].compactMap { $0 })
+        for entry in attention.items where entry.reason == .userMark && shown.contains(entry.session) {
+            markedWhileShown.insert(entry.session)
         }
     }
 

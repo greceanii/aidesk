@@ -37,6 +37,8 @@ public protocol SessionStore: ProjectStore {
 
     func save(_ layout: WindowLayout) async throws
     func save(_ view: ProjectView) async throws
+    /// Replaces the saved attention queue (the second beta day, F13).
+    func save(_ attention: [SavedAttention]) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

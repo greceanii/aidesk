@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftTerm
 import Testing
 
 @testable import AIDesk
@@ -35,5 +37,83 @@ struct TerminalLinkTests {
         #expect(TerminalLink.target("javascript://alert(1)", directory: root) == nil)
         #expect(TerminalLink.target("missing.md", directory: root) == nil)
         #expect(TerminalLink.target("report.md:12", directory: root) == nil)
+    }
+}
+
+/// F15 (the second beta day): an address the agent printed as plain text,
+/// such as one in the user's own prompt, opens on a click without Command;
+/// a plain path still needs Command; the agent's OSC 8 links stay as F1.
+@MainActor
+struct PlainLinkClickTests {
+    static let columns = 80
+    static let rows = 24
+
+    private func click(_ view: PTYTerminalView, column: Int, command: Bool = false) {
+        let size = view.getOptimalFrameSize().size
+        let cols = Self.columns
+        // The same line is on every row: the row the point lands on does not matter.
+        let local = NSPoint(x: size.width / CGFloat(cols) * (CGFloat(column) + 0.5), y: size.height / 2)
+        let point = view.convert(local, to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: command ? .command : [], timestamp: 0,
+                windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1,
+                pressure: 1)!
+            if type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
+        }
+    }
+
+    private func terminal(showing line: String) -> (PTYTerminalView, TerminalDelegateProxy, NSWindow) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        // Closed by the test, released by Swift.
+        window.isReleasedWhenClosed = false
+        let view = PTYTerminalView(
+            frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont(size: 12),
+            options: TerminalOptions.default)
+        view.resize(cols: Self.columns, rows: Self.rows)
+        view.setFrameSize(view.getOptimalFrameSize().size)
+        window.contentView?.addSubview(view)
+        let proxy = TerminalDelegateProxy()
+        proxy.target = view
+        view.terminalDelegate = proxy
+        view.feed(text: Array(repeating: line, count: Self.rows).joined(separator: "\r\n"))
+        return (view, proxy, window)
+    }
+
+    @Test func aPlainAddressOpensOnAClickAndAPathOnlyWithCommand() throws {
+        let (view, proxy, window) = terminal(showing: "https://example.com/aidesk-f15 and more")
+        defer { window.close() }
+        var opened: [String] = []
+        proxy.onOpenLink = { opened.append($0) }
+        click(view, column: 4)
+        #expect(opened == ["https://example.com/aidesk-f15"])
+        // After the click the agent's links are underlined again as always.
+        #expect(view.linkHighlightMode == .always && !view.isPlainClick)
+        // Beside the address: nothing.
+        click(view, column: 36)
+        #expect(opened.count == 1)
+
+        let folder = FileManager.default.temporaryDirectory.appending(path: "aidesk-f15-\(UUID())").path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let file = folder + "/notes.md"
+        FileManager.default.createFile(atPath: file, contents: Data("x".utf8))
+        let (pathView, pathProxy, pathWindow) = terminal(showing: file)
+        defer { pathWindow.close() }
+        var paths: [String] = []
+        pathProxy.onOpenLink = { paths.append($0) }
+        click(pathView, column: 3)
+        #expect(paths.isEmpty)
+        CommandKeyLinks.apply(commandHeld: true)
+        defer { CommandKeyLinks.apply(commandHeld: false) }
+        pathView.flagsChanged(
+            with: NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: pathWindow.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 55)!)
+        click(pathView, column: 3, command: true)
+        #expect(paths == [file])
     }
 }

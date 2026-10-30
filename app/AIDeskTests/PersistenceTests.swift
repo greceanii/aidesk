@@ -182,6 +182,41 @@ final class PersistenceTests {
         #expect(!second.canResume(try #require(second.session(shell.id))), "a shell has no conversation")
     }
 
+    /// The second beta day (F13): Stop & Quit kept nothing of the attention
+    /// queue. Now what waited for the user is back after a restart, in its
+    /// order, with the Dock counter and without a notification; a session
+    /// deleted before Quit is not.
+    @Test func theAttentionQueueOutlivesQuit() async throws {
+        let first = try launch()
+        await first.loadProjects()
+        let project = first.addProject(directory: projectFolder.path).id
+        let finished = try #require(
+            first.addRecord(title: "Finished", provider: .claude, in: project, visibility: .visible))
+        let marked = try #require(first.addRecord(title: "Marked", provider: .codex, in: project, visibility: .visible))
+        let deleted = try #require(
+            first.addRecord(title: "Deleted", provider: .claude, in: project, visibility: .visible))
+        // Before the mark, which is set now.
+        let since = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 - 3600).rounded())
+        first.attentionChanged(first.attention.signal(finished.id, confidence: .confirmed, at: since))
+        first.attentionChanged(first.attention.signal(deleted.id, confidence: .confirmed, at: since))
+        first.markUnread(marked)
+        #expect(first.delete(deleted))
+        await first.finishSavingForQuit()
+
+        let second = try launch()
+        await second.loadProjects()
+        #expect(second.attention.items.map(\.session) == [finished.id, marked.id])
+        #expect(second.attention.items.map(\.reason) == [.attentionSignal, .userMark])
+        #expect(second.attention.items.first?.since == since)
+        #expect(second.pendingNotices.isEmpty && second.postedNotices.isEmpty, "no notification for what was known")
+        // Read in this launch: gone for the next one too.
+        second.markRead(finished.id)
+        await second.finishSavingForQuit()
+        let third = try launch()
+        await third.loadProjects()
+        #expect(third.attention.items.map(\.session) == [marked.id])
+    }
+
     /// 05.8, 05.10: a run that was live when the app ended is interrupted
     /// after the restart, never running by its old PID; its recording is
     /// reconciled and shows what was written.

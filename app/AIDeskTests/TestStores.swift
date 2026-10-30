@@ -54,6 +54,7 @@ actor CountingStore: SessionStore {
     }
 
     func save(_ layout: WindowLayout) async throws { await saved.save(layout) }
+    func save(_ attention: [SavedAttention]) async throws { await saved.save(attention) }
     func save(_ view: ProjectView) async throws { await saved.save(view) }
     func save(_ segment: TranscriptSegment) async throws { await saved.save(segment) }
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { await saved.segments(of: run) }
@@ -121,6 +122,7 @@ actor CrashableStore: SessionStore {
     func deleteSession(_ id: SessionID) async throws { if !crashed { try await base.deleteSession(id) } }
     func append(_ events: [SessionEvent]) async throws { if !crashed { try await base.append(events) } }
     func save(_ layout: WindowLayout) async throws { if !crashed { try await base.save(layout) } }
+    func save(_ attention: [SavedAttention]) async throws { if !crashed { try await base.save(attention) } }
     func save(_ view: ProjectView) async throws { if !crashed { try await base.save(view) } }
     func save(_ segment: TranscriptSegment) async throws { if !crashed { try await base.save(segment) } }
 

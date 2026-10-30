@@ -144,11 +144,17 @@ public final class SQLiteSessionStore: SessionStore {
             let layout = try SettingRow.fetchOne(db, key: Self.layoutKey).flatMap { row in
                 try? JSONDecoder().decode(WindowLayout.self, from: Data(row.value.utf8))
             }
+            // A setting, not a table: an earlier AIDesk reads the same
+            // database and ignores it. A deleted session's item is left out.
+            let known = Set(sessions.map(\.id))
+            let attention = try SettingRow.fetchOne(db, key: Self.attentionKey).flatMap { row in
+                try? JSONDecoder().decode([SavedAttention].self, from: Data(row.value.utf8))
+            }?.filter { known.contains($0.session) }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
                 lastEventSequences: sequences, layout: layout,
-                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() })
+                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [])
         }
     }
 
@@ -222,6 +228,13 @@ public final class SQLiteSessionStore: SessionStore {
         let data = try JSONEncoder().encode(layout)
         try await pool.write { db in
             try SettingRow(key: Self.layoutKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
+    public func save(_ attention: [SavedAttention]) async throws {
+        let data = try JSONEncoder().encode(attention)
+        try await pool.write { db in
+            try SettingRow(key: Self.attentionKey, value: String(decoding: data, as: UTF8.self)).save(db)
         }
     }
 
@@ -343,6 +356,7 @@ public final class SQLiteSessionStore: SessionStore {
     // MARK: Settings
 
     static let layoutKey = "windowLayout"
+    static let attentionKey = "attentionQueue"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

@@ -3,7 +3,9 @@ import Foundation
 /// What a link clicked in a terminal points at (F1, the user after the first
 /// beta day): Claude Code prints its links as OSC 8 hyperlinks (a `file://`
 /// URL for a file, the address for a page); other programs leave a path or an
-/// address in the text, found while Command is held. Only web and mail
+/// address in the text, found while Command is held. Since the second beta
+/// day (F15) an address in the text, such as one in the user's own prompt,
+/// opens on a plain click too; a path still needs Command. Only web and mail
 /// addresses go to other apps; a file is never opened with its default app,
 /// so a link in a program's output cannot launch anything.
 enum TerminalLink: Equatable {
@@ -11,12 +13,19 @@ enum TerminalLink: Equatable {
     /// An existing file or folder, absolute, without a `:line:column` suffix.
     case file(String)
 
+    /// An address (`…://`, `mailto:`), not a path: what a click without
+    /// Command opens when the terminal found it in plain text (F15).
+    static func isAddress(_ link: String) -> Bool {
+        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.contains("://") || text.lowercased().hasPrefix("mailto:")
+    }
+
     /// - Parameter directory: where a relative path starts: the run's folder.
     static func target(_ link: String, directory: String, fileManager: FileManager = .default) -> TerminalLink? {
         let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
         // `a.php:12` parses as a URL whose scheme is `a.php`: only `…://` and
         // `mailto:` are addresses, the rest is a path.
-        if text.contains("://") || text.lowercased().hasPrefix("mailto:"), let url = URL(string: text),
+        if isAddress(text), let url = URL(string: text),
             let scheme = url.scheme?.lowercased()
         {
             switch scheme {

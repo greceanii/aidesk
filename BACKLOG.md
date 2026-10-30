@@ -8,4 +8,6 @@ Priorities: **P1** — wanted soon after the beta; **P2** — useful, no pressur
 |---|---|---|---|---|
 | B01 | **Local History** — versions of a file as the editor saved them, as in PhpStorm: a list per file with times, a diff against the current text, restore | P1 | The user, 2026-10-27 (phase 11 decisions) | A safety net for save as you type (RISKS Q44): an agent or the user can still lose a half-typed change only through a later edit, never through AIDesk, so the beta goes without it. Needs its own storage limit beside the recordings' (ADR-004) and a design board |
 
-The beta working day (11.6 / 11.7) adds its non-blocking findings here with the category of 11.7.
+| B02 | **Main-thread stalls** of 100–720 ms, a few to 29 an hour while agents work (the second beta day's log, `validation/11-beta-acceptance/raw/beta-day-2/`; p99 ~11 ms) | P2 | The activity log of 2026-10-30 (F23; resource behaviour) | Not felt by the user ("smooth"); the log has no cause. Profile with the activity log's sample times beside a Time Profiler run on a working day with many live sessions before changing anything |
+
+The beta working day (11.6 / 11.7) adds its non-blocking findings here with the category of 11.7. The larger requests went to phases 16–18 (`STATUS.md`).

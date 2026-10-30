@@ -1,11 +1,11 @@
 import AppKit
 
 /// The standard About panel with the developer and the address under the
-/// version (phase 11, the user's request after the first beta day). The
-/// version and the copyright come from the bundle.
+/// version (phase 11, the user's requests after the first and the second
+/// beta day). The version, the build and the copyright come from the bundle.
 @MainActor
 enum AboutPanel {
-    static let developer = "Greceanii Nicolai"
+    static let developer = "Greceanii Nicolai with Claude & Codex"
     static let email = "greceanii89@gmail.com"
 
     static func show() {

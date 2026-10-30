@@ -36,16 +36,21 @@ public struct SessionSearchFields: Hashable, Sendable {
     public var projectName: String
     /// The worktree's name when the session works in one (phase 07).
     public var worktreeName: String?
+    /// The session's IDs: AIDesk's own and the agent's (Claude Code's
+    /// `/status`, Codex's resume ID), found by a part of at least
+    /// `SessionSearch.identifierPartLength` characters (the second beta day, F21).
+    public var identifiers: [String]
 
     public init(
         title: String, provider: SessionProvider, workingDirectory: String, projectName: String,
-        worktreeName: String? = nil
+        worktreeName: String? = nil, identifiers: [String] = []
     ) {
         self.title = title
         self.provider = provider
         self.workingDirectory = workingDirectory
         self.projectName = projectName
         self.worktreeName = worktreeName
+        self.identifiers = identifiers
     }
 
     /// Every field in one text, one field a line. A query word has no
@@ -60,15 +65,25 @@ public struct SessionSearchFields: Hashable, Sendable {
 }
 
 /// Search over the metadata of sessions: the title, the agent, the working
-/// directory, the worktree and the project name. Never the terminal text.
+/// directory, the worktree, the project name and the session's IDs. Never
+/// the terminal text.
 public enum SessionSearch {
+    /// A shorter word is not looked for in the IDs: "20" would find most
+    /// sessions by a digit of their IDs.
+    public static let identifierPartLength = 6
+
     /// True when every word of `query` is found in one of the fields,
-    /// ignoring case and diacritics. An empty query matches everything.
+    /// ignoring case and diacritics, or, from `identifierPartLength`
+    /// characters, in one of the IDs. An empty query matches everything.
     public static func matches(_ fields: SessionSearchFields, query: String) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
         let text = fields.text
-        return words.allSatisfy { text.localizedStandardContains($0) }
+        return words.allSatisfy { word in
+            text.localizedStandardContains(word)
+                || (word.count >= identifierPartLength
+                    && fields.identifiers.contains { $0.range(of: word, options: .caseInsensitive) != nil })
+        }
     }
 }
 

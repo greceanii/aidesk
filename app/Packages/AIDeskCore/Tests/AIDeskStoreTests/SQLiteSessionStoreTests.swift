@@ -192,6 +192,30 @@ import Testing
         #expect(saved.workspaces.map(\.projectID) == [one.project.id])
     }
 
+    /// The second beta day (F13): the attention queue is a setting, read
+    /// back with the state; an item of a session deleted since is left out.
+    @Test func theAttentionQueueRoundTripsAndForgetsDeletedSessions() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        let one = sample(name: "one", path: "/one")
+        let two = sample(name: "two", path: "/two")
+        try await save(one, in: store)
+        try await save(two, in: store)
+        #expect(try await store.savedState().attention.isEmpty)
+        let since = Date(timeIntervalSince1970: 1_800_000_000.25)
+        let queue = [
+            SavedAttention(session: one.session.id, reason: .taskCompleted, since: since, marked: false),
+            SavedAttention(
+                session: two.session.id, reason: .userMark, since: since.addingTimeInterval(1), marked: true),
+        ]
+        try await store.save(queue)
+        let reopened = try SQLiteSessionStore(url: url)
+        #expect(try await reopened.savedState().attention == queue)
+        try await reopened.deleteSession(one.session.id)
+        #expect(try await reopened.savedState().attention == [queue[1]])
+        // No new migration: an earlier AIDesk reads the same database.
+        #expect(try reopened.appliedMigrations() == StoreMigrations.names)
+    }
+
     @Test func aBackupIsAConsistentCopy() async throws {
         let store = try SQLiteSessionStore(url: url)
         let item = sample()
