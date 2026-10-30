@@ -54,17 +54,18 @@ actor CountingStore: SessionStore {
     }
 
     func save(_ layout: WindowLayout) async throws { await saved.save(layout) }
+    func save(_ attention: [SavedAttention]) async throws { await saved.save(attention) }
     func save(_ view: ProjectView) async throws { await saved.save(view) }
     func save(_ segment: TranscriptSegment) async throws { await saved.save(segment) }
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { await saved.segments(of: run) }
 
-    func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+    func removableRecordings() async throws -> [RemovableRecording] {
         await saved.removableRecordings()
     }
 
     func recordingsStoredBytes() async throws -> Int64 { await saved.recordingsStoredBytes() }
-    func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
-        await saved.markRecordingRemoved(run, at: date)
+    func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) async throws {
+        await saved.markRecordingRemoved(run, at: date, problem: problem)
     }
 
     func notes(of session: SessionID) async throws -> [SessionNote] { await saved.notes(of: session) }
@@ -106,7 +107,7 @@ actor CrashableStore: SessionStore {
 
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { try await base.segments(of: run) }
 
-    func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+    func removableRecordings() async throws -> [RemovableRecording] {
         try await base.removableRecordings()
     }
 
@@ -121,11 +122,12 @@ actor CrashableStore: SessionStore {
     func deleteSession(_ id: SessionID) async throws { if !crashed { try await base.deleteSession(id) } }
     func append(_ events: [SessionEvent]) async throws { if !crashed { try await base.append(events) } }
     func save(_ layout: WindowLayout) async throws { if !crashed { try await base.save(layout) } }
+    func save(_ attention: [SavedAttention]) async throws { if !crashed { try await base.save(attention) } }
     func save(_ view: ProjectView) async throws { if !crashed { try await base.save(view) } }
     func save(_ segment: TranscriptSegment) async throws { if !crashed { try await base.save(segment) } }
 
-    func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
-        if !crashed { try await base.markRecordingRemoved(run, at: date) }
+    func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) async throws {
+        if !crashed { try await base.markRecordingRemoved(run, at: date, problem: problem) }
     }
 
     func notes(of session: SessionID) async throws -> [SessionNote] { try await base.notes(of: session) }

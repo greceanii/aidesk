@@ -175,10 +175,10 @@
     return h('div', { className: 'ad-tabrow', role: 'tablist', 'aria-label': 'Sessions' },
       h(IconButton, { icon: 'chevron.left', label: 'Earlier tabs', small: true, disabled: !props.scrollBack }),
       h('div', { className: 'ad-tabs' }, kids(props.children)),
+      h(IconButton, { icon: 'plus', label: 'New session (⌘T)' }),
       h('div', { className: 'ad-tabrow-end' },
         h(IconButton, { icon: 'chevron.right', label: 'Later tabs', small: true, disabled: props.scrollForward === false }),
-        h(IconButton, { icon: 'list.bullet', label: 'All sessions (⌘E)', text: 'All ' + (props.count || 0) }),
-        h(IconButton, { icon: 'plus', label: 'New session (⌘T)' })));
+        h(IconButton, { icon: 'list.bullet', label: 'All sessions (⌘E)', text: 'All ' + (props.count || 0) })));
   }
 
   var MARKS = { shell: '$', claude: '✳', codex: '›' };
@@ -195,7 +195,7 @@
       h('span', { className: 'ad-tab-title' }, props.title),
       props.dirty ? h('span', { className: 'ad-tab-dirty', 'aria-label': 'unsaved changes' }) : null,
       props.inSecondPane ? h(Icon, { name: 'rectangle.righthalf.filled', size: 12, style: { color: 'var(--text-muted)' } }) : null,
-      props.closable ? h(Icon, { name: 'xmark', size: 10, style: { color: 'var(--text-muted)' } }) : null);
+      props.closable ? h('span', { className: 'ad-tab-close', title: props.dirty === undefined ? 'Close Session (⌘W)' : 'Close' }, h(Icon, { name: 'xmark', size: 10 })) : null);
   }
 
   function PaneHeader(props) {
@@ -232,9 +232,17 @@
       h('span', { className: 'ad-row-body' },
         h('span', { className: 'ad-row-line' }, h('span', { className: 'ad-trunc' }, props.title),
           props.end ? h('span', { className: 'ad-row-end' }, props.end) : null),
-        props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, props.detail) : null),
+        props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, detailParts(props.detail)) : null),
       props.trail || null,
       props.badge ? h(AttentionBadge, { count: props.badge.count, kind: props.badge.kind }) : null);
+  }
+
+  // "N running" in a row's detail stands out in secondary-strong (the second beta day, F16).
+  function detailParts(detail) {
+    if (typeof detail !== 'string') return detail;
+    return detail.split(/(\d+ running)/).map(function (part, i) {
+      return /^\d+ running$/.test(part) ? h('span', { key: i, className: 'ad-row-running' }, part) : part;
+    });
   }
 
   function SearchButton(props) {

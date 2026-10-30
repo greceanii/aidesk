@@ -72,7 +72,8 @@ class FilesUITests: XCTestCase, ThemedUITest {
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "files-panel").waitForExistence(timeout: 10))
-        XCTAssertTrue(element(app, "files-root").text.contains("ui-files"))
+        // The folder's name is the label since phase 11 (P1); the value says expanded or not.
+        XCTAssertTrue(element(app, "files-root").label.contains("ui-files"))
 
         // The lazy tree, then the file: editable at once, no Edit / Done.
         let text = openInvoice(app)

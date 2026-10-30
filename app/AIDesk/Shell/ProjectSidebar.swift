@@ -16,6 +16,8 @@ struct ProjectSidebar: View {
     @State private var foldedTrees: Set<ProjectID> = []
     /// The "Hidden" group is folded unless opened.
     @State private var showsHiddenProjects = false
+    /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
+    @State private var foldedRepositories: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,8 +83,11 @@ struct ProjectSidebar: View {
         }
     }
 
-    /// A project's row and, unfolded, its worktree tree.
+    /// A project's row and, unfolded, its tree: the worktrees of its
+    /// repository, or — when its folder holds two or more repositories
+    /// (phase 11, P2.A) — those repositories, each with its worktrees.
     @ViewBuilder private func projectRows(_ project: Project) -> some View {
+        let repositories = model.projectRepositories.shownRepositories(of: project.id)
         let entries = model.worktreeEntries(of: project.id)
         let isCurrent = project.id == model.currentProjectID
         // The environment the window shows: the active session's, or the one chosen in the tree.
@@ -93,7 +98,7 @@ struct ProjectSidebar: View {
         // the quieter inactive colour.
         ProjectRow(
             model: model, project: project, isSelected: isCurrent,
-            tree: entries.isEmpty ? nil : !isFolded
+            tree: repositories.isEmpty && entries.isEmpty ? nil : !isFolded
         ) {
             if foldedTrees.contains(project.id) {
                 foldedTrees.remove(project.id)
@@ -101,13 +106,43 @@ struct ProjectSidebar: View {
                 foldedTrees.insert(project.id)
             }
         }
-        if !entries.isEmpty, !isFolded {
+        if !isFolded {
             // Read once for the whole tree, not once per row.
             let attention = model.attentionItems(in: project.id)
-            ForEach(entries) { entry in
-                WorktreeRow(
-                    model: model, project: project.id, entry: entry, projectAttention: attention,
-                    isSelected: isCurrent && entry.workspace != nil && entry.workspace == shownWorkspace)
+            if repositories.isEmpty {
+                ForEach(TreeItem.keyed(entries, under: "\(project.id)")) { item in
+                    WorktreeRow(
+                        model: model, project: project.id, entry: item.value, projectAttention: attention,
+                        isSelected: model.isShown(item.value, in: project.id))
+                }
+            } else {
+                let isProjectFolderShown = shownWorkspace != nil && shownWorkspace == model.workspaceIDs[project.id]
+                let chosen = isProjectFolderShown ? model.changesRepository?.id : nil
+                ForEach(TreeItem.keyed(repositories, under: "\(project.id)")) { item in
+                    // A repository is its main folder; its worktrees are nested
+                    // under it (the user, 2026-10-28), open while one is shown.
+                    let repository = item.value
+                    let children = model.worktreeEntries(of: repository, in: project.id)
+                    let showsOne = children.contains { model.isShown($0, in: project.id) }
+                    let isOpen = showsOne || !foldedRepositories.contains(item.id)
+                    RepositoryRow(
+                        model: model, project: project.id, repository: repository,
+                        isSelected: repository.id == chosen, tree: children.isEmpty ? nil : isOpen
+                    ) {
+                        if foldedRepositories.contains(item.id) {
+                            foldedRepositories.remove(item.id)
+                        } else {
+                            foldedRepositories.insert(item.id)
+                        }
+                    }
+                    if isOpen {
+                        ForEach(TreeItem.keyed(children, under: item.id)) { child in
+                            WorktreeRow(
+                                model: model, project: project.id, entry: child.value, projectAttention: attention,
+                                isSelected: model.isShown(child.value, in: project.id), depth: 2)
+                        }
+                    }
+                }
             }
         }
     }
@@ -126,6 +161,18 @@ struct ProjectSidebar: View {
     private func toggle(_ section: ProjectSection) {
         guard case .group(let name) = section.kind else { return }
         if collapsedGroups.contains(name) { collapsedGroups.remove(name) } else { collapsedGroups.insert(name) }
+    }
+}
+
+/// A tree row keyed by its project and its parent row: one folder can be in
+/// several projects' trees (worktrees of one repository), and the lazy stack
+/// drops a row whose ID another row has (the user, 2026-10-28).
+struct TreeItem<Value: Identifiable<String>>: Identifiable {
+    let id: String
+    let value: Value
+
+    static func keyed(_ values: [Value], under parent: String) -> [TreeItem] {
+        values.map { TreeItem(id: parent + "|" + $0.id, value: $0) }
     }
 }
 
@@ -204,8 +251,9 @@ struct ProjectRow: View {
                             .onTapGesture(perform: toggleTree)
                             .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
                     }
+                    // The project's colour (phase 11, P4.A); the name beside it tells it.
                     Image(systemName: project.isFavorite ? "pin.fill" : "folder")
-                        .foregroundStyle(DesignTokens.textMuted)
+                        .foregroundStyle(DesignTokens.markColor(model.projectColors.index(of: project.id)))
                         .imageScale(.small)
                         .frame(width: DesignTokens.space16)
                     Text(project.name)
@@ -223,7 +271,7 @@ struct ProjectRow: View {
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
                 }
-                Text(summary(total: total, live: live))
+                Self.summaryText(total: total, live: live)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
@@ -242,9 +290,9 @@ struct ProjectRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help("\(project.name)\n\(project.rootPath)")
-        .contextMenu {
-            ProjectActions(model: model, project: project)
-            SidebarVisibilityActions(model: model, project: project.id)
+        .islandContextMenu(model: model) {
+            ProjectActions.entries(model: model, project: project)
+            SidebarVisibilityActions.entries(model: model, project: project.id)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
@@ -263,6 +311,15 @@ struct ProjectRow: View {
         var text = live > 0 ? "\(sessions) · \(live) running" : sessions
         if attention > 0 { text += " · \(attention) need\(attention == 1 ? "s" : "") attention" }
         return text
+    }
+
+    /// The summary as the row shows it: "N running" a little stronger, so the
+    /// live sessions stand out (the second beta day, F16).
+    static func summaryText(total: Int, live: Int) -> Text {
+        guard total > 0, live > 0 else { return Text(verbatim: summary(total: total, live: live)) }
+        let sessions = total == 1 ? "1 session" : "\(total) sessions"
+        let running = Text(verbatim: "\(live) running").font(DesignTokens.secondaryStrongFont)
+        return Text("\(sessions) · \(running)")
     }
 }
 
@@ -305,16 +362,14 @@ struct HiddenWorktreesToggle: View {
 }
 
 /// Hide or show a project, and its hidden worktrees (phase 15, gate 3).
-struct SidebarVisibilityActions: View {
-    let model: AppModel
-    let project: ProjectID
-
-    var body: some View {
+@MainActor
+enum SidebarVisibilityActions {
+    @MenuBuilder static func entries(model: AppModel, project: ProjectID) -> [MenuEntry] {
         let visibility = model.sidebarVisibility
         let hiddenWorktrees = visibility.hiddenWorktrees[project]?.count ?? 0
         if hiddenWorktrees > 0 {
             let shown = visibility.showsHiddenWorktrees.contains(project)
-            Button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
+            MenuEntry.button(shown ? "Leave Out Hidden Worktrees" : "Show Hidden Worktrees (\(hiddenWorktrees))") {
                 if shown {
                     visibility.showsHiddenWorktrees.remove(project)
                 } else {
@@ -322,9 +377,28 @@ struct SidebarVisibilityActions: View {
                 }
             }
         }
-        Divider()
+        MenuEntry.divider
+        colour(model.projectColors, project: project)
+        MenuEntry.divider
         let hidden = visibility.isHidden(project)
-        Button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+        MenuEntry.button(hidden ? "Unhide Project" : "Hide Project") { visibility.setHidden(project, !hidden) }
+    }
+
+    /// Colour (phase 11, P4.A): Automatic or one of the eight mark colours,
+    /// checked at the current choice.
+    static func colour(_ colors: ProjectColors, project: ProjectID) -> MenuEntry {
+        let chosen = colors.isChosen(project) ? colors.index(of: project) : nil
+        return MenuEntry.submenu("Colour") {
+            MenuEntry.toggle(
+                "Automatic (\(ProjectColors.names[ProjectColors.automatic(for: project)]))", isOn: chosen == nil
+            ) { colors.setIndex(nil, for: project) }
+            MenuEntry.divider
+            for index in ProjectColors.names.indices {
+                MenuEntry.toggle(ProjectColors.names[index], isOn: chosen == index, square: index) {
+                    colors.setIndex(index, for: project)
+                }
+            }
+        }
     }
 }
 
@@ -338,6 +412,8 @@ struct WorktreeRow: View {
     /// The project's attention items, most urgent first.
     let projectAttention: [AttentionItem]
     let isSelected: Bool
+    /// 2 under a repository's row (the user, 2026-10-28).
+    var depth = 1
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
@@ -385,13 +461,14 @@ struct WorktreeRow: View {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                     }
                 }
-                Text(summary)
+                (isRemoving || entry.isMissing
+                    ? Text(verbatim: summary) : ProjectRow.summaryText(total: sessions.count, live: live))
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
                     .padding(.leading, DesignTokens.space16 + DesignTokens.space6)
             }
-            .padding(.leading, DesignTokens.space8 + DesignTokens.treeIndent + DesignTokens.space6)
+            .padding(.leading, DesignTokens.space8 + DesignTokens.treeIndent * CGFloat(depth) + DesignTokens.space6)
             .padding(.trailing, DesignTokens.space8)
             .padding(.vertical, DesignTokens.space4)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
@@ -404,7 +481,9 @@ struct WorktreeRow: View {
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(isHidden ? "\(entry.id)\nHidden from the tree" : entry.id)
-        .contextMenu { WorktreeActions(model: model, target: WorktreeTarget(project: project, entry: entry)) }
+        .islandContextMenu(model: model) {
+            WorktreeActions.entries(model: model, target: WorktreeTarget(project: project, entry: entry))
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worktree-row")
         .accessibilityLabel(
@@ -418,6 +497,96 @@ struct WorktreeRow: View {
                 ? summary : "\(summary) · \(attention.count) need\(attention.count == 1 ? "s" : "") attention"
         )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A repository inside the project's folder (phase 11, P2.A): its colour
+/// square, name, and its branch (or commit) with its changes. Chosen, the
+/// Changes tab shows that repository's changes; nothing starts.
+struct RepositoryRow: View {
+    let model: AppModel
+    let project: ProjectID
+    let repository: ProjectRepository
+    let isSelected: Bool
+    /// Nil without worktrees; true while they are unfolded.
+    var tree: Bool?
+    var toggleTree: () -> Void = {}
+    @State private var isHovered = false
+    @Environment(\.appearsActive) private var windowIsKey
+
+    var body: some View {
+        let detail = Self.detail(of: repository)
+        Button {
+            model.showRepository(repository, in: project)
+        } label: {
+            VStack(alignment: .leading, spacing: DesignTokens.space2) {
+                HStack(spacing: DesignTokens.space6) {
+                    // The chevron sits in the indent, so every square lines up.
+                    Group {
+                        if let tree {
+                            Image(systemName: tree ? "chevron.down" : "chevron.right")
+                                .font(DesignTokens.disclosureFont)
+                                .foregroundStyle(DesignTokens.textMuted)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: toggleTree)
+                                .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                        } else {
+                            Color.clear
+                        }
+                    }
+                    .frame(width: DesignTokens.space10)
+                    RepositorySquare(index: model.markIndex(of: repository, in: project))
+                        .frame(width: DesignTokens.space16)
+                    Text(repository.name)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: DesignTokens.space4)
+                }
+                Text(detail)
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(
+                        .leading,
+                        DesignTokens.space10 + DesignTokens.space6 + DesignTokens.space16 + DesignTokens.space6)
+            }
+            // space4 + the chevron's space10 + space6 = the tree's indent and its gap.
+            .padding(.leading, DesignTokens.space8 + DesignTokens.space4)
+            .padding(.trailing, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.rowHeight, alignment: .leading)
+            .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, DesignTokens.rowSelectionInset)
+        .onHover { isHovered = $0 }
+        .help(repository.id)
+        // Its branches and actions in an Islands popup at the pointer, as the
+        // top bar's branch popup (the user, 2026-10-28).
+        .onSecondaryClick { model.showRepositoryPopup(repository, in: project, at: $0) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("repository-row")
+        .accessibilityLabel("\(repository.name), repository")
+        .accessibilityValue(detail)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Show Menu") {
+            model.showRepositoryPopup(repository, in: project, at: NSEvent.mouseLocation)
+        }
+    }
+
+    /// "f30c-site-icons · 3 changed", "067e5f5 · detached".
+    static func detail(of repository: ProjectRepository) -> String {
+        var parts: [String] = []
+        switch repository.head {
+        case .branch(let name): parts.append(name)
+        case .detached(let commit): parts.append(commit + " · detached")
+        case nil: parts.append((repository.id as NSString).abbreviatingWithTildeInPath)
+        }
+        if let changes = repository.changes, changes > 0 { parts.append("\(changes) changed") }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -512,9 +681,9 @@ struct AttentionRow: View {
         .buttonStyle(.plain)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
-        .contextMenu {
-            Button("Open") { model.open(item) }
-            Button("Mark as Read") { model.markRead(item.id) }
+        .islandContextMenu(model: model) {
+            MenuEntry.button("Open") { model.open(item) }
+            MenuEntry.button("Mark as Read") { model.markRead(item.id) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("attention-row")

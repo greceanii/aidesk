@@ -435,6 +435,7 @@ extension SessionTimeline {
                 case ("idle", _, _), (_, _, "SessionStart"): title = "Agent ready"
                 case ("working", _, _), (_, _, "PostToolUse"), (_, _, "PostToolUseFailure"): title = "Working"
                 case (_, "ended", _), (_, _, "SessionEnd"): title = "Agent session ended"
+                case ("unknown", _, _): title = "Status unknown"
                 default: title = "Agent state"
                 }
                 if let task, task.endSequence == event.sequence {

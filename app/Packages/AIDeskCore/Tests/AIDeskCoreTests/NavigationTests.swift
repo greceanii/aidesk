@@ -100,6 +100,21 @@ struct SessionSearchTests {
         #expect(SessionSearch.matches(cyrillic, query: "shell"))
     }
 
+    /// The second beta day (F21): a session is found by a part of its own
+    /// or its agent's ID, in any case; a short word does not look in the IDs.
+    @Test func findsASessionByAPartOfItsIDs() {
+        let fields = SessionSearchFields(
+            title: "Report", provider: .claude, workingDirectory: "/p", projectName: "x",
+            identifiers: ["5D6E2F0A-1B2C-4D3E-8F90-A1B2C3D4E5F6", "cd73e265-bb67-4b82-999f-0582f52baf6e"])
+        #expect(SessionSearch.matches(fields, query: "cd73e265-bb67-4b82-999f-0582f52baf6e"))
+        #expect(SessionSearch.matches(fields, query: "CD73E265"))
+        #expect(SessionSearch.matches(fields, query: "5d6e2f"))
+        #expect(SessionSearch.matches(fields, query: "report cd73e2"))
+        #expect(!SessionSearch.matches(fields, query: "cd73e"))
+        #expect(!SessionSearch.matches(fields, query: "e5"))
+        #expect(!SessionSearch.matches(fields, query: "cd73e265-0000"))
+    }
+
     @Test func scopes() {
         #expect(SessionScope.open.includes(.visible))
         #expect(SessionScope.open.includes(.hidden))

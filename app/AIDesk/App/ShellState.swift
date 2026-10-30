@@ -13,6 +13,24 @@ enum SidePanelTab: String, CaseIterable {
     case timeline
 }
 
+/// A change of the files themselves asked from the tree's menu (phase 11).
+struct FileRequest: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case newFile
+        case newFolder
+        case rename
+        case delete
+    }
+
+    let kind: Kind
+    /// The folder a new item goes in; the item renamed or deleted.
+    let path: String
+    let isDirectory: Bool
+    /// What a folder being deleted holds.
+    var itemCount: Int?
+    var id: String { "\(kind)|\(path)" }
+}
+
 /// Which pane of the split has the keyboard focus.
 enum TerminalPaneRole: String {
     case primary
@@ -104,6 +122,23 @@ final class ShellState {
     var branchingFrom: WorktreeTarget?
     /// What a worktree action could not do, shown once.
     var worktreeActionProblem: String?
+    /// The file tree's New File… / New Folder… / Rename… / Delete… being asked (phase 11).
+    var fileRequest: FileRequest?
+    /// Why the last of those could not be done.
+    var fileActionProblem: String?
+    /// The branch popup is open (phase 11, P3.A: the top bar's branch, ⌥⌘B).
+    var isBranchPopupShown = false
+    /// The repository the branch popup opens beside its list (Branches… in Files).
+    var branchPopupOpening: String?
+    /// One repository's branches in a popup at the pointer (a repository
+    /// row's right click; the user, 2026-10-28).
+    var repositoryPopup: RepositoryPopupRequest?
+    /// A right click's Islands menu at the pointer (the user, 2026-10-28).
+    var islandMenu: IslandMenuRequest?
+    /// A branch action waiting for the user: a confirmation or a name.
+    var branchRequest: BranchRequest?
+    /// What Git refused or could not do, in its own words.
+    var branchProblem: String?
     /// A size or a visibility above changed: the layout is saved (phase 05).
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
@@ -123,7 +158,8 @@ final class ShellState {
     // Dialogs: the session or project each one asks about.
     var renaming: SessionItem?
     var stopping: StopRequest?
-    var archivingLive: SessionItem?
+    /// A live session whose close button or Cmd+W asks before it is stopped (F6).
+    var closingLive: SessionItem?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
     var groupingProject: ProjectID?

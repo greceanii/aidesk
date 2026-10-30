@@ -6,9 +6,10 @@ import Foundation
 /// Reading only, plus the writes the user asks for explicitly, each from its
 /// own command: creating a worktree (phase 07), and since phase 15 (the
 /// user's decision at gate 3, 2026-10-22) removing a worktree with
-/// `git worktree remove` and creating a branch, switched to or not. The
-/// service never stages, commits, pushes, resets, stashes, fetches, cleans
-/// or prunes (user decision 2026-10-20, `PRODUCT.md`), and never passes
+/// `git worktree remove` and creating a branch, switched to or not, and
+/// since phase 11 (the user's decision of 2026-10-28) `git switch` to a
+/// branch, a remote branch or a revision. The service never stages,
+/// commits, pushes, resets, stashes, fetches, cleans or prunes (user decision 2026-10-20, `PRODUCT.md`), and never passes
 /// `--force`: Git itself refuses to remove a worktree with changes.
 public protocol GitService: Sendable {
     /// Where `folder` is in Git, or nil when it is in no repository.
@@ -43,6 +44,13 @@ public protocol GitService: Sendable {
     /// as `.refused`.
     func createBranch(_ name: String, from base: String, switching: Bool, at location: GitLocation)
         async throws(WorktreeCreationError)
+
+    /// The local and remote branches and the recent ones (phase 11, P3.A).
+    func branches(of location: GitLocation) async throws(GitProblem) -> GitBranches
+
+    /// `git switch` in the work tree of `location` (phase 11, P3.A), never
+    /// forced: Git's refusal is thrown as `.failed` with its words.
+    func checkout(_ checkout: GitCheckout, at location: GitLocation) async throws(GitProblem)
 }
 
 extension GitService {
@@ -54,6 +62,14 @@ extension GitService {
         async throws(WorktreeCreationError)
     {
         throw .git(.notARepository)
+    }
+
+    public func branches(of location: GitLocation) async throws(GitProblem) -> GitBranches {
+        throw .notARepository
+    }
+
+    public func checkout(_ checkout: GitCheckout, at location: GitLocation) async throws(GitProblem) {
+        throw .notARepository
     }
 }
 

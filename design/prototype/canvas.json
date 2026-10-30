@@ -17,6 +17,10 @@
     {
       "id": "directions",
       "name": "Directions"
+    },
+    {
+      "id": "proposals",
+      "name": "Proposals · phase 11"
     }
   ],
   "boards": {
@@ -248,7 +252,7 @@
       "x": 0,
       "y": 8960,
       "w": 720,
-      "h": 840,
+      "h": 900,
       "title": "8.1 Settings (⌘,)",
       "page": "screens"
     },
@@ -323,6 +327,142 @@
       "h": 900,
       "title": "8.8 Help → Export Diagnostics…",
       "page": "screens"
+    },
+    "History-Removed.dc.html": {
+      "x": 4560,
+      "y": 3840,
+      "w": 1440,
+      "h": 900,
+      "title": "4.4 History · recording removed after the retention period",
+      "page": "screens"
+    },
+    "Proposal-Files-Menu.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "P1.1 Files · the project's folder first · right-click menu",
+      "page": "proposals"
+    },
+    "Proposal-Copy-Path.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "P1.2 Copy Path/Reference…",
+      "page": "proposals"
+    },
+    "Proposal-File-Dialogs.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "P1.3 New File… · Rename… · Delete…",
+      "page": "proposals"
+    },
+    "Proposal-Repos-A.dc.html": {
+      "x": 0,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "P2.A Repositories under the project (recommended)",
+      "page": "proposals"
+    },
+    "Proposal-Repos-B.dc.html": {
+      "x": 1520,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "P2.B Environments explained · repositories in Changes",
+      "page": "proposals"
+    },
+    "Proposal-Repos-C.dc.html": {
+      "x": 3040,
+      "y": 1960,
+      "w": 1440,
+      "h": 900,
+      "title": "P2.C Repositories and their worktrees",
+      "page": "proposals"
+    },
+    "Proposal-Branch-A.dc.html": {
+      "x": 0,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "P3.A Branch popup from the top bar (recommended)",
+      "page": "proposals"
+    },
+    "Proposal-Branch-B.dc.html": {
+      "x": 1520,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "P3.B Branches of each repository in the status bar",
+      "page": "proposals"
+    },
+    "Proposal-Branch-C.dc.html": {
+      "x": 3040,
+      "y": 3920,
+      "w": 1440,
+      "h": 900,
+      "title": "P3.C A Branches tab in the side panel",
+      "page": "proposals"
+    },
+    "Proposal-Color-A.dc.html": {
+      "x": 0,
+      "y": 5880,
+      "w": 1440,
+      "h": 900,
+      "title": "P4.A Colour in the marks",
+      "page": "proposals"
+    },
+    "Proposal-Color-B.dc.html": {
+      "x": 1520,
+      "y": 5880,
+      "w": 1440,
+      "h": 900,
+      "title": "P4.B Project colour in the frame (recommended)",
+      "page": "proposals"
+    },
+    "Proposal-Color-C.dc.html": {
+      "x": 3040,
+      "y": 5880,
+      "w": 1440,
+      "h": 900,
+      "title": "P4.C Colourful",
+      "page": "proposals"
+    },
+    "Proposal-Icons-A.dc.html": {
+      "x": 0,
+      "y": 7840,
+      "w": 1440,
+      "h": 900,
+      "title": "P5.A A tool strip on the right (recommended)",
+      "page": "proposals"
+    },
+    "Proposal-Icons-B.dc.html": {
+      "x": 1520,
+      "y": 7840,
+      "w": 1440,
+      "h": 900,
+      "title": "P5.B Strips on both sides",
+      "page": "proposals"
+    },
+    "Proposal-Icons-C.dc.html": {
+      "x": 3040,
+      "y": 7840,
+      "w": 1440,
+      "h": 900,
+      "title": "P5.C Icons in the top bar and the tabs",
+      "page": "proposals"
+    },
+    "Close-Session.dc.html": {
+      "x": 11440,
+      "y": 8960,
+      "w": 1440,
+      "h": 900,
+      "title": "8.4b Close a running session (the tab’s ×, ⌘W)",
+      "page": "screens"
     }
   },
   "order": [
@@ -341,6 +481,7 @@
     "History.dc.html",
     "History-Interrupted.dc.html",
     "Resume-Refused.dc.html",
+    "History-Removed.dc.html",
     "Files-Editor.dc.html",
     "Find-File.dc.html",
     "Editor-Unsaved.dc.html",
@@ -363,7 +504,23 @@
     "Store-Problem.dc.html",
     "Already-Running.dc.html",
     "Quit-Not-Saved.dc.html",
-    "Diagnostics-Export.dc.html"
+    "Diagnostics-Export.dc.html",
+    "Close-Session.dc.html",
+    "Proposal-Files-Menu.dc.html",
+    "Proposal-Copy-Path.dc.html",
+    "Proposal-File-Dialogs.dc.html",
+    "Proposal-Repos-A.dc.html",
+    "Proposal-Repos-B.dc.html",
+    "Proposal-Repos-C.dc.html",
+    "Proposal-Branch-A.dc.html",
+    "Proposal-Branch-B.dc.html",
+    "Proposal-Branch-C.dc.html",
+    "Proposal-Color-A.dc.html",
+    "Proposal-Color-B.dc.html",
+    "Proposal-Color-C.dc.html",
+    "Proposal-Icons-A.dc.html",
+    "Proposal-Icons-B.dc.html",
+    "Proposal-Icons-C.dc.html"
   ],
   "notes": {
     "directions": {
@@ -467,6 +624,196 @@
       "kind": "title1",
       "maxW": 6800,
       "page": "screens"
+    },
+    "p-group-files": {
+      "x": 0,
+      "y": -260,
+      "text": "P1 · Files tab: the project's folder first, New, Copy Path/Reference…, Rename…, Delete…",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "proposals"
+    },
+    "p-note-Proposal-Files-Menu": {
+      "x": 0,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "P1.1 Files tab\n\n• The tree starts with the project's folder (bold name, its path muted), as in PhpStorm; everything else is one level deeper. The header keeps the environment only (\"Shared folder\", \"Worktree · …\").\n• Right click on a folder or a file:\n  New ▸ File… / Folder… — in the clicked folder (for a file, in its folder).\n  Open (files), Insert @Path / Insert Path in the shown terminal (as now).\n  Copy Path/Reference… ⇧⌘C (P1.2), Show in Finder.\n  Rename… and Delete… (P1.3).\n• The clicked row gets the focus ring of macOS until the menu closes.\n• Nothing here touches Git: a new or renamed file is just a file; Changes shows it as Git sees it.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Copy-Path": {
+      "x": 1520,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "P1.2 Copy Path/Reference… (⇧⌘C copies the absolute path at once)\n\nA small popup at the row: each line is what is copied, with its value; ↑ / ↓ and Return, or a click; Escape closes.\n• Absolute Path — /Users/you/work/tasks/lumen-suite/lumen-app/app\n• File Name — app\n• Path from Project Root — from the project's folder: lumen-app/app\n• Path from Repository Root — from the root of the repository that holds it: app (lumen-app is a repository of its own)\n• @Path for an agent — @lumen-app/app/, the form Claude Code and Codex read\n\nThe lines whose value would repeat another one are still shown (the same order every time).",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-File-Dialogs": {
+      "x": 3040,
+      "y": 940,
+      "w": 900,
+      "maxH": 640,
+      "text": "P1.3 The three dialogs (sheets on the window)\n\n• New File… / New Folder…: one field; a / makes the folders on the way (Rules/Discount.php). An existing name is refused under the field. A new file opens in the editor.\n• Rename…: the name selected without its extension; an open file's tab follows the new name; an editor with unsaved text is saved first.\n• Delete…: moves to the Trash (Finder's Put Back returns it), never removes for good. A folder says how many items it holds. A file open with a draft says so; its tab closes.\n\nAgents in the same folder see the change at once, as with any program.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-group-repos": {
+      "x": 0,
+      "y": 1700,
+      "text": "P2 · Several repositories in one project — choose A, B or C",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "proposals"
+    },
+    "p-note-Proposal-Repos-A": {
+      "x": 0,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "P2.A Repositories under the project — recommended\n\n• The project's row opens to the repositories found in its folder (the folder itself and its first two levels), each with its colour square, name and branch (or the short commit when detached) and its changes count.\n• A repository row shows its Changes and is where Branches (P3) and New Session Here start; the sessions stay the project's.\n• Worktrees of those repositories that live elsewhere are a folded line at the end (\"Other worktrees · 2\"): they open as now (another environment).\n• The Files tree marks a nested repository with its square and branch.\n\nThe case: the project's folder is a linked worktree of ~/work/agency (detached at 067e5f5) and holds two more repositories, lumen-app and lumen-landing, each a worktree on its own branch. Today the project's row opens the worktrees of ~/work/agency only (main, the project's folder itself, another task's folder) and says nothing of lumen-app and lumen-landing.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Repos-B": {
+      "x": 1520,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "P2.B Keep the worktree tree, say what each row is\n\n• The tree stays a list of environments (where a session starts), but each row says its folder: \"This folder\" first, then \"Other worktrees of agency\" with their paths.\n• The repositories inside the folder appear in the Changes tab: one section per repository with its square, branch and changes; a click on the branch opens Branches (P3).\n• The smallest change; the sidebar still does not show lumen-app and lumen-landing at a glance.\n\nThe case: the project's folder is a linked worktree of ~/work/agency (detached at 067e5f5) and holds two more repositories, lumen-app and lumen-landing, each a worktree on its own branch. Today the project's row opens the worktrees of ~/work/agency only (main, the project's folder itself, another task's folder) and says nothing of lumen-app and lumen-landing.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Repos-C": {
+      "x": 3040,
+      "y": 2900,
+      "w": 900,
+      "maxH": 640,
+      "text": "P2.C Two levels: repositories, then each one's worktrees\n\n• The project's row opens to its repositories (as A); a repository opens to its own worktrees elsewhere (lumen-app: f18c-grok-search, soon-models), each an environment to switch to.\n• The fullest picture, also the longest list: a project with three repositories and five worktrees is nine rows. Folded by default.\n\nThe case: the project's folder is a linked worktree of ~/work/agency (detached at 067e5f5) and holds two more repositories, lumen-app and lumen-landing, each a worktree on its own branch. Today the project's row opens the worktrees of ~/work/agency only (main, the project's folder itself, another task's folder) and says nothing of lumen-app and lumen-landing.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-group-branch": {
+      "x": 0,
+      "y": 3660,
+      "text": "P3 · Switching a branch — choose A, B or C",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "proposals"
+    },
+    "p-note-Proposal-Branch-A": {
+      "x": 0,
+      "y": 4860,
+      "w": 900,
+      "maxH": 640,
+      "text": "P3.A Branches from the top bar — recommended (as PhpStorm)\n\n• The branch in the top bar becomes a button (⌥⌘B or a click). The popup: search; New Branch…; Checkout Tag or Revision…; every repository of the project with its square and branch; the current repository's recent, local and remote branches.\n• A repository opens its own list; a branch opens Checkout / New Branch from it… / Copy Branch Name.\n• Typing filters branches of every repository at once (\"icons\" finds f30c-site-icons and f30a-icons-meta in lumen-app).\n\nIn every variant: Checkout runs git switch in that repository's folder (a remote branch: a local one tracking it), never forced; Git's own refusal (\"your local changes would be overwritten\") is shown as it is. When sessions are running in that folder AIDesk asks first (\"2 agents are working in lumen-app: they will see the other branch's files\"). No commit, push, pull or merge from the UI (PRODUCT.md, 2026-10-20): switching a branch is a change of that decision, recorded when you choose.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Branch-B": {
+      "x": 1520,
+      "y": 4860,
+      "w": 900,
+      "maxH": 640,
+      "text": "P3.B The status bar shows every repository's branch; a click opens a quick switch\n\n• The status bar's left part: a square and a branch per repository (lumen-suite 067e5f5 · lumen-app f30c-site-icons · lumen-landing f30b-locale-urls).\n• A click opens a centred list for that repository (as ⌘K): type to filter, Return checks out; Create Branch… and Create Branch From… on top; local and remote branches with their last commit time.\n• Keyboard first and always visible; one repository at a time.\n\nIn every variant: Checkout runs git switch in that repository's folder (a remote branch: a local one tracking it), never forced; Git's own refusal (\"your local changes would be overwritten\") is shown as it is. When sessions are running in that folder AIDesk asks first (\"2 agents are working in lumen-app: they will see the other branch's files\"). No commit, push, pull or merge from the UI (PRODUCT.md, 2026-10-20): switching a branch is a change of that decision, recorded when you choose.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Branch-C": {
+      "x": 3040,
+      "y": 4860,
+      "w": 900,
+      "maxH": 640,
+      "text": "P3.C A fifth tab of the side panel: Branches\n\n• A repository picker (its square and name), a search, then Local (★ the current one) and Remote · origin as a tree, each with its last commit time.\n• Double click or Return: Checkout, with the confirmation when sessions run there (shown). The right-click menu: Checkout, New Branch from it…, Copy Branch Name.\n• Always in view while open; costs the side panel's room and a fifth tab.\n\nIn every variant: Checkout runs git switch in that repository's folder (a remote branch: a local one tracking it), never forced; Git's own refusal (\"your local changes would be overwritten\") is shown as it is. When sessions are running in that folder AIDesk asks first (\"2 agents are working in lumen-app: they will see the other branch's files\"). No commit, push, pull or merge from the UI (PRODUCT.md, 2026-10-20): switching a branch is a change of that decision, recorded when you choose.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-group-color": {
+      "x": 0,
+      "y": 5620,
+      "text": "P4 · More colour — choose A, B, C or none",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "proposals"
+    },
+    "p-note-Proposal-Color-A": {
+      "x": 0,
+      "y": 6820,
+      "w": 900,
+      "maxH": 640,
+      "text": "P4.A Colour only in the marks — the calmest\n\n• File symbols by type (PHP violet, TS and Markdown blue, JSON orange, scripts teal); folders stay blue.\n• Each project's folder symbol in its project colour; the repositories' squares (P2) use the same colours.\n• The agents' marks in the tabs: Claude Code ✳ orange, Codex › teal, Shell $ green.\n• Surfaces, selection and the accent stay as they are.\n\nAll variants keep the text colours and their contrast (≥ 4.5:1); the new colours mark, they never carry words alone. Eight project colours, light and dark (tokens project-color-1…8), picked automatically and changed from the project's menu.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Color-B": {
+      "x": 1520,
+      "y": 6820,
+      "w": 900,
+      "maxH": 640,
+      "text": "P4.B A + the project's colour in the frame — recommended\n\n• The top bar's left part takes a soft gradient of the shown project's colour (as PhpStorm's project colour), so the window says which project it is at a glance.\n• The selected session tab has a 2 pt line of the project's colour on top.\n• Everything else as A.\n\nAll variants keep the text colours and their contrast (≥ 4.5:1); the new colours mark, they never carry words alone. Eight project colours, light and dark (tokens project-color-1…8), picked automatically and changed from the project's menu.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Color-C": {
+      "x": 3040,
+      "y": 6820,
+      "w": 900,
+      "maxH": 640,
+      "text": "P4.C B + tinted surfaces — the loudest\n\n• The project's row selection, the status bar and the tabs take light tints (the project's colour, each agent's colour for its tabs).\n• More colour on screen all the time; the attention colours (waiting orange, failed red) compete with it more.\n\nAll variants keep the text colours and their contrast (≥ 4.5:1); the new colours mark, they never carry words alone. Eight project colours, light and dark (tokens project-color-1…8), picked automatically and changed from the project's menu.",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-group-icons": {
+      "x": 0,
+      "y": 7580,
+      "text": "P5 · Monochrome tool icons — choose A, B, C or none",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "proposals"
+    },
+    "p-note-Proposal-Icons-A": {
+      "x": 0,
+      "y": 8780,
+      "w": 900,
+      "maxH": 640,
+      "text": "P5.A A strip of tool icons at the right edge — recommended\n\n• The side panel's tabs become icons in a narrow strip (Files, Changes, Branches, Session, Timeline; Settings at the bottom), as PhpStorm's tool window bar.\n• A click shows that panel; a click on the shown one hides the panel (as ⌘B). The panel gets a title line in place of the segmented control.\n• Room for more tools later without a crowded segmented control.\n\nMonochrome SF Symbols in text-muted, the shown one in the accent on the selection colour; a tooltip names it with its shortcut. A dot marks something new behind an icon (the Attention one: a session waits).",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Icons-B": {
+      "x": 1520,
+      "y": 8780,
+      "w": 900,
+      "maxH": 640,
+      "text": "P5.B Strips on both sides\n\n• Left strip: Projects, Attention (a dot while a session waits), Search ⌘K; right strip: the side panel's tools as A.\n• The left column can fold to the strip alone and still show who waits.\n• The most IDE-like; two more vertical lines on screen.\n\nMonochrome SF Symbols in text-muted, the shown one in the accent on the selection colour; a tooltip names it with its shortcut. A dot marks something new behind an icon (the Attention one: a session waits).",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
+    },
+    "p-note-Proposal-Icons-C": {
+      "x": 3040,
+      "y": 8780,
+      "w": 900,
+      "maxH": 640,
+      "text": "P5.C Keep the layout, add icons where words are now\n\n• The segmented control shows icons with short labels; the top bar gets icon buttons on the right (Search ⌘K, Branches, Attention with its dot, Settings).\n• The pane header's actions are icons (Stop, Resume, Split, More).\n• The least change of layout; fewer new places to look.\n\nMonochrome SF Symbols in text-muted, the shown one in the accent on the selection colour; a tooltip names it with its shortcut. A dot marks something new behind an icon (the Attention one: a session waits).",
+      "size": "m",
+      "fill": "gray",
+      "page": "proposals"
     }
   },
   "designSystems": [

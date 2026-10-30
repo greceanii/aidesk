@@ -71,11 +71,13 @@ public struct SavedState: Hashable, Sendable {
     public var lastEventSequences: [SessionID: Int64]
     public var layout: WindowLayout?
     public var projectViews: [ProjectView]
+    /// The attention queue when the last launch ended, of sessions that still exist.
+    public var attention: [SavedAttention]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
-        projectViews: [ProjectView] = []
+        projectViews: [ProjectView] = [], attention: [SavedAttention] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -84,5 +86,6 @@ public struct SavedState: Hashable, Sendable {
         self.lastEventSequences = lastEventSequences
         self.layout = layout
         self.projectViews = projectViews
+        self.attention = attention
     }
 }

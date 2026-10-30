@@ -101,6 +101,8 @@ final class SessionItem: Identifiable {
 
     /// The agent status of the run, from its hooks and terminal signals.
     @ObservationIgnored private var agentMachine: AgentStatusMachine
+    /// Waits for the next report of the agent's background work.
+    @ObservationIgnored var backgroundSilence: Task<Void, Never>?
     /// The run's newest agent events in memory, newest last; the event log
     /// keeps them all (`SessionPersistence`).
     @ObservationIgnored private(set) var agentEvents: [SessionEvent] = []
@@ -400,6 +402,19 @@ final class SessionItem: Identifiable {
         return runLength <= RunSpan.failedResumeWindow
     }
 
+    /// Nil when the status did not change; else the event for the log.
+    func backgroundWorkWentSilent(at time: Date, eventID: SessionEventID) -> SessionEvent? {
+        guard case .changed = agentMachine.backgroundWorkWentSilent(at: time) else { return nil }
+        session.agentStatus = agentMachine.status
+        let event = makeEvent(
+            .agentStateReported, id: eventID, at: time, confidence: .unknown,
+            metadata: [TaskRules.Key.state: AgentState.unknown.rawValue])
+        agentEvents.append(event)
+        if agentEvents.count > Self.keptAgentEvents { agentEvents.removeFirst() }
+        lastAgentEvent = event
+        return event
+    }
+
     /// The run ended: the agent is gone, its status is unknown.
     func agentRunEnded(at time: Date) -> AgentStatusMachine.Outcome {
         let outcome = agentMachine.runEnded(at: time)
@@ -420,7 +435,7 @@ final class SessionItem: Identifiable {
             case .none, .attached: return "status unknown"
             }
         case .idle: return status.detail == .interrupted ? "interrupted" : "ready"
-        case .working: return "working"
+        case .working: return status.detail == .background ? "working in the background" : "working"
         case .waitingForInput:
             switch status.detail {
             case .permission: return "waiting for permission"

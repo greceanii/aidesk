@@ -1,4 +1,4 @@
-The one row of a project's session tabs: scroll arrows, the tabs, "All N" (⌘E) and "+" (⌘T).
+The one row of a project's session tabs: the back arrow, the tabs, "+" (⌘T) right after the last tab (phase 11.8, as in PhpStorm), then at the right edge the forward arrow and "All N" (⌘E).
 
 Swift: `TabStrip`, `ScrollArrow`, `AllSessionsButton`.
 

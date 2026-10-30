@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume] [cli-kill]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
@@ -39,6 +39,13 @@
 #         temporary database and the CLI's resume in its folder, then a second
 #         short turn for Codex (it sends hooks only with a prompt); screens in
 #         validation/10-recovery/raw/cli/ (not in Git). Never part of the default run.
+#   cli-beta  the first beta day's fixes with the real CLIs (RealCLIBetaTests,
+#         phase 11): an image pasted with Cmd+V reaches Codex and Claude (no
+#         request; the clipboard is given back), then one short paid Claude turn
+#         that leaves a background command (the session stays working, no
+#         notice, until the command wakes it) and prints a Markdown link (OSC 8);
+#         screens and the recording in validation/11-beta-acceptance/raw/cli/
+#         (not in Git). Never part of the default run.
 #   cli   the real Claude Code / Codex smoke tests (RealCLISmokeTests): they
 #         run the login shell startup files, the installed CLIs and one short
 #         paid request per CLI, in AIDESK_CLI_FIXTURE (default: the phase 00
@@ -102,6 +109,11 @@ for suite in $suites; do
         run_xcodebuild test-cli-kill test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIKillTests
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-kill.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
+    cli-beta)
+      TEST_RUNNER_AIDESK_REAL_CLI_BETA=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
+        run_xcodebuild test-cli-beta test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIBetaTests
+      grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-beta.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
     cli)
       # xcodebuild passes TEST_RUNNER_<name> to the test process as <name>.
       TEST_RUNNER_AIDESK_REAL_CLI=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
@@ -109,7 +121,7 @@ for suite in $suites; do
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     *)
-      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-resume, cli-kill)" >&2
+      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-resume, cli-kill, cli-beta)" >&2
       exit 2
       ;;
   esac

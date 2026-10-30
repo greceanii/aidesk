@@ -149,6 +149,10 @@ sampler=$!
 # stopped 20 minutes later (its runs get SIGHUP when their terminals close).
 ( /bin/sleep $(( seconds + 1200 )); kill -0 "$pid" 2>/dev/null && { echo "watchdog: stopping $pid" >&2; kill -TERM "$pid"; } ) &
 watchdog=$!
+# An interrupted script (Ctrl-C, a closed Terminal) takes its watchdog along:
+# it would otherwise sleep for the whole duration and then signal a stale pid.
+trap '/usr/bin/pkill -P $watchdog 2>/dev/null; kill $watchdog 2>/dev/null' EXIT
+trap 'exit 130' INT TERM HUP
 
 wait $opener || true
 kill $watchdog 2>/dev/null || true

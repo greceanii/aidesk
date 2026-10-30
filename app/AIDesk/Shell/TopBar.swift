@@ -30,6 +30,7 @@ struct TopBar: View {
                     .layoutPriority(-1)
                 Spacer(minLength: 12)
             }
+            ToolIcons(model: model)
             if model.selectedProject != nil {
                 NewSessionMenu(model: model, label: "Session")
                     .topBarControl("new-session", shell: model.shell)
@@ -49,6 +50,18 @@ struct TopBar: View {
         .padding(.trailing, 10)
         .frame(height: DesignTokens.topBarHeight)
         .windowTitleBarBehaviour()
+        // A repository row's branches and the right-click menus at the
+        // pointer, and the branch actions of both popups (phase 11).
+        .islandPopup(
+            isPresented: model.shell.repositoryPopup != nil, edge: .bottom, alignsLeading: true,
+            at: model.shell.repositoryPopup?.point, contentID: model.shell.repositoryPopup?.id,
+            onClose: { model.shell.repositoryPopup = nil },
+            content: {
+                if let request = model.shell.repositoryPopup { BranchPopup(model: model, request: request) }
+            }
+        )
+        .islandMenuHost(model: model)
+        .branchDialogs(model: model)
     }
 }
 
@@ -122,14 +135,8 @@ struct ProjectTitle: View {
                 .truncationMode(.head)
                 .help(folder)
                 .accessibilityIdentifier("project-path")
-            if let head = model.shownGit?.head {
-                Label(head.title, systemImage: "arrow.triangle.branch")
-                    .font(DesignTokens.secondaryFont)
-                    .foregroundStyle(DesignTokens.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help("Checked out in this folder")
-                    .accessibilityIdentifier("project-branch")
+            if !model.branchRepositories.isEmpty {
+                BranchButton(model: model)
             }
             if !FileManager.default.directoryExists(atPath: folder) {
                 // Nothing is recreated: new sessions fail with this reason (`UX.md`, errors).
@@ -168,6 +175,67 @@ struct HeaderToggle: View {
     }
 }
 
+/// The top bar's tool icons (phase 11, P5.C): Search (⌘K), Branches
+/// (⌥⌘B), Attention with a dot while a session waits (⇧⌘U), Settings (⌘,).
+/// Monochrome; each names itself and its shortcut in its tooltip.
+private struct ToolIcons: View {
+    let model: AppModel
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        HStack(spacing: DesignTokens.space2) {
+            ToolIcon(symbol: "magnifyingglass", label: "Search Projects and Sessions (⌘K)", identifier: "tool-search") {
+                model.shell.isSidebarVisible = true
+                model.shell.sessionList = model.shell.sessionList == .everything ? nil : .everything
+            }
+            if !model.branchRepositories.isEmpty {
+                ToolIcon(symbol: "arrow.triangle.branch", label: "Branches (⌥⌘B)", identifier: "tool-branches") {
+                    model.showBranches()
+                }
+            }
+            let waiting = model.attention.items.count
+            ToolIcon(
+                symbol: "bell", label: waiting == 0 ? "No session waits" : "Show the next waiting session (⇧⌘U)",
+                identifier: "tool-attention", hasDot: waiting > 0, value: "\(waiting)"
+            ) { model.showNextAttention() }
+            .disabled(waiting == 0)
+            ToolIcon(symbol: "gearshape", label: "Settings (⌘,)", identifier: "tool-settings") { openSettings() }
+        }
+    }
+}
+
+private struct ToolIcon: View {
+    let symbol: String
+    let label: String
+    let identifier: String
+    var hasDot = false
+    var value = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(
+                    width: DesignTokens.iconButtonSize + DesignTokens.space6,
+                    height: DesignTokens.iconButtonSize + DesignTokens.space4
+                )
+                .overlay(alignment: .topTrailing) {
+                    if hasDot {
+                        Circle()
+                            .fill(DesignTokens.statusWarning)
+                            .frame(width: DesignTokens.statusDotSize, height: DesignTokens.statusDotSize)
+                            .offset(x: -DesignTokens.space2, y: DesignTokens.space2)
+                    }
+                }
+        }
+        .buttonStyle(HoverButtonStyle())
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// "+ Session": a shell, Claude Code or Codex in the project's shared
 /// folder, in one of its attached worktrees, or in a worktree chosen or
 /// created in a sheet (phase 07).
@@ -176,48 +244,47 @@ struct NewSessionMenu: View {
     var label: String?
 
     var body: some View {
-        Menu {
-            Section("Shared folder") {
-                Button("Shell") { model.newSession(.shell) }
-                    .accessibilityIdentifier("new-shell")
-                Button("Claude Code") { model.newSession(.claude) }
-                    .accessibilityIdentifier("new-claude")
-                Button("Codex") { model.newSession(.codex) }
-                    .accessibilityIdentifier("new-codex")
-            }
+        IslandMenuButton(alignsLeading: label == nil) {
+            MenuEntry.header("Shared folder")
+            MenuEntry.button("Shell", identifier: "new-shell") { model.newSession(.shell) }
+            MenuEntry.button("Claude Code", identifier: "new-claude") { model.newSession(.claude) }
+            MenuEntry.button("Codex", identifier: "new-codex") { model.newSession(.codex) }
             if let project = model.selectedProject {
                 let worktrees = model.worktrees(of: project.id)
                 if !worktrees.isEmpty {
-                    Section("Worktrees") {
-                        ForEach(worktrees) { workspace in
-                            let missing = model.isMissingWorktree(workspace.id)
-                            Menu(menuTitle(workspace, missing: missing)) {
-                                ForEach(SessionProvider.allCases, id: \.self) { provider in
-                                    Button(provider.displayName) {
-                                        model.newSession(provider, in: project.id, workspace: workspace.id)
-                                    }
+                    MenuEntry.divider
+                    MenuEntry.header("Worktrees")
+                    for workspace in worktrees {
+                        let missing = model.isMissingWorktree(workspace.id)
+                        MenuEntry.submenu(menuTitle(workspace, missing: missing), isEnabled: !missing) {
+                            for provider in SessionProvider.allCases {
+                                MenuEntry.button(provider.displayName) {
+                                    model.newSession(provider, in: project.id, workspace: workspace.id)
                                 }
                             }
-                            .disabled(missing)
                         }
                     }
                 }
-                Divider()
-                Button("New Session in Worktree…") { model.shell.worktreeSheet = project.id }
-                    .accessibilityIdentifier("new-worktree-session")
+                MenuEntry.divider
+                MenuEntry.button("New Session in Worktree…", identifier: "new-worktree-session") {
+                    model.shell.worktreeSheet = project.id
+                }
             }
         } label: {
-            if let label {
-                Label(label, systemImage: "plus")
-            } else {
+            HStack(spacing: DesignTokens.space4) {
                 Image(systemName: "plus")
+                if let label {
+                    Text(label)
+                    Image(systemName: "chevron.down")
+                        .font(DesignTokens.disclosureFont)
+                }
             }
+            .padding(.horizontal, 6)
+            .frame(height: 26)
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(label == nil ? .hidden : .visible)
+        .buttonStyle(.plain)
         .fixedSize()
-        .padding(.horizontal, 6)
-        .frame(height: 26)
         .modifier(HoverBackground())
         .help("New session in this project: its shared folder or a worktree (⌘T repeats the current agent)")
         .accessibilityLabel("New Session")
@@ -270,5 +337,53 @@ private struct RunningSummary: View {
         Text(verbatim: live == 0 ? "Nothing running" : live == 1 ? "1 session running" : "\(live) sessions running")
             .lineLimit(1)
             .accessibilityIdentifier("running-summary")
+    }
+}
+
+/// The shown folder's branch (phase 07); since phase 11 (P3.A) a button
+/// that opens the branch popup, as ⌥⌘B does.
+private struct BranchButton: View {
+    let model: AppModel
+    @State private var isHovered = false
+
+    var body: some View {
+        let head = model.workspaceGit?.head
+        Button {
+            model.showBranches()
+        } label: {
+            label(head)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Branches (⌥⌘B)")
+        .accessibilityLabel("Branches")
+        .accessibilityValue(head?.title ?? "")
+        .accessibilityIdentifier("project-branch")
+        .islandPopup(
+            isPresented: model.shell.isBranchPopupShown, edge: .bottom, alignsLeading: true, drawsChrome: false,
+            onClose: { model.shell.isBranchPopupShown = false },
+            content: { BranchPopup(model: model, opening: model.shell.branchPopupOpening) }
+        )
+    }
+
+    private func label(_ head: GitHead?) -> some View {
+        let isLit = isHovered || model.shell.isBranchPopupShown
+        return HStack(spacing: DesignTokens.space4) {
+            Image(systemName: "arrow.triangle.branch")
+            Text(head?.title ?? "Branches")
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Image(systemName: "chevron.down")
+                .font(DesignTokens.disclosureFont)
+        }
+        .font(DesignTokens.secondaryFont)
+        .foregroundStyle(DesignTokens.textMuted)
+        .padding(.horizontal, DesignTokens.space4)
+        .padding(.vertical, DesignTokens.space2)
+        .background {
+            RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                .fill(isLit ? AnyShapeStyle(DesignTokens.hoverBackground) : AnyShapeStyle(.clear))
+        }
+        .contentShape(Rectangle())
     }
 }

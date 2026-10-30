@@ -35,6 +35,22 @@ public struct AppPaths: Hashable, Sendable {
     /// The editor's unwritten text (phase 10, ADR-013): one file per document.
     public var drafts: URL { root.appending(path: "drafts", directoryHint: .isDirectory) }
 
+    /// Makes `transcripts/` (0700) when it is missing and excludes it from
+    /// Time Machine (phase 11, the user's decision of 2026-10-27): the
+    /// recordings are large, change all day and can hold secrets a program
+    /// printed. The exclusion is the folder's own attribute
+    /// (`NSURLIsExcludedFromBackupKey`, which travels with the folder), never
+    /// `tmutil` or a system setting; the database, the drafts and the rest of
+    /// `root` stay in the backup. Setting it again is harmless.
+    public func excludeTranscriptsFromBackup(fileManager: FileManager = .default) throws {
+        try fileManager.createDirectory(
+            at: transcripts, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var folder = transcripts
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+    }
+
     /// The terminal recording of one run: `transcripts/<SessionID>/<RunID>/`.
     public func transcriptDirectory(for run: RunIdentity) -> URL {
         transcripts

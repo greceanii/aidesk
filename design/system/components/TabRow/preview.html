@@ -8,8 +8,8 @@
 var A = window.AIDesk, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(
   h(A.Island, null, h(A.TabRow, { count: 24, scrollBack: true },
-    h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true }), h(A.Tab, { agent: 'codex', title: 'Fix flaky invoice test', state: 'waiting', unread: true }),
-    h(A.Tab, { agent: 'shell', title: 'Dev server', state: 'running' }), h(A.Tab, { agent: 'claude', title: 'Price rounding', state: 'finished' })))
+    h(A.Tab, { agent: 'claude', title: 'Checkout totals', state: 'working', selected: true, closable: true }), h(A.Tab, { agent: 'codex', title: 'Fix flaky invoice test', state: 'waiting', unread: true, closable: true }),
+    h(A.Tab, { agent: 'shell', title: 'Dev server', state: 'running', closable: true }), h(A.Tab, { agent: 'claude', title: 'Price rounding', state: 'finished', closable: true })))
 );
 </script>
 </body>

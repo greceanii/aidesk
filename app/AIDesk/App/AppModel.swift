@@ -62,6 +62,8 @@ final class AppModel {
     var fileSearches: [WorkspaceID: FileSearch] = [:]
     /// The one watcher of the shown workspace and the open documents (06.8).
     @ObservationIgnored var fileWatcher: FileWatcher?
+    /// The beta's activity log; nil in the tests and the measurements.
+    @ObservationIgnored var activityLog: ActivityLog?
     /// Reports of the watcher handled, for the side panel and the measurements.
     var fileChangeReports = 0
     /// Reports that held a save of the app's own (10.11), for the measurements.
@@ -70,6 +72,16 @@ final class AppModel {
     var recoveredDrafts = 0
     /// Save as you type and its delay (Settings → Editor, phase 10).
     let editorSettings: EditorSettings
+    /// Arguments and variables added to every launch of a provider, resumes
+    /// included. Empty in the app; the real-CLI tests turn the CLIs' own
+    /// update checks off with them, so their typed input never answers an
+    /// update prompt (phase 11: a Return of a test chose "Update now").
+    @ObservationIgnored var launchAdditions: [SessionProvider: ProviderLaunchAdditions] = [:]
+    /// Where the file tree's Delete… moves an item: the system's Trash; the
+    /// tests pass a folder of their own, so they never fill the user's Trash.
+    @ObservationIgnored var trash: (URL) throws -> Void = {
+        try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+    }
     /// Every workspace: each project's shared folder and the worktrees
     /// attached to it (phase 07), saved with the sessions.
     var workspaces: [WorkspaceID: Workspace] = [:]
@@ -79,8 +91,20 @@ final class AppModel {
     /// The worktrees of the shown project's repository, for the projects
     /// island's tree (phase 15, `WorktreeTree.swift`).
     let worktreeLists = WorktreeLists()
+    /// The repositories inside the shown project's folder (phase 11, `ProjectRepositories.swift`).
+    let projectRepositories = ProjectRepositories()
+    /// The Git state of a repository inside a workspace's folder whose
+    /// changes the Changes tab shows (phase 11), by workspace and folder.
+    var nestedGitStates: [NestedGitKey: WorkspaceGit] = [:]
+    /// The repository inside its folder each workspace's Changes tab shows;
+    /// none: the repository of the workspace's folder.
+    var changesRepositoryByWorkspace: [WorkspaceID: String] = [:]
+    /// How long the agent's background work stays "working" without a report.
+    @ObservationIgnored var backgroundSilenceLimit: Duration = .seconds(15 * 60)
     /// The projects whose Changes tab is grouped by directory (phase 15).
     var changesGrouping: ChangesGrouping
+    /// Each project's mark colour (phase 11, P4.A).
+    let projectColors: ProjectColors
     /// Git through its command line, or nil when this Mac has no `git`.
     @ObservationIgnored let git: (any GitService)?
     /// The `git` executable, for the side panel.
@@ -178,6 +202,7 @@ final class AppModel {
         terminalFont: TerminalFontSetting = TerminalFontSetting(store: nil),
         sidebarVisibility: SidebarVisibility = SidebarVisibility(store: nil),
         changesGrouping: ChangesGrouping = ChangesGrouping(store: nil),
+        projectColors: ProjectColors = ProjectColors(store: nil),
         editorSettings: EditorSettings = EditorSettings(store: nil),
         notifier: any AttentionNotifier = RecordingAttentionNotifier(), agentEventsRoot: URL? = nil,
         agents: AgentAdapters = AgentAdapters(), gitTool: GitTool? = GitTool.locate(),
@@ -189,6 +214,7 @@ final class AppModel {
         self.terminalFont = terminalFont
         self.sidebarVisibility = sidebarVisibility
         self.changesGrouping = changesGrouping
+        self.projectColors = projectColors
         self.editorSettings = editorSettings
         self.recordingSettings = recordingSettings
         self.notifier = notifier
@@ -233,14 +259,17 @@ final class AppModel {
             }
         }
         hub.onMessage = { [weak self] message in self?.receiveHook(message) }
+        projectRepositories.onListRead = { [weak self] project in self?.dropMissingChangesRepositories(of: project) }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
-        recordingSettings.onChange = { [weak self] limit in
+        recordingSettings.onChange = { [weak self] in
             guard let self else { return }
-            persistence.policy.totalLimitBytes = limit
-            persistence.enforceTotalLimit()
+            persistence.policy = self.recordingSettings.policy
+            persistence.enforceRetention()
         }
-        persistence.onRecordingRemoved = { [weak self] run, date in self?.recordingRemoved(run, at: date) }
+        persistence.onRecordingRemoved = { [weak self] run, date, problem in
+            self?.recordingRemoved(run, at: date, problem: problem)
+        }
         self.shell.onLayoutChange = { [weak self] in self?.persistLayout() }
         documents.onDiffVisibilityChange = { [weak self] in self?.updateGitInterest() }
         documents.settings = editorSettings
@@ -263,6 +292,7 @@ final class AppModel {
         keepShownHistories()
         updateFiles()
         updateWorktreeList()
+        updateRepositoryList()
     }
 
     /// Restores what was saved (`AppModel+Persistence.swift`) and selects the
@@ -277,6 +307,7 @@ final class AppModel {
                 .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
             selectedProjectID = opened?.id ?? ProjectSection.sidebarOrder(of: projects.projects).first
         }
+        keepShownMarks()
     }
 
     // MARK: Sessions
@@ -314,8 +345,10 @@ final class AppModel {
     /// wants them and the app can receive them (ADR-005).
     func request(for item: SessionItem, arguments: [String] = [], resume: ProviderSessionRef? = nil) -> LaunchRequest {
         let wantsHooks = attentionSettings.hooksEnabled(for: item.provider)
+        let additions = launchAdditions[item.provider]
         return LaunchRequest(
-            provider: item.provider, workingDirectory: item.workingDirectory, arguments: arguments,
+            provider: item.provider, workingDirectory: item.workingDirectory,
+            arguments: (additions?.arguments ?? []) + arguments, environmentOverrides: additions?.environment ?? [:],
             hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil, resume: resume)
     }
 
@@ -349,6 +382,10 @@ final class AppModel {
     /// terminal, for as long as it lives (04.6, 04.10).
     private func followSignals(of item: SessionItem) {
         guard let terminal = runtime.terminal(for: item.run) else { return }
+        terminal.onOpenLink = { [weak self, weak item] link in
+            guard let self, let item else { return }
+            openTerminalLink(link, from: item)
+        }
         let signals = terminal.signals()
         Task { [weak self, weak item] in
             for await timed in signals {
@@ -578,6 +615,11 @@ final class AppModel {
         for workspace in workspaces.values where workspace.projectID == id {
             gitStates[workspace.id]?.hidden()
             gitStates[workspace.id] = nil
+            for (key, state) in nestedGitStates where key.workspace == workspace.id {
+                state.hidden()
+                nestedGitStates[key] = nil
+            }
+            changesRepositoryByWorkspace[workspace.id] = nil
             workspaces[workspace.id] = nil
         }
         // Its view and every write waiting go to the queue before its delete.
@@ -747,4 +789,10 @@ final class AppModel {
             .init(name: "terminal engine", value: "SwiftTerm \(SwiftTermBuildInfo.version)"),
         ]
     }
+}
+
+/// What `AppModel.launchAdditions` adds to a provider's launches.
+struct ProviderLaunchAdditions {
+    var arguments: [String] = []
+    var environment: [String: String] = [:]
 }

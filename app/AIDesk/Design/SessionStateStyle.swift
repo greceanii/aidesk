@@ -1,4 +1,5 @@
 import AIDeskCore
+import AppKit
 import SwiftUI
 
 /// Which status token each session state gets (phase 04,
@@ -88,11 +89,15 @@ struct AttentionBadge: View {
 /// a ring with a gap that turns once in 0.9 s while a session works. With
 /// Reduce Motion it is the still `working` dot. It only repeats the row's
 /// words ("3 running"); its accessible label is "Agents working".
+///
+/// The turn is a Core Animation animation (`SpinningRing`), drawn by the
+/// window server: a SwiftUI `repeatForever` drew the view on every frame of
+/// the display, about 120 wakeups a second and 10% of a core while an agent
+/// worked (phase 11.8, F4).
 struct ActivityRing: View {
     static let diameter: CGFloat = 10
     static let period = 0.9
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isTurning = false
 
     var body: some View {
         Group {
@@ -101,22 +106,71 @@ struct ActivityRing: View {
                     .fill(DesignTokens.statusBrand)
                     .frame(width: DesignTokens.statusDotSize, height: DesignTokens.statusDotSize)
             } else {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(DesignTokens.statusBrand, lineWidth: DesignTokens.strokeAttention)
-                    .rotationEffect(.degrees(isTurning ? 360 : 0))
-                    .animation(
-                        isTurning ? .linear(duration: Self.period).repeatForever(autoreverses: false) : nil,
-                        value: isTurning
-                    )
-                    .padding(DesignTokens.strokeAttention / 2)
-                    .onAppear { isTurning = true }
-                    .onDisappear { isTurning = false }
+                SpinningRing()
             }
         }
         .frame(width: Self.diameter, height: Self.diameter)
         .accessibilityElement()
         .accessibilityLabel("Agents working")
         .accessibilityIdentifier("activity-ring")
+    }
+}
+
+/// The turning ring of `ActivityRing`: three quarters of a circle in a
+/// shape layer, turned clockwise by a repeating layer animation.
+private struct SpinningRing: NSViewRepresentable {
+    func makeNSView(context: Context) -> SpinningRingView { SpinningRingView() }
+    func updateNSView(_ view: SpinningRingView, context: Context) {}
+}
+
+final class SpinningRingView: NSView {
+    static let animationKey = "turn"
+    let ring = CAShapeLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        ring.fillColor = nil
+        ring.lineWidth = DesignTokens.strokeAttention
+        ring.strokeEnd = 0.75
+        layer?.addSublayer(ring)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.frame = bounds
+        let inset = DesignTokens.strokeAttention / 2
+        ring.path = CGPath(ellipseIn: bounds.insetBy(dx: inset, dy: inset), transform: nil)
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColour()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateColour()
+        guard window != nil, ring.animation(forKey: Self.animationKey) == nil else { return }
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fromValue = 0
+        // Clockwise: the layer's y axis points up.
+        turn.toValue = -2 * Double.pi
+        turn.duration = ActivityRing.period
+        turn.repeatCount = .infinity
+        turn.isRemovedOnCompletion = false
+        ring.add(turn, forKey: Self.animationKey)
+    }
+
+    private func updateColour() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            ring.strokeColor = DesignTokens.statusBrand.nsColor.cgColor
+        }
     }
 }

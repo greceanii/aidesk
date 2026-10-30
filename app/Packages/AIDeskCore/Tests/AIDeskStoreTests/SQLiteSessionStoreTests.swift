@@ -192,6 +192,30 @@ import Testing
         #expect(saved.workspaces.map(\.projectID) == [one.project.id])
     }
 
+    /// The second beta day (F13): the attention queue is a setting, read
+    /// back with the state; an item of a session deleted since is left out.
+    @Test func theAttentionQueueRoundTripsAndForgetsDeletedSessions() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        let one = sample(name: "one", path: "/one")
+        let two = sample(name: "two", path: "/two")
+        try await save(one, in: store)
+        try await save(two, in: store)
+        #expect(try await store.savedState().attention.isEmpty)
+        let since = Date(timeIntervalSince1970: 1_800_000_000.25)
+        let queue = [
+            SavedAttention(session: one.session.id, reason: .taskCompleted, since: since, marked: false),
+            SavedAttention(
+                session: two.session.id, reason: .userMark, since: since.addingTimeInterval(1), marked: true),
+        ]
+        try await store.save(queue)
+        let reopened = try SQLiteSessionStore(url: url)
+        #expect(try await reopened.savedState().attention == queue)
+        try await reopened.deleteSession(one.session.id)
+        #expect(try await reopened.savedState().attention == [queue[1]])
+        // No new migration: an earlier AIDesk reads the same database.
+        #expect(try reopened.appliedMigrations() == StoreMigrations.names)
+    }
+
     @Test func aBackupIsAConsistentCopy() async throws {
         let store = try SQLiteSessionStore(url: url)
         let item = sample()
@@ -224,12 +248,33 @@ import Testing
         let removable = try await store.removableRecordings()
         #expect(removable.map(\.run) == [item.firstRun.identity])
         #expect(removable.map(\.storedBytes) == [80])
+        #expect(removable.map(\.finishedAt) == [item.firstRun.endedAt])
 
-        try await store.markRecordingRemoved(item.firstRun.identity, at: time.now().wall)
+        let problem = RunRecording.removedByAgeProblem(days: 90)
+        try await store.markRecordingRemoved(item.firstRun.identity, at: time.now().wall, problem: problem)
         let run = try #require(try await store.runs(of: item.session.id).first)
         #expect(run.recording.state == .removedByLimit)
+        #expect(run.recording.problem == problem)
+        #expect(run.recording.removalReason == .age)
         #expect(try await store.segments(of: item.firstRun.identity).isEmpty)
         #expect(try await store.removableRecordings().isEmpty)
+    }
+
+    /// A run lost when the app ended has no end: its age counts from when
+    /// the next launch changed its recording, never from nothing (phase 11).
+    @Test func aRunWithoutAnEndIsAgedFromItsRecordingsChange() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        var item = sample()
+        let found = time.now().wall.addingTimeInterval(86_400)
+        item.firstRun.endedAt = nil
+        item.firstRun.recording = RunRecording(state: .interrupted, recordedBytes: 10, changedAt: found)
+        try await save(item, in: store)
+        try await store.save(
+            TranscriptSegment(
+                run: item.firstRun.identity, index: 1, firstOffset: 0, outputBytes: 10, storedBytes: 10,
+                isClosed: true, isCompressed: true, startedAt: item.firstRun.startedAt))
+        let removable = try await store.removableRecordings()
+        #expect(removable.map(\.finishedAt) == [found])
     }
 
     /// The test database of `PERFORMANCE.md` P-A: 50 projects, 1000 sessions

@@ -55,11 +55,15 @@ public struct ResolvedLaunch: Hashable, Sendable {
     public var gracefulStop: GracefulStop
     /// Whether the agent's hooks are attached to this launch (phase 04).
     public var hooks: HookAttachment
+    /// Whether Cmd+V with only an image on the clipboard is passed on as
+    /// Ctrl+V: Claude Code and Codex read the image from the clipboard
+    /// themselves on Ctrl+V; a shell would take it as a quoted insert (F2).
+    public var pastesImagesWithControlV: Bool
 
     public init(
         executable: String, arguments: [String], workingDirectory: String, environment: [String: String],
         providerSessionRef: ProviderSessionRef? = nil, gracefulStop: GracefulStop = .hangUp,
-        hooks: HookAttachment = .none
+        hooks: HookAttachment = .none, pastesImagesWithControlV: Bool = false
     ) {
         self.executable = executable
         self.arguments = arguments
@@ -68,6 +72,7 @@ public struct ResolvedLaunch: Hashable, Sendable {
         self.providerSessionRef = providerSessionRef
         self.gracefulStop = gracefulStop
         self.hooks = hooks
+        self.pastesImagesWithControlV = pastesImagesWithControlV
     }
 }
 

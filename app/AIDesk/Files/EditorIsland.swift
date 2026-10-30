@@ -118,7 +118,7 @@ private struct FileTab: View {
         .onTapGesture { model.documents.select(document) }
         .onHover { isHovered = $0 }
         .help("\(document.relativePath)\(document.isDirty ? " · unsaved changes" : "")")
-        .contextMenu { DocumentActions(model: model, document: document) }
+        .islandContextMenu(model: model) { DocumentActions.entries(model: model, document: document) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("file-tab")
         .accessibilityLabel(document.fileName)
@@ -172,16 +172,16 @@ private struct EditorToolbar: View {
                     .help("Save the file (⌘S while the text has the focus)")
                     .accessibilityIdentifier("editor-save")
             }
-            Menu {
-                DocumentActions(model: model, document: document)
+            IslandMenuButton {
+                DocumentActions.entries(model: model, document: document)
             } label: {
                 Image(systemName: "ellipsis")
+                    .frame(
+                        width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize
+                    )
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
-            .modifier(HoverBackground(radius: DesignTokens.controlRadius))
+            .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
             .help("File actions")
             .accessibilityLabel("File Actions")
             .accessibilityIdentifier("file-actions")
@@ -196,37 +196,35 @@ private struct EditorToolbar: View {
 }
 
 /// What can be done to an open file: the tab's context menu and the ⋯ menu.
-struct DocumentActions: View {
-    let model: AppModel
-    let document: TextDocument
-
-    var body: some View {
+@MainActor
+enum DocumentActions {
+    @MenuBuilder static func entries(model: AppModel, document: TextDocument) -> [MenuEntry] {
         let target = model.pathTarget
-        Button(target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal") {
-            model.insertPath(document.openedPath, asMention: true)
+        MenuEntry.button(
+            target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(document.openedPath, asMention: true) }
+        MenuEntry.button(
+            target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(document.openedPath, asMention: false) }
+        MenuEntry.divider
+        MenuEntry.button("Copy Path") { FileActions.copy(document.openedPath) }
+        MenuEntry.button("Copy Relative Path") { FileActions.copy(document.relativePath) }
+        MenuEntry.button("Show in Finder") { FileActions.reveal(document.openedPath) }
+        MenuEntry.divider
+        MenuEntry.button("Save Now", isEnabled: document.isEditable && document.isDirty) {
+            Task { await document.save() }
         }
-        .disabled(target == nil)
-        Button(target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal") {
-            model.insertPath(document.openedPath, asMention: false)
+        MenuEntry.button("Revert to Opened Version…", isEnabled: document.openedText != nil && document.isEditable) {
+            model.shell.revertingDocument = document
         }
-        .disabled(target == nil)
-        Divider()
-        Button("Copy Path") { FileActions.copy(document.openedPath) }
-        Button("Copy Relative Path") { FileActions.copy(document.relativePath) }
-        Button("Show in Finder") { FileActions.reveal(document.openedPath) }
-        Divider()
-        Button("Save Now") { Task { await document.save() } }
-            .disabled(!document.isEditable || !document.isDirty)
-        Button("Revert to Opened Version…") { model.shell.revertingDocument = document }
-            .disabled(document.openedText == nil || !document.isEditable)
         if !model.editorSettings.autosave {
             // Save as you type is off: unsaved changes can go without a write.
-            Button("Discard Unsaved Changes…") { model.shell.discardingDocument = document }
-                .disabled(!document.isEditable || !document.isDirty)
+            MenuEntry.button("Discard Unsaved Changes…", isEnabled: document.isEditable && document.isDirty) {
+                model.shell.discardingDocument = document
+            }
         }
-        Button("Reload from Disk") { Task { await document.load() } }
-            .disabled(document.isDirty)
-        Button("Close File") { model.requestClose(document) }
+        MenuEntry.button("Reload from Disk", isEnabled: !document.isDirty) { Task { await document.load() } }
+        MenuEntry.button("Close File") { model.requestClose(document) }
     }
 }
 

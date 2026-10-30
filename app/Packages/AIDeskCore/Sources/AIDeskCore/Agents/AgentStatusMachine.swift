@@ -16,6 +16,10 @@ import Foundation
 ///   arrives describes an agent that is gone.
 /// - `idle` does not erase a finished or failed turn: the user has not seen
 ///   that report yet, and "nothing to report" adds nothing to it.
+/// - While the agent's background work goes on (F3), the terminal's own
+///   "done" or "idle" of the same pause adds nothing either: the hook knew
+///   more. The agent's next turn or its hooks move it on; when none comes,
+///   the caller ends the claim (`backgroundWorkWentSilent`).
 /// - A wait for permissions ends when the agent reports another state, or
 ///   when every tool it asked for has finished; another tool finishing beside
 ///   them (a parallel call, a subagent) leaves the wait as it is.
@@ -83,6 +87,11 @@ public struct AgentStatusMachine: Sendable {
         order.accept(time)
         if state == status.state && observation.detail == status.detail { return .unchanged }
         if state == .idle && (status.state == .taskCompleted || status.state == .error) { return .unchanged }
+        if status.detail == .background, observation.source == .terminalSignal,
+            state == .taskCompleted || state == .idle
+        {
+            return .unchanged
+        }
         // The adapters only report states with evidence, so this never throws;
         // an observation that would break the rule is ignored, not trusted.
         guard
@@ -92,6 +101,17 @@ public struct AgentStatusMachine: Sendable {
         else { return .unchanged }
         let previous = status
         status = next
+        return .changed(from: previous)
+    }
+
+    /// Nothing reported the background work for a long time: it may have been
+    /// killed, and no hook says so (F3). Not "done", which nothing confirmed:
+    /// unknown (`AGENTS.md`, rule 8), and later reports are taken as usual.
+    public mutating func backgroundWorkWentSilent(at time: Date) -> Outcome {
+        guard !hasEnded, status.detail == .background else { return .unchanged }
+        let previous = status
+        status =
+            (try? AgentStatus(state: .unknown, source: .runtime, confidence: .unknown, since: time)) ?? .unknown
         return .changed(from: previous)
     }
 

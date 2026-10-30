@@ -24,6 +24,11 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     var onDirectory: ((String) -> Void)?
     /// Once, after the last output was parsed: the exit code, nil for a signal.
     var onTerminated: ((Int32?) -> Void)?
+    /// Cmd+V with only an image on the clipboard sends Ctrl+V, which makes
+    /// Claude Code and Codex attach the clipboard's image (F2).
+    var pastesImagesWithControlV = false
+    /// The clipboard Cmd+V looks at for an image; tests use one of their own.
+    var imagePasteboard = NSPasteboard.general
     private let tap: OutputTap
 
     init(frame: NSRect, font: NSFont, options: TerminalOptions) {
@@ -37,6 +42,71 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         tap.onTerminated = { [weak self] exitCode in self?.processTerminated(exitCode: exitCode) }
         terminalDelegate = self
         tap.windowSize.withLock { $0 = currentWindowSize() }
+        linkHighlightMode = .always
+        CommandKeyLinks.register(self)
+    }
+
+    /// True while a click without Command is handled (F15): SwiftTerm then
+    /// also looks at the plain-text links under the pointer.
+    private(set) var isPlainClick = false
+    private var didOpenLink = false
+
+    /// An address in plain text, such as one in the user's own prompt (the
+    /// agent prints its own as OSC 8 links), opens on a click as those do
+    /// (the second beta day, F15). SwiftTerm finds plain-text links for a
+    /// click only in a hover mode, so the click is handled in one; the agent's
+    /// links stay underlined in `.always` before and after.
+    override func mouseUp(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) {
+            commandClickEnded(event)
+            return
+        }
+        guard linkHighlightMode == .always else {
+            super.mouseUp(with: event)
+            return
+        }
+        // A program that reports the mouse (vim, htop) owns the click: SwiftTerm
+        // opens a link instead of sending the release, which would leave the
+        // program in a drag.
+        if currentMouseMode != .off {
+            endClickWithoutLinks(event)
+            return
+        }
+        isPlainClick = true
+        linkHighlightMode = .hover
+        defer {
+            linkHighlightMode = .always
+            isPlainClick = false
+        }
+        super.mouseUp(with: event)
+    }
+
+    /// A Command-click opens the link under it. SwiftTerm then does not send
+    /// the release a program that reports the mouse waits for: it goes after.
+    private func commandClickEnded(_ event: NSEvent) {
+        didOpenLink = false
+        super.mouseUp(with: event)
+        guard didOpenLink, currentMouseMode != .off else { return }
+        let release = NSEvent.mouseEvent(
+            with: .leftMouseUp, location: event.locationInWindow,
+            modifierFlags: event.modifierFlags.subtracting(.command), timestamp: event.timestamp,
+            windowNumber: event.windowNumber, context: nil, eventNumber: event.eventNumber,
+            clickCount: event.clickCount, pressure: event.pressure)
+        if let release { endClickWithoutLinks(release) }
+    }
+
+    /// In this mode a click without Command opens no link: SwiftTerm goes on
+    /// to the mouse report.
+    private func endClickWithoutLinks(_ event: NSEvent) {
+        let mode = linkHighlightMode
+        linkHighlightMode = .hoverWithModifier
+        defer { linkHighlightMode = mode }
+        super.mouseUp(with: event)
+    }
+
+    /// The delegate passed a clicked link on (`TerminalDelegateProxy`).
+    func noteLinkOpened() {
+        didOpenLink = true
     }
 
     @available(*, unavailable)
@@ -48,6 +118,17 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     var recorder: TranscriptRecorder? {
         get { tap.recorder.withLock { $0 } }
         set { tap.recorder.withLock { $0 = newValue } }
+    }
+
+    override func paste(_ sender: Any) {
+        if pastesImagesWithControlV, ClipboardImage.isImageOnly(imagePasteboard) {
+            // As the key would arrive: CSI 118;5u in the kitty mode both CLIs use.
+            send(
+                ControlKeyNormalizer.encoding(
+                    letter: "v", shift: false, alt: false, flags: keyboardEnhancementFlags))
+            return
+        }
+        super.paste(sender)
     }
 
     private func processTerminated(exitCode: Int32?) {
@@ -126,6 +207,8 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
 private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
     let recorder = Mutex<TranscriptRecorder?>(nil)
     let windowSize = Mutex(winsize())
+    /// Web addresses of the plain text drawn as links (F15).
+    private let links = Mutex(PlainLinkMarker())
     /// Set once on the main actor before the start; called there.
     nonisolated(unsafe) var onTerminated: (@MainActor (Int32?) -> Void)?
     nonisolated(unsafe) private weak var view: TerminalView?
@@ -139,7 +222,11 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
         // Recorded first, so the recording has the batch even if the parse
         // stops the program (it never does; the order only keeps them equal).
         recorder.withLock { $0 }?.record(slice)
-        view?.feed(byteArray: slice)
+        if let marked = links.withLock({ $0.mark(slice) }) {
+            view?.feed(byteArray: marked[...])
+        } else {
+            view?.feed(byteArray: slice)
+        }
     }
 
     /// On the main queue (the process's dispatch queue), after the last output.
@@ -149,5 +236,44 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
 
     func getWindowSize() -> winsize {
         windowSize.withLock { $0 }
+    }
+}
+
+/// Links (F1): a program's own hyperlinks (OSC 8) are always underlined and
+/// open with a click; while Command is held, an address or a path in plain
+/// text is found under the pointer too, as before. SwiftTerm finds plain-text
+/// links only in its hover modes and does not let a subclass see the
+/// modifier keys, so one monitor of the app switches every terminal.
+@MainActor
+enum CommandKeyLinks {
+    private static let views = NSHashTable<PTYTerminalView>.weakObjects()
+    private static var monitor: Any?
+    private static var activeObservers: [NSObjectProtocol] = []
+
+    static func register(_ view: PTYTerminalView) {
+        views.add(view)
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+            apply(commandHeld: event.modifierFlags.contains(.command))
+            return event
+        }
+        // The monitor sees nothing in another app: Command released there
+        // (⌘-Tab) would leave every terminal in the mode of a held Command.
+        let center = NotificationCenter.default
+        activeObservers = [
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { apply(commandHeld: false) }
+            },
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { apply(commandHeld: NSEvent.modifierFlags.contains(.command)) }
+            },
+        ]
+    }
+
+    static func apply(commandHeld: Bool) {
+        let mode: LinkHighlightMode = commandHeld ? .hoverWithModifier : .always
+        for view in views.allObjects where view.linkHighlightMode != mode {
+            view.linkHighlightMode = mode
+        }
     }
 }

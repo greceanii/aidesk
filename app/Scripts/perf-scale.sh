@@ -5,7 +5,7 @@
 # (removed afterwards; the result JSON stays in build/perf-scale/). Only
 # fixture programs run, in fixture folders under that data directory.
 #
-# Usage: Scripts/perf-scale.sh a|b|d|e [--warmup s] [--sample s] [--cycles n] [--cycle-end delete|archive] [--keep-data]
+# Usage: Scripts/perf-scale.sh a|b|d|e|agents [--warmup s] [--sample s] [--cycles n] [--cycle-end delete|archive] [--keep-data]
 #   a  P-A: 50 projects and 1000 saved sessions, no process: idle, the popup
 #      search typed key by key, the store search, switches (about 3 min)
 #   b  P-B then P-C: the same plus 30 fixture PTYs (5 printing), the memory
@@ -14,11 +14,14 @@
 #   d  P-D: 60 fixture PTYs with a recorded stream, hooks, a burst (about 5 min)
 #   e  P-E: 100 create / run / close cycles (about 4 min); --cycle-end archive
 #      archives each finished session with a full scrollback instead of deleting it
+#   agents  phase 11.8 (F4): agents shaped like Claude Code's working screen
+#      (Fixtures/claude-busy.sh) with the window shown: quiet, one hidden, one
+#      shown, three (about 6 min)
 # Keep the window on screen and do not use the Mac meanwhile.
 set -euo pipefail
 source "${0:A:h}/common.sh"
 profile=${1:-}
-[[ $profile == (a|b|d|e) ]] || { echo "usage: $0 a|b|d|e [--warmup s] [--sample s] [--cycles n] [--keep-data]" >&2; exit 2; }
+[[ $profile == (a|b|d|e|agents) ]] || { echo "usage: $0 a|b|d|e|agents [--warmup s] [--sample s] [--cycles n] [--keep-data]" >&2; exit 2; }
 shift
 extra=(); keep=false
 while (( $# )); do

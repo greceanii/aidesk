@@ -356,6 +356,25 @@ struct AttentionTests {
 
     // MARK: Review of phase 04 (PR #6)
 
+    /// PR 17 review: background work killed by the user leaves no hook; the
+    /// session does not stay "working" forever, and the silence asks nothing.
+    @Test func backgroundWorkWithoutReportsEndsInAnUnknownStatus() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        bench.model.backgroundSilenceLimit = .milliseconds(100)
+        let item = try bench.agent("Agent", in: bench.projectB)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        try HookCommand.send(
+            HookMessage(
+                id: UUID(), run: item.run, provider: .claude, event: "Stop", sentAt: Date(),
+                fields: ["background_tasks": "1"]), to: socket)
+        #expect(await eventually { item.agentStatus.detail == .background })
+        #expect(await eventually { item.agentStatus.state == .unknown })
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        #expect(item.agentDescription == "status unknown")
+        #expect(item.lastAgentEvent?.metadata[TaskRules.Key.state] == AgentState.unknown.rawValue, "in the log too")
+    }
+
     /// A tool finishing beside a permission request (a subagent, a parallel
     /// call) keeps the wait, its item and its notice; the tool the permission
     /// was for ends it.
@@ -444,6 +463,25 @@ struct AttentionTests {
         try await bench.play("hook UserPromptSubmit", in: item)
         #expect(await eventually { item.agentStatus.state == .working })
         #expect(bench.model.attention.item(for: item.id)?.reason == .userMark)
+        bench.look(at: try bench.agent("Other", in: bench.projectA))
+        bench.look(at: item)
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        await bench.finish()
+    }
+
+    /// "Mark as Unread" from the tab's menu (the second beta day, 2026-10-29):
+    /// the menu's Islands panel takes the key status while it is open, so the
+    /// mark comes with the window not key; the window key again must not read
+    /// the session the user has just marked.
+    @Test func aMarkFromTheTabsMenuStays() async throws {
+        let bench = try Bench()
+        let item = try bench.agent("Marked", in: bench.projectA)
+        bench.look(at: item)
+        bench.model.focusChanged(windowIsKey: false)
+        bench.model.markUnread(item)
+        bench.model.focusChanged(windowIsKey: true)
+        #expect(bench.model.attention.item(for: item.id)?.reason == .userMark)
+        #expect(bench.notifier.badge == 1)
         bench.look(at: try bench.agent("Other", in: bench.projectA))
         bench.look(at: item)
         #expect(bench.model.attention.item(for: item.id) == nil)
@@ -552,6 +590,27 @@ struct AttentionTests {
             ])
         #expect(abs(message.sentAt.timeIntervalSinceNow) < 10)
 
+        // F3: Claude's Stop names its background work; only how many leaves
+        // the hook. F18: a watch (`monitor`) is not work that ends.
+        let stop = """
+            {"hook_event_name":"Stop","session_id":"s-1","last_assistant_message":"secret reply",
+            "background_tasks":[{"id":"b1","type":"shell","status":"running","command":"npm test"},
+            {"id":"b2","type":"shell","status":"running","command":"sleep 60"},
+            {"id":"m1","type":"monitor","status":"running","description":"artifact comments"}]}
+            """
+        try await HookCommand.run(["claude", "Stop"], run: run, socket: socket, input: stop)
+        #expect(await eventually { lines.count == 2 })
+        let paused = try HookMessage.parse(try #require(lines.last))
+        #expect(paused.fields == ["hook_event_name": "Stop", "session_id": "s-1", "background_tasks": "2"])
+        let watching = """
+            {"hook_event_name":"Stop","session_id":"s-1",
+            "background_tasks":[{"id":"m1","type":"monitor","status":"running","description":"artifact comments"}]}
+            """
+        try await HookCommand.run(["claude", "Stop"], run: run, socket: socket, input: watching)
+        #expect(await eventually { lines.count == 3 })
+        let finished = try HookMessage.parse(try #require(lines.last))
+        #expect(finished.fields == ["hook_event_name": "Stop", "session_id": "s-1", "background_tasks": "0"])
+
         // No app: still nothing printed and exit 0, at once.
         server.stop()
         let clock = ContinuousClock()
@@ -613,4 +672,5 @@ private final class LineBox: @unchecked Sendable {
     func add(_ line: Data) { lock.withLock { lines.append(line) } }
     var count: Int { lock.withLock { lines.count } }
     var first: Data? { lock.withLock { lines.first } }
+    var last: Data? { lock.withLock { lines.last } }
 }

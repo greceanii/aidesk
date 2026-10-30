@@ -102,7 +102,7 @@
 
 /* Tabs */
 .ad-tabrow { height: var(--tab-row-height); flex: none; display: flex; align-items: center; padding: 0 var(--space-4); border-bottom: var(--stroke-hairline) solid var(--separator); }
-.ad-tabs { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; }
+.ad-tabs { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .ad-tab {
   all: unset; box-sizing: border-box; height: var(--tab-height); min-width: 96px; max-width: 190px; padding: 0 var(--space-10);
   margin: 0 var(--tab-spacing); display: inline-flex; align-items: center; gap: var(--space-6); flex: none;
@@ -115,7 +115,10 @@
 .ad-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: var(--tab-unselected-title); }
 .ad-tab.is-selected .ad-tab-title { opacity: 1; }
 .ad-tab-dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
-.ad-tabrow-end { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-4); }
+.ad-tabrow-end { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-4); margin-left: auto; }
+.ad-tab-close { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--text-secondary); margin-right: calc(-1 * var(--space-4)); }
+.ad-tab.is-selected .ad-tab-close { color: var(--text-muted); }
+.ad-tab-close:hover { background: var(--tab-hover-background); }
 
 /* Pane header */
 .ad-paneheader {
@@ -141,6 +144,7 @@
 .ad-row-line { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
 .ad-row-detail { font-size: 11px; line-height: 14px; color: var(--text-secondary); }
 .ad-row.is-selected .ad-row-detail { color: var(--text-muted); }
+.ad-row-running { font-weight: 600; }
 .ad-row-end { margin-left: auto; font-size: 11px; line-height: 14px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ad-row.is-selected .ad-row-end { color: var(--text-muted); }
 .ad-searchbutton {

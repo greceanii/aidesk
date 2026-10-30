@@ -25,6 +25,7 @@ struct FilesPanel: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("files-panel")
             .task(id: context.workspace) { model.showFileTree() }
+            .fileDialogs(model: model)
         } else {
             Text("Choose a project to see its files.")
                 .foregroundStyle(DesignTokens.textMuted)
@@ -34,24 +35,21 @@ struct FilesPanel: View {
     }
 }
 
-/// Whose files these are: the same folder as the pane header (06.1).
+/// Whose files these are: the project and the environment (06.1).
 private struct FilesHeader: View {
     let context: FilesContext
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // The folder's path is on the tree's root row (phase 11).
+        HStack(spacing: 4) {
             Text(context.projectName)
                 .font(DesignTokens.bodyFont.weight(.semibold))
                 .foregroundStyle(DesignTokens.textPrimary)
-                .lineLimit(1)
-            Text("\(context.environment) · \(context.root.abbreviatingHome)")
-                .font(DesignTokens.secondaryFont)
+            Text("· \(context.environment)")
                 .foregroundStyle(DesignTokens.textMuted)
-                .lineLimit(1)
-                .truncationMode(.head)
-                .help(context.root)
-                .accessibilityIdentifier("files-root")
         }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, 6)
@@ -174,8 +172,9 @@ private struct FileSearchResults: View {
                             )
                             .id(match.path)
                             .onTapGesture { model.openFile(LocalFileWorkspace.join(search.root, match.path)) }
-                            .contextMenu {
-                                PathActions(model: model, path: LocalFileWorkspace.join(search.root, match.path))
+                            .islandContextMenu(model: model) {
+                                PathActions.entries(
+                                    model: model, path: LocalFileWorkspace.join(search.root, match.path))
                             }
                         }
                     }
@@ -215,7 +214,7 @@ private struct SearchRow: View {
         HStack(spacing: 6) {
             Image(systemName: "doc.text")
                 .imageScale(.small)
-                .foregroundStyle(DesignTokens.textMuted)
+                .foregroundStyle(DesignTokens.fileTypeColor(of: name))
             Text(name)
                 .foregroundStyle(DesignTokens.textPrimary)
                 .lineLimit(1)
@@ -294,6 +293,16 @@ private struct FileTreeList: View {
                     if let file = tree.activateSelection() { model.openFile(file) }
                     return .handled
                 }
+                .onKeyPress(keys: ["c"]) { press in
+                    guard press.modifiers == [.command, .shift] else { return .ignored }
+                    model.copySelectedPath()
+                    return .handled
+                }
+                .onKeyPress(keys: [.delete]) { press in
+                    guard press.modifiers == .command, let path = tree.selection else { return .ignored }
+                    model.requestDelete(path, isDirectory: tree.isFolder(path))
+                    return .handled
+                }
                 .onChange(of: tree.selection) { _, selection in
                     if let selection { proxy.scrollTo(selection) }
                 }
@@ -334,14 +343,32 @@ private struct TreeRow: View {
     @ViewBuilder
     private var content: some View {
         switch row.kind {
-        case .entry(let entry, let isExpanded, let leadsBack):
-            EntryLabel(entry: entry, isExpanded: isExpanded, leadsBack: leadsBack)
-                .contextMenu { PathActions(model: model, path: entry.path, isDirectory: entry.isDirectory) }
+        case .root(let isExpanded):
+            RootLabel(root: tree.root, isExpanded: isExpanded)
+                .islandContextMenu(model: model) {
+                    PathActions.entries(model: model, path: tree.root, isDirectory: true, isRoot: true)
+                }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
-                .accessibilityLabel(entry.name)
-                .accessibilityValue(accessibilityValue(entry, isExpanded: isExpanded, leadsBack: leadsBack))
+                .accessibilityIdentifier("files-root")
+                .accessibilityLabel("\((tree.root as NSString).lastPathComponent) \(tree.root)")
+                .accessibilityValue(isExpanded ? "expanded" : "collapsed")
                 .accessibilityAddTraits(.isButton)
+        case .entry(let entry, let isExpanded, let leadsBack):
+            EntryLabel(
+                entry: entry, isExpanded: isExpanded, leadsBack: leadsBack,
+                repository: entry.isDirectory ? model.nestedRepository(at: entry.path) : nil,
+                markIndex: model.currentProjectID.flatMap { project in
+                    model.nestedRepository(at: entry.path).map { model.markIndex(of: $0, in: project) }
+                }
+            )
+            .islandContextMenu(model: model) {
+                PathActions.entries(model: model, path: entry.path, isDirectory: entry.isDirectory)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(entry.isDirectory ? "tree-folder" : "tree-file")
+            .accessibilityLabel(entry.name)
+            .accessibilityValue(accessibilityValue(entry, isExpanded: isExpanded, leadsBack: leadsBack))
+            .accessibilityAddTraits(.isButton)
         case .loading:
             Text("Loading…")
                 .font(DesignTokens.secondaryFont)
@@ -369,6 +396,11 @@ private struct TreeRow: View {
     }
 
     private func activate() {
+        if case .root = row.kind {
+            onSelect()
+            tree.toggleRoot()
+            return
+        }
         guard case .entry(let entry, _, _) = row.kind else { return }
         onSelect()
         tree.selection = entry.path
@@ -393,6 +425,10 @@ private struct EntryLabel: View {
     let entry: FileEntry
     let isExpanded: Bool
     let leadsBack: Bool
+    /// A repository inside the project's folder is marked with its square
+    /// and branch (phase 11, P2.A).
+    var repository: ProjectRepository?
+    var markIndex: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -401,10 +437,10 @@ private struct EntryLabel: View {
                 .foregroundStyle(DesignTokens.textMuted)
                 .frame(width: 12)
                 .opacity(entry.isDirectory && !leadsBack ? 1 : 0)
+            if let markIndex { RepositorySquare(index: markIndex) }
             Image(systemName: icon)
                 .imageScale(.small)
-                .foregroundStyle(
-                    entry.isDirectory && !entry.isGenerated ? DesignTokens.textLink : DesignTokens.textMuted)
+                .foregroundStyle(iconColor)
             Text(entry.name)
                 .foregroundStyle(
                     entry.isGenerated || entry.kind == .other ? DesignTokens.textMuted : DesignTokens.textPrimary
@@ -417,8 +453,24 @@ private struct EntryLabel: View {
                     .foregroundStyle(DesignTokens.textMuted)
                     .help(linkHelp)
             }
+            if let head = repository?.head {
+                Spacer(minLength: 4)
+                Label(head.title, systemImage: "arrow.triangle.branch")
+                    .font(DesignTokens.secondaryFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help("A repository of its own, on \(head.title)")
+                    .accessibilityIdentifier("tree-repository-branch")
+            }
         }
         .help(entry.isGenerated ? "\(entry.name) — generated; left out of Find File" : entry.path)
+    }
+
+    /// Folders blue, a file in the colour of its type (phase 11, P4.A).
+    private var iconColor: ThemeColor {
+        if entry.isDirectory { return entry.isGenerated ? DesignTokens.textMuted : DesignTokens.textLink }
+        return entry.isGenerated ? DesignTokens.textMuted : DesignTokens.fileTypeColor(of: entry.name)
     }
 
     private var icon: String {
@@ -437,27 +489,86 @@ private struct EntryLabel: View {
     }
 }
 
-/// What can be done to a path of the tree or the search.
-private struct PathActions: View {
-    let model: AppModel
-    let path: String
-    var isDirectory = false
+/// The tree's first row: the workspace's folder, its name and its path (phase 11).
+private struct RootLabel: View {
+    let root: String
+    let isExpanded: Bool
 
     var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                .font(DesignTokens.disclosureFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .frame(width: 12)
+            Image(systemName: isExpanded ? "folder.fill" : "folder")
+                .imageScale(.small)
+                .foregroundStyle(DesignTokens.textLink)
+            Text((root as NSString).lastPathComponent)
+                .font(DesignTokens.bodyFont.weight(.semibold))
+                .foregroundStyle(DesignTokens.textPrimary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Text(root.abbreviatingHome)
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textMuted)
+                .lineLimit(1)
+                .truncationMode(.head)
+        }
+        .help(root)
+    }
+}
+
+/// What can be done to a path of the tree or the search.
+@MainActor
+enum PathActions {
+    /// `isRoot`: the workspace's own folder, without Rename or Delete.
+    @MenuBuilder static func entries(model: AppModel, path: String, isDirectory: Bool = false, isRoot: Bool = false)
+        -> [MenuEntry]
+    {
+        // A folder that is a repository: its branches (phase 11, the user, 2026-10-28).
+        if isDirectory, let project = model.currentProjectID,
+            let repository = model.projectRepositories.repository(at: path, in: project),
+            model.branchRepositories.contains(where: { $0.id == repository.id })
+        {
+            // The top bar's branch popup with this repository's branches open (the user, 2026-10-28).
+            MenuEntry.button("Branches…") { model.showBranches(opening: repository.id) }
+            MenuEntry.divider
+        }
+        MenuEntry.submenu("New") {
+            MenuEntry.button("File…") { model.requestNewItem(folder: false, at: path, isDirectory: isDirectory) }
+            MenuEntry.button("Folder…") { model.requestNewItem(folder: true, at: path, isDirectory: isDirectory) }
+        }
+        MenuEntry.divider
         if !isDirectory {
-            Button("Open") { model.openFile(path) }
+            MenuEntry.button("Open") { model.openFile(path) }
         }
         let target = model.pathTarget
-        Button(target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal") {
-            model.insertPath(path, asMention: true)
+        MenuEntry.button(
+            target.map { "Insert @Path in “\($0.title)”" } ?? "Insert @Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(path, asMention: true) }
+        MenuEntry.button(
+            target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal", isEnabled: target != nil
+        ) { model.insertPath(path, asMention: false) }
+        MenuEntry.divider
+        // Each form of the path with its value; a click copies it (phase 11; the
+        // user, 2026-10-28: a submenu in the Islands look, as New).
+        MenuEntry.submenu("Copy Path/Reference") {
+            for item in model.pathReferences(of: path, isDirectory: isDirectory).items {
+                // ⇧⌘C in the tree copies the absolute path.
+                MenuEntry.button(
+                    item.title,
+                    shortcut: item.value == path ? KeyboardShortcut("c", modifiers: [.command, .shift]) : nil,
+                    detail: item.value, identifier: "copy-reference"
+                ) { FileActions.copy(item.value) }
+            }
         }
-        .disabled(target == nil)
-        Button(target.map { "Insert Path in “\($0.title)”" } ?? "Insert Path in Terminal") {
-            model.insertPath(path, asMention: false)
+        MenuEntry.button("Show in Finder") { FileActions.reveal(path) }
+        if !isRoot {
+            MenuEntry.divider
+            MenuEntry.button("Rename…") { model.requestRename(path, isDirectory: isDirectory) }
+            MenuEntry.button("Delete…", shortcut: KeyboardShortcut(.delete, modifiers: .command), isDestructive: true) {
+                model.requestDelete(path, isDirectory: isDirectory)
+            }
         }
-        .disabled(target == nil)
-        Divider()
-        Button("Copy Path") { FileActions.copy(path) }
-        Button("Show in Finder") { FileActions.reveal(path) }
     }
 }

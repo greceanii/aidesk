@@ -19,11 +19,20 @@ public struct ClaudeAdapter: AgentAdapter {
     public init() {}
 
     public func launchAdditions(for run: RunIdentity, context: LaunchContext) async -> LaunchAdditions {
+        // The terminal shows OSC 8 hyperlinks: Claude Code prints its links as
+        // such only when told (`supports-hyperlinks` does not know AIDesk; F1).
+        // For Claude's launch alone: other programs of a session would write
+        // the sequences into files and pipes too, as the variable beats their
+        // TTY check. A value the user set for the session stays.
+        let links = context.environment["FORCE_HYPERLINK"] == nil ? ["FORCE_HYPERLINK": "1"] : [:]
         guard let hooks = context.hooks else {
-            return LaunchAdditions(hooks: context.hooksUnavailable.map { .unavailable(reason: $0) } ?? .off)
+            return LaunchAdditions(
+                environment: links, hooks: context.hooksUnavailable.map { .unavailable(reason: $0) } ?? .off)
         }
         return LaunchAdditions(
-            arguments: ["--settings", Self.settingsJSON], environment: hooks.environment, hooks: .attached)
+            arguments: ["--settings", Self.settingsJSON],
+            environment: hooks.environment.merging(links) { own, _ in own },
+            hooks: .attached)
     }
 
     /// `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$AIDESK_HOOK\" claude Stop","timeout":5}]}],…}}`.
@@ -74,7 +83,13 @@ public struct ClaudeAdapter: AgentAdapter {
         // run in parallel (subagents, parallel calls), so the tool says which
         // wait it ends.
         case "PostToolUse", "PostToolUseFailure": return observe(.agentStateReported, .working, tool: message.toolKey)
-        case "Stop": return observe(.taskCompleted, .taskCompleted)
+        case "Stop":
+            // Background work still in flight wakes the session again when it
+            // ends: the turn paused, the agent's work goes on (F3).
+            if let count = message.fields["background_tasks"].flatMap(Int.init), count > 0 {
+                return observe(.agentStateReported, .working, .background)
+            }
+            return observe(.taskCompleted, .taskCompleted)
         case "StopFailure": return observe(.taskCompleted, .error)
         case "SessionEnd": return observe(.agentStateReported, .unknown, .ended)
         case "Notification":
@@ -128,7 +143,7 @@ extension HookMessage {
     var summary: [String: String] {
         var summary = ["event": event]
         if let session = fields["session_id"] { summary["providerSession"] = session }
-        for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error"] {
+        for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error", "background_tasks"] {
             if let value = fields[key] { summary[key] = value }
         }
         return summary

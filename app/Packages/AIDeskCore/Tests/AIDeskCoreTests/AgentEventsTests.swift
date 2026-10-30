@@ -115,6 +115,46 @@ struct AgentStatusMachineTests {
         #expect(machine.status.source == .providerHook)
     }
 
+    /// F3: Claude's Stop with background work in flight keeps the agent
+    /// working; the terminal's own "done" and "idle" of that pause add
+    /// nothing, its next turn and the next Stop move it on.
+    @Test func backgroundWorkOutlivesTheTerminalsDone() {
+        var machine = AgentStatusMachine(run: run)
+        _ = machine.apply(hook(.working, at: 1), of: run, receivedAt: start)
+        _ = machine.apply(hook(.working, at: 2, .background), of: run, receivedAt: start)
+        #expect(machine.status.detail == .background)
+        func terminal(_ state: AgentState, at seconds: Double) -> AgentObservation {
+            AgentObservation(
+                kind: .agentStateReported, source: .terminalSignal, confidence: .confirmed, state: state,
+                occurredAt: start.addingTimeInterval(seconds))
+        }
+        #expect(machine.apply(terminal(.taskCompleted, at: 3), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.apply(terminal(.idle, at: 4), of: run, receivedAt: start) == .unchanged)
+        #expect(machine.status.state == .working)
+        // The background work ended and woke the agent: a turn of its own.
+        _ = machine.apply(terminal(.working, at: 60), of: run, receivedAt: start)
+        #expect(machine.status.detail == nil)
+        _ = machine.apply(hook(.taskCompleted, at: 70), of: run, receivedAt: start)
+        #expect(machine.status.state == .taskCompleted)
+    }
+
+    /// PR 17 review: background work killed by the user leaves no hook. After
+    /// the silence the status is unknown, not "done", and reports count again.
+    @Test func backgroundWorkThatWentSilentIsUnknown() {
+        var machine = AgentStatusMachine(run: run)
+        #expect(machine.backgroundWorkWentSilent(at: start) == .unchanged, "only background work goes silent")
+        _ = machine.apply(hook(.working, at: 1, .background), of: run, receivedAt: start)
+        let silent = start.addingTimeInterval(900)
+        guard case .changed = machine.backgroundWorkWentSilent(at: silent) else {
+            Issue.record("the claim stayed")
+            return
+        }
+        #expect(machine.status.state == .unknown && machine.status.detail == nil)
+        #expect(machine.status.since == silent)
+        _ = machine.apply(hook(.taskCompleted, at: 1000), of: run, receivedAt: start)
+        #expect(machine.status.state == .taskCompleted)
+    }
+
     /// A19: another run's event never changes this session.
     @Test func refusesAnotherRun() {
         var machine = AgentStatusMachine(run: run)
@@ -322,6 +362,19 @@ struct ClaudeAdapterTests {
         #expect(observation.metadata["providerSession"] == "s1")
     }
 
+    /// F3: background work in flight at the end of a turn (the hook keeps
+    /// the list's count only) is no finished task.
+    @Test func aStopWithBackgroundWorkKeepsTheAgentWorking() throws {
+        let paused = try #require(
+            adapter.interpret(.hook(message("Stop", ["background_tasks": "2"])), for: run).first)
+        #expect(paused.state == .working)
+        #expect(paused.detail == .background)
+        #expect(paused.metadata["background_tasks"] == "2")
+        for fields in [["background_tasks": "0"], [:]] {
+            #expect(adapter.interpret(.hook(message("Stop", fields)), for: run).first?.state == .taskCompleted)
+        }
+    }
+
     @Test func onlyAnElicitationNotificationIsNew() {
         #expect(
             adapter.interpret(.hook(message("Notification", ["notification_type": "permission_prompt"])), for: run)
@@ -508,6 +561,22 @@ struct CodexAdapterTests {
         #expect(calls.withLock { $0 } == 3)
     }
 
+    /// F1, the PR 17 review: only Claude's launch is told to print OSC 8.
+    @Test func claudeAloneIsToldToPrintLinks() async {
+        func additions(_ environment: [String: String]) async -> LaunchAdditions {
+            await ClaudeAdapter().launchAdditions(
+                for: run,
+                context: LaunchContext(
+                    executable: "/x/claude", workingDirectory: "/p", environment: environment, hooks: nil))
+        }
+        #expect(await additions([:]).environment["FORCE_HYPERLINK"] == "1")
+        #expect(await additions(["FORCE_HYPERLINK": "0"]).environment["FORCE_HYPERLINK"] == nil, "the user's stays")
+        let codex = await CodexAdapter().launchAdditions(
+            for: run,
+            context: LaunchContext(executable: "/x/codex", workingDirectory: "/p", environment: [:], hooks: nil))
+        #expect(codex.environment["FORCE_HYPERLINK"] == nil)
+    }
+
     @Test func withoutHooksOnlyTheNotificationMethodIsAdded() async {
         let context = LaunchContext(executable: "/x/codex", workingDirectory: "/p", environment: [:], hooks: nil)
         let additions = await CodexAdapter().launchAdditions(for: run, context: context)
@@ -595,6 +664,42 @@ struct AttentionQueueTests {
         #expect(item.since == start, "the session keeps its place")
         #expect(queue.signal(a, confidence: .confirmed, at: start.addingTimeInterval(2)) == nil)
         #expect(queue.statusChanged(of: a, to: status(.taskCompleted, at: 3)) == nil)
+    }
+
+    /// The second beta day (F13): the queue outlives Quit. Back in event
+    /// order with each reason; a wait for input is gone with its agent, the
+    /// user's mark under it stays, as at a run's end.
+    @Test func theSavedQueueComesBackWithoutTheWaitsOfEndedAgents() {
+        let queue = AttentionQueue()
+        let finished = SessionID(UUID())
+        let failed = SessionID(UUID())
+        let waiting = SessionID(UUID())
+        let markedWaiting = SessionID(UUID())
+        let marked = SessionID(UUID())
+        _ = queue.statusChanged(of: failed, to: status(.error, at: 2))
+        _ = queue.statusChanged(of: finished, to: status(.taskCompleted, at: 1))
+        _ = queue.statusChanged(of: waiting, to: status(.waitingForInput, at: 3))
+        _ = queue.markUnread(markedWaiting, at: start.addingTimeInterval(4))
+        _ = queue.statusChanged(of: markedWaiting, to: status(.waitingForInput, at: 5))
+        _ = queue.markUnread(marked, at: start.addingTimeInterval(6))
+        let saved = queue.saved
+        #expect(saved.map(\.marked) == [false, false, false, true, true])
+
+        let next = AttentionQueue()
+        next.restore(saved.reversed())
+        #expect(next.items.map(\.session) == [finished, failed, markedWaiting, marked])
+        #expect(next.items.map(\.reason) == [.taskCompleted, .agentError, .userMark, .userMark])
+        #expect(next.items.first?.since == start.addingTimeInterval(1))
+        // The mark is the user's again: the agent finishing over it and
+        // working again gives the mark back.
+        _ = next.statusChanged(of: marked, to: status(.taskCompleted, at: 7))
+        #expect(next.statusChanged(of: marked, to: status(.working, at: 8)) != .removed(marked))
+        #expect(
+            next.saved
+                == next.items.map {
+                    SavedAttention(
+                        session: $0.session, reason: $0.reason, since: $0.since, marked: $0.reason == .userMark)
+                })
     }
 
     @Test func readUnreadAndNextWrapAround() {

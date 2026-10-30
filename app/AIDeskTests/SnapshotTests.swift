@@ -393,6 +393,127 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 11 (the user's list before the beta day): a project whose
+    /// folder holds three repositories, the branch popup with one
+    /// repository's list open beside it, and a repository row's menu.
+    @Test(arguments: [false, true])
+    func repositoriesAndBranches(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let repo = try await GitRepoFixture(name: "lumen-suite")
+        defer {
+            NSApp.appearance = nil
+            repo.remove()
+        }
+        try repo.write(".gitignore", "lumen-app/\nlumen-landing/\n")
+        try repo.write("README.md", "# Suite\n")
+        try await repo.commitAll()
+        try await repo.run("branch", "release")
+        for (name, branches) in [
+            ("lumen-app", ["f30c-site-icons", "f30a-icons-meta", "f28b-lead-delete"]),
+            ("lumen-landing", ["f30b-locale-urls", "main"]),
+        ] {
+            let folder = LocalFileWorkspace.join(repo.root, name)
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try await repo.run("init", "-q", "-b", branches[0], in: folder)
+            try repo.write("index.php", "<?php\n", in: folder)
+            try await repo.run("add", "-A", in: folder)
+            try await repo.run("commit", "-q", "-m", name, in: folder)
+            for branch in branches.dropFirst() { try await repo.run("branch", branch, in: folder) }
+            try await repo.run("switch", "-q", branches[1], in: folder)
+            try await repo.run("switch", "-q", branches[0], in: folder)
+        }
+        try repo.write("lumen-app/SiteIcons.php", "<?php\n")
+        // Worktrees nested under their repositories' rows.
+        try await repo.run(
+            "worktree", "add", "-q", "-b", "f31-cache-headers", repo.sibling("lumen-app-f31"),
+            in: LocalFileWorkspace.join(repo.root, "lumen-app"))
+        try await repo.run("worktree", "add", "-q", "-b", "f29-release-notes", repo.sibling("lumen-suite-f29"))
+        let model = AppModel(gitTool: repo.tool)
+        await model.loadProjects()
+        let project = model.addProject(directory: repo.root)
+        model.projects.rename(project.id, to: "lumen-suite")
+        _ = try model.addResolvedSession(title: "Site icons", in: project.id, provider: .claude) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: repo.root, run: $0)
+        }
+        #expect(
+            await eventually {
+                model.branchRepositories.count == 3 && model.worktreeEntries(of: project.id).count == 2
+                    && model.projectRepositories.shownRepositories(of: project.id).contains { !$0.worktrees.isEmpty }
+            })
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "repositories-\(theme)")
+        let app = try #require(model.branchRepositories.first { $0.name == "lumen-app" })
+        try await render(
+            BranchPopup(model: model, opening: app.id).padding(20), model: model,
+            size: NSSize(width: 900, height: 520), dark: dark, name: "branch-popup-\(theme)", chrome: false)
+        // A worktree row's right click: an Islands menu with a submenu open (the user, 2026-10-28).
+        let worktree = try #require(model.worktreeEntries(of: project.id).first { $0.isWorktree })
+        let menu = WorktreeActions.entries(model: model, target: WorktreeTarget(project: project.id, entry: worktree))
+        try await render(
+            IslandMenuView(entries: menu, opening: [0]) {}.padding(20), model: model,
+            size: NSSize(width: 560, height: 300), dark: dark, name: "island-menu-\(theme)", chrome: false)
+        // A file's right click in Files, Copy Path/Reference open: each form with its value.
+        let files = PathActions.entries(
+            model: model, path: LocalFileWorkspace.join(project.rootPath, "lumen-app/README.md"))
+        let copy = try #require(MenuEntry.tidy(files).firstIndex { $0.title == "Copy Path/Reference" })
+        try await render(
+            IslandMenuView(entries: files, opening: [copy]) {}.padding(20), model: model,
+            size: NSSize(width: 820, height: 420), dark: dark, name: "copy-reference-\(theme)", chrome: false)
+        // A repository row's right click: the same look, with the row's actions.
+        let row = try #require(model.projectRepositories.repository(at: app.id, in: project.id))
+        let request = RepositoryPopupRequest(repository: app, project: project.id, row: row, point: .zero)
+        try await render(
+            BranchPopup(model: model, request: request).padding(20), model: model,
+            size: NSSize(width: 440, height: 480), dark: dark, name: "repository-popup-\(theme)", chrome: false)
+        await stop(model)
+    }
+
+    /// The user's airadar (2026-10-28): the project's folder is a linked
+    /// worktree of a repository whose main folder and another worktree are
+    /// elsewhere, and holds a repository with a worktree of its own; only the
+    /// worktree opened in the project is under its repository's row.
+    @Test(arguments: [false])
+    func linkedWorktreeProject(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let combined = try await GitRepoFixture(name: "combined")
+        defer {
+            NSApp.appearance = nil
+            combined.remove()
+        }
+        try combined.write(".gitignore", "lumen-app/\n")
+        try combined.write("README.md", "# Combined\n")
+        try await combined.commitAll()
+        let folder = combined.sibling("lumen")
+        try await combined.run("worktree", "add", "-q", "--detach", folder)
+        try await combined.run("worktree", "add", "-q", "-b", "stars", combined.sibling("starsinfloo"))
+        let app = LocalFileWorkspace.join(folder, "lumen-app")
+        try FileManager.default.createDirectory(atPath: app, withIntermediateDirectories: true)
+        try await combined.run("init", "-q", "-b", "production", in: app)
+        try combined.write("index.php", "<?php\n", in: app)
+        try await combined.run("add", "-A", in: app)
+        try await combined.run("commit", "-q", "-m", "app", in: app)
+        try await combined.run(
+            "worktree", "add", "-q", "-b", "f18c-search", combined.sibling("lumen-app-f18c"), in: app)
+        let model = AppModel(gitTool: combined.tool)
+        await model.loadProjects()
+        // Another project at a worktree of the same repository: its tree lists the same folders.
+        let stars = model.addProject(directory: combined.sibling("starsinfloo"))
+        #expect(await eventually { model.worktreeEntries(of: stars.id).count == 3 })
+        let project = model.addProject(directory: folder)
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project.id).count == 2 })
+        // As the IDE, a repository's row holds only the worktrees opened in the
+        // project: here the other one, which is in the first project's tree too.
+        _ = await model.attachWorktree(at: combined.sibling("starsinfloo"), to: project)
+        let list = model.projectRepositories.shownRepositories(of: project.id)
+        #expect(model.worktreeEntries(of: list[0], in: project.id).count == 1)
+        #expect(model.worktreeEntries(of: list[1], in: project.id).isEmpty)
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "linked-worktree-\(theme)")
+        await stop(model)
+    }
+
     /// Phase 07: the Changes tab and a PHP diff in a worktree of a fixture repository.
     @Test(arguments: [false, true])
     func gitChangesAndDiff(dark: Bool) async throws {

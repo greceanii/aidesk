@@ -138,7 +138,7 @@ extension AppModel {
         defer { worktreeLists.removing.remove(target.entry.id) }
         guard let git, let project = projects.project(target.project) else { return GitProblem.gitNotFound.description }
         let location: GitLocation
-        switch await repository(of: project) {
+        switch await repository(of: project, nested: target.entry.repository) {
         case .failure(let error): return error.text
         case .success(let found): location = found
         }
@@ -166,6 +166,7 @@ extension AppModel {
         sidebarVisibility.forget(worktree: target.entry.id)
         navigationChanged()
         worktreeLists.reload(project, git: git)
+        if target.entry.repository != nil { projectRepositories.reload(git: git) }
         return nil
     }
 
@@ -201,7 +202,7 @@ extension AppModel {
             return error.description
         }
         if let project = projects.project(target.project) { worktreeLists.reload(project, git: git) }
-        shownGit?.probe()
+        workspaceGit?.probe()
         return nil
     }
 
@@ -214,7 +215,9 @@ extension AppModel {
         }
         guard let project = projects.project(target.project) else { return }
         Task {
-            if case .success(let workspace) = await attachWorktree(at: target.entry.id, to: project) {
+            if case .success(let workspace) = await attachWorktree(
+                at: target.entry.id, to: project, repository: target.entry.repository)
+            {
                 newSession(provider, in: target.project, workspace: workspace.id)
             }
         }
@@ -222,41 +225,44 @@ extension AppModel {
 }
 
 /// The menu of a main folder or worktree row (phase 15, gate 3).
-struct WorktreeActions: View {
-    let model: AppModel
-    let target: WorktreeTarget
-
-    var body: some View {
+@MainActor
+enum WorktreeActions {
+    @MenuBuilder static func entries(model: AppModel, target: WorktreeTarget) -> [MenuEntry] {
         let entry = target.entry
-        Menu("New Session Here") {
-            ForEach(SessionProvider.allCases, id: \.self) { provider in
-                Button(provider.displayName) { model.newSession(provider, in: target) }
+        MenuEntry.submenu("New Session Here", isEnabled: !entry.isMissing) {
+            for provider in SessionProvider.allCases {
+                MenuEntry.button(provider.displayName) { model.newSession(provider, in: target) }
             }
         }
-        .disabled(entry.isMissing)
-        Divider()
-        Button(entry.branch.map { "New Branch from “\($0)”…" } ?? "New Branch…") {
-            model.shell.branchingFrom = target
+        MenuEntry.divider
+        MenuEntry.button(
+            entry.branch.map { "New Branch from “\($0)”…" } ?? "New Branch…",
+            isEnabled: !entry.isMissing && entry.branch != nil
+        ) { model.shell.branchingFrom = target }
+        // The worktree sheet makes worktrees of the project's own repository.
+        if entry.repository == nil {
+            MenuEntry.button(
+                entry.branch.map { "New Worktree from “\($0)”…" } ?? "New Worktree…", isEnabled: entry.branch != nil
+            ) {
+                model.shell.worktreeSheetBase = entry.branch
+                model.shell.worktreeSheet = target.project
+            }
         }
-        .disabled(entry.isMissing || entry.branch == nil)
-        Button(entry.branch.map { "New Worktree from “\($0)”…" } ?? "New Worktree…") {
-            model.shell.worktreeSheetBase = entry.branch
-            model.shell.worktreeSheet = target.project
-        }
-        .disabled(entry.branch == nil)
-        Divider()
-        Button("Show in Finder") { FileActions.reveal(entry.id) }
-            .disabled(entry.isMissing)
-        Button("Copy Path") { FileActions.copy(entry.id) }
-        Button("Copy Branch Name") { entry.branch.map(FileActions.copy) }
-            .disabled(entry.branch == nil)
-        if entry.isWorktree {
-            Divider()
+        MenuEntry.divider
+        MenuEntry.button("Show in Finder", isEnabled: !entry.isMissing) { FileActions.reveal(entry.id) }
+        MenuEntry.button("Copy Path") { FileActions.copy(entry.id) }
+        MenuEntry.button("Copy Branch Name", isEnabled: entry.branch != nil) { entry.branch.map(FileActions.copy) }
+        // Any row but the project's own folder can leave the tree (a main
+        // folder elsewhere too, the user, 2026-10-28); a worktree can be removed.
+        if !entry.isProjectFolder {
+            MenuEntry.divider
             let hidden = model.sidebarVisibility.isHidden(worktree: entry.id, in: target.project)
-            Button(hidden ? "Unhide" : "Hide") {
+            MenuEntry.button(hidden ? "Unhide" : "Hide") {
                 model.sidebarVisibility.setHidden(worktree: entry.id, in: target.project, !hidden)
             }
-            Button("Remove Worktree…", role: .destructive) { model.shell.removingWorktree = target }
+        }
+        if entry.isWorktree {
+            MenuEntry.button("Remove Worktree…", isDestructive: true) { model.shell.removingWorktree = target }
         }
     }
 }

@@ -1,5 +1,7 @@
 import AIDeskCore
+import AppKit
 import Foundation
+import OSLog
 
 /// The workspace whose files the window shows (06.1): the folder of the
 /// session in the main pane, or the selected project's folder when it has
@@ -113,7 +115,7 @@ extension AppModel {
             folders.insert(root)
         }
         if let git, git.wantsStatus || fileTree?.rootListing != nil {
-            folders.formUnion(git.watchedGitFolders)
+            for state in listeningGitStates { folders.formUnion(state.watchedGitFolders) }
         }
         // A folder inside another watched one would only report twice (the
         // repository above a project holds the project's folder).
@@ -153,7 +155,8 @@ extension AppModel {
             Task { await document.checkDisk() }
         }
         if batch.searchIndexIsStale { fileSearch?.markStale() }
-        shownGit?.filesChanged(report.paths, rescan: report.mustRescan)
+        for state in listeningGitStates { state.filesChanged(report.paths, rescan: report.mustRescan) }
+        projectRepositories.filesChanged(report.paths, rescan: report.mustRescan, git: git)
     }
 
     /// The Mac woke from sleep (10.8): the watcher may have missed changes
@@ -166,8 +169,9 @@ extension AppModel {
         for document in documents.documents.values { Task { await document.checkDisk() } }
         fileTree?.refreshAll()
         fileSearch?.markStale()
-        shownGit?.filesChanged([], rescan: true)
+        for state in listeningGitStates { state.filesChanged([], rescan: true) }
         updateWorktreeList()
+        projectRepositories.reload(git: git)
     }
 
     /// "Find File" (Cmd+P): the side panel's Files tab, its search field focused.
@@ -204,6 +208,27 @@ extension AppModel {
         tree.selection = path
         updateWatchedFolders()
         return document
+    }
+
+    /// A link clicked in a session's terminal (F1): a web or mail address
+    /// opens in its app; a file of the shown workspace opens in the editor,
+    /// any other file or folder is shown in Finder. Nothing is run.
+    func openTerminalLink(_ link: String, from item: SessionItem) {
+        switch TerminalLink.target(link, directory: item.workingDirectory) {
+        case .web(let url):
+            NSWorkspace.shared.open(url)
+        case .file(let path):
+            if let root = fileTree?.root, path.hasPrefix(root.hasSuffix("/") ? root : root + "/"),
+                !FileManager.default.directoryExists(atPath: path)
+            {
+                openFile(path)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+            }
+        case nil:
+            Logger(subsystem: Self.bundleIdentifier, category: "terminal").notice(
+                "a terminal link that is neither an address nor an existing file was ignored")
+        }
     }
 
     /// The document the editor shows for the shown workspace.

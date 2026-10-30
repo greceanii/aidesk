@@ -38,6 +38,15 @@ final class AttentionModel {
         changed(queue.remove(session))
     }
 
+    /// The queue as the store keeps it (F13).
+    var saved: [SavedAttention] { queue.saved }
+
+    /// The last launch's queue, before anything of this one.
+    func restore(_ saved: [SavedAttention]) {
+        queue.restore(saved)
+        items = queue.items
+    }
+
     /// Copies the queue only when it changed, so views redraw only then.
     private func changed(_ change: AttentionChange?) -> AttentionChange? {
         if change != nil { items = queue.items }

@@ -89,6 +89,14 @@ Each kind of row has an SF Symbol and a colour token (`TimelineStyle.swift`; `Ti
 - The unified diff paints removed lines `diffDeletedBackground`, added lines `diffInsertedBackground` (also inside a change that does both), marks such a block in the line-number gutter with `diffModifiedBackground`, and the `@@` row `diffSeparatorBackground`; context lines have no background. The numbers of added and removed rows use `editorLineNumberCurrent`, the others `editorLineNumber`.
 - A file status takes its token: added and copied `fileStatusAdded`, modified and type change `fileStatusModified`, deleted `fileStatusDeleted`, renamed `fileStatusRenamed`, untracked `fileStatusUntracked`, conflicted `fileStatusConflict`. The letter and the accessible value say the status in words too.
 
+## Mark colours
+
+- `mark1` … `mark8` (phase 11): red, orange, yellow, green, teal, blue, purple, pink. Colour only in marks (the user's choice P4.A, 2026-10-28): surfaces, the selection and the accent keep their tokens. A mark is never the only sign: a name, a letter or the agent's mark is beside it. Each meets 3:1 as a mark on the island, the popup, both selections and the selected tab.
+- **A project's colour:** its folder symbol in the projects island. Chosen by itself from the project's id (`ProjectColors.automatic`, the same in every launch and order) or in the project's menu → Colour (Automatic, Red … Pink), kept for the user, not in the database.
+- **A repository's square** (8 pt, half the control radius): the project's colour for the first of its repositories, the next colours for the others (`AppModel.markIndex`; the ninth repeats the first) — in the repository rows, the Changes tab's repository picker, the Files tree and the branch popup.
+- **A file's symbol** in the Files tree and Find File (`DesignTokens.fileTypeColor`): PHP `mark7`; JavaScript `mark3`; TypeScript, Markdown, Python `mark6`; JSON, Swift, HTML, Rust `mark2`; CSS and its kin `mark8`; shell, XML, YAML, TOML, Go `mark5`; Vue, Svelte `mark4`; Ruby `mark1`; other files `textMuted`, folders `textLink`, generated ones `textMuted`.
+- **An agent's mark** in a tab and in the sessions popup: Claude Code ✳ `mark2`, Codex › `mark5`, Shell $ `mark4`.
+
 ## Layout and geometry
 
 The prototype's boards are the visual reference for every screen; these are the rules the code follows. The token names are in `tokens.json`; the ASCII picture is in `design/system/README.md`, "The islands layout".
@@ -103,6 +111,7 @@ The prototype's boards are the visual reference for every screen; these are the 
 - **Status bar.** On `windowBackground`, no border, `statusBarHeight`, `textMuted` at the secondary size.
 - **Rows.** `rowHeight` for one line; a second line grows the row. Selection and hover are inset `rowSelectionInset` from the island edge with `rowSelectionRadius`: `selectionActive` in a focused list, `selectionInactive` when the list or the window is not focused, `rowHover` under the pointer. Tree levels indent `treeIndent`.
 - **Popups** ("All N" ⌘E, ⌘K): a borderless panel next to its button, `popupBackground`, `strokeHairline` `popupBorder`, `popupRadius`, the system shadow, no arrow.
+- **Menus** (phase 11, the user's request of 2026-10-28: every menu in this look, the dialogs native): a right click (or Control-click) and the ⋯, "+ Session", repository and View Options buttons open an Islands menu in the popup's chrome — at the pointer, or below the button. Rows are `rowHeight` with the popup row's hover and selection (`RowBackground`); a checkmark column when a row can be checked; the shortcut in `secondaryFont` `textSecondary` on the right; a submenu's chevron opens a second box beside its row (by the pointer, a click or →) — to the left near the screen's right edge, lifted to stay above its bottom, the menu itself staying under the pointer; dividers are `separator` hairlines; a destructive row is `textError`; a disabled one `textDisabled`. ↑ ↓ ← → Return Space Escape work as in a native menu. Written once as `MenuEntry` rows, the same rows are a native menu in the menu bar (`NativeMenuContent`). A text field keeps its native Cut / Copy / Paste menu; the menu bar, dialogs and the pickers of Settings and sheets stay native.
 - **Small pieces.** Banners, chips, badges and small buttons in lists, popups and banners use `controlRadius`; top-bar and tab-row buttons are `iconButtonSize` with `tabRadius` hover and pressed backgrounds; the attention badge is `badgeHeight` high and at least `badgeMinWidth` wide.
 - **Spacing** uses the `space-*` steps only, never a value between.
 - **Inactive window.** The selected tab and the list selection use their inactive values; the rest of the window does not dim.
@@ -139,6 +148,7 @@ One Swift type per component of the system (`design/system/components/<Name>/REA
 | `ProjectsIsland` | `ProjectSidebar` (`ProjectRow`, `WorktreeRow`, `ActivityRing`; the tree from `WorktreeLists`) | custom |
 | `AttentionIsland` | `AttentionIsland` (`AttentionRow`) | custom |
 | `Popup` | `IslandPopupChrome` | custom panel |
+| `Menu` | `IslandMenuView` (`MenuEntry`, `islandContextMenu`, `IslandMenuButton`, `SecondaryClicks`) | custom panel; `NativeMenuContent` in the menu bar |
 | `SessionRow` | `SessionRowContent` | custom |
 | `TreeRow` | `TreeRow` | custom |
 | `ChangeRow` | `ChangeRow` | custom |

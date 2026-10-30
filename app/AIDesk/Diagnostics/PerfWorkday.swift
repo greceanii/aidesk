@@ -62,9 +62,9 @@ final class PerfWorkday {
     func run(into result: inout [String: Any]) async throws {
         try setUp()
         let removed = model.persistence.onRecordingRemoved
-        model.persistence.onRecordingRemoved = { [weak self] run, date in
+        model.persistence.onRecordingRemoved = { [weak self] run, date, problem in
             self?.removedRecordings += 1
-            removed?(run, date)
+            removed?(run, date, problem)
         }
         // A 100 ms heartbeat: about 10 wakeups a second of the measurement's own.
         scale.heartbeat.start(interval: .milliseconds(100))

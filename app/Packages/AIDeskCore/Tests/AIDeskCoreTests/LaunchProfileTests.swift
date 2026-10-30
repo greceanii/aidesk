@@ -45,8 +45,21 @@ struct ChildEnvironmentTests {
         #expect(environment["TERM"] == "xterm-256color")
         #expect(environment["COLORTERM"] == "truecolor")
         #expect(environment["TERM_PROGRAM"] == "AIDesk")
+        #expect(environment["FORCE_HYPERLINK"] == nil, "only Claude's launch adds it (`ClaudeAdapter`)")
         #expect(environment["AIDESK_SESSION_ID"] == "00000000-0000-0000-0000-00000000000A")
         #expect(environment["AIDESK_RUN_ID"] == "00000000-0000-0000-0000-00000000000B")
+    }
+
+    /// PR 17 review: only Claude's launch or the session's own override sets it.
+    @Test func anInheritedHyperlinkSettingStaysOut() {
+        let inherited = ["FORCE_HYPERLINK": "1"]
+        #expect(
+            ChildEnvironment.make(appEnvironment: inherited, path: "/p", lang: "en_US.UTF-8", run: run)[
+                "FORCE_HYPERLINK"] == nil)
+        #expect(
+            ChildEnvironment.make(
+                appEnvironment: inherited, path: "/p", lang: "en_US.UTF-8", run: run,
+                overrides: ["FORCE_HYPERLINK": "0"])["FORCE_HYPERLINK"] == "0")
     }
 
     @Test func keepsTheLocaleOfTheAppAndLetsOverridesWinExceptTheIDs() {

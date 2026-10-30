@@ -1,8 +1,8 @@
 # ADR-004 — SQLite wrapper and migrations
 
-Date: 2026-10-14; extended 2026-10-15 (phase 05)
-Status: accepted (the wrapper and the migration approach, phase 01; the store, the archive format and the proposed quotas, phase 05). The final retention is decided with the user in phase 11
-Phase: 01, 05
+Date: 2026-10-14; extended 2026-10-15 (phase 05) and 2026-10-27 (phase 11)
+Status: accepted (the wrapper and the migration approach, phase 01; the store, the archive format and the proposed quotas, phase 05; the final retention and the backup exclusion, phase 11 — the user's decision of 2026-10-27)
+Phase: 01, 05, 11
 
 ## Context and requirement
 
@@ -65,7 +65,7 @@ GRDB stops supporting the toolchain or Swift 6 strict concurrency; a release wit
 - **Index.** A row per segment in `transcriptSegment` (offsets, output and stored bytes, closed, compressed) and the run's recording state (`complete`, `interrupted`, `stoppedAtLimit`, `failed`, `removedByLimit`) with the recorded and lost bytes. After a crash the files of a run that was recording are the truth: reconciliation cuts a record cut short, closes and compresses the segments and rebuilds the index (`TranscriptArchive.reconcile`).
 - **Replay and checkpoints.** The history view replays the recording into a terminal of its own without a process (`HistoryTerminal`), at the grid sizes the output was printed at, a page at a time: at most 2500 lines and 4 MiB of output, the newest page first, earlier and later pages on request (PR 7 review: replaying the whole run kept only its last 5000 lines). Each page is replayed into a new terminal outside the window, so the pane never resizes it midway. Checked: the replay gives the same buffer and screen rows as the live terminal, a resize included (`RecordingTests`). SwiftTerm 1.99.0 cannot save or restore its state, so there are no `TerminalCheckpoint`s: the recording is the only source. Limits: a part that starts in the middle of a program's screen may begin without that screen's modes; a pane narrower than the recorded grid re-wraps it, as a live terminal does; a page of very long wrapped lines can still pass the engine's 5000 lines.
 
-### Proposed quotas (the user decides the retention in phase 11)
+### Proposed quotas (phase 05; replaced by the phase 11 decision below)
 
 | Setting | Proposal | Where |
 |---|---|---|
@@ -75,7 +75,7 @@ GRDB stops supporting the toolchain or Swift 6 strict concurrency; a release wit
 | Segment / flush | 4 MiB per segment; 64 KiB or 1 s in memory | `TranscriptPolicy` |
 | Delete | "Delete Session…" deletes the session's rows and recordings, with the size stated | — |
 
-Open for phase 11: an age limit, excluding the recordings from Time Machine (they are the user's data, included by default), encryption beyond FileVault.
+Open for phase 11: an age limit, excluding the recordings from Time Machine (they are the user's data, included by default), encryption beyond FileVault. **Decided in phase 11 — below.**
 
 ### Provider reference after `/clear` (user decision 2026-10-15)
 
@@ -84,3 +84,25 @@ The reference a resume uses follows the newest session ID the agent reports in i
 ### Evidence (phase 05)
 
 `AIDeskStoreTests` (`StoreMigrationTests`: a new database with WAL, foreign keys and private files, an upgrade of the v1 schema in place, a failed migration rolled back as a whole, a newer database not opened or changed, a file that is not a database; `SQLiteSessionStoreTests`: round trips with Unicode and long paths, UTC dates, one transaction per event batch, cascades, a consistent backup, the recording index and the removable runs, 1000 sessions read in 31 ms; `ProjectListImportTests`), `TranscriptTests` (format, version guard, cut record, segments for the user only, flush, the per-run limit, a denied write, reading in parts, a missing segment, reconciliation), app `RecordingTests`, `PersistenceTests`, `RealCLIResumeTests`; measurements in `validation/05-persistence-history.md`.
+
+## Phase 11: the final retention (2026-10-27, the user)
+
+The user's decision replaces the proposal of phase 05 above; the per-run limit, the segments and the flush stay as they were.
+
+| Setting | Decision | Where |
+|---|---|---|
+| Total limit | 2 GB on disk by default (choices 1, 2, 5, 10, 20 GB), as in phase 05: above it the oldest finished runs lose their recordings, down to 90 % | Settings → Terminal history "Keep at most"; `transcripts.totalLimitBytes` |
+| Age limit | **90 days** by default (choices: Never, 30, 90, 180, 365 days): a finished run's recording is deleted once its run ended that many days ago (a day is 24 hours) | Settings → Terminal history "Delete after"; `transcripts.maxAgeDays` (`0` is Never) |
+| A recording run | never touched by either limit, whatever its age: the index state `recording` and every run with a recorder in this launch are excluded | `RecordingRetention.removals(… recording:)` |
+| Time Machine | `transcripts/` excluded from backups by the folder's own attribute (`NSURLIsExcludedFromBackupKey`, set at every launch that opens the store); no `tmutil`, no system setting. The database, the drafts, the projects and the notes stay in the backup | `AppPaths.excludeTranscriptsFromBackup()` |
+| Encryption beyond FileVault | none (unchanged) | — |
+
+How it works:
+
+- **One pass, two limits.** `RecordingRetention.removals` (AIDeskCore, a pure function) takes the finished runs with recordings on disk, oldest end first, and removes every one older than the age limit, then, when all recordings take more than the total limit, the oldest of the rest down to 90 % of it. It runs on the store's write queue (`SessionPersistence.enforceRetention`), so it never meets a half-written batch, and removes the files on the recordings' queue, so never in the middle of a compression.
+- **When.** At every launch after the restore (the user's existing recordings meet the rules at the first launch of the phase 11 build, and only these rules), when a run's recording is written in full, when a reconciled run's size is known, when a setting changes (at once, without a confirmation, as the total limit since phase 05), and every 6 hours while the app runs, because the age limit passes with time alone. No timer between: one wakeup in six hours, nothing else in the background.
+- **The age of a run.** The run's end; a run lost when the app ended has none, so the moment the next launch reconciled its recording (`recordingChangedAt`), else its start. The clock is the injected `TimeSource`; a clock set back puts the ends in the future and removes nothing.
+- **The history says so.** The run keeps the state `removedByLimit` with the problem "removed after the retention period of 90 days" (the days that applied then) and the date; the history banner, its empty text and the side panel say it. One state for both limits on purpose: the phase 10 build refuses a row with a state it does not know, so a new state would break going back to it; with this one it still reads the database and calls such a recording "removed to keep the total limit". `RunRecording.removalReason` tells the two apart from the problem.
+- **No migration.** No schema change: the age limit is a preference and the problem text is a column that existed since `v3`. Nothing to copy before the first launch for Q38 beyond the usual.
+
+Evidence (phase 11): core `RecordingRetentionTests` (every choice's cutoff, the order of the two limits, a recording run, an end in the future, the folder attribute and its mode with the data root not excluded), `SQLiteSessionStoreTests` (the age of a run without an end, the problem written), app `PersistenceTests.theAgeLimitRemovesOldFinishedRecordingsOnly` and `theAgeLimitIsCheckedWhileTheAppRuns` (fixture runs on an injected clock: 100 days later the old recording is gone and says so, a recent one and a live one stay, Settings to Never and to 30 days, a restart keeps the reason; the schedule removes without a run ending) — `validation/11-beta-acceptance.md`.

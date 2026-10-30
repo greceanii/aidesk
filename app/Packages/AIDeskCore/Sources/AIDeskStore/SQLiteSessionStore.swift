@@ -144,11 +144,17 @@ public final class SQLiteSessionStore: SessionStore {
             let layout = try SettingRow.fetchOne(db, key: Self.layoutKey).flatMap { row in
                 try? JSONDecoder().decode(WindowLayout.self, from: Data(row.value.utf8))
             }
+            // A setting, not a table: an earlier AIDesk reads the same
+            // database and ignores it. A deleted session's item is left out.
+            let known = Set(sessions.map(\.id))
+            let attention = try SettingRow.fetchOne(db, key: Self.attentionKey).flatMap { row in
+                try? JSONDecoder().decode([SavedAttention].self, from: Data(row.value.utf8))
+            }?.filter { known.contains($0.session) }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
                 lastEventSequences: sequences, layout: layout,
-                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() })
+                projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [])
         }
     }
 
@@ -225,6 +231,13 @@ public final class SQLiteSessionStore: SessionStore {
         }
     }
 
+    public func save(_ attention: [SavedAttention]) async throws {
+        let data = try JSONEncoder().encode(attention)
+        try await pool.write { db in
+            try SettingRow(key: Self.attentionKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
     public func save(_ view: ProjectView) async throws {
         try await pool.write { db in try ProjectViewRow(view).save(db) }
     }
@@ -240,20 +253,26 @@ public final class SQLiteSessionStore: SessionStore {
         }
     }
 
-    public func removableRecordings() async throws -> [(run: RunIdentity, storedBytes: Int64)] {
+    public func removableRecordings() async throws -> [RemovableRecording] {
         try await pool.read { db in
+            // A run lost when the app ended has no end: the next launch's
+            // reconciliation changed its recording, which is when it was found.
             let rows = try Row.fetchAll(
                 db,
                 sql: """
-                    SELECT run.id AS runId, run.sessionId AS sessionId, SUM(segment.storedBytes) AS stored
+                    SELECT run.id AS runId, run.sessionId AS sessionId, SUM(segment.storedBytes) AS stored,
+                        COALESCE(run.endedAt, run.recordingChangedAt, run.startedAt) AS finishedAt
                     FROM run JOIN transcriptSegment AS segment ON segment.runId = run.id
                     WHERE run.recordingState NOT IN ('recording', 'removedByLimit')
-                    GROUP BY run.id ORDER BY COALESCE(run.endedAt, run.startedAt), run.rowid
+                    GROUP BY run.id ORDER BY finishedAt, run.rowid
                     """)
             return rows.compactMap { row in
-                guard let session = SessionID(row["sessionId"] as String), let run = RunID(row["runId"] as String)
+                guard let session = SessionID(row["sessionId"] as String), let run = RunID(row["runId"] as String),
+                    let finishedAt = row["finishedAt"] as Date?
                 else { return nil }
-                return (RunIdentity(session: session, run: run), row["stored"] as Int64)
+                return RemovableRecording(
+                    run: RunIdentity(session: session, run: run), storedBytes: row["stored"] as Int64,
+                    finishedAt: finishedAt)
             }
         }
     }
@@ -264,7 +283,7 @@ public final class SQLiteSessionStore: SessionStore {
         }
     }
 
-    public func markRecordingRemoved(_ run: RunIdentity, at date: Date) async throws {
+    public func markRecordingRemoved(_ run: RunIdentity, at date: Date, problem: String) async throws {
         try await pool.write { db in
             try db.execute(
                 sql: "DELETE FROM transcriptSegment WHERE runId = ?", arguments: [run.run.description])
@@ -273,7 +292,7 @@ public final class SQLiteSessionStore: SessionStore {
                     UPDATE run SET recordingState = 'removedByLimit', recordingProblem = ?, recordingChangedAt = ?
                     WHERE id = ?
                     """,
-                arguments: [RunRecording.removedByLimitProblem, date, run.run.description])
+                arguments: [problem, date, run.run.description])
         }
     }
 
@@ -337,6 +356,7 @@ public final class SQLiteSessionStore: SessionStore {
     // MARK: Settings
 
     static let layoutKey = "windowLayout"
+    static let attentionKey = "attentionQueue"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

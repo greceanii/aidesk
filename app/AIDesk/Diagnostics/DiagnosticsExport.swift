@@ -53,6 +53,7 @@ enum DiagnosticsExport {
             item("autosave pause", String(format: "%.2f s", model.editorSettings.delay)),
             item("terminal font size", "\(Int(model.terminalFont.size)) pt"),
             item("recordings limit", bytes(model.recordingSettings.totalLimitBytes)),
+            item("recordings age limit", model.recordingSettings.maxAgeDays.map { "\($0) days" } ?? "never"),
         ]
         let counts = [
             item("projects", "\(model.projects.projects.count)"),
@@ -86,11 +87,19 @@ enum DiagnosticsExport {
             ),
             item("Git commands", "\(model.gitCommands.total)"),
         ]
+        let programs = await TerminalProgramLoad.read(model: model)
+        let terminalPrograms = [
+            item("processes", "\(programs.count)"),
+            item("resident", bytes(Int64(programs.resident))),
+            item("CPU time", programs.cpu.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))),
+        ]
         return DiagnosticReport(
             createdAt: date,
             sections: [
                 .init(title: "Versions", items: versions), .init(title: "Settings", items: settings),
-                .init(title: "Counts", items: counts), .init(title: "Resources", items: resources),
+                .init(title: "Counts", items: counts), .init(title: "Resources of AIDesk itself", items: resources),
+                .init(
+                    title: "Resources of the terminals' programs (CLIs, MCP servers, shells)", items: terminalPrograms),
             ])
     }
 

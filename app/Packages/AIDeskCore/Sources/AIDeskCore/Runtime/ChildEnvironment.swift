@@ -80,6 +80,9 @@ public enum ChildEnvironment {
         // What Xcode and the debugger add to a launched app.
         "NSUnbufferedIO", "OS_ACTIVITY_DT_MODE", "IDE_DISABLED_OS_ACTIVITY_DT_MODE", "MallocNanoZone",
         "CA_DEBUG_TRANSACTIONS", "CA_ASSERT_MAIN_THREAD_TRANSACTIONS",
+        // Set for a Claude launch (`ClaudeAdapter`), which an app started from
+        // inside one would inherit; a session's own override still applies.
+        "FORCE_HYPERLINK",
     ]
 
     private static let excludedPrefixes = [

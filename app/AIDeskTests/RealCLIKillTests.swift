@@ -59,6 +59,7 @@ enum RealCLIKill {
                 appEnvironment: RealCLI.finderEnvironment,
                 lang: SessionLocale.lang(for: Locale.current.identifier, available: SessionLocale.installedLocales())),
             store: store, recordings: paths, agentEventsRoot: root)
+        model.launchAdditions = RealCLI.withoutUpdates
         model.shell.isWindowOpen = true
         return model
     }

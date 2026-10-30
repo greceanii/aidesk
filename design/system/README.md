@@ -27,6 +27,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 - **Tabs.** The selected tab is `tab-selected-background` with `tab-selected-border`, its inactive pair when the window is not key; unselected tabs have no fill and a title at `tab-unselected-title` opacity.
 - **Feedback.** Four kinds — `info`, `warning`, `error`, `success` — each a `*-background` with a `*-border`, its icon and short words in `text-link`, `text-warning`, `text-error`, `text-success`; the banner's title stays `text-primary`.
 - **Agent states.** `status-brand` (working), `status-warning` (waiting), `status-success` (finished), `status-error` (failed), `status-neutral` (idle or unknown). Each keeps ≥ 3:1 on islands, the frame, popups, the selected tab and a selected row.
+- **Marks (phase 11).** `mark-1` … `mark-8` (red, orange, yellow, green, teal, blue, purple, pink) colour only small marks, never surfaces: a project's folder symbol (its colour, automatic or chosen in the project's menu), its repositories' squares (starting from the project's colour), file symbols by type (PHP purple, TypeScript and Markdown blue, JSON orange, scripts teal), the agents' marks in tabs (✳ orange, › teal, $ green). Each keeps ≥ 3:1 on islands, popups, both selections and the selected tab; the name beside it says the meaning.
 - **Terminal, editor, diff.** The terminal and the editor take the IDE's colours (the Reworked terminal's ANSI 0–15, the Light / Islands Dark editor schemes, the IDE's diff and file status colours), so code looks as it does in the IDE next to AIDesk. Their grounds equal the island.
 
 ## Type
@@ -52,7 +53,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 ┌─────────────────────────────────────────────────────── window-background ──┐
 │ ● ● ●  [▤] lumen-shop ~/work/lumen-shop ⎇ main   [banner]  [+ Session ▾][◫][▥] │ top bar 40
 │ ╭ projects ╮ ╭ workspace ─────────────────────────────╮ ╭ side panel ──────╮ │
-│ │ Search ⌘K│ │ ‹ [● ✳ Checkout totals] ◉ › Fix flaky … › ≡ All 24 + │ │ Files Changes … │ │
+│ │ Search ⌘K│ │ ‹ [● ✳ Checkout totals ×] ◉ › Fix flaky … × +  › ≡ All 24 │ │ Files Changes … │ │
 │ │ Pinned   │ │ Claude Code · Checkout totals   ● working · 3m 12s │ │ lumen-shop …    │ │
 │ │ Projects │ │ terminal                                            │ │ tree            │ │
 │ ╰──────────╯ │                                                     │ │                 │ │
@@ -65,7 +66,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 ```
 - Three columns under the top bar: the left column (`sidebar-width` 240), the workspace, the side panel (`side-panel-width` 260). The left and the right column can be hidden; the workspace takes the room.
 - The left column is two islands stacked (`ProjectsIsland` over `AttentionIsland`): **projects** on top (search, pinned, groups, projects, Add Project) and **Attention** under it (`attention-island-height` 200 by default; the gap between them resizes them). Attention lists the sessions that need the user across every project — waiting for permission or an answer, finished, failed, signalled, marked — oldest first, with the count in its header; with none it says "No session needs you" in one line, so the column does not jump.
-- The workspace island: the tab row, a `separator`, the pane header, the terminal clipped by the island's corners. The editor is its own island above it; the gap between them resizes them.
+- The workspace island: the tab row (each tab with its close mark, "+" after the last tab, the forward arrow and "All N" at the right edge; phase 11.8), a `separator`, the pane header, the terminal clipped by the island's corners. The editor is its own island above it; the gap between them resizes them.
 - Split: two workspace islands side by side; the left keeps the tab row; the focused pane has the accent line and the tinted header.
 - Islands have no border and no shadow; popups and menus have the system shadow (`shadow-popup` in designs). No translucency.
 
@@ -103,7 +104,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 ## Icons
 
-- SF Symbols only, by name (`AIDesk.Icon.names` in designs, `Image(systemName:)` in the app): `sidebar.left`, `sidebar.right`, `rectangle.split.2x1`, `plus`, `list.bullet`, `chevron.left` / `.right` / `.down`, `ellipsis`, `xmark`, `magnifyingglass`, `folder`, `doc`, `arrow.triangle.branch`, `bell.fill`, `exclamationmark.triangle.fill`, `arrow.clockwise`, `square.and.pencil`, `eye` / `eye.slash` (hidden worktrees, View Options), and the timeline set (`plus.square`, `play.circle`, `return`, `text.alignleft`, `flag`, `bubble.left`, `bell`, `clock.arrow.circlepath`, `arrow.uturn.forward.circle`, `link`, `note.text`, `info.circle`).
+- SF Symbols only, by name (`AIDesk.Icon.names` in designs, `Image(systemName:)` in the app): `sidebar.left`, `sidebar.right`, `rectangle.split.2x1`, `plus`, `list.bullet`, `chevron.left` / `.right` / `.down`, `ellipsis`, `xmark`, `magnifyingglass`, `folder`, `doc`, `arrow.triangle.branch`, `bell.fill`, `exclamationmark.triangle.fill`, `arrow.clockwise`, `square.and.pencil`, `eye` / `eye.slash` (hidden worktrees, View Options), the tool icons of phase 11 (`plus.forwardslash.minus` Changes in the diff; the side panel's tabs are words again since phase 11.8; `gearshape` Settings, `stop.circle`, `arrow.uturn.forward`, `star.fill` the current branch, `tag`), and the timeline set (`plus.square`, `play.circle`, `return`, `text.alignleft`, `flag`, `bubble.left`, `bell`, `clock.arrow.circlepath`, `arrow.uturn.forward.circle`, `link`, `note.text`, `info.circle`).
 - Sizes: 10–12 pt in rows, chips and chevrons; 14–15 pt in buttons and the tree; 40 pt for an empty window.
 - **Flag:** SF Symbols cannot be embedded in a web page; the designs draw outline stand-ins of the same names. The app uses the real symbols.
 

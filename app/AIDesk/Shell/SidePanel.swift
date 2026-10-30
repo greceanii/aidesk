@@ -9,11 +9,11 @@ struct SidePanel: View {
     var body: some View {
         @Bindable var shell = model.shell
         VStack(spacing: 0) {
+            // The segments' names again, not symbols (the user after the first beta day, F5).
             Picker("Side panel", selection: $shell.sidePanelTab) {
-                Text("Files").tag(SidePanelTab.files)
-                Text("Changes").tag(SidePanelTab.changes)
-                Text("Session").tag(SidePanelTab.session)
-                Text("Timeline").tag(SidePanelTab.timeline)
+                ForEach(SidePanelTab.shown, id: \.self) { tab in
+                    Text(tab.title).tag(tab)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -27,6 +27,20 @@ struct SidePanel: View {
             case .session: SessionDetailsPanel(model: model)
             case .timeline: TimelinePanel(model: model)
             }
+        }
+    }
+}
+
+extension SidePanelTab {
+    /// The segments, in their order.
+    static let shown: [SidePanelTab] = [.files, .changes, .session, .timeline]
+
+    var title: String {
+        switch self {
+        case .files: "Files"
+        case .changes: "Changes"
+        case .session: "Session"
+        case .timeline: "Timeline"
         }
     }
 }
@@ -129,6 +143,8 @@ struct SessionDetailsPanel: View {
         case .complete: return "complete · \(size)"
         case .interrupted: return "interrupted by the app's end · \(size)"
         case .stoppedAtLimit, .failed: return "\(recording.problem ?? "stopped") · \(size)"
+        case .removedByLimit where recording.removalReason == .age:
+            return recording.problem ?? "removed after the retention period"
         case .removedByLimit: return "removed to keep the total limit"
         }
     }

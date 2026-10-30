@@ -8,7 +8,8 @@ import SwiftUI
 /// Tabs are plain buttons; only the panes hold terminal views.
 ///
 /// Drawn as the IDE's Islands tabs (14.7): pills in a `tabRowHeight` row with
-/// a `separator` under it.
+/// a `separator` under it. The new-session `+` follows the last tab, as in
+/// the IDE (F7): the row is only as wide as its tabs until they fill it.
 struct TabStrip: View {
     let model: AppModel
     let project: Project
@@ -41,6 +42,8 @@ struct TabStrip: View {
                 }
                 .scrollTargetLayout()
             }
+            .frame(maxWidth: edges.contentWidth > 0 ? edges.contentWidth : nil)
+            .layoutPriority(1)
             .scrollPosition($position)
             .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
                 ScrollEdges(
@@ -50,13 +53,16 @@ struct TabStrip: View {
                 edges = new
             }
             .accessibilityIdentifier("tab-strip")
+            NewSessionMenu(model: model)
+                .fixedSize()
+            Spacer(minLength: 0)
             ScrollArrow(symbol: "chevron.right", label: "Scroll Tabs Right", enabled: edges.canGoForward) {
                 position.scrollTo(
                     x: min(edges.contentWidth - edges.visibleWidth, edges.offset + edges.visibleWidth * 0.8))
             }
             .accessibilityIdentifier("tabs-scroll-right")
             AllSessionsButton(model: model, project: project)
-            NewSessionMenu(model: model)
+                .fixedSize()
         }
         .padding(.horizontal, 4)
         .frame(height: DesignTokens.tabRowHeight)
@@ -87,8 +93,10 @@ struct ScrollArrow: View {
     }
 }
 
-/// One tab: a status dot, the agent's mark and the title, cut short with
-/// the full name on hover (`UX.md`, "Session tabs"). Double click renames.
+/// One tab: a status dot, the agent's mark, the title, cut short with the
+/// full name on hover (`UX.md`, "Session tabs"), and a close button (F6:
+/// asks while the session runs, then stops it and moves it to History).
+/// Double click renames.
 /// The dot shows the agent's state (phase 04) and a ring while the session
 /// needs the user.
 ///
@@ -113,7 +121,7 @@ struct TabButton: View {
                 StatusDot(indicator: item.indicator, isUnread: needsAttention)
                 Text(item.provider.mark)
                     .font(DesignTokens.markFont)
-                    .foregroundStyle(DesignTokens.textMuted)
+                    .foregroundStyle(item.provider.markColor)
                 Text(item.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -126,23 +134,17 @@ struct TabButton: View {
                         .help("Shown in the second pane")
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, TabCloseButton.width + 4)
             .frame(minWidth: 96, maxWidth: 190, minHeight: DesignTokens.tabHeight, alignment: .leading)
             .background { TabShape(fill: fill, border: border) }
             .contentShape(Rectangle())
-            .padding(.horizontal, DesignTokens.tabSpacing)
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        // Below the overlay: a double click on the × only closes.
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
-        .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
-        .contextMenu {
-            SessionActions(model: model, item: item)
-            Divider()
-            Button("Show in Split") { model.showInSecondPane(item) }
-                .disabled(isInSecondPane)
-        }
-        .id(item.id)
+        // On the tab's own button, not on what holds it and the close button
+        // (the overlay): the tab stays a button for VoiceOver and the UI tests.
         .accessibilityIdentifier("tab")
         .accessibilityLabel(item.title)
         .accessibilityValue(
@@ -150,6 +152,19 @@ struct TabButton: View {
                 + (isActive ? ", selected" : "")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .overlay(alignment: .trailing) {
+            TabCloseButton(title: item.title, isEmphasized: isActive || isHovered) { model.closeSession(item) }
+                .padding(.trailing, 4)
+        }
+        .padding(.horizontal, DesignTokens.tabSpacing)
+        .onHover { isHovered = $0 }
+        .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
+        .islandContextMenu(model: model) {
+            SessionActions.entries(model: model, item: item)
+            MenuEntry.divider
+            MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
+        }
+        .id(item.id)
     }
 
     /// The colours of `IslandsTabPainter.getColors`.
@@ -165,6 +180,34 @@ struct TabButton: View {
     private var border: AnyShapeStyle? {
         guard isActive else { return nil }
         return AnyShapeStyle(windowIsKey ? DesignTokens.tabSelectedBorder : DesignTokens.tabSelectedInactiveBorder)
+    }
+}
+
+/// The × of a tab, as the IDE's: muted, stronger on the selected or hovered
+/// tab, with a round hover fill of its own.
+struct TabCloseButton: View {
+    static let width: CGFloat = 16
+    let title: String
+    let isEmphasized: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(DesignTokens.disclosureFont)
+                .foregroundStyle(isHovered || isEmphasized ? DesignTokens.textMuted : DesignTokens.textSecondary)
+                .frame(width: Self.width, height: Self.width)
+                .background {
+                    if isHovered { Circle().fill(DesignTokens.tabHoverBackground) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Close Session (⌘W)")
+        .accessibilityLabel("Close \(title)")
+        .accessibilityIdentifier("tab-close")
     }
 }
 
@@ -220,6 +263,16 @@ extension SessionProvider {
         case .shell: "$"
         case .claude: "✳"
         case .codex: "›"
+        }
+    }
+
+    /// The mark's colour (phase 11, P4.A): Claude Code orange, Codex teal,
+    /// the shell green. The mark itself still tells them apart.
+    var markColor: ThemeColor {
+        switch self {
+        case .shell: DesignTokens.mark4
+        case .claude: DesignTokens.mark2
+        case .codex: DesignTokens.mark5
         }
     }
 }

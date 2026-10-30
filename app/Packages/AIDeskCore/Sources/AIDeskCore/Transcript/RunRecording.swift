@@ -25,7 +25,9 @@ public struct RunRecording: Hashable, Sendable, Codable {
         case stoppedAtLimit
         /// Writing failed (no permission, no space); the rest is not recorded.
         case failed
-        /// The recording was deleted to keep the total limit.
+        /// The recording was deleted by a retention limit: the total limit or,
+        /// since phase 11, the age limit (`removalReason` says which). One
+        /// state for both, so a build before phase 11 still reads the row.
         case removedByLimit
     }
 
@@ -58,6 +60,24 @@ public struct RunRecording: Hashable, Sendable, Codable {
 
     /// The problem a recording removed to keep the total limit names.
     public static let removedByLimitProblem = "removed to keep the total recording limit"
+
+    /// The problem a recording removed by the age limit names (phase 11).
+    public static func removedByAgeProblem(days: Int) -> String {
+        "\(removedByAgePrefix) \(days) days"
+    }
+
+    private static let removedByAgePrefix = "removed after the retention period of"
+
+    /// Why a removed recording was removed; nil while it is not removed.
+    public var removalReason: RemovalReason? {
+        guard state == .removedByLimit else { return nil }
+        return problem?.hasPrefix(Self.removedByAgePrefix) == true ? .age : .totalLimit
+    }
+
+    public enum RemovalReason: Hashable, Sendable {
+        case totalLimit
+        case age
+    }
 }
 
 /// One file of a run's recording: `transcripts/<SessionID>/<RunID>/<name>`

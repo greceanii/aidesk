@@ -1,7 +1,8 @@
 import Foundation
 
 /// The `AttentionCenter` of the app: an in-memory queue (phase 05 saves the
-/// events it comes from). The app's attention model observes it for the views.
+/// events it comes from; the queue itself is saved since the second beta
+/// day, `saved` / `restore`). The app's attention model observes it for the views.
 ///
 /// One item per session, in the order the events happened. An item is
 /// replaced only by a more urgent reason, so the queue does not move when the
@@ -56,6 +57,27 @@ public final class AttentionQueue: AttentionCenter {
     public func markUnread(_ session: SessionID, at time: Date) -> AttentionChange? {
         marks.insert(session)
         return upsert(session, .userMark, time)
+    }
+
+    /// The queue as the store keeps it.
+    public var saved: [SavedAttention] {
+        items.map {
+            SavedAttention(session: $0.session, reason: $0.reason, since: $0.since, marked: marks.contains($0.session))
+        }
+    }
+
+    /// The queue of the last launch, before anything of this one: what the
+    /// user has not seen yet comes back without a notification. A wait for
+    /// input does not: its agent ended with that launch and nobody is left
+    /// to answer it (as at a run's end); the user's mark under it stays.
+    public func restore(_ saved: [SavedAttention]) {
+        for entry in saved.sorted(by: { $0.since < $1.since }) where item(for: entry.session) == nil {
+            if entry.marked { marks.insert(entry.session) }
+            let reason = entry.reason == .inputRequired ? (entry.marked ? .userMark : nil) : entry.reason
+            guard let reason else { continue }
+            items.append(AttentionItem(session: entry.session, reason: reason, since: entry.since))
+        }
+        items.sort { $0.since < $1.since }
     }
 
     public func next(after session: SessionID?) -> AttentionItem? {

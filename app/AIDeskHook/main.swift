@@ -47,6 +47,8 @@ func summary(of input: Data) -> [String: String] {
         switch value {
         case let string as String: text = string
         case let number as NSNumber: text = number.stringValue
+        // How many, never what: a list of tasks names their commands.
+        case let list as [Any]: text = String(HookWire.count(of: list, in: key))
         default: continue
         }
         fields[key] = String(text.prefix(HookWire.maximumFieldLength))

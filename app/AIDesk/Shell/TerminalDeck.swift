@@ -112,16 +112,18 @@ struct PaneHeader: View {
                     .truncationMode(.tail)
                     .help(item.stateDescription)
                     .accessibilityIdentifier(role == .primary ? "run-state" : "run-state.secondary")
-                Menu {
-                    SessionActions(model: model, item: item)
+                PaneActionIcons(model: model, role: role, item: item)
+                IslandMenuButton {
+                    SessionActions.entries(model: model, item: item)
                 } label: {
                     Image(systemName: "ellipsis")
+                        .frame(
+                            width: DesignTokens.iconButtonSize + DesignTokens.space2,
+                            height: DesignTokens.iconButtonSize
+                        )
+                        .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .frame(width: DesignTokens.iconButtonSize + DesignTokens.space2, height: DesignTokens.iconButtonSize)
-                .modifier(HoverBackground(radius: DesignTokens.controlRadius))
+                .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
                 .help("Session actions")
                 .accessibilityLabel("Session Actions")
                 .accessibilityIdentifier(role == .primary ? "session-actions" : "session-actions.secondary")
@@ -148,6 +150,43 @@ struct PaneHeader: View {
 
 }
 
+/// The pane header's actions as icons (phase 11, P5.C), beside its ⋯ menu:
+/// Stop (asks first, as the menu's), Resume while the agent's
+/// conversation can continue, Split in the main pane.
+private struct PaneActionIcons: View {
+    let model: AppModel
+    let role: TerminalPaneRole
+    let item: SessionItem
+
+    var body: some View {
+        if item.isLive {
+            icon("stop.circle", "Stop Session…", "pane-stop") {
+                model.shell.stopping = .init(item: item, forced: false)
+            }
+        } else if model.canResume(item) {
+            icon("arrow.uturn.forward", "Resume \(item.provider.displayName) Conversation", "pane-resume") {
+                model.startNewRun(item, resuming: true)
+            }
+        }
+        if role == .primary, !model.isSplitOpen {
+            icon("rectangle.split.2x1", "Split (⌘D)", "pane-split") { model.openSplit() }
+        }
+    }
+
+    private func icon(_ symbol: String, _ label: String, _ identifier: String, action: @escaping () -> Void)
+        -> some View
+    {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
+        }
+        .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(role == .primary ? identifier : identifier + ".secondary")
+    }
+}
+
 /// The second pane's session: any session of the project except the one in
 /// the main pane. A closed or archived one gets its tab back.
 struct SecondaryPicker: View {
@@ -158,16 +197,22 @@ struct SecondaryPicker: View {
     var body: some View {
         let main = model.activeSession(of: project.id)?.id
         let choices = model.sessions(of: project.id).filter { $0.id != main && $0.visibility != .archived }
-        Menu {
-            ForEach(choices) { choice in
-                Button(choice.title) { model.showInSecondPane(choice) }
+        IslandMenuButton(alignsLeading: true) {
+            for choice in choices {
+                MenuEntry.button(choice.title) { model.showInSecondPane(choice) }
             }
-            if choices.isEmpty { Text("No other session") }
+            if choices.isEmpty { MenuEntry.note("No other session") }
         } label: {
-            Text(item.map { "\($0.provider.displayName) · \($0.title)" } ?? "Choose a session")
-                .lineLimit(1)
+            HStack(spacing: DesignTokens.space4) {
+                Text(item.map { "\($0.provider.displayName) · \($0.title)" } ?? "Choose a session")
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(DesignTokens.disclosureFont)
+                    .foregroundStyle(DesignTokens.textMuted)
+            }
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 220, alignment: .leading)
         .help("The session in the second pane")
