@@ -83,6 +83,17 @@ macOS enables Automation Mode for UI tests only after the user's password or Tou
   A Finder launch shows PATH `/usr/bin:/bin:/usr/sbin:/sbin`, `LANG: not set`, `working directory: /`.
 - Closing the window does not quit the app (ADR-002); quit with ⌘Q.
 
+## A beta build for the user
+
+What a zip handed to the user went through in phase 11 (the release of phase 12 adds signing and notarization):
+
+1. `Scripts/check.sh` green: lint, the core and app tests, the Debug and the Release build.
+2. After a change of the UI: `Scripts/test.sh ui` (the user approves Automation Mode); after a change of the runtime or the terminal: the touched perf profiles (`PERFORMANCE.md`) and a perf-smoke row.
+3. A database migration in the change: say so before the user's first launch, with the folder to copy (`ditto ~/Library/Application\ Support/dev.aidesk.AIDesk ~/Desktop/aidesk-backup-<date>`); without one, the copy is still advised.
+4. The build number raised when the user should tell builds apart (`CURRENT_PROJECT_VERSION`).
+5. `codesign --verify --deep --strict` of the Release app, then `ditto -c -k --keepParent build/DerivedData/Build/Products/Release/AIDesk.app build/AIDesk-beta-<commit>.zip` and its SHA-256 in the handoff.
+6. The user's short check of what changed (`docs/USER-GUIDE.md`), recorded in the phase's validation.
+
 ## App identity and signing
 
 - Bundle identifier `dev.aidesk.AIDesk` (tests: `dev.aidesk.AIDeskTests`, `dev.aidesk.AIDeskUITests`); version `1.0.0 (2)` (the build number raised for the beta after the second beta day, F22).
