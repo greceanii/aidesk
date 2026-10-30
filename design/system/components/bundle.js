@@ -232,9 +232,17 @@
       h('span', { className: 'ad-row-body' },
         h('span', { className: 'ad-row-line' }, h('span', { className: 'ad-trunc' }, props.title),
           props.end ? h('span', { className: 'ad-row-end' }, props.end) : null),
-        props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, props.detail) : null),
+        props.detail ? h('span', { className: 'ad-row-detail ad-trunc' }, detailParts(props.detail)) : null),
       props.trail || null,
       props.badge ? h(AttentionBadge, { count: props.badge.count, kind: props.badge.kind }) : null);
+  }
+
+  // "N running" in a row's detail stands out in secondary-strong (the second beta day, F16).
+  function detailParts(detail) {
+    if (typeof detail !== 'string') return detail;
+    return detail.split(/(\d+ running)/).map(function (part, i) {
+      return /^\d+ running$/.test(part) ? h('span', { key: i, className: 'ad-row-running' }, part) : part;
+    });
   }
 
   function SearchButton(props) {

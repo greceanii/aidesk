@@ -144,6 +144,7 @@
 .ad-row-line { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
 .ad-row-detail { font-size: 11px; line-height: 14px; color: var(--text-secondary); }
 .ad-row.is-selected .ad-row-detail { color: var(--text-muted); }
+.ad-row-running { font-weight: 600; }
 .ad-row-end { margin-left: auto; font-size: 11px; line-height: 14px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ad-row.is-selected .ad-row-end { color: var(--text-muted); }
 .ad-searchbutton {
