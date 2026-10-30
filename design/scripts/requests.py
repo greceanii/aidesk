@@ -753,8 +753,8 @@ def _usage_states(b):
 
 
 SYSTEM_CARDS = {
-    "AppIcon": ("Proposed · phase 16", 330,
-                "The app icon — **proposed in phase 16, not chosen yet.** Four directions, each with its drawing for 32 pt and below; the boards are on the prototype's page \"Requests · phase 16\". After the user's choice this card keeps the chosen icon and the asset catalog takes every size.\n\nSwift: `AppIcon` in `AIDesk/Assets.xcassets`.\n"),
+    "AppIcon": ("Brand", 330,
+                "The app icon — direction B, **Prompt and dot**, the user's choice of 2026-10-30 (phase 16, F11), with its drawing for 32 pt and below. The drawings are in `brand/app-icon`; the other directions stay on the prototype's page \"Requests · phase 16\".\n\nSwift: `AppIcon` in `AIDesk/Assets.xcassets`, written by `design/scripts/app_icon.py`.\n"),
     "UsagePanel": ("Proposed · phase 16", 960,
                    "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. The user chose layout F (tiles) with the agents' colour logos (`brand/agents`) and blue bars; A to E stay as the alternatives shown. The states are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
 }
@@ -771,7 +771,7 @@ def write_system_cards():
     system = ROOT.parent / "system" / "components"
     cells = "".join(f'<div style="display:flex;flex-direction:column;align-items:center;gap:8px">{icon(key, 128)}'
                     f'<div style="display:flex;align-items:center;gap:8px">{icon(key, 32)}{icon(key, 16)}</div><b style="font-weight:600">{key} · {esc(ICONS[key][0])}</b></div>'
-                    for key in ICONS)
+                    for key in ("B",))
     bodies = {"AppIcon": f'<div class="ad-root" style="display:flex;gap:32px;padding:24px;justify-content:center">{cells}</div>',
               "UsagePanel": ('<div class="ad-root" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start">'
                              + "".join(f'<div style="width:260px;display:flex">{u}</div>' for u in (usage_cards(short=True), usage_table(), usage_rings().replace("rq-usage\"", "rq-usage is-short\""), usage_d(short=True), usage_e(short=True), usage_f(short=True)))
