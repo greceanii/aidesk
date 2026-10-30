@@ -85,6 +85,13 @@ final class ShellState {
     var attentionHeight: CGFloat = DesignTokens.attentionIslandHeight {
         didSet { onLayoutChange?() }
     }
+    /// The Usage island's height under the side panel (phase 16).
+    var usageHeight: CGFloat = DesignTokens.usageIslandHeight {
+        didSet { onLayoutChange?() }
+    }
+    var isUsageFolded = false {
+        didSet { onLayoutChange?() }
+    }
     /// The left pane's share of a split.
     var splitFraction: CGFloat = 0.5 {
         didSet { onLayoutChange?() }
@@ -183,7 +190,7 @@ final class ShellState {
         get {
             WindowLayout(
                 isSidebarVisible: isSidebarVisible, sidebarWidth: sidebarWidth, attentionHeight: attentionHeight,
-                isSidePanelVisible: isSidePanelVisible,
+                usageHeight: usageHeight, isUsageFolded: isUsageFolded, isSidePanelVisible: isSidePanelVisible,
                 isSidePanelVisibleInSplit: isSidePanelVisibleInSplit, sidePanelWidth: sidePanelWidth,
                 splitFraction: splitFraction)
         }
@@ -191,6 +198,8 @@ final class ShellState {
             isSidebarVisible = newValue.isSidebarVisible
             sidebarWidth = newValue.sidebarWidth
             attentionHeight = newValue.attentionHeight
+            usageHeight = newValue.usageHeight
+            isUsageFolded = newValue.isUsageFolded
             isSidePanelVisible = newValue.isSidePanelVisible
             isSidePanelVisibleInSplit = newValue.isSidePanelVisibleInSplit
             sidePanelWidth = newValue.sidePanelWidth

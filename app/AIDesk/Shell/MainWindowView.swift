@@ -72,9 +72,8 @@ struct MainWindowView: View {
                 } onDrag: { delta in
                     shell.sidePanelWidth = layout.sidePanelWidth(from: dragStart, by: delta)
                 }
-                SidePanel(model: model)
+                SideColumn(model: model)
                     .frame(width: panel)
-                    .island()
             }
         }
         .padding(.horizontal, DesignTokens.islandGap)

@@ -46,6 +46,7 @@ final class AppModel {
     let hub: AgentHub
     /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
     let attention = AttentionModel()
+    let usage = UsageBoard()
     let attentionSettings: AttentionSettings
     /// The terminal font size (phase 15).
     let terminalFont: TerminalFontSetting

@@ -29,6 +29,7 @@ extension AppModel {
             return
         }
         hub.countAccepted()
+        usage.receive(message, from: item)
         receive(.hook(message), for: item, messageID: message.id)
     }
 

@@ -450,7 +450,9 @@ struct ClaudeAdapterTests {
             let command = (groups.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String
             #expect(command == "\"$AIDESK_HOOK\" claude \(event)")
         }
-        #expect(json.count == 1, "only hooks: no other setting of the user is replaced")
+        let statusLine = try #require(json["statusLine"] as? [String: Any])
+        #expect(statusLine["command"] as? String == "\"$AIDESK_HOOK\" claude StatusLine")
+        #expect(Set(json.keys) == ["hooks", "statusLine"], "no other setting of the user is replaced")
     }
 }
 
