@@ -569,7 +569,7 @@
       "y": 5600,
       "w": 1440,
       "h": 900,
-      "title": "F12.A Two cards with bars, half of the panel (recommended)",
+      "title": "F12.A Two cards with bars, half of the panel",
       "page": "requests"
     },
     "Request-Usage-B.dc.html": {
@@ -588,12 +588,44 @@
       "title": "F12.C Rings",
       "page": "requests"
     },
-    "Request-Usage-States.dc.html": {
+    "Request-Usage-D.dc.html": {
       "x": 4560,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.D Large figures, stacked",
+      "page": "requests"
+    },
+    "Request-Usage-E.dc.html": {
+      "x": 6080,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.E Large figures, one provider at a time",
+      "page": "requests"
+    },
+    "Request-Usage-F.dc.html": {
+      "x": 7600,
+      "y": 5600,
+      "w": 1440,
+      "h": 900,
+      "title": "F12.F Large figures, side by side",
+      "page": "requests"
+    },
+    "Request-Usage-Figures.dc.html": {
+      "x": 9120,
+      "y": 5600,
+      "w": 2240,
+      "h": 980,
+      "title": "F12 D, E and F compared · reported, high, nothing yet (N1)",
+      "page": "requests"
+    },
+    "Request-Usage-States.dc.html": {
+      "x": 11440,
       "y": 5600,
       "w": 1980,
       "h": 860,
-      "title": "F12 States · and three choices for \"nothing reported yet\"",
+      "title": "F12 States · \"nothing reported yet\": N1 chosen",
       "page": "requests"
     }
   },
@@ -668,6 +700,10 @@
     "Request-Usage-A.dc.html",
     "Request-Usage-B.dc.html",
     "Request-Usage-C.dc.html",
+    "Request-Usage-D.dc.html",
+    "Request-Usage-E.dc.html",
+    "Request-Usage-F.dc.html",
+    "Request-Usage-Figures.dc.html",
     "Request-Usage-States.dc.html"
   ],
   "notes": {
@@ -1052,7 +1088,7 @@
     "r-group-icon": {
       "x": 0,
       "y": 3660,
-      "text": "F11 · The app icon — choose A, B, C, D or none",
+      "text": "F11 · The app icon — the user chose B",
       "kind": "title1",
       "maxW": 7520,
       "page": "requests"
@@ -1102,7 +1138,7 @@
       "y": 4580,
       "w": 900,
       "maxH": 640,
-      "text": "F11 Choose one direction, or none\n\nA Islands · B Prompt and dot (recommended) · C Session tabs · D A with a cursor. The top row is the Dock's 64 pt on light, the second on dark; the small pair is Finder's 32 and 16 pt. A choice may be changed: another colour, or part of one with part of another.",
+      "text": "F11 Choose one direction, or none\n\nA Islands · B Prompt and dot (chosen by the user, 2026-10-30) · C Session tabs · D A with a cursor. The top row is the Dock's 64 pt on light, the second on dark; the small pair is Finder's 32 and 16 pt. A choice may be changed: another colour, or part of one with part of another.",
       "size": "m",
       "fill": "gray",
       "page": "requests"
@@ -1110,9 +1146,9 @@
     "r-group-usage": {
       "x": 0,
       "y": 5340,
-      "text": "F12 · Usage in the lower half of the side panel — choose A, B or C, and N1, N2 or N3",
+      "text": "F12 · Usage in the lower half of the side panel — choose A to F; nothing reported yet: N1 chosen",
       "kind": "title1",
-      "maxW": 6540,
+      "maxW": 13420,
       "page": "requests"
     },
     "r-note-Request-Usage-A": {
@@ -1120,7 +1156,7 @@
       "y": 6540,
       "w": 900,
       "maxH": 640,
-      "text": "F12.A Cards — recommended\n\nEach provider: its name, 5-hour and weekly bars with the % and the reset in words, the source line. Half of the panel's height at this window; everything readable without a tooltip, including how long until the reset. The tree loses the most room.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "text": "F12.A Cards\n\nEach provider: its name, 5-hour and weekly bars with the % and the reset in words, the source line. Half of the panel's height at this window; everything readable without a tooltip, including how long until the reset. The tree loses the most room.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
       "size": "m",
       "fill": "gray",
       "page": "requests"
@@ -1145,12 +1181,52 @@
       "fill": "gray",
       "page": "requests"
     },
-    "r-note-Request-Usage-States": {
+    "r-note-Request-Usage-D": {
       "x": 4560,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.D Stacked, the closest to the example\n\nEach provider: two cards, one under the other, with everything in words. The tallest layout: at this window it takes about two thirds of the panel and leaves the tree the least; the panel's gap can give it more.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-E": {
+      "x": 6080,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.E One provider at a time\n\nThe example's picture at its full size, for the provider chosen in the control; the control's other side carries that provider's higher %, so nothing is out of sight entirely. About half of D's height, so the tree keeps its room; one click to read the other's windows and reset times. The choice is kept.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-F": {
+      "x": 7600,
+      "y": 6540,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12.F Tiles\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip.\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen.\n\nIn every layout: the values only from sessions AIDesk started (Claude Code's status line, Codex's rate_limits events): no network, no tokens, nothing written to ~/.claude or ~/.codex. Each value says when and from which session it was reported (the full moment and the session in its tooltip); a time and a % in words, the colour only repeats them: blue, amber from 80%, red from 95%. The gap above the island resizes it; a chevron in its header folds it to one line; it updates only when a CLI reports. ✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-Figures": {
+      "x": 9120,
+      "y": 6620,
+      "w": 900,
+      "maxH": 640,
+      "text": "F12 D, E and F in both themes, with the states they would have: reported, high, and the user's choice N1 for \"nothing reported yet\".",
+      "size": "m",
+      "fill": "gray",
+      "page": "requests"
+    },
+    "r-note-Request-Usage-States": {
+      "x": 11440,
       "y": 6500,
       "w": 900,
       "maxH": 640,
-      "text": "F12 The states, drawn on layout A\n\n• Reported: as the layouts.\n• High: amber from 80%, red from 95%; the words stay.\n• A window's reset has passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%.\n• An old report: the % stands, with its age; AIDesk cannot know what happened outside its sessions (another terminal uses the same limit).\n\nNothing reported yet in this launch — choose one:\n• N1 (recommended) Says so in one line per provider, and from what it will come. No number that could be wrong.\n• N2 Keeps the last launch's values, dimmed, with their moment. A number at once, but an old one; AIDesk then stores it (a setting row, no migration).\n• N3 No row for a provider with no report; the whole island folds to one line with none. The quietest, but the panel changes its height when a first report comes.",
+      "text": "F12 The states, drawn on layout A\n\n• Reported: as the layouts.\n• High: amber from 80%, red from 95%; the words stay.\n• A window's reset has passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%.\n• An old report: the % stands, with its age; AIDesk cannot know what happened outside its sessions (another terminal uses the same limit).\n\nNothing reported yet in this launch — the user chose N1 (2026-10-30):\n• N1 (chosen) Says so in one line per provider, and from what it will come. No number that could be wrong.\n• N2 Keeps the last launch's values, dimmed, with their moment. A number at once, but an old one; AIDesk then stores it (a setting row, no migration).\n• N3 No row for a provider with no report; the whole island folds to one line with none. The quietest, but the panel changes its height when a first report comes.",
       "size": "m",
       "fill": "gray",
       "page": "requests"

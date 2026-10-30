@@ -1,6 +1,6 @@
 # Phase 16 handoff — the beta days' larger requests
 
-Updated: 2026-10-30 (16.1: boards published, waiting for the user's choice of F11 and F12)
+Updated: 2026-10-30 (16.1: F11 and "nothing yet" chosen; layouts D, E, F published after the user's example, waiting for the F12 layout)
 Status: IN_PROGRESS
 Phase file: [phases/16-beta-requests.md](../phases/16-beta-requests.md)
 Phase start commit: d1bc5f6 (branch `phase-16`, created from `main` fast-forwarded to `origin/main` d1bc5f6: PR #17, phase 11 DONE, and PR #18, the plan of phases 16–19)
@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 16.1 | IN_PROGRESS | 8446b1a; prototype `1793376999-e43a`, system `1793377003-b954` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. **Waits for the user:** the icon direction (F11) and the layout with the "nothing reported yet" state (F12) |
+| 16.1 | IN_PROGRESS | 8446b1a; prototype `1793376999-e43a`, system `1793377003-b954` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B** and **N1**, and for the layout asked for more variants after an example: D, E, F added (20 boards). **Waits for the user:** the F12 layout, A to F |
 | 16.2 | TODO | | F9 project order, F17 tab order; say what to copy before the first launch if the schema changes (Q38) |
 | 16.3 | TODO | | F10 Hide Until… |
 | 16.4 | TODO | | F11 the chosen icon, after the user's choice |
@@ -60,6 +60,8 @@ Report: `validation/16-beta-requests.md` (written at 16.7; evidence so far is in
 - `contrast.py`: 316 pairs in 2 themes, 0 failed (the tokens are unchanged). `validate_bundle.py`: no errors.
 - Published with `publish_files` (patch, base versions named, no force) and read back by SHA-256: all 17 changed prototype files and all 5 changed system files equal the repository; the installed system copy unchanged.
 
+16.1, after the user's answer (2026-10-30): F11 B; N1; for the layout "a couple more variants" with a photo of a small device as a rough guide: a large %, the window in a pill, a thick bar, "Resets in …". Boards `Request-Usage-D`, `-E`, `-F` and `-Figures` drawn after it. Its moving status line is deliberately not taken (constant load). Bars in the provider's colour until 80%; `mark-2` is close to amber, so "high" and "limit" are said in words too. Rendered locally in both themes; defects fixed: the source line clipped, the segmented control's selection invisible outside `.ad-native`.
+
 Before any change of the design: both artifacts listed and every content file compared with `design/` by SHA-256: the prototype `1793365718-9d2e` 56 of 56 the same, the system `1793365712-face` 83 of 83 the same; no comments on the prototype. No page edit to take in.
 
 ## Running and manual checks
@@ -68,7 +70,7 @@ None yet.
 
 ## Next actions
 
-The session stopped for the user's choice: F11 (A, B, C, D or none) and F12 (A, B or C; N1, N2 or N3). Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
+The session stopped for the user's choice of the F12 layout (A to F; D, E and F also: the provider's colour or the app's blue). Already chosen: F11 B, N1. Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
 
 ## Completion criteria
 

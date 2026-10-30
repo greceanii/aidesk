@@ -7,7 +7,7 @@ Groups:
   F9 / F17 The order of projects and of tabs (one design, drag and keyboard).
   F10      Hide Until… (the user's times of 2026-10-30).
   F11      The app icon (directions A, B, C, D; the user chooses).
-  F12      Usage in the lower half of the side panel (layouts A, B, C and the
+  F12      Usage in the lower half of the side panel (layouts A to F and the
            states, with the choices for "nothing reported yet"; the user chooses).
 
 The boards reuse the prototype's and the proposals' parts; what the system does
@@ -81,6 +81,17 @@ CSS = X.CSS + """
 .rq-cell{display:flex;flex-direction:column;gap:2px}
 .rq-rings{display:flex;gap:8px}
 .rq-ring{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.rq-pname{display:flex;align-items:center;gap:6px;font-weight:600;padding:8px 12px 0}
+.rq-figs{display:flex;flex-direction:column;gap:6px;padding:6px 8px 0}
+.rq-figs.is-row{flex-direction:row}
+.rq-fig{flex:1;min-width:0;box-sizing:border-box;padding:7px 8px 8px;border-radius:var(--row-selection-radius);background:var(--inset-background);display:flex;flex-direction:column;gap:5px}
+.rq-fig-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rq-fig-value{font-size:20px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.rq-pill{font-size:11px;line-height:14px;padding:1px 6px;border-radius:8px;background:var(--island-background);color:var(--text-secondary);white-space:nowrap}
+.rq-fig .rq-track{height:6px;background:var(--island-background);box-shadow:none}
+.rq-fig-label{font-size:11px;line-height:14px;color:var(--text-secondary);white-space:nowrap}
+.rq-foot{margin-top:auto;padding:7px 12px 8px;display:flex;align-items:center;gap:6px;min-width:0}
+.rq-seghead{padding:7px 8px 1px}
 .rq-empty{font-size:11px;line-height:14px;color:var(--text-secondary)}
 .rq-half{position:absolute;top:0;bottom:0;width:720px;background:var(--window-background);color:var(--text-primary);box-sizing:border-box;padding:20px 24px;display:flex;flex-direction:column;gap:18px}
 .rq-sizes{display:flex;align-items:flex-end;gap:16px}
@@ -396,7 +407,7 @@ for key, (name, words) in ICONS.items():
 
 
 @board("Request-Icon-Compare.dc.html", "F11 The four directions side by side", "icon",
-       "F11 Choose one direction, or none\n\nA Islands · B Prompt and dot (recommended) · C Session tabs · D A with a cursor. "
+       "F11 Choose one direction, or none\n\nA Islands · B Prompt and dot (chosen by the user, 2026-10-30) · C Session tabs · D A with a cursor. "
        "The top row is the Dock's 64 pt on light, the second on dark; the small pair is Finder's 32 and 16 pt. A choice may be changed: another colour, or part of one with part of another.",
        h=620)
 def _icon_compare(b):
@@ -481,6 +492,69 @@ def usage_rings():
     return f'<aside class="ad-island rq-usage" aria-label="Usage"><div class="rq-usage-head">Usage</div>{body}</aside>'
 
 
+def fig_fill(p, pct):
+    """The provider's own colour, as the user's example; the status colours keep their meaning from 80%."""
+    return "var(--status-error)" if pct >= 95 else "var(--status-warning)" if pct >= 80 else p["color"]
+
+
+def fig_word(pct):
+    return "limit" if pct >= 95 else "high" if pct >= 80 else ""
+
+
+def figure(p, label, value):
+    """One window as the example shows it: a large %, the window in a pill, a thick bar, the reset in words."""
+    pct, at, rel = value
+    word = fig_word(pct)
+    pill = f"{label} · {word}" if word else label
+    return (f'<div class="rq-fig" role="img" title="Resets {esc(at)}" aria-label="{label}: {pct}% used{", " + word if word else ""}. Resets {esc(at)}, {esc(rel)}">'
+            f'<div class="rq-fig-head"><span class="rq-fig-value">{pct}%</span><span class="rq-pill">{pill}</span></div>'
+            f'<div class="rq-track"><span class="rq-fill" style="width: {pct}%; background: {fig_fill(p, pct)}"></span></div>'
+            f'<span class="rq-fig-label">Resets {esc(at)} · {esc(rel)}</span></div>')
+
+
+def tile(p, label, value):
+    """The same in half the width: the window's name above the figure, a shorter reset."""
+    pct, at, rel = value
+    word = fig_word(pct)
+    return (f'<div class="rq-fig" role="img" title="Resets {esc(at)}, {esc(rel)}" aria-label="{label}: {pct}% used{", " + word if word else ""}. Resets {esc(at)}, {esc(rel)}">'
+            f'<span class="rq-fig-label">{label}{" · " + word if word else ""}</span><span class="rq-fig-value">{pct}%</span>'
+            f'<div class="rq-track"><span class="rq-fill" style="width: {pct}%; background: {fig_fill(p, pct)}"></span></div>'
+            f'<span class="rq-fig-label">{esc(at)} · {esc(rel.replace("in ", ""))}</span></div>')
+
+
+def source_line(p, text=None):
+    text = text or p["source"]
+    return f'<span class="rq-source" style="display: block; padding: 4px 12px 8px" title="{esc(text)}">{esc(text)}</span>'
+
+
+def usage_d(providers=None, short=False):
+    body = ""
+    for p in providers or (CLAUDE, CODEX):
+        body += (f'<div class="rq-pname">{mark(p)}{p["name"]}</div><div class="rq-figs">{figure(p, "5 hours", p["five"])}{figure(p, "Week", p["week"])}</div>' + source_line(p))
+    return f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{body}</aside>'
+
+
+def seg_label(p):
+    worst = max(p["five"][0], p["week"][0]) if p.get("five") else None
+    return f'{p["name"]} {worst}%' if worst is not None else f'{p["name"]} —'
+
+
+def usage_e(shown=None, other=None, short=False):
+    shown, other = shown or CLAUDE, other or CODEX
+    seg = (f'<div class="rq-seghead ad-native"><div class="ad-segmented" role="tablist" aria-label="Provider"><button class="is-on" role="tab">{seg_label(shown)}</button>'
+           f'<button role="tab">{seg_label(other)}</button></div></div>')
+    return (f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{seg}'
+            f'<div class="rq-figs">{figure(shown, "5 hours", shown["five"])}{figure(shown, "Week", shown["week"])}</div>'
+            f'<div class="rq-foot">{mark(shown)}<span class="rq-source">{esc(shown["source"])}</span></div></aside>')
+
+
+def usage_f(providers=None, short=False):
+    body = ""
+    for p in providers or (CLAUDE, CODEX):
+        body += (f'<div class="rq-pname">{mark(p)}{p["name"]}</div><div class="rq-figs is-row">{tile(p, "5 hours", p["five"])}{tile(p, "Week", p["week"])}</div>' + source_line(p))
+    return f'<aside class="ad-island rq-usage{" is-short" if short else ""}" aria-label="Usage">{usage_head()}{body}</aside>'
+
+
 def split_panel(b, usage):
     """The side panel split in height: Files above, Usage below; the gap between them resizes both."""
     top = ('<aside class="ad-island" aria-label="Side panel" style="flex: 1; min-height: 0; overflow: hidden"><div style="padding: 10px 10px 6px">'
@@ -497,8 +571,8 @@ USAGE_COMMON = ("\n\nIn every layout: the values only from sessions AIDesk start
                 "✳ and › are the app's marks for the agents; the providers' own logos can replace them if the user supplies the files.")
 
 
-@board("Request-Usage-A.dc.html", "F12.A Two cards with bars, half of the panel (recommended)", "usage",
-       "F12.A Cards — recommended\n\nEach provider: its name, 5-hour and weekly bars with the % and the reset in words, the source line. Half of the panel's height at this window; everything readable without a tooltip, including how long until the reset. The tree loses the most room." + USAGE_COMMON)
+@board("Request-Usage-A.dc.html", "F12.A Two cards with bars, half of the panel", "usage",
+       "F12.A Cards\n\nEach provider: its name, 5-hour and weekly bars with the % and the reset in words, the source line. Half of the panel's height at this window; everything readable without a tooltip, including how long until the reset. The tree loses the most room." + USAGE_COMMON)
 def _usage_a(b):
     return full_window(b, P.sidebar(b), right=split_panel(b, usage_cards()))
 
@@ -515,6 +589,51 @@ def _usage_c(b):
     return full_window(b, P.sidebar(b), right=split_panel(b, usage_rings()))
 
 
+FIGURES_COMMON = ("\n\nAfter the user's example (2026-10-30): a large %, the window in a pill, a thick bar in the provider's colour, the reset in words. "
+                  "Its clock and battery are not taken, and neither is its moving \"Reticulating…\" line: an animation would be constant load, and F12 updates only when a CLI reports. "
+                  "The provider's colour stands until 80%; then amber and \"high\", from 95% red and \"limit\", in words as well. The 20 px figure would be a new type token if this is chosen." + USAGE_COMMON)
+
+
+@board("Request-Usage-D.dc.html", "F12.D Large figures, stacked", "usage",
+       "F12.D Stacked, the closest to the example\n\nEach provider: two cards, one under the other, with everything in words. The tallest layout: at this window it takes about two thirds of the panel and leaves the tree the least; the panel's gap can give it more." + FIGURES_COMMON)
+def _usage_d(b):
+    return full_window(b, P.sidebar(b), right=split_panel(b, usage_d()))
+
+
+@board("Request-Usage-E.dc.html", "F12.E Large figures, one provider at a time", "usage",
+       "F12.E One provider at a time\n\nThe example's picture at its full size, for the provider chosen in the control; the control's other side carries that provider's higher %, so nothing is out of sight entirely. About half of D's height, so the tree keeps its room; one click to read the other's windows and reset times. The choice is kept." + FIGURES_COMMON)
+def _usage_e(b):
+    return full_window(b, P.sidebar(b), right=split_panel(b, usage_e(short=True)))
+
+
+@board("Request-Usage-F.dc.html", "F12.F Large figures, side by side", "usage",
+       "F12.F Tiles\n\nBoth windows in one row per provider, both providers in sight. About two thirds of D's height; the figures stay large; the reset is its clock time and a shorter \"3 h 18 min\", the rest in the tooltip." + FIGURES_COMMON)
+def _usage_f(b):
+    return full_window(b, P.sidebar(b), right=split_panel(b, usage_f(short=True)))
+
+
+@board("Request-Usage-Figures.dc.html", "F12 D, E and F compared · reported, high, nothing yet (N1)", "usage",
+       "F12 D, E and F in both themes, with the states they would have: reported, high, and the user's choice N1 for \"nothing reported yet\".", w=2240, h=980)
+def _usage_figures(b):
+    high = dict(CLAUDE, five=(84, "17:40", "in 3 h 18 min"), week=(97, "Mon 9:00", "in 2 days"))
+    none_claude = "No report yet in this launch. It comes with the first Claude Code session AIDesk starts."
+    none_codex = "No report yet in this launch. It comes with the first Codex turn in AIDesk."
+    nothing = usage_head() + empty_provider(CLAUDE, none_claude) + empty_provider(CODEX, none_codex)
+    silent = dict(CODEX, five=None, week=None)
+    states = [("D Reported", usage_d(short=True)), ("D High", usage_d((high,), short=True)), ("D, F Nothing yet (N1)", f'<aside class="ad-island rq-usage is-short">{nothing}</aside>'),
+              ("E Reported", usage_e(short=True)), ("E High", usage_e(high, short=True)),
+              ("E The other has nothing yet", usage_e(CLAUDE, silent, short=True)),
+              ("F Reported", usage_f(short=True)), ("F High", usage_f((high,), short=True))]
+    out = ""
+    for theme in ("light", "dark"):
+        out += f'<div class="ad-root rq-cards" data-theme="{theme}" style="height: 490px; box-sizing: border-box">' + "".join(figure_card(t, inner) for t, inner in states) + "</div>"
+    return f'<div style="width: 2240px; height: 980px; overflow: hidden">{out}</div>'
+
+
+def figure_card(title, inner):
+    return f'<div class="rq-card"><p class="rq-caption" style="margin: 0">{esc(title)}</p>{inner}</div>'
+
+
 def card(title, inner):
     return f'<div class="rq-card"><p class="rq-caption" style="margin: 0; min-height: 28px">{esc(title)}</p><aside class="ad-island" aria-label="{esc(title)}">{inner}</aside></div>'
 
@@ -528,13 +647,13 @@ def empty_provider(p, words):
             f'<span class="rq-empty">{esc(words)}</span></div>')
 
 
-@board("Request-Usage-States.dc.html", "F12 States · and three choices for \"nothing reported yet\"", "usage",
+@board("Request-Usage-States.dc.html", "F12 States · \"nothing reported yet\": N1 chosen", "usage",
        "F12 The states, drawn on layout A\n\n"
        "• Reported: as the layouts.\n• High: amber from 80%, red from 95%; the words stay.\n"
        "• A window's reset has passed with no report since: the old % dimmed and the fact said; AIDesk does not assume 0%.\n"
        "• An old report: the % stands, with its age; AIDesk cannot know what happened outside its sessions (another terminal uses the same limit).\n\n"
-       "Nothing reported yet in this launch — choose one:\n"
-       "• N1 (recommended) Says so in one line per provider, and from what it will come. No number that could be wrong.\n"
+       "Nothing reported yet in this launch — the user chose N1 (2026-10-30):\n"
+       "• N1 (chosen) Says so in one line per provider, and from what it will come. No number that could be wrong.\n"
        "• N2 Keeps the last launch's values, dimmed, with their moment. A number at once, but an old one; AIDesk then stores it (a setting row, no migration).\n"
        "• N3 No row for a provider with no report; the whole island folds to one line with none. The quietest, but the panel changes its height when a first report comes.", w=1980, h=860)
 def _usage_states(b):
@@ -545,7 +664,7 @@ def _usage_states(b):
         ("The reset passed, no report since", usage_head() + provider_card(CLAUDE, dim=True, five_note="Was reset at 12:30 · no report since",
                                                                          source="Reported 11:48:02 · Checkout totals")),
         ("An old report", usage_head() + provider_card(CLAUDE, source="Reported 3 h ago · Checkout totals")),
-        ("N1 Nothing yet: says so (recommended)", usage_head()
+        ("N1 Nothing yet: says so (chosen)", usage_head()
          + empty_provider(CLAUDE, "No report yet in this launch. It comes with the first Claude Code session AIDesk starts.")
          + empty_provider(CODEX, "No report yet in this launch. It comes with the first Codex turn in AIDesk.")),
         ("N2 Nothing yet: the last launch's values", usage_head() + provider_card(CLAUDE, dim=True, five_note="From the last launch", week_note="From the last launch",
@@ -562,8 +681,8 @@ def _usage_states(b):
 SYSTEM_CARDS = {
     "AppIcon": ("Proposed · phase 16", 330,
                 "The app icon — **proposed in phase 16, not chosen yet.** Four directions, each with its drawing for 32 pt and below; the boards are on the prototype's page \"Requests · phase 16\". After the user's choice this card keeps the chosen icon and the asset catalog takes every size.\n\nSwift: `AppIcon` in `AIDesk/Assets.xcassets`.\n"),
-    "UsagePanel": ("Proposed · phase 16", 470,
-                   "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. Layouts A (cards), B (table) and C (rings); the states and the choices for \"nothing reported yet\" are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
+    "UsagePanel": ("Proposed · phase 16", 960,
+                   "The usage island — **proposed in phase 16, not chosen yet.** The lower half of the side panel: for each provider the 5-hour and the weekly use with the reset time, and when and from which session it was reported. Layouts A (cards), B (table), C (rings), D (large figures stacked), E (one provider at a time) and F (tiles); the states are on the prototype's page \"Requests · phase 16\". Colour repeats the words: `status-brand`, `status-warning` from 80%, `status-error` from 95%.\n"),
 }
 
 
@@ -580,8 +699,8 @@ def write_system_cards():
                     f'<div style="display:flex;align-items:center;gap:8px">{icon(key, 32)}{icon(key, 16)}</div><b style="font-weight:600">{key} · {esc(ICONS[key][0])}</b></div>'
                     for key in ICONS)
     bodies = {"AppIcon": f'<div class="ad-root" style="display:flex;gap:32px;padding:24px;justify-content:center">{cells}</div>',
-              "UsagePanel": ('<div class="ad-root" style="display:flex;gap:12px;padding:12px;align-items:flex-start">'
-                             + "".join(f'<div style="width:260px;display:flex">{u}</div>' for u in (usage_cards(short=True), usage_table(), usage_rings().replace("rq-usage\"", "rq-usage is-short\"")))
+              "UsagePanel": ('<div class="ad-root" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start">'
+                             + "".join(f'<div style="width:260px;display:flex">{u}</div>' for u in (usage_cards(short=True), usage_table(), usage_rings().replace("rq-usage\"", "rq-usage is-short\""), usage_d(short=True), usage_e(short=True), usage_f(short=True)))
                              + "</div>")}
     for name, (group, height, words) in SYSTEM_CARDS.items():
         folder = system / name
@@ -593,8 +712,8 @@ def write_system_cards():
 GROUPS = [
     ("order", "F9 and F17 · The order of projects and tabs"),
     ("hide", "F10 · Hide Until…"),
-    ("icon", "F11 · The app icon — choose A, B, C, D or none"),
-    ("usage", "F12 · Usage in the lower half of the side panel — choose A, B or C, and N1, N2 or N3"),
+    ("icon", "F11 · The app icon — the user chose B"),
+    ("usage", "F12 · Usage in the lower half of the side panel — choose A to F; nothing reported yet: N1 chosen"),
 ]
 
 
