@@ -92,6 +92,26 @@ Classified by the categories of 11.7:
 
 The user's decisions (2026-10-29): F1–F8 in 11.8, then a short second beta day and the phase closed; F9–F12 a new phase 16 (prototypes shown early). The tab's close button: Yes/No, a graceful stop that becomes a forced one after a few seconds, the session to History (resumable), Delete only in History. The usage limits only from AIDesk's own sessions — Claude's status-line data (`rate_limits.five_hour` / `seven_day`, Claude Code 2.1.312) with the user's own status line kept, Codex's `rate_limits` events — no tokens, no network.
 
+## 11.7 — the second beta day (2026-10-30)
+
+The user: "almost 99% of the day in AIDesk only, and I liked it, especially CPU and RAM — it seems many times better than PhpStorm, though too early to say for sure". The log (`raw/beta-day-2/`, the zip of f04b719, the M1 Pro): a quit and a launch at 05:49–05:51, then 8 h 10 min to the diagnostics at 14:00; up to 21 live sessions, 49 runs, 2520 agent events, 0 refused; store problems, failed recordings: none. **AIDesk's own CPU 1771 s against 3618 s of the terminals' programs** (day 1: 4232 s against 1875 s): 4–9% of a core on average in the working hours, at most 17.7%, wakeups median 32/s; footprint 137–213 MB, falling back after peaks. Main thread: p99 ~11 ms, but up to 29 ticks over 100 ms an hour, worst 721 ms (06h), with the system load average 20–70 — not felt by the user (F23).
+
+| # | The user's request | Category | Where |
+|---|---|---|---|
+| F13 | Stop & Quit loses the Attention queue: sessions not read yet are not marked after the next launch (by design so far: the queue starts empty, DATA-MODEL) | false status / notification (lost attention) | 11.8 |
+| F14 | Scenarios across sessions (e.g. a code review in Claude and Codex, then Codex's findings sent to Claude to fix and push) | extension | phase 18 |
+| F15 | Links clickable in the agents' output but not in the user's own prompt (plain text; only ⌘-click finds it) | defect (terminal) | 11.8: plain http(s) links always clickable |
+| F16 | "N running" in the projects list more visible (bolder) | cosmetics | 11.8 |
+| F17 | Tabs reordered left / right | access to tabs | phase 16 (with F9) |
+| F18 | A finished Claude session shown "working in the background" while it only keeps an artifact's subscription open (`background_tasks` of type `monitor`) | false status | 11.8 |
+| F19 | A full security audit | extension | phase 17 |
+| F20 | History (All sessions) sorted by Last activity | unclear dates | 11.8 |
+| F21 | The session search finds a session by its ID (AIDesk's and the agent's) | access to tabs | 11.8 |
+| F22 | About: "Developer: Greceanii Nicolai with Claude & Codex", build 2 → 1.0.0 (2) | cosmetics | 11.8 |
+| F23 | (the log) main-thread stalls of 100–720 ms, a few an hour; not felt | resource behaviour | `BACKLOG.md` with the numbers |
+
+The user's decisions (2026-10-30): F13, F15, F16, F18, F20–F22 in 11.8; F17 in phase 16; the security audit a new phase 17 and the scenarios a new phase 18, in the order 16 → 17 → 18 → 12; after the fixes a short check of the fixed items on a new zip (no third full day), then 11.9.
+
 ## Running and manual checks
 
 Nothing here is marked done without the user's confirmation. Before M3 / the working day: no database migration in phase 11 and nothing of the user's recordings is deleted at the first launch (T07); a copy of the data folder is still advised.

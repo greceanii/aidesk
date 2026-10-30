@@ -19,7 +19,7 @@ Updated: 2026-10-27. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (pr
 
 ## Phases
 
-A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 12. A deviation from the order is recorded below in "Latest results".
+A phase can start when all its **hard dependencies** are DONE. Recommended order: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 18 → 12. A deviation from the order is recorded below in "Latest results".
 
 | ID | Phase | Hard dependencies | Status | Report / commit | Actual sessions / days |
 |---|---|---|---|---|---|
@@ -40,6 +40,8 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | IN_PROGRESS | [handoff](handoffs/11-beta-acceptance.md) | 1 / 1 (so far) |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
 | 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | TODO | — | — |
+| 17 | [Security audit](phases/17-security-audit.md) | 11 | TODO | — | — |
+| 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
