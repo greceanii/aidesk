@@ -201,6 +201,22 @@ The user's decision of 2026-10-30 (phase 16, question 3), before the implementat
 - **The times,** as in Slack: 30 minutes, 1 hour, 3 hours, tomorrow 9:00, Monday 9:00, and Custom… with a date and a time.
 - **A hidden project's waiting agent reaches the user as usual:** the Attention island and the notifications. Only the project's row is hidden; its sessions keep running.
 
+As built (16.3): the project's menu has Hide Project and the submenu Hide Until…; a row hidden until a time has Show Now and, at the top of the submenu, "Now until …" instead of a checkmark, because the same choice made later means another moment. Its second line says until when, the tooltip the exact moment. The moment is on the Mac's wall clock, checked at launch, after sleep, on a clock change and by one timer that sleeps until the nearest return; nothing polls.
+
+## Order of projects and tabs (phase 16, F9 and F17)
+
+A project row is dragged within its own section (Pinned, a group, the rest): the row lifts, its place dims, an accent line shows where it lands; out of its section there is no line and a drop puts it back. Move Up / Move Down (⇧⌥⌘↑ ↓) in the project's menu and VoiceOver's actions on the row do the same. A tab is dragged left and right in its row: the others open a gap; Move Tab Left / Right (⇧⌥⌘[ ]) in the tab's menu and the Window menu do the same. Both lists scroll at their edges. The order is kept across a restart, per project for tabs; "All N" keeps its own sort. Dragging never switches, stops or restarts a session.
+
+## Usage (phase 16, F12)
+
+The Usage island sits under the side panel (layout F, the user's choice of 2026-10-30; the design system's card `UsagePanel`) and hides with it. For each of Claude Code and Codex: the agent's logo and name, a tile for 5 hours and for Week with the %, a bar and the reset ("17:40 · 3 h 18 min"), and the source line: "Reported 14:21:08 · Checkout totals", after an hour "Reported 3 h ago · Checkout totals, closed". The tile's tooltip has the full moment and the session.
+
+- **It says only what a CLI reported,** from sessions AIDesk started (`CLI-INTEGRATION.md`, "Usage limits"), for this launch. Use from a terminal outside AIDesk is not seen until the next report.
+- **Nothing yet (N1, the user's choice):** one sentence per provider saying when a report comes. With hooks off for a provider it says that instead, because that provider then reports nothing.
+- **A window with no report is a dash, never 0%.** A reset that passed with no report since dims the old % and says "Was reset 12:30": AIDesk does not assume 0%.
+- **The colour only repeats the words:** blue; orange and "high" from 80%; red and "critical" from 95%; "limit" at 100%.
+- The chevron folds the island to one line with the higher % per agent; the gap above it resizes it; it scrolls inside. Height and fold are kept with the window's layout.
+
 ## Errors and empty states
 
 Phase 11 adds Help → Show Activity Log: the folder of the beta's activity log (`ActivityLog`: numbers only, one line every 5 minutes, kept 30 days; `ARCHITECTURE.md`, "Data files").

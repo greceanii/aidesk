@@ -1,6 +1,6 @@
 # Phase 16 handoff — the beta days' larger requests
 
-Updated: 2026-10-30 (16.1: F11 B, F12 F with logos and blue bars, N1 chosen; the board of F's states published for the user to look at)
+Updated: 2026-10-30 (16.1–16.4 done; 16.5 built, real CLI runs waiting for the user's go; 16.6 measuring)
 Status: IN_PROGRESS
 Phase file: [phases/16-beta-requests.md](../phases/16-beta-requests.md)
 Phase start commit: d1bc5f6 (branch `phase-16`, created from `main` fast-forwarded to `origin/main` d1bc5f6: PR #17, phase 11 DONE, and PR #18, the plan of phases 16–19)
@@ -13,11 +13,11 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 16.1 | IN_PROGRESS | 8446b1a, 773203f, b182035; prototype `1793378035-2071`, system `1793378040-8d30` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B**, **F12 F** (after asking for more variants: D, E, F added) with the agents' colour logos and blue bars, orange from 80% and red from 95%, and **N1**. 21 boards. **Waits for the user:** a look at the board of F's 12 states |
-| 16.2 | TODO | | F9 project order, F17 tab order; say what to copy before the first launch if the schema changes (Q38) |
-| 16.3 | TODO | | F10 Hide Until… |
-| 16.4 | TODO | | F11 the chosen icon, after the user's choice |
-| 16.5 | TODO | | F12 usage, after the user's choice; real CLIs only with the user told first |
+| 16.1 | DONE | 8446b1a, 773203f, b182035; prototype `1793378035-2071`, system `1793378040-8d30` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B**, **F12 F** (after asking for more variants: D, E, F added) with the agents' colour logos and blue bars, orange from 80% and red from 95%, and **N1**. 21 boards. **Waits for the user:** a look at the board of F's 12 states |
+| 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: needs a UI test with the user's Automation Mode, or the user's look |
+| 16.3 | IN_PROGRESS | 6c32463; `HideUntilTests`, `HideUntilAppTests` on an injected clock | Built. The submenu says "Now until …" instead of a checkmark, a small difference from the board. The native menus wait for the user's look |
+| 16.4 | IN_PROGRESS | f92e139; Release has `AppIcon.icns`, 256 and 16 px looked at | Built, every size. The Dock and Finder wait for the user's look |
+| 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. **Left:** one short paid request per provider with the user's go: the field names against the real CLIs (Codex's `transcript_path` above all), the values against `/usage` or the status line, SHA-256 before and after |
 | 16.6 | TODO | | B02: main-thread stalls under load, footprint +22 MB A/B against 2ceb89d |
 | 16.7 | TODO | | Tests, perf-smoke, documents, report; the user's look at F9–F12 / F17 in the built app; DONE only after it |
 
@@ -66,13 +66,21 @@ Report: `validation/16-beta-requests.md` (written at 16.7; evidence so far is in
 
 Before any change of the design: both artifacts listed and every content file compared with `design/` by SHA-256: the prototype `1793365718-9d2e` 56 of 56 the same, the system `1793365712-face` 83 of 83 the same; no comments on the prototype. No page edit to take in.
 
+16.5, findings:
+
+- Global configs, first 16 hex of SHA-256 before F12 work and after the core, unit and snapshot tests: `~/.claude/settings.json` 737ffed598c56ce5, `~/.codex/config.toml` 5e69ab99d4e1eb26, `~/.codex/hooks.json` bfc538d6ce403cca, all unchanged. `~/.claude.json` went 1b80560eb0de50ab → 2735f68259135e4b: Claude Code rewrites it itself and this session runs in it; no real CLI was started from AIDesk, so that file gets a fresh baseline right before the real run.
+- Decision: only the user's global status line runs in an AIDesk session. A project's `.claude/settings*.json` is a command of that repository and AIDesk cannot know whether the user trusted the folder (`CLI-INTEGRATION.md`, "Usage limits"). Worth a line in phase 17.
+- Flaky tests: `PlainLinkClickTests.aProgramThatReportsTheMouseOwnsTheClick` raced with tests holding the global `CommandKeyLinks` across an await: the suite is now serialized. Seen once each, passing on rerun, not related to this phase, not fixed: `theTotalLimitRemovesTheOldestFinishedRecording`, `RuntimeTests.gracefulTimeoutIncludesTheKeyPresses`.
+
+16.6, the log of the second beta day: 53 stalls over 100 ms in 63 808 ticks over 35 active samples, the worst repeatedly about 300 ms. Over 35 samples `over100Ms` has r = −0.24 with the load, 0.12 with Git commands, 0.16 with agent events, 0.07 with live runs, −0.58 with the programs' CPU: not starvation by load. That log's header says MacBookPro18,1, M1 Pro, macOS 26.7.1, not this Mac (Mac14,10, M2 Pro, 15.7.4).
+
 ## Running and manual checks
 
 None yet.
 
 ## Next actions
 
-The session stopped for the user's look at `Request-Usage-F-States`. Chosen: F11 B; F12 F with the logos and blue bars; N1. Then 16.2 (F9, F17), 16.3 (F10), 16.4 (F11), 16.5 (F12), 16.6 (B02), 16.7. Before `16.5`'s real CLIs and before a build that migrates the database, tell the user first.
+Next: finish 16.6 (interleaved A/B against 2ceb89d with `vmmap --summary` and `footprint`; a Time Profiler run for the stalls), then 16.7's perf-smoke and report. Waiting for the user: the go for the real CLI runs of 16.5; Automation Mode for a drag UI test; the look at the built app (zip). DONE only after that.
 
 ## Completion criteria
 
