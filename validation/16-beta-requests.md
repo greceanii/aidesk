@@ -1,9 +1,9 @@
 # Validation report 16 — the beta days' larger requests
 
-Status: IN PROGRESS. Open: the real CLI runs of F12, the drag UI test, the stall profile on a real working day, the user's look at the built app.
+Status: IN PROGRESS. Open: the drag UI test, the stall profile on a real working day, the user's look at the built app.
 
 Date / commit: 2026-10-30; phase start d1bc5f6 (branch `phase-16`); see `git log`.
-Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2, 3 screens; Xcode 26.3, Swift 6.2.4. Claude Code 2.1.314, Codex CLI 0.166.0 (installed; not yet run for this phase).
+Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2, 3 screens; Xcode 26.3, Swift 6.2.4. Claude Code 2.1.314, Codex CLI 0.166.0.
 Raw data: `validation/16-beta-requests/raw/` (the `vmmap` and `footprint` of the A/B).
 
 ## Checks
@@ -16,13 +16,26 @@ Raw data: `validation/16-beta-requests/raw/` (the `vmmap` and `footprint` of the
 | 4 | F10 sleeps until the next return, no polling, checked at launch, wake, clock change, timer | `HideUntilAppTests` on an injected clock | PASS |
 | 5 | A real drag of a row and a tab | Not run: needs Automation Mode, or the user's hand | OPEN |
 | 6 | F11 every size in the asset catalog | Release has `AppIcon.icns`; 256 and 16 px looked at | PASS; Dock and Finder OPEN |
-| 7 | F12 the user's status line printed unchanged | `UsageTests` through the real `aidesk-hook`: colours, spaces, no last newline, stderr, exit code, the same input | PASS with a fixture command; with the real CLI OPEN |
+| 7 | F12 the user's status line printed unchanged | `UsageTests` through the real `aidesk-hook`: colours, spaces, no last newline, stderr, exit code, the same input | PASS with a fixture command, and with the real CLI: the user's own `statusline-command.sh` printed its line in the AIDesk session (`ctx:4% \| 5h:28% 7d:78%`) |
 | 8 | F12 only AIDesk's live runs report | `theLimitsReachTheBoardFromLiveSessionsOnly` | PASS |
-| 9 | F12 values match the CLI's own | Needs one paid request per provider and the user's go | OPEN |
-| 10 | Global configs unchanged | After core, unit and snapshot tests: `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json` the same. `~/.claude.json` changed: Claude Code writes it itself, this session runs in it, no CLI was started from AIDesk. Fresh baseline before the real run | PASS so far |
+| 9 | F12 values match the CLI's own | `Scripts/test.sh cli-usage`, 2026-10-30 21:00, the user's go, one short request per provider in the fixture folder. Table below | PASS |
+| 10 | Global configs unchanged | After core, unit and snapshot tests: `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/hooks.json` the same. `~/.claude.json` changed: Claude Code writes it itself, this session runs in it, no CLI was started from AIDesk. Around the real run: the three the same; `~/.claude.json` e4c539d30336ef41 → 8f960e77a07d4479, the CLI's own file, which the user's and this session's Claude Code also write at any time, so this run cannot be told apart from them; AIDesk has no code that writes it. The CLIs wrote their own session files as usual | PASS, one file not attributable |
 | 11 | Snapshots in both themes | `Scripts/test.sh snapshots`: 11 passed; `usage-*` looked at, one wrapped word fixed | PASS |
 | 12 | Design: contrast, bundle, artifacts | 316 pairs 0 failed, no bundle errors. Before publishing: no page edits, comments none open. System `1793380807-53b8` read back the same (11 files compared). Prototype `1793380820-b277`: accepted by the service, not read back | PASS; prototype read-back OPEN |
 | 13 | No new constant CPU while idle | Idle CPU 9.68% against 9.32% for the same 30-PTY profile without phase 16. No timer or poll when no report exists; with a report shown a `TimelineView(.everyMinute)` for the words about time | PASS, one wake a minute disclosed |
+
+## F12 against the CLIs' own screens
+
+Screens in `validation/16-beta-requests/raw/cli/` (outside Git: they hold the account's name). All at the same moment, 2026-10-30 21:00, Europe/Chisinau.
+
+| Provider, window | AIDesk's report | The CLI's own | Same |
+|---|---|---|---|
+| Claude Code, 5 hours | 28%, resets 21:30 | the status line `5h:28%`; `/usage`'s reset for this window was scrolled off the saved screen | % yes, reset not compared |
+| Claude Code, week | 78%, resets 3 Nov 00:00 | the status line `7d:78%`; `/usage` "78% of your weekly limit · resets Nov 3 at 12am" | yes |
+| Codex, 5 hours | 0%, resets 31 Oct 02:00 | footer and `/status` "100% left (resets 02:00 on 31 Oct)" | yes |
+| Codex, week | 13%, resets 4 Nov 09:34 | footer and `/status` "87% left (resets 09:34 on 4 Nov)" | yes |
+
+Confirmed by the run: Codex's hook gives `transcript_path`; `rate_limits` of Claude Code's status-line input and Codex's `token_count` line have the fields assumed; hooks attached, no refused message.
 
 ## B02, the footprint: +22 MB against 2ceb89d
 

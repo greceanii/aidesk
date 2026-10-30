@@ -1,6 +1,6 @@
 # Phase 16 handoff — the beta days' larger requests
 
-Updated: 2026-10-30 (16.1–16.4 done; 16.5 built, real CLI runs waiting for the user's go; 16.6 measuring)
+Updated: 2026-10-30 (F12 checked against the real CLIs; waiting for the user: the profile's go, Automation Mode, the look)
 Status: IN_PROGRESS
 Phase file: [phases/16-beta-requests.md](../phases/16-beta-requests.md)
 Phase start commit: d1bc5f6 (branch `phase-16`, created from `main` fast-forwarded to `origin/main` d1bc5f6: PR #17, phase 11 DONE, and PR #18, the plan of phases 16–19)
@@ -17,7 +17,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: needs a UI test with the user's Automation Mode, or the user's look |
 | 16.3 | IN_PROGRESS | 6c32463; `HideUntilTests`, `HideUntilAppTests` on an injected clock | Built. The submenu says "Now until …" instead of a checkmark, a small difference from the board. The native menus wait for the user's look |
 | 16.4 | IN_PROGRESS | f92e139; Release has `AppIcon.icns`, 256 and 16 px looked at | Built, every size. The Dock and Finder wait for the user's look |
-| 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. **Left:** one short paid request per provider with the user's go: the field names against the real CLIs (Codex's `transcript_path` above all), the values against `/usage` or the status line, SHA-256 before and after |
+| 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. Real CLIs, the user's go ("CLI да"): `Scripts/test.sh cli-usage` passed, values match the CLIs' own screens and the user's status line is printed (report). **Left:** the user's look |
 | 16.6 | IN_PROGRESS | `validation/16-beta-requests.md` | Footprint: cause named, a ~15 MB chunk a run has or has not, plus ~6 MB of real growth; nothing avoidable, nothing changed. Stalls: not load, not reproduced by fixtures; **cause not named**, needs a Time Profiler run on the user's real working AIDesk, with their go |
 | 16.7 | IN_PROGRESS | check.sh green; perf-smoke row 6736d2d, analysed; report started; zip in Next actions | Left: `Scripts/test.sh ui` with Automation Mode, the real CLIs, the user's look; DONE only after it |
 
@@ -80,7 +80,7 @@ None confirmed yet by the user.
 
 ## Next actions
 
-Next: finish 16.6 (interleaved A/B against 2ceb89d with `vmmap --summary` and `footprint`; a Time Profiler run for the stalls), then 16.7's perf-smoke and report. Waiting for the user: the go for the real CLI runs of 16.5; Automation Mode for a drag UI test; the look at the built app (zip). DONE only after that.
+Next: finish 16.6 (interleaved A/B against 2ceb89d with `vmmap --summary` and `footprint`; a Time Profiler run for the stalls), then 16.7's perf-smoke and report. Waiting for the user: the go for a Time Profiler run on the working AIDesk (16.6); Automation Mode for a drag UI test; the look at the built app (zip). DONE only after that.
 
 ## Completion criteria
 
