@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 16.1 | IN_PROGRESS | 8446b1a; prototype `1793376999-e43a`, system `1793377003-b954` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B** and **N1**, and for the layout asked for more variants after an example: D, E, F added (20 boards). **Waits for the user:** the F12 layout, A to F |
+| 16.1 | IN_PROGRESS | 8446b1a, 773203f; prototype `1793377646-3fff`, system `1793377650-7efa` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B** and **N1**, and for the layout asked for more variants after an example: D, E, F added (20 boards). **Waits for the user:** the F12 layout, A to F |
 | 16.2 | TODO | | F9 project order, F17 tab order; say what to copy before the first launch if the schema changes (Q38) |
 | 16.3 | TODO | | F10 Hide Until… |
 | 16.4 | TODO | | F11 the chosen icon, after the user's choice |
@@ -60,7 +60,7 @@ Report: `validation/16-beta-requests.md` (written at 16.7; evidence so far is in
 - `contrast.py`: 316 pairs in 2 themes, 0 failed (the tokens are unchanged). `validate_bundle.py`: no errors.
 - Published with `publish_files` (patch, base versions named, no force) and read back by SHA-256: all 17 changed prototype files and all 5 changed system files equal the repository; the installed system copy unchanged.
 
-16.1, after the user's answer (2026-10-30): F11 B; N1; for the layout "a couple more variants" with a photo of a small device as a rough guide: a large %, the window in a pill, a thick bar, "Resets in …". Boards `Request-Usage-D`, `-E`, `-F` and `-Figures` drawn after it. Its moving status line is deliberately not taken (constant load). Bars in the provider's colour until 80%; `mark-2` is close to amber, so "high" and "limit" are said in words too. Rendered locally in both themes; defects fixed: the source line clipped, the segmented control's selection invisible outside `.ad-native`.
+16.1, after the user's answer (2026-10-30): F11 B; N1; for the layout "a couple more variants" with a photo of a small device as a rough guide: a large %, the window in a pill, a thick bar, "Resets in …". Boards `Request-Usage-D`, `-E`, `-F` and `-Figures` drawn after it. Its moving status line is deliberately not taken (constant load). Bars in the provider's colour until 80%; `mark-2` is close to amber, so "high" and "limit" are said in words too. Rendered locally in both themes; defects fixed: the source line clipped, the segmented control's selection invisible outside `.ad-native`. Published and read back: the 21 changed prototype files and the 3 changed system files equal the repository by SHA-256. The live prototype version had moved from the published `1793376999-e43a` to `1793377130-feee` without a change of content: all 71 boards and `canvas.json` equalled the repository before this publish.
 
 Before any change of the design: both artifacts listed and every content file compared with `design/` by SHA-256: the prototype `1793365718-9d2e` 56 of 56 the same, the system `1793365712-face` 83 of 83 the same; no comments on the prototype. No page edit to take in.
 
