@@ -60,7 +60,7 @@ Row 6736d2d in `validation/perf-smoke.md`, the same screen as phase 11's last ro
 | this code without the drag modifiers | 45.0 / 135.7; 34.7 / 117.0 |
 | this code without the Usage island | 57.4 / 133.5 |
 
-Dropped, the window covered: `nodrag` 109.8 and `pre` 52.3 (their CPU shows it). The slow state belongs to the Mac's moment and to the footprint's 15 MB state, not to this phase; in the quiet stretch this phase costs about +2 ms of p95. Not a regression of this phase's code. The 29.6 ms of 7cf1c0a came with the Mac idle and was not reproduced with the Mac in use.
+Dropped: `nodrag` 109.8 (the window reported not visible, CPU 1.5%) and `pre` 52.3 (reported visible, but CPU 5.23% against about 9.5% in the others: presumably covered for part of the sample, not proven). The slow state belongs to the Mac's moment and to the footprint's 15 MB state, not to this phase; in the quiet stretch this phase costs about +2 ms of p95. Not a regression of this phase's code. The 29.6 ms of 7cf1c0a came with the Mac idle and was not reproduced with the Mac in use.
 
 An oddity not explained: `terminalGrid` 98x41 instead of 105x41 in 3 of the first 4 A/B runs, in both builds.
 
