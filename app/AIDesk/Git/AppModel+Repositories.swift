@@ -88,6 +88,19 @@ extension AppModel {
         }
     }
 
+    /// A chosen repository that left the list (its folder was deleted, its
+    /// `.git` removed): the Changes tab goes back to the folder's own, as the
+    /// picker that could do it is gone when one repository is left.
+    func dropMissingChangesRepositories(of project: ProjectID) {
+        let list = projectRepositories.shownRepositories(of: project)
+        for workspace in workspaces.values where workspace.projectID == project {
+            guard let folder = changesRepositoryByWorkspace[workspace.id],
+                !list.contains(where: { GitPaths.same($0.id, folder) })
+            else { continue }
+            chooseChangesRepository(nil, for: workspace.id)
+        }
+    }
+
     /// The Git states that hear the watcher's reports: the workspace's
     /// folder (the top bar's branch) and the repository the Changes tab shows.
     var listeningGitStates: [WorkspaceGit] {

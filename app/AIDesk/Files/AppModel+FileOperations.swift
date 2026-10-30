@@ -4,7 +4,8 @@ import Foundation
 /// The file tree's New File…, New Folder…, Rename…, Delete… and Copy
 /// Path/Reference… (phase 11, the user's list before the beta day; the
 /// prototype's P1). Nothing here touches Git; a deleted item goes to the
-/// Trash, and an open file is written first.
+/// Trash, and an open file is written first: text that could not be written
+/// stops the rename or the delete.
 extension AppModel {
     /// Asks for a new file or folder in `path` (a file's folder when a file was clicked).
     func requestNewItem(folder: Bool, at path: String, isDirectory: Bool) {
@@ -46,12 +47,7 @@ extension AppModel {
         let root = canonical(request.path)
         Task {
             let open = await flushedDocuments(at: request.path)
-            guard open.allSatisfy({ !$0.isDirty }) else {
-                shell.fileActionProblem =
-                    "\((request.path as NSString).lastPathComponent) has changes that could not be saved: "
-                    + "save or revert them first."
-                return
-            }
+            guard !stoppedByUnsavedText(in: open, of: request) else { return }
             do throws(FileProblem) {
                 let renamed = try FileOperations.rename(request.path, to: name)
                 let reopen = open.compactMap { document -> String? in
@@ -70,9 +66,12 @@ extension AppModel {
     }
 
     /// Moves to the Trash; open files of it are written first and closed.
+    /// The Trash would keep only the disk's version: text that could not be
+    /// written (autosave off, a conflict, a failed write) keeps file and tab.
     func trashItem(_ request: FileRequest) {
         Task {
             let open = await flushedDocuments(at: request.path)
+            guard !stoppedByUnsavedText(in: open, of: request) else { return }
             do throws(FileProblem) {
                 try FileOperations.moveToTrash(request.path, trash: trash)
                 for document in open { documents.close(document) }
@@ -91,6 +90,15 @@ extension AppModel {
     }
 
     // MARK: Private
+
+    /// True, and the user is told, when an open document still has unwritten text.
+    private func stoppedByUnsavedText(in open: [TextDocument], of request: FileRequest) -> Bool {
+        guard open.contains(where: \.isDirty) else { return false }
+        shell.fileActionProblem =
+            "\((request.path as NSString).lastPathComponent) has changes that could not be saved: "
+            + "save or revert them first."
+        return true
+    }
 
     /// The open documents at `path` or inside it, after what they had waiting was written.
     private func flushedDocuments(at path: String) async -> [TextDocument] {

@@ -23,8 +23,9 @@ final class GitCommandCounter: Sendable {
 /// The shown workspace — the one the tree, the editor and the header show
 /// (`FilesContext`) — is the only one whose Git state follows the watcher.
 /// Its status runs only while the Changes tab or one of its diffs is shown.
-/// AIDesk never changes the Git state, except `git worktree add` when the
-/// user creates a worktree (user decision 2026-10-20, `PRODUCT.md`).
+/// AIDesk changes the Git state only for what the user asks: `git worktree
+/// add` for a new worktree (user decision 2026-10-20) and the branch popup's
+/// `git switch` (2026-10-28, `PRODUCT.md`).
 extension AppModel {
     /// The Git state of the shown workspace's folder: the top bar's branch.
     var workspaceGit: WorkspaceGit? { files.flatMap { gitStates[$0.workspace] } }

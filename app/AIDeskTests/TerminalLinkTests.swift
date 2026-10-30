@@ -49,9 +49,9 @@ struct PlainLinkClickTests {
     static let columns = 80
     static let rows = 24
 
-    private func click(_ view: PTYTerminalView, column: Int, command: Bool = false) {
+    private func click(_ view: TerminalView, column: Int, command: Bool = false) {
         let size = view.getOptimalFrameSize().size
-        let cols = Self.columns
+        let cols = view.terminalDimensions.cols
         // The same line is on every row: the row the point lands on does not matter.
         let local = NSPoint(x: size.width / CGFloat(cols) * (CGFloat(column) + 0.5), y: size.height / 2)
         let point = view.convert(local, to: nil)
@@ -100,6 +100,52 @@ struct PlainLinkClickTests {
         #expect(opened.count == 1)
     }
 
+    /// PR 17 review: a program that reports the mouse gets the release of a
+    /// click on an address too, and the click opens nothing.
+    @Test(arguments: [false, true])
+    func aProgramThatReportsTheMouseOwnsTheClick(marked: Bool) async {
+        let (view, _, window) = terminal(showing: "https://example.com/aidesk-f15 and more", marked: marked)
+        defer { window.close() }
+        let spy = MouseReportSpy()
+        view.terminalDelegate = spy
+        view.feed(text: "\u{1b}[?1000h")
+        #expect(view.currentMouseMode != .off)
+        click(view, column: 4)
+        #expect(await eventually { spy.reports == 2 }, "the press and the release")
+        #expect(spy.opened.isEmpty)
+        #expect(view.linkHighlightMode == .always)
+    }
+
+    /// PR 17 review: Command released in another app is never seen here.
+    @Test func leavingTheAppEndsTheModeOfAHeldCommand() {
+        let (view, _, window) = terminal(showing: "text")
+        defer { window.close() }
+        CommandKeyLinks.apply(commandHeld: true)
+        #expect(view.linkHighlightMode == .hoverWithModifier)
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
+        #expect(view.linkHighlightMode == .always)
+    }
+
+    /// PR 17 review: the replay's blue addresses open as the live ones.
+    @Test func anAddressInTheHistoryOpensOnAClick() {
+        let run = RunIdentity(session: SessionID(UUID()), run: RunID(UUID()))
+        let history = HistoryTerminal(run: run, palette: TerminalPalette(isDark: false))
+        var opened: [String] = []
+        history.onOpenLink = { opened.append($0) }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView?.addSubview(history.view)
+        let line = Array("https://example.com/aidesk-f15 and more\r\n".utf8)
+        var marker = PlainLinkMarker()
+        let bytes = Array(repeating: line, count: history.view.terminalDimensions.rows).flatMap { $0 }
+        history.view.feed(byteArray: (marker.mark(bytes[...]) ?? bytes)[...])
+        click(history.view, column: 4)
+        #expect(opened == ["https://example.com/aidesk-f15"])
+    }
+
     @Test func aPlainAddressOpensOnAClickAndAPathOnlyWithCommand() throws {
         let (view, proxy, window) = terminal(showing: "https://example.com/aidesk-f15 and more")
         defer { window.close() }
@@ -134,4 +180,25 @@ struct PlainLinkClickTests {
         click(pathView, column: 3, command: true)
         #expect(paths == [file])
     }
+}
+
+/// Stands for a terminal's process: counts the mouse reports sent to it.
+@MainActor
+private final class MouseReportSpy: TerminalViewDelegate {
+    var reports = 0
+    var opened: [String] = []
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        if data.starts(with: [0x1b, 0x5b, 0x4d]) { reports += 1 }
+    }
+
+    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        opened.append(link)
+    }
+
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {}
+    func setTerminalTitle(source: TerminalView, title: String) {}
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+    func scrolled(source: TerminalView, position: Double) {}
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
 }

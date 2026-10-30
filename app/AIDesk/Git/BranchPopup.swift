@@ -487,7 +487,7 @@ private struct BranchDialogs: ViewModifier {
                     .accessibilityIdentifier("branch-name-field")
                 Button(request.kind == .revision ? "Check Out" : "Create and Check Out") {
                     switch request.kind {
-                    case .newBranch(let base): model.createBranch(draft, from: base, in: request.repository)
+                    case .newBranch(let base, _): model.createBranch(draft, from: base, in: request.repository)
                     case .revision:
                         // After this alert has closed: the confirmation may be the next one.
                         let revision = draft.trimmingCharacters(in: .whitespaces)
@@ -499,8 +499,15 @@ private struct BranchDialogs: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: { request in
                 switch request.kind {
-                case .newBranch(let base):
-                    Text("From “\(base)” in \(request.repository.name). Uncommitted changes stay in the folder.")
+                case .newBranch(let base, let running):
+                    let sessions =
+                        running == 0
+                        ? ""
+                        : " \(running == 1 ? "A session is" : "\(running) sessions are") running there: "
+                            + "they will see the other branch's files."
+                    Text(
+                        "From “\(base)” in \(request.repository.name). Uncommitted changes stay in the folder."
+                            + sessions)
                 default:
                     Text("A tag or a commit of \(request.repository.name), checked out detached.")
                 }

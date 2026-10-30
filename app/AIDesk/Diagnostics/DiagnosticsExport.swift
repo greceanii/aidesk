@@ -87,19 +87,11 @@ enum DiagnosticsExport {
             ),
             item("Git commands", "\(model.gitCommands.total)"),
         ]
-        // The programs of the live runs, apart from the app (A27): each run's
-        // leader starts a session of its own, and every process in it (the
-        // CLI, node, MCP servers, shells) counts here, never in the app's line.
-        let leaders = Set(model.runtime.liveRuns.compactMap { model.runtime.lifecycle(of: $0)?.leader?.pid })
-        let programs = await Task.detached(priority: .utility) {
-            ProcessInspector.allProcesses().filter { leaders.contains($0.session) }.map(\.identity.pid)
-        }.value
-        let programResident = programs.compactMap { ProcessInspector.residentBytes(of: $0) }.reduce(0, +)
-        let programCPU = programs.compactMap { ResourceUsage.cpuTime(of: $0) }.reduce(.zero, +)
+        let programs = await TerminalProgramLoad.read(model: model)
         let terminalPrograms = [
             item("processes", "\(programs.count)"),
-            item("resident", bytes(Int64(programResident))),
-            item("CPU time", programCPU.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))),
+            item("resident", bytes(Int64(programs.resident))),
+            item("CPU time", programs.cpu.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))),
         ]
         return DiagnosticReport(
             createdAt: date,

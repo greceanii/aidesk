@@ -77,9 +77,7 @@ public enum FileOperations {
         guard trimmed != ".", trimmed != ".." else { return .failure(.invalid) }
         let folder = (path as NSString).deletingLastPathComponent
         let target = LocalFileWorkspace.join(folder, trimmed)
-        // A change of case only ("readme.md" → "README.md") is a rename on a
-        // case-insensitive volume, where the new name "exists" as the old one.
-        if exists(target), trimmed.lowercased() != (path as NSString).lastPathComponent.lowercased() {
+        if exists(target), !isCaseChange(of: path, to: target) {
             return .failure(.exists(name: trimmed))
         }
         return .success(target)
@@ -94,8 +92,7 @@ public enum FileOperations {
         }
         guard target != path else { return path }
         // `RENAME_EXCL`: never replaces an item another program made there.
-        let caseOnly = target.lowercased() == path.lowercased()
-        let flags = caseOnly ? UInt32(0) : UInt32(RENAME_EXCL)
+        let flags = isCaseChange(of: path, to: target) ? UInt32(0) : UInt32(RENAME_EXCL)
         guard renamex_np(path, target, flags) == 0 else { throw FileProblem.from(errno: errno, path: path) }
         return target
     }
@@ -132,6 +129,17 @@ public enum FileOperations {
     private static func exists(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0
+    }
+
+    /// A change of case only ("readme.md" → "README.md") on a case-insensitive
+    /// volume, where the new name "exists" as the old one. On a case-sensitive
+    /// volume the two names can be two files: then this is false.
+    private static func isCaseChange(of path: String, to target: String) -> Bool {
+        guard target.lowercased() == path.lowercased() else { return false }
+        var source = stat()
+        var existing = stat()
+        guard lstat(path, &source) == 0, lstat(target, &existing) == 0 else { return false }
+        return source.st_dev == existing.st_dev && source.st_ino == existing.st_ino
     }
 
     private static func checked(_ result: Result<String, NameProblem>, folder: String) throws(FileProblem) -> String {

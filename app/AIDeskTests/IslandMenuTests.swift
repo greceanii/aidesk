@@ -89,6 +89,35 @@ struct IslandMenuPlacementTests {
         return (presenter, parent, try #require(presenter.shownPanel))
     }
 
+    /// PR 17 review: a right click on another row while a menu is open shows
+    /// that row's menu; other popups leave for it, and it for them.
+    private struct MenuHost: View {
+        let model: AppModel
+        var body: some View { Color.clear.islandMenuHost(model: model) }
+    }
+
+    @Test func anotherRequestReplacesTheMenuShown() async throws {
+        let model = AppModel()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            model.shell.islandMenu = nil
+            window.close()
+        }
+        window.contentView = NSHostingView(rootView: MenuHost(model: model))
+        window.makeKeyAndOrderFront(nil)
+        func panels() -> [IslandPopupPanel] {
+            window.childWindows?.compactMap { $0 as? IslandPopupPanel } ?? []
+        }
+        model.shell.islandMenu = IslandMenuRequest(entries: [.button("A") {}], point: .zero)
+        #expect(await eventually { panels().count == 1 })
+        let first = try #require(panels().first)
+        model.shell.islandMenu = IslandMenuRequest(entries: [.button("B") {}], point: .zero)
+        #expect(await eventually { panels().count == 1 && panels().first !== first })
+    }
+
     @Test func nearTheRightEdgeSubmenusOpenToTheLeftAndTheCornerStays() async throws {
         let visible = try #require(NSScreen.main).visibleFrame
         let size = Size()

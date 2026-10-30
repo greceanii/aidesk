@@ -99,6 +99,8 @@ final class AppModel {
     /// The repository inside its folder each workspace's Changes tab shows;
     /// none: the repository of the workspace's folder.
     var changesRepositoryByWorkspace: [WorkspaceID: String] = [:]
+    /// How long the agent's background work stays "working" without a report.
+    @ObservationIgnored var backgroundSilenceLimit: Duration = .seconds(15 * 60)
     /// The projects whose Changes tab is grouped by directory (phase 15).
     var changesGrouping: ChangesGrouping
     /// Each project's mark colour (phase 11, P4.A).
@@ -257,6 +259,7 @@ final class AppModel {
             }
         }
         hub.onMessage = { [weak self] message in self?.receiveHook(message) }
+        projectRepositories.onListRead = { [weak self] project in self?.dropMissingChangesRepositories(of: project) }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
         recordingSettings.onChange = { [weak self] in

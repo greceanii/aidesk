@@ -138,6 +138,23 @@ struct AgentStatusMachineTests {
         #expect(machine.status.state == .taskCompleted)
     }
 
+    /// PR 17 review: background work killed by the user leaves no hook. After
+    /// the silence the status is unknown, not "done", and reports count again.
+    @Test func backgroundWorkThatWentSilentIsUnknown() {
+        var machine = AgentStatusMachine(run: run)
+        #expect(machine.backgroundWorkWentSilent(at: start) == .unchanged, "only background work goes silent")
+        _ = machine.apply(hook(.working, at: 1, .background), of: run, receivedAt: start)
+        let silent = start.addingTimeInterval(900)
+        guard case .changed = machine.backgroundWorkWentSilent(at: silent) else {
+            Issue.record("the claim stayed")
+            return
+        }
+        #expect(machine.status.state == .unknown && machine.status.detail == nil)
+        #expect(machine.status.since == silent)
+        _ = machine.apply(hook(.taskCompleted, at: 1000), of: run, receivedAt: start)
+        #expect(machine.status.state == .taskCompleted)
+    }
+
     /// A19: another run's event never changes this session.
     @Test func refusesAnotherRun() {
         var machine = AgentStatusMachine(run: run)
@@ -542,6 +559,22 @@ struct CodexAdapterTests {
             }
         }
         #expect(calls.withLock { $0 } == 3)
+    }
+
+    /// F1, the PR 17 review: only Claude's launch is told to print OSC 8.
+    @Test func claudeAloneIsToldToPrintLinks() async {
+        func additions(_ environment: [String: String]) async -> LaunchAdditions {
+            await ClaudeAdapter().launchAdditions(
+                for: run,
+                context: LaunchContext(
+                    executable: "/x/claude", workingDirectory: "/p", environment: environment, hooks: nil))
+        }
+        #expect(await additions([:]).environment["FORCE_HYPERLINK"] == "1")
+        #expect(await additions(["FORCE_HYPERLINK": "0"]).environment["FORCE_HYPERLINK"] == nil, "the user's stays")
+        let codex = await CodexAdapter().launchAdditions(
+            for: run,
+            context: LaunchContext(executable: "/x/codex", workingDirectory: "/p", environment: [:], hooks: nil))
+        #expect(codex.environment["FORCE_HYPERLINK"] == nil)
     }
 
     @Test func withoutHooksOnlyTheNotificationMethodIsAdded() async {

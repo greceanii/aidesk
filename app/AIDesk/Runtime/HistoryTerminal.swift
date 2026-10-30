@@ -50,6 +50,13 @@ final class HistoryTerminal {
     /// A page: half the scrollback in lines, so wrapped lines still fit,
     /// and at most 4 MiB of output.
     static let pageLimit = TranscriptReader.PageLimit(lines: RunTerminal.scrollbackLines / 2, bytes: 4 << 20)
+    /// A link clicked in the replay, as in a live terminal (F1, F15).
+    var onOpenLink: ((String) -> Void)? {
+        get { delegateProxy.onOpenLink }
+        set { delegateProxy.onOpenLink = newValue }
+    }
+    /// Takes the clicks on links; it has no process to pass anything else to.
+    private let delegateProxy = TerminalDelegateProxy()
     /// The cell size measured at a font size, kept for the next resize.
     @ObservationIgnored private var geometry: (fontSize: CGFloat, cell: NSSize, reserved: CGFloat)?
 
@@ -60,6 +67,7 @@ final class HistoryTerminal {
         let view = Self.makeView(palette: palette, fontSize: fontSize)
         self.view = view
         surface = TerminalSurface(view: view)
+        view.terminalDelegate = delegateProxy
     }
 
     private static func makeView(palette: TerminalPalette, fontSize: CGFloat) -> TerminalView {
@@ -69,6 +77,8 @@ final class HistoryTerminal {
             frame: NSRect(x: 0, y: 0, width: 640, height: 400), font: DesignTokens.terminalFont(size: fontSize),
             options: options)
         palette.install(in: view, notify: false)
+        // The replay's marked addresses open with a click, as the live ones.
+        view.linkHighlightMode = .always
         return view
     }
 
@@ -93,6 +103,7 @@ final class HistoryTerminal {
     func replay(_ loaded: TranscriptReader.Loaded, batchBytes: Int = 64 << 10) async {
         let replaySize = fontSize
         let replayed = Self.makeView(palette: palette, fontSize: replaySize)
+        replayed.terminalDelegate = delegateProxy
         var sinceYield = 0
         // The recording keeps the program's bytes; its addresses are marked
         // as the live terminal marked them (F15).

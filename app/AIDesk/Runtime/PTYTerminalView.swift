@@ -60,6 +60,15 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
             super.mouseUp(with: event)
             return
         }
+        // A program that reports the mouse (vim, htop) owns the click: SwiftTerm
+        // opens a link instead of sending the release, which would leave the
+        // program in a drag. This mode opens links only with Command.
+        if currentMouseMode != .off {
+            linkHighlightMode = .hoverWithModifier
+            defer { linkHighlightMode = .always }
+            super.mouseUp(with: event)
+            return
+        }
         isPlainClick = true
         linkHighlightMode = .hover
         defer {
@@ -208,6 +217,7 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
 enum CommandKeyLinks {
     private static let views = NSHashTable<PTYTerminalView>.weakObjects()
     private static var monitor: Any?
+    private static var activeObservers: [NSObjectProtocol] = []
 
     static func register(_ view: PTYTerminalView) {
         views.add(view)
@@ -216,6 +226,17 @@ enum CommandKeyLinks {
             apply(commandHeld: event.modifierFlags.contains(.command))
             return event
         }
+        // The monitor sees nothing in another app: Command released there
+        // (⌘-Tab) would leave every terminal in the mode of a held Command.
+        let center = NotificationCenter.default
+        activeObservers = [
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { apply(commandHeld: false) }
+            },
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { apply(commandHeld: NSEvent.modifierFlags.contains(.command)) }
+            },
+        ]
     }
 
     static func apply(commandHeld: Bool) {

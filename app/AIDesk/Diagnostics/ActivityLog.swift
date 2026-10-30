@@ -250,6 +250,26 @@ final class ActivityLog {
     }
 }
 
+/// The programs of the live runs, apart from the app (A27): each run's leader
+/// starts a session of its own, and every process in it (the CLI, node, MCP
+/// servers, shells) counts here, never in the app's line.
+struct TerminalProgramLoad {
+    let count: Int
+    let resident: UInt64
+    let cpu: Duration
+
+    @MainActor
+    static func read(model: AppModel) async -> TerminalProgramLoad {
+        let leaders = Set(model.runtime.liveRuns.compactMap { model.runtime.lifecycle(of: $0)?.leader?.pid })
+        return await Task.detached(priority: .utility) {
+            let pids = ProcessInspector.allProcesses().filter { leaders.contains($0.session) }.map(\.identity.pid)
+            return TerminalProgramLoad(
+                count: pids.count, resident: pids.compactMap { ProcessInspector.residentBytes(of: $0) }.reduce(0, +),
+                cpu: pids.compactMap { ResourceUsage.cpuTime(of: $0) }.reduce(Duration.zero, +))
+        }.value
+    }
+}
+
 /// The cumulative counters of one sample; the rates come from two.
 private struct Counters {
     let at: ContinuousClock.Instant
@@ -265,22 +285,14 @@ private struct Counters {
 
     @MainActor
     static func read(model: AppModel) async -> Counters {
-        // The programs of the live runs, apart from the app (A27): every
-        // process in a run leader's session.
-        let leaders = Set(model.runtime.liveRuns.compactMap { model.runtime.lifecycle(of: $0)?.leader?.pid })
-        let programs = await Task.detached(priority: .utility) {
-            let pids = ProcessInspector.allProcesses().filter { leaders.contains($0.session) }.map(\.identity.pid)
-            return (
-                pids.count, pids.compactMap { ProcessInspector.residentBytes(of: $0) }.reduce(0, +),
-                pids.compactMap { ResourceUsage.cpuTime(of: $0) }.reduce(Duration.zero, +)
-            )
-        }.value
+        let programs = await TerminalProgramLoad.read(model: model)
         let stored = (try? await model.persistence.store.recordingsStoredBytes()) ?? -1
         return Counters(
             at: .now, ownCPU: ResourceUsage.ownCPUTime(), usage: ProcessCounters.usage(),
             resident: ResourceUsage.ownMemory().map { UInt64($0.resident) }, threads: ProcessCounters.threads(),
-            descriptors: ProcessCounters.descriptors(), programCount: programs.0, programResident: programs.1,
-            programCPU: programs.2, recordingsMB: stored < 0 ? -1 : megabytes(UInt64(stored)))
+            descriptors: ProcessCounters.descriptors(), programCount: programs.count,
+            programResident: programs.resident, programCPU: programs.cpu,
+            recordingsMB: stored < 0 ? -1 : megabytes(UInt64(stored)))
     }
 
     func app(since previous: Counters?) -> [String: Any] {

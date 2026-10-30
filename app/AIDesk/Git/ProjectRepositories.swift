@@ -45,6 +45,8 @@ final class ProjectRepositories {
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored private var lastRead: ContinuousClock.Instant?
     @ObservationIgnored var minimumInterval: Duration = .seconds(10)
+    /// A list was read: a repository chosen before may have left it.
+    @ObservationIgnored var onListRead: ((ProjectID) -> Void)?
     /// More repositories than this are listed without a status each.
     nonisolated static let statusLimit = 12
 
@@ -137,6 +139,7 @@ final class ProjectRepositories {
             guard let self, !Task.isCancelled, self.shownProject == project else { return }
             self.reads += 1
             if self.lists[project] != list { self.lists[project] = list }
+            self.onListRead?(project)
         }
     }
 

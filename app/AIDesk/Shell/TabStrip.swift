@@ -141,6 +141,8 @@ struct TabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Below the overlay: a double click on the × only closes.
+        .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
         // On the tab's own button, not on what holds it and the close button
         // (the overlay): the tab stays a button for VoiceOver and the UI tests.
         .accessibilityIdentifier("tab")
@@ -156,7 +158,6 @@ struct TabButton: View {
         }
         .padding(.horizontal, DesignTokens.tabSpacing)
         .onHover { isHovered = $0 }
-        .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
         .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
         .islandContextMenu(model: model) {
             SessionActions.entries(model: model, item: item)

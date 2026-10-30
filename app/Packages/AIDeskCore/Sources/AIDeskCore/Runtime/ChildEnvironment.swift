@@ -12,9 +12,6 @@ public enum ChildEnvironment {
         "TERM": "xterm-256color",
         "COLORTERM": "truecolor",
         "TERM_PROGRAM": "AIDesk",
-        // The terminal shows OSC 8 hyperlinks: Claude Code prints its links as
-        // such only when told (`supports-hyperlinks` does not know AIDesk; F1).
-        "FORCE_HYPERLINK": "1",
     ]
 
     public static let sessionIDVariable = "AIDESK_SESSION_ID"

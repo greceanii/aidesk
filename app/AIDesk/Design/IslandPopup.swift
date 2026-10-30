@@ -14,15 +14,17 @@ extension View {
     /// edge (it grows to the right); `drawsChrome` false leaves the look to
     /// the content (the branch popup draws two boxes side by side). The
     /// panel follows the content's size while it is shown. `point`, a place
-    /// on the screen, stands for the anchor: a menu at the pointer.
+    /// on the screen, stands for the anchor: a menu at the pointer. A new
+    /// `contentID` while shown replaces the panel: another request's menu.
     func islandPopup(
         isPresented: Bool, edge: Edge, alignsLeading: Bool = false, drawsChrome: Bool = true,
-        at point: CGPoint? = nil, onClose: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View
+        at point: CGPoint? = nil, contentID: AnyHashable? = nil, onClose: @escaping () -> Void,
+        @ViewBuilder content: @escaping () -> some View
     ) -> some View {
         background(
             IslandPopupAnchor(
                 isPresented: isPresented, edge: edge, alignsLeading: alignsLeading, drawsChrome: drawsChrome,
-                point: point, onClose: onClose, content: content))
+                point: point, contentID: contentID, onClose: onClose, content: content))
     }
 }
 
@@ -47,6 +49,7 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
     let alignsLeading: Bool
     let drawsChrome: Bool
     let point: CGPoint?
+    let contentID: AnyHashable?
     let onClose: () -> Void
     let content: () -> Content
 
@@ -65,7 +68,9 @@ private struct IslandPopupAnchor<Content: View>: NSViewRepresentable {
         presenter.onClose = onClose
         if isPresented {
             // The content watches the model itself; a shown popup keeps its
-            // view, so its search text and filter survive model changes.
+            // view, so its search text and filter survive model changes. Only
+            // another request (a right click on another row) replaces it.
+            presenter.closeIfShowing(otherThan: contentID)
             if !presenter.isShown {
                 presenter.alignsLeading = alignsLeading
                 presenter.point = point
@@ -117,6 +122,8 @@ final class IslandPopupPresenter {
     /// A popup asked for while its anchor was not in a window yet; it is
     /// shown when the anchor joins one (`IslandPopupAnchorView`).
     private var pending: (() -> Void)?
+    /// What the panel shows, as its caller names it.
+    private var contentID: AnyHashable?
 
     /// The space between the anchor and the popup.
     private static let offset: CGFloat = 4
@@ -212,6 +219,12 @@ final class IslandPopupPresenter {
         let pending = pending
         self.pending = nil
         pending?()
+    }
+
+    /// Takes the panel away when it shows something else than `id`.
+    func closeIfShowing(otherThan id: AnyHashable?) {
+        if contentID != id { close() }
+        contentID = id
     }
 
     func close() {

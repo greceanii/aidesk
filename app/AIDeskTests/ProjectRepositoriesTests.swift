@@ -178,6 +178,43 @@ struct ProjectRepositoriesTests {
         #expect(model.workspaceGit?.head == .branch("main"))
     }
 
+    /// PR 17 review: a chosen repository that left the list does not keep
+    /// the Changes tab, and with one repository left no picker could undo it.
+    @Test func aChosenRepositoryThatIsGoneGivesTheFoldersOwnBack() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        let project = setup.project.id
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 3 })
+        let app = try #require(model.projectRepositories.shownRepositories(of: project).first { $0.name == "app" })
+        model.showRepository(app, in: project)
+        #expect(await eventually { model.shownGit?.folder == app.id })
+        try FileManager.default.removeItem(atPath: setup.app)
+        model.projectRepositories.reload(git: model.git)
+        #expect(await eventually { model.projectRepositories.shownRepositories(of: project).count == 2 })
+        #expect(await eventually { model.shownGit === model.workspaceGit })
+        let workspace = try #require(model.workspaceIDs[project])
+        #expect(model.changesRepositoryByWorkspace[workspace] == nil)
+    }
+
+    /// PR 17 review: a new branch from another commit changes the files of
+    /// the sessions running there, as a checkout does; the dialog says so.
+    @Test func aNewBranchFromAnotherCommitWarnsOfRunningSessions() async throws {
+        let setup = try await setUp()
+        defer { Task { await cleanUp(setup) } }
+        let model = setup.model
+        #expect(await eventually { model.branchRepositories.count == 3 })
+        let app = try #require(model.branchRepositories.first { $0.name == "app" })
+        _ = try model.addResolvedSession(title: "shell", in: setup.project.id) {
+            FixtureLaunch.zsh("silent.sh", in: setup.suite.root, run: $0)
+        }
+        #expect(await eventually { model.runningSessions(touching: app.id) == 1 })
+        model.requestNewBranch(from: "f30a-icons-meta", in: app)
+        #expect(model.shell.branchRequest?.kind == .newBranch(base: "f30a-icons-meta", running: 1))
+        model.requestNewBranch(from: "f30c-site-icons", in: app)
+        #expect(model.shell.branchRequest?.kind == .newBranch(base: "f30c-site-icons", running: 0))
+    }
+
     @Test func gitsRefusalIsShownAndANewBranchIsSwitchedTo() async throws {
         let setup = try await setUp()
         defer { Task { await cleanUp(setup) } }

@@ -19,11 +19,20 @@ public struct ClaudeAdapter: AgentAdapter {
     public init() {}
 
     public func launchAdditions(for run: RunIdentity, context: LaunchContext) async -> LaunchAdditions {
+        // The terminal shows OSC 8 hyperlinks: Claude Code prints its links as
+        // such only when told (`supports-hyperlinks` does not know AIDesk; F1).
+        // For Claude's launch alone: other programs of a session would write
+        // the sequences into files and pipes too, as the variable beats their
+        // TTY check. A value the user set for the session stays.
+        let links = context.environment["FORCE_HYPERLINK"] == nil ? ["FORCE_HYPERLINK": "1"] : [:]
         guard let hooks = context.hooks else {
-            return LaunchAdditions(hooks: context.hooksUnavailable.map { .unavailable(reason: $0) } ?? .off)
+            return LaunchAdditions(
+                environment: links, hooks: context.hooksUnavailable.map { .unavailable(reason: $0) } ?? .off)
         }
         return LaunchAdditions(
-            arguments: ["--settings", Self.settingsJSON], environment: hooks.environment, hooks: .attached)
+            arguments: ["--settings", Self.settingsJSON],
+            environment: hooks.environment.merging(links) { own, _ in own },
+            hooks: .attached)
     }
 
     /// `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$AIDESK_HOOK\" claude Stop","timeout":5}]}],…}}`.

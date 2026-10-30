@@ -17,8 +17,9 @@ struct BranchRequest: Identifiable, Equatable {
     enum Kind: Equatable {
         /// Sessions run in the folder: switch anyway?
         case confirmCheckout(GitCheckout, running: Int)
-        /// A name for a new branch from `base`, switched to.
-        case newBranch(base: String)
+        /// A name for a new branch from `base`, switched to; `running`
+        /// sessions see the files change when `base` is another commit.
+        case newBranch(base: String, running: Int)
         /// A tag or a commit to check out.
         case revision
     }
@@ -37,6 +38,8 @@ struct RepositoryPopupRequest: Equatable {
     let row: ProjectRepository?
     /// Where the pointer was, on the screen.
     let point: CGPoint
+    /// Another row or another place is another request: the popup is made again.
+    var id: String { "\(repository.id)|\(point)" }
 }
 
 /// The branch popup (phase 11, the user's list before the beta day; the
@@ -89,6 +92,7 @@ extension AppModel {
     /// branches open beside the list at once (Branches… on its folder in Files).
     func showBranches(opening: String? = nil) {
         guard !branchRepositories.isEmpty else { return }
+        shell.islandMenu = nil
         shell.repositoryPopup = nil
         shell.branchPopupOpening = opening
         shell.isBranchPopupShown = true
@@ -97,6 +101,7 @@ extension AppModel {
     /// A repository row's right click: its branches and the row's actions at the pointer.
     func showRepositoryPopup(_ repository: ProjectRepository, in project: ProjectID, at point: CGPoint) {
         guard let target = branchRepository(repository, in: project) else { return }
+        shell.islandMenu = nil
         shell.isBranchPopupShown = false
         shell.repositoryPopup = RepositoryPopupRequest(
             repository: target, project: project, row: repository, point: point)
@@ -137,7 +142,10 @@ extension AppModel {
 
     func requestNewBranch(from base: String, in repository: BranchRepository) {
         closeBranchPopups()
-        shell.branchRequest = BranchRequest(kind: .newBranch(base: base), repository: repository)
+        // From the current commit no file changes: nothing to warn the sessions' users of.
+        let isCurrent = base == "HEAD" || base == repository.head?.branchName
+        let running = isCurrent ? 0 : runningSessions(touching: repository.id)
+        shell.branchRequest = BranchRequest(kind: .newBranch(base: base, running: running), repository: repository)
     }
 
     func requestRevision(in repository: BranchRepository) {

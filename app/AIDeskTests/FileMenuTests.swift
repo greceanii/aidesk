@@ -100,6 +100,30 @@ struct FileMenuTests {
         #expect(await eventually { model.documents.tabs(of: document.key.workspace).isEmpty })
     }
 
+    /// PR 17 review: the Trash keeps only the disk's version, so text that
+    /// could not be written keeps the file and its tab.
+    @Test(arguments: [false, true])
+    func deleteStopsAtUnsavedText(conflict: Bool) async throws {
+        let (model, folder, tree, trash) = try await model()
+        defer { Task { await cleanUp(model, folder) } }
+        model.editorSettings.setAutosave(conflict)
+        let readme = LocalFileWorkspace.join(tree.root, "README.md")
+        let document = try #require(model.openFile(readme))
+        #expect(await eventually { document.openedText != nil })
+        document.storage.replaceCharacters(in: NSRange(location: 0, length: 0), with: "unsaved\n")
+        #expect(document.isDirty)
+        if conflict {
+            try Data("another program's\n".utf8).write(to: URL(filePath: readme), options: .atomic)
+            await document.checkDisk()
+        }
+        model.trashItem(FileRequest(kind: .delete, path: readme, isDirectory: false))
+        #expect(await eventually { model.shell.fileActionProblem != nil })
+        #expect(model.shell.fileActionProblem?.contains("could not be saved") == true)
+        #expect(FileManager.default.fileExists(atPath: readme))
+        #expect(!FileManager.default.fileExists(atPath: trash + "/README.md"))
+        #expect(model.documents.documents[document.key] === document && document.isDirty)
+    }
+
     @Test func copyReferencesFromTheProjectFolder() async throws {
         let (model, folder, tree, _) = try await model()
         defer { Task { await cleanUp(model, folder) } }

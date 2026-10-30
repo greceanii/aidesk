@@ -54,7 +54,7 @@ struct TopBar: View {
         // pointer, and the branch actions of both popups (phase 11).
         .islandPopup(
             isPresented: model.shell.repositoryPopup != nil, edge: .bottom, alignsLeading: true,
-            at: model.shell.repositoryPopup?.point,
+            at: model.shell.repositoryPopup?.point, contentID: model.shell.repositoryPopup?.id,
             onClose: { model.shell.repositoryPopup = nil },
             content: {
                 if let request = model.shell.repositoryPopup { BranchPopup(model: model, request: request) }

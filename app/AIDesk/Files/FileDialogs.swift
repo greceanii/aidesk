@@ -75,7 +75,8 @@ struct FileDialogs: ViewModifier {
             case .some: "The empty folder goes"
             case .none: "The file goes"
             }
-        return what + " to the Trash; Put Back in Finder returns it. An open file is saved first and its tab closes."
+        return what + " to the Trash; Put Back in Finder returns it. An open file is saved first and its tab closes; "
+            + "if it cannot be saved, nothing moves."
     }
 
     private var isNaming: Binding<Bool> {

@@ -79,9 +79,31 @@ extension AppModel {
             case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
             case .unchanged: break
             }
+            followBackgroundWork(of: item, reported: observation.detail == .background)
             if observation.kind == .attentionSignal {
                 attentionChanged(
                     attention.signal(item.id, confidence: observation.confidence, at: observation.occurredAt ?? now))
+            }
+        }
+    }
+
+    /// "Working in the background" lasts only as long as something can stand
+    /// behind it (F3): the hook that said so is the last report when the user
+    /// kills the work, so the claim ends `backgroundSilenceLimit` after it.
+    private func followBackgroundWork(of item: SessionItem, reported: Bool) {
+        guard item.agentStatus.detail == .background else {
+            item.backgroundSilence?.cancel()
+            item.backgroundSilence = nil
+            return
+        }
+        guard reported else { return }
+        item.backgroundSilence?.cancel()
+        let limit = backgroundSilenceLimit
+        item.backgroundSilence = Task { [weak self, weak item] in
+            try? await Task.sleep(for: limit)
+            guard let self, let item, !Task.isCancelled else { return }
+            if case .changed = item.backgroundWorkWentSilent(at: self.time.now().wall) {
+                attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
             }
         }
     }

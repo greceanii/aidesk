@@ -163,9 +163,11 @@ extension View {
     /// made at the click, so they say what is true then.
     func islandContextMenu(model: AppModel, @MenuBuilder _ entries: @escaping () -> [MenuEntry]) -> some View {
         onSecondaryClick { point in
+            model.closeBranchPopups()
             model.shell.islandMenu = IslandMenuRequest(entries: entries(), point: point)
         }
         .accessibilityAction(named: "Show Menu") {
+            model.closeBranchPopups()
             model.shell.islandMenu = IslandMenuRequest(entries: entries(), point: NSEvent.mouseLocation)
         }
     }
@@ -174,7 +176,7 @@ extension View {
     func islandMenuHost(model: AppModel) -> some View {
         islandPopup(
             isPresented: model.shell.islandMenu != nil, edge: .bottom, alignsLeading: true, drawsChrome: false,
-            at: model.shell.islandMenu?.point,
+            at: model.shell.islandMenu?.point, contentID: model.shell.islandMenu?.id,
             onClose: { model.shell.islandMenu = nil },
             content: {
                 if let request = model.shell.islandMenu {

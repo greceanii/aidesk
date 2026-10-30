@@ -101,6 +101,8 @@ final class SessionItem: Identifiable {
 
     /// The agent status of the run, from its hooks and terminal signals.
     @ObservationIgnored private var agentMachine: AgentStatusMachine
+    /// Waits for the next report of the agent's background work.
+    @ObservationIgnored var backgroundSilence: Task<Void, Never>?
     /// The run's newest agent events in memory, newest last; the event log
     /// keeps them all (`SessionPersistence`).
     @ObservationIgnored private(set) var agentEvents: [SessionEvent] = []
@@ -398,6 +400,12 @@ final class SessionItem: Identifiable {
         if lifecycle.state == .failed { return true }
         guard lifecycle.state == .exited, let code = lifecycle.exitCode, code != 0, let runLength else { return false }
         return runLength <= RunSpan.failedResumeWindow
+    }
+
+    func backgroundWorkWentSilent(at time: Date) -> AgentStatusMachine.Outcome {
+        let outcome = agentMachine.backgroundWorkWentSilent(at: time)
+        if case .changed = outcome { session.agentStatus = agentMachine.status }
+        return outcome
     }
 
     /// The run ended: the agent is gone, its status is unknown.

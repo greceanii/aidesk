@@ -218,6 +218,10 @@ extension AppModel {
         let run = run ?? item.run
         if let existing = histories[item.id], existing.run == run { return existing }
         let history = HistoryTerminal(run: run, palette: runtime.palette, fontSize: runtime.fontSize)
+        history.onOpenLink = { [weak self, weak item] link in
+            guard let self, let item else { return }
+            openTerminalLink(link, from: item)
+        }
         histories[item.id] = history
         return history
     }

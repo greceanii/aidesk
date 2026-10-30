@@ -60,6 +60,40 @@ struct FileOperationsTests {
         #expect(scratch.exists("GUIDE.md") && !scratch.exists("README.md") && moved.hasSuffix("/GUIDE.md"))
     }
 
+    /// PR 17 review: on a case-sensitive volume the two names are two files.
+    @Test func aCaseChangeNeverReplacesAnotherFile() throws {
+        let scratch = try Scratch()
+        func hdiutil(_ arguments: String...) throws -> Bool {
+            let process = Process()
+            process.executableURL = URL(filePath: "/usr/bin/hdiutil")
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        }
+        let image = scratch.path + "/volume.dmg"
+        let volume = scratch.path + "/volume"
+        try #require(try hdiutil("create", "-size", "8m", "-fs", "HFSX", "-volname", "AIDeskCase", image))
+        try #require(try hdiutil("attach", image, "-nobrowse", "-mountpoint", volume))
+        defer { _ = try? hdiutil("detach", volume, "-force") }
+
+        let lower = volume + "/readme.md"
+        let upper = volume + "/README.md"
+        try Data("first".utf8).write(to: URL(filePath: lower))
+        try Data("second".utf8).write(to: URL(filePath: upper))
+        #expect(FileOperations.renameTarget(of: lower, to: "README.md") == .failure(.exists(name: "README.md")))
+        #expect(throws: FileProblem.self) { _ = try FileOperations.rename(lower, to: "README.md") }
+        #expect(try String(contentsOfFile: lower, encoding: .utf8) == "first")
+        #expect(try String(contentsOfFile: upper, encoding: .utf8) == "second")
+        // With no other file there, the case changes.
+        try FileManager.default.removeItem(atPath: upper)
+        #expect(try FileOperations.rename(lower, to: "README.md") == upper)
+        #expect(try String(contentsOfFile: upper, encoding: .utf8) == "first")
+        #expect(!FileManager.default.fileExists(atPath: lower))
+    }
+
     @Test func deleteGoesToTheTrashGiven() throws {
         let scratch = try Scratch()
         _ = try FileOperations.createFile(named: "Http/A.php", in: scratch.path)
