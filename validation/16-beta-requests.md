@@ -1,6 +1,6 @@
 # Validation report 16 — the beta days' larger requests
 
-Status: IN PROGRESS. Open: the drag UI test, the stall profile on a real working day, the user's look at the built app.
+Status: IN PROGRESS. Open: the drag UI test, the user's look at the built app.
 
 Date / commit: 2026-10-30; phase start d1bc5f6 (branch `phase-16`); see `git log`.
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2, 3 screens; Xcode 26.3, Swift 6.2.4. Claude Code 2.1.314, Codex CLI 0.166.0.
@@ -60,7 +60,12 @@ The rest, about **+6 MB (+6%)** between 2ceb89d and now at the same state, is re
 - This Mac's log today (read only): worst 449 ms at 15h, 8 over 100 ms, then 2–4 an hour.
 - Time Profiler on a test instance, 230 s of perf-smoke's load (30 PTYs, 5 busy agents): the longest main-thread bursts are 83–97 ms, nearly all during the 10 theme switches, the session switches at 45–55 ms: **the fixtures do not reproduce the 300 ms.**
 
-**The cause is not named yet.** It needs a Time Profiler run on the user's real working AIDesk (OPEN, the user's go). `BACKLOG.md` B02 stays open until then.
+Time Profiler on the user's working AIDesk (the user's go, 2026-10-31 07:46–07:56, 600 s, 5 live runs, load about 4): 63.5 s of main-thread samples, 6 bursts of 60 ms or more, the longest 107 ms. The activity log of the same minutes: 1 stall over 100 ms (100.8 ms), the other worst values 61.8 and 55.7 ms.
+
+- **The cluster at 480.7–482.1 s (66, 73, 107, 87, 71 ms):** 720 of 803 samples in `-[NSViewBackingLayer display]` → `_NSViewDrawRect`, with `CTLineCreateWithAttributedString` and `setAttributes:range:`: a view drawn line by line through CoreText on the main thread, driven by the display link. That is the shape of the visible terminal's repaint: the fixture trace, which has the symbols, shows the same path as `TerminalView.draw(_:)` → `drawTerminalContents` → `buildAttributedString` of SwiftTerm. The working app's own frames have no names (its binary was replaced by later builds while it ran), so this is an inference from the system frames.
+- **The burst at 244 s (97 ms):** a mouse click: `sendEvent:` → `hitTest:`, then an update of the SwiftUI graph and a Core Animation commit.
+
+**The cause as far as measured:** the stalls near 100 ms are the visible terminal's whole repaint on the main thread (SwiftTerm's drawing with CoreText) and SwiftUI's update after a click, neither of them load. **The 300 ms stalls of the beta days did not happen in these 10 minutes,** so they are not profiled, and this cause is not proven for them. No fix in this phase: the repaint is in the engine, a GPU renderer would be a change of its own, and the user does not feel these stalls ("smooth"). `BACKLOG.md` B02 stays open with what to do next.
 
 ## Perf-smoke
 
