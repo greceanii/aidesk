@@ -14,12 +14,12 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 16.1 | DONE | 8446b1a, 773203f, b182035; prototype `1793378035-2071`, system `1793378040-8d30` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B**, **F12 F** (after asking for more variants: D, E, F added) with the agents' colour logos and blue bars, orange from 80% and red from 95%, and **N1**. 21 boards. **Waits for the user:** a look at the board of F's 12 states |
-| 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: needs a UI test with the user's Automation Mode, or the user's look |
+| 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: `ReorderUITests` (projects and tabs dragged, both orders after a restart, both themes) compiles and waits for the user's Automation Mode; the user's look |
 | 16.3 | IN_PROGRESS | 6c32463; `HideUntilTests`, `HideUntilAppTests` on an injected clock | Built. The submenu says "Now until …" instead of a checkmark, a small difference from the board. The native menus wait for the user's look |
 | 16.4 | IN_PROGRESS | f92e139; Release has `AppIcon.icns`, 256 and 16 px looked at | Built, every size. The Dock and Finder wait for the user's look |
 | 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. Real CLIs, the user's go ("CLI да"): `Scripts/test.sh cli-usage` passed, values match the CLIs' own screens and the user's status line is printed (report). **Left:** the user's look |
 | 16.6 | IN_PROGRESS | `validation/16-beta-requests.md` | Footprint: cause named, a ~15 MB chunk a run has or has not, plus ~6 MB of real growth; nothing avoidable, nothing changed. Stalls: not load. Profile of the user's working AIDesk (their go, 10 min): the ~100 ms ones are the visible terminal's repaint in the engine and SwiftUI's update after a click; **the 300 ms ones did not occur in the profile**, so they stay unproven. No fix; B02 stays open |
-| 16.7 | IN_PROGRESS | check.sh green; perf-smoke row 6736d2d, analysed; report started; zip in Next actions | Left: `Scripts/test.sh ui` with Automation Mode, the real CLIs, the user's look; DONE only after it |
+| 16.7 | IN_PROGRESS | check.sh green; perf-smoke row 6736d2d, analysed; report started; zip in Next actions | Prototype read back, same as `design/` (report, row 12). Left: `Scripts/test.sh ui` with Automation Mode, the user's look; DONE only after it |
 
 ## Environment
 
@@ -80,7 +80,12 @@ None confirmed yet by the user.
 
 ## Next actions
 
-Next: finish 16.6 (interleaved A/B against 2ceb89d with `vmmap --summary` and `footprint`; a Time Profiler run for the stalls), then 16.7's perf-smoke and report. Waiting for the user: Automation Mode for a drag UI test; the look at the built app (zip). DONE only after that.
+All the agent's work is done. Waiting for the user:
+
+1. `Scripts/test.sh ui` with Automation Mode. `ReorderUITests` has never run; if it fails, look first at the test's drag (XCUITest and SwiftUI's `onDrag`), then at the app.
+2. The look at `app/build/AIDesk-beta-4e8a6b6.zip`, SHA-256 `23135b7e8bc9543f690aea7f1ae6dc37816bd74ee106c49774e5b54d910e6e1f`, build 1.0.0 (3): the icon, F9, F17, F10, F12. No app code changed since that build. No schema migration, nothing to copy first (Q38).
+
+Then: STATUS.md DONE, this handoff's completion, the final commit `Phase 16: <result>`. Next ready phase: 17.
 
 ## Completion criteria
 
