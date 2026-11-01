@@ -1,6 +1,6 @@
 # AIDesk security
 
-The threat model, the audit's verdict per area and its findings (phase 17). Status of this document: the user decided each medium on 2026-11-01; **the document as a whole awaits the user's agreement**, and phase 17 is not DONE before it.
+The threat model, the audit's verdict per area and its findings (phase 17). Status of this document: **agreed with the user on 2026-11-01**, with each medium decided by them.
 
 Checked on macOS 15.7.4 (arm64), Git 2.52.0, at d425d35 and later commits of `phase-17`. The hostile fixtures are in `app/Fixtures/hostile/`; they create and write only under a temporary folder.
 

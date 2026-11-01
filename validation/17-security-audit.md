@@ -38,7 +38,7 @@ SHA-256 prefixes, the same at the start and after the fixes: `~/.claude/settings
 | `Scripts/check.sh` | PASS: core 377 tests, unit 350 tests, Debug and Release builds, lint |
 | `Scripts/verify-dependencies.sh` | PASS, `Package.resolved` unchanged |
 | `Scripts/test.sh ui` | The user's run at 7b51da6: **39 of 40**. `IslandsUITests.testGapsResizeTheIslands` failed once (the sidebar stayed 240 pt instead of 320), then passed 3 of 3 alone at load 13. The phase changed no layout code, and the failing drag was synthesized with the Mac busy (load up to 18). Likely a flake, not proven; the whole suite was not rerun |
-| The `.app` from Finder, the user's look at the build | NOT_RUN: the user's |
+| The `.app` from Finder, the user's look at the build (the Edit Anyway banner, the markers on a hostile repository) | NOT_RUN as far as reported: the user agreed the document and findings without reporting these. The logic is under unit tests; the banner was seen by nobody |
 
 One flake: `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed by timeout once, at load 14, in a full unit run. It passed in 5 of 5 repeats of its suite right after and in the next full run. Not proven unrelated, since status now starts one more process; that process takes about 4 ms against a 10 s wait, so the load is the likely cause. To watch.
 

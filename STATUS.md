@@ -40,7 +40,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | DONE | [handoff](handoffs/11-beta-acceptance.md), [report](validation/11-beta-acceptance.md) | 1 / 4 |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
 | 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | DONE | [handoff](handoffs/16-beta-requests.md), [report](validation/16-beta-requests.md) | 1 / 3 |
-| 17 | [Security audit](phases/17-security-audit.md) | 11 | IN_PROGRESS | [handoff](handoffs/17-security-audit.md) | — |
+| 17 | [Security audit](phases/17-security-audit.md) | 11 | DONE | [handoff](handoffs/17-security-audit.md), [report](validation/17-security-audit.md) | 1 / 1 |
 | 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17, 18 | TODO · last | — | — |
 
@@ -48,6 +48,7 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
+- 2026-11-01, phase 17 — **DONE** (branch `phase-17`, not pushed). The user agreed `SECURITY.md` and the findings. UI tests 39 of 40, the failed one 3 of 3 alone. A run from Finder and a look at the Edit Anyway banner are not confirmed: recorded as not run. Next ready phase: 18.
 - 2026-11-01, phase 17 — the findings shown and each medium decided by the user: SEC-01 (high: showing a project ran its Git filter), SEC-02, SEC-03, SEC-05, SEC-07 fixed, SEC-04 accepted; no critical. Perf-smoke A/B: no regression. Waits for the user's UI tests, the look at the build and agreement on `SECURITY.md`.
 - 2026-11-01, phase 17 — **IN_PROGRESS** (branch `phase-17` from `main` fast-forwarded to `origin/main` d425d35, not pushed). The user's answers at the start are in the handoff's "Decisions": critical and high fixed here, medium one by one, low and info to the backlog; second look only the phase session; the beta stays ad hoc signed. Handoff — `handoffs/17-security-audit.md`.
 - 2026-10-30, phase 16 — **IN_PROGRESS** (branch `phase-16` from `main` fast-forwarded to `origin/main` d1bc5f6, not pushed). Question 3 (F10) answered by the user at the start; 16.1 the prototype boards first, the user then chooses F11 and F12. Handoff — `handoffs/16-beta-requests.md`.

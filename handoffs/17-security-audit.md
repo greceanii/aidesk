@@ -1,7 +1,7 @@
 # Phase 17 handoff — Security audit
 
 Updated: 2026-11-01
-Status: IN_PROGRESS (waits for the user's manual checks and agreement)
+Status: DONE
 Phase file: [phases/17-security-audit.md](../phases/17-security-audit.md)
 Phase start commit: d425d35
 Last commit: see `git log phase-17`
@@ -13,11 +13,11 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 17.1 Threat model | DONE (awaits agreement) | `SECURITY.md` | The user agrees it at the end |
+| 17.1 Threat model | DONE | `SECURITY.md` | Agreed by the user, 2026-11-01 |
 | 17.2 Review by area | DONE | `SECURITY.md` "Verdict by area"; `app/Fixtures/hostile/`, `Hostile*Tests` | Every area has a verdict that says tried or read |
-| 17.3 Findings list | DONE (`SECURITY.md` as a whole awaits agreement) | `SECURITY.md` "Findings" | The user's decisions below |
+| 17.3 Findings list | DONE, agreed by the user | `SECURITY.md` "Findings" | The user's decisions below |
 | 17.4 Fixes | DONE | `HostileRepositoryTests`, `HostileHookTests`, `HostileHookAppTests`, `HostileLinkTests`, `LaunchProfileTests`; each ran failing with its fix turned off | SEC-01, 02, 03, 05, 07 fixed |
-| 17.5 Docs, perf-smoke, report | IN_PROGRESS | [report](../validation/17-security-audit.md) | Docs and perf-smoke done (no regression); **waits for the user:** UI tests, the `.app` from Finder, the look at the build, agreement on `SECURITY.md` |
+| 17.5 Docs, perf-smoke, report | DONE | [report](../validation/17-security-audit.md) | Docs and perf-smoke done (no regression); two manual checks not confirmed, see below |
 
 ## Environment
 
@@ -41,6 +41,7 @@ The manual checks. No real CLI was run: what a CLI does with a flag in SEC-03 wa
 
 ## Decisions
 
+- The user agreed `SECURITY.md` and the findings on 2026-11-01. The repeat of the failed UI test alone was the recommendation given with that question, so the whole suite was not rerun. The agreement did not report a run from Finder or a look at the hostile repository: they are not marked done.
 The user's answers to the phase questions (2026-11-01):
 
 - **Bar:** critical and high are fixed in this phase; medium one by one (the finding, the reproduction and the proposed fix are shown, the user decides); low and info go to `BACKLOG.md` with an estimate.
@@ -63,16 +64,16 @@ The perf-smoke row: 89ce9ec, interleaved A/B with d425d35, no regression (footpr
 NOT_RUN, the user's:
 
 1. DONE by the user at 7b51da6: `Scripts/test.sh ui` 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
-2. `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
-3. `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
+2. **NOT_RUN as far as reported:** `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
+3. **NOT_RUN as far as reported:** `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
 ## Next actions
 
-The user's manual checks and agreement on `SECURITY.md`; then DONE in the handoff and `STATUS.md`, the final commit. Next ready phase: 18.
+Next ready phase: 18. Still open from this phase: the two manual checks above. The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
 
 ## Completion criteria
 
-- `SECURITY.md` and the findings agreed with the user: **not met yet**; each medium decided, the whole document waits.
+- `SECURITY.md` and the findings agreed with the user: met, 2026-11-01 ("согласен").
 - Each area has a written verdict with evidence: met (`SECURITY.md`).
 - Critical and high fixed, each with a test failing without it: met (SEC-01; no critical).
 - Hostile fixtures kept: met (`app/Fixtures/hostile/`, `Hostile*Tests`).
