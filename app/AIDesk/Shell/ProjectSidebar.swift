@@ -19,7 +19,8 @@ struct ProjectSidebar: View {
     /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
     @State private var foldedRepositories: Set<String> = []
     /// The project being dragged, set when the drag begins (F9). A drag has
-    /// no end to report, so what the list shows follows `slot` only.
+    /// no end to report, so what the list shows follows `slot` only, and a
+    /// cancelled drag leaves this set (`ReorderDrag`).
     @State private var dragged: ProjectID?
     /// Where it would land in its section, while the pointer is there.
     @State private var slot: DropSlot?
@@ -27,6 +28,7 @@ struct ProjectSidebar: View {
     @State private var position = ScrollPosition()
     @State private var scrollY: CGFloat = 0
     @State private var listHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
 
     nonisolated private static let space = "project-list"
 
@@ -99,13 +101,18 @@ struct ProjectSidebar: View {
             } action: { _, new in
                 scrollY = new
             }
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentSize.height
+            } action: { _, new in
+                contentHeight = new
+            }
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {
                 listHeight = $0
             }
             .onDrop(
-                of: [ReorderDrag.type],
+                of: [ReorderDrag.projectType],
                 delegate: ReorderDropDelegate(
                     isDragging: { dragged != nil }, update: updateSlot, exited: { slot = nil },
                     drop: {
@@ -141,7 +148,7 @@ struct ProjectSidebar: View {
         }
         .onDrag {
             dragged = project.id
-            return ReorderDrag.itemProvider()
+            return ReorderDrag.itemProvider(of: ReorderDrag.projectType)
         }
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .named(Self.space))
@@ -185,8 +192,8 @@ struct ProjectSidebar: View {
     private func scrollAtEdges(_ y: CGFloat) {
         if y < ReorderDrag.edge, scrollY > 0 {
             position.scrollTo(y: max(0, scrollY - ReorderDrag.scrollStep))
-        } else if y > listHeight - ReorderDrag.edge {
-            position.scrollTo(y: scrollY + ReorderDrag.scrollStep)
+        } else if y > listHeight - ReorderDrag.edge, scrollY < contentHeight - listHeight {
+            position.scrollTo(y: min(contentHeight - listHeight, scrollY + ReorderDrag.scrollStep))
         }
     }
 
@@ -406,8 +413,8 @@ struct ProjectRow: View {
         .accessibilityLabel(project.name)
         .accessibilityValue(summary(total: total, live: live, attention: attention.count))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: "Move Up") { move(up: true) }
-        .accessibilityAction(named: "Move Down") { move(up: false) }
+        .accessibilityAction(named: "Move Up") { model.moveProject(project.id, up: true) }
+        .accessibilityAction(named: "Move Down") { model.moveProject(project.id, up: false) }
     }
 
     /// A project hidden until a moment says so on its second line (F10).
@@ -423,14 +430,6 @@ struct ProjectRow: View {
             return "\(project.name)\n\(project.rootPath)"
         }
         return "\(project.name)\n\(project.rootPath)\nHidden until \(HideUntilText.exact(until))"
-    }
-
-    private func move(up: Bool) {
-        guard
-            let step = ProjectSection.step(
-                of: project.id, up: up, in: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects)
-        else { return }
-        model.projects.move(project.id, before: step.before)
     }
 
     private func summary(total: Int, live: Int, attention: Int = 0) -> String {

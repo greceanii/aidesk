@@ -77,6 +77,17 @@ struct ProviderUsageTests {
         #expect(ProviderUsage(message(["tool_name": "Bash"]), sessionTitle: "A") == nil)
     }
 
+    /// A level is never reached before the CLI reports it.
+    @Test(arguments: [
+        ("79.5", 79, UsageWindow.Level.normal), ("94.5", 94, .high), ("99.5", 99, .critical), ("100", 100, .limit),
+        ("-3", 0, .normal),
+    ])
+    func aFractionIsRoundedDown(used: String, percent: Int, level: UsageWindow.Level) throws {
+        let report = try #require(ProviderUsage(message(["week_used": used]), sessionTitle: "A"))
+        #expect(report.week?.usedPercent == percent)
+        #expect(report.week?.level == level)
+    }
+
     @Test func aSessionFileSaysWhenItsReportWasMade() throws {
         let report = try #require(
             ProviderUsage(message(["week_used": "1", "usage_at": "1700000000"]), sessionTitle: "A"))

@@ -6,9 +6,19 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>dev.aidesk.AIDesk.reorder-row</string>
+			<string>dev.aidesk.AIDesk.reorder-project</string>
 			<key>UTTypeDescription</key>
-			<string>AIDesk row being reordered</string>
+			<string>AIDesk project being reordered</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.aidesk.AIDesk.reorder-tab</string>
+			<key>UTTypeDescription</key>
+			<string>AIDesk tab being reordered</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>

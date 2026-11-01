@@ -2,6 +2,7 @@ import AIDeskCore
 import AIDeskStore
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 
 @testable import AIDesk
 
@@ -59,14 +60,43 @@ struct ProjectListTests {
         #expect(second.tabs(of: lumen).last === added)
     }
 
-    /// The drag of a row carries the one type the lists accept, known to this process only.
-    @Test func aReorderDragCarriesItsOwnType() {
-        #expect(ReorderDrag.type.identifier == "dev.aidesk.AIDesk.reorder-row")
+    /// The drag of a row carries the one type its list accepts: a drag of the
+    /// other list never reaches what a cancelled drag left in this one.
+    @Test(arguments: [
+        (ReorderDrag.projectType, ReorderDrag.tabType, "dev.aidesk.AIDesk.reorder-project"),
+        (ReorderDrag.tabType, ReorderDrag.projectType, "dev.aidesk.AIDesk.reorder-tab"),
+    ])
+    func aReorderDragCarriesItsListsOwnType(type: UTType, other: UTType, identifier: String) {
+        #expect(type.identifier == identifier)
         // Undeclared, the drag starts but every drop is refused.
-        #expect(ReorderDrag.type.isDeclared)
-        let provider = ReorderDrag.itemProvider()
-        #expect(provider.hasItemConformingToTypeIdentifier(ReorderDrag.type.identifier))
+        #expect(type.isDeclared)
+        #expect(!type.conforms(to: other))
+        let provider = ReorderDrag.itemProvider(of: type)
+        #expect(provider.hasItemConformingToTypeIdentifier(type.identifier))
+        #expect(!provider.hasItemConformingToTypeIdentifier(other.identifier))
         #expect(!provider.hasItemConformingToTypeIdentifier("public.text"))
+    }
+
+    /// The row scrolls to the tab that moved, also when another one is active
+    /// and when the same tab moves twice.
+    @Test func moveTabNamesTheMovedTabForTheRow() throws {
+        let model = AppModel()
+        let project = model.addProject(directory: "/private/tmp/aidesk-order/moves").id
+        model.selectProject(project)
+        let tabs = (1...3).compactMap {
+            model.addRecord(title: "Task \($0)", provider: .claude, in: project, visibility: .visible)
+        }
+        model.activate(tabs[2])
+        model.moveTab(tabs[0], left: false)
+        let first = try #require(model.keyboardTabMove)
+        #expect(first.tab == tabs[0].id)
+        model.moveTab(tabs[0], left: false)
+        let second = try #require(model.keyboardTabMove)
+        #expect(second.tab == tabs[0].id)
+        #expect(second != first)
+        // At the row's end nothing moves, and nothing scrolls.
+        model.moveTab(tabs[0], left: false)
+        #expect(model.keyboardTabMove == second)
     }
 
     /// Changes reach the database in order and come back in a new launch.

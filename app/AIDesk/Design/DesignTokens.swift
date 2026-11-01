@@ -274,10 +274,10 @@ enum DesignTokens {
     /// Editor and diff line numbers.
     static let lineNumberFontSize: CGFloat = 11
     static var lineNumberFont: NSFont { NSFont.monospacedSystemFont(ofSize: lineNumberFontSize, weight: .regular) }
-    /// The side panel's values: paths, PATH, versions, times.
     /// The % of a usage tile.
     static let usageFigureFontSize: CGFloat = 20
     static let usageFigureFont = Font.system(size: usageFigureFontSize, weight: .semibold).monospacedDigit()
+    /// The side panel's values: paths, PATH, versions, times.
     static let factFontSize: CGFloat = 12
     static let factFont = Font.system(size: factFontSize, design: .monospaced)
     /// A tab's agent mark ("$", "✳", "›") and a change row's status letter.

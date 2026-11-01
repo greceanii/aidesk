@@ -169,8 +169,8 @@ final class AppModel {
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
     /// The order of the tabs where the user changed it (phase 16, F17).
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
-    /// A tab moved by the keyboard: the row keeps it in view.
-    var keyboardTabMoves = 0
+    /// The last tab moved by Move Tab Left / Right: the row keeps it in view.
+    var keyboardTabMove: KeyboardTabMove?
     /// Sleeps until the next Hide Until… moment (phase 16, F10).
     @ObservationIgnored var hideUntilTimer: any HideUntilTimer = SleepingHideUntilTimer()
 

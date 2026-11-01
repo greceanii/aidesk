@@ -43,6 +43,34 @@ class ReorderUITests: XCTestCase, ThemedUITest {
             .press(forDuration: 0.3, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
+    /// A drag let go where nothing takes it leaves nothing behind for a later
+    /// drag of the other list to move.
+    @MainActor
+    func testACancelledDragIsNotMovedByADragOfTheOtherList() throws {
+        let data = try UITestData(projects: ["ui-one", "ui-two", "ui-three"])
+        let app = data.app(sessions: 3, windowSize: "1500x800", appearance: Self.appearance)
+        app.launch()
+        XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
+        let tabs = app.buttons.matching(identifier: "tab")
+        waitForValue(tabs, "count == 3")
+        let nowhere = app.windows["AIDesk"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+
+        drag(tabs["Session 1"], to: nowhere)
+        drag(
+            projectRow(app, "ui-two"),
+            to: tabs["Session 3"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        assertTabs(app, ["Session 1", "Session 2", "Session 3"])
+        assertProjects(app, ["ui-one", "ui-two", "ui-three"])
+
+        drag(projectRow(app, "ui-three"), to: nowhere)
+        drag(
+            tabs["Session 2"],
+            to: projectRow(app, "ui-one").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        assertProjects(app, ["ui-one", "ui-two", "ui-three"])
+        assertTabs(app, ["Session 1", "Session 2", "Session 3"])
+        app.terminate()
+    }
+
     @MainActor
     func testDraggedProjectsAndTabsKeepTheirOrderAfterARestart() throws {
         let data = try UITestData(projects: ["ui-one", "ui-two", "ui-three"])

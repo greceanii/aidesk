@@ -14,14 +14,17 @@ final class UsageBoard {
 
     static let quietInterval: TimeInterval = 30
 
-    func receive(_ message: HookMessage, from item: SessionItem) {
+    func receive(_ message: HookMessage, from item: SessionItem, now: Date) {
         guard let report = ProviderUsage(message, sessionTitle: item.title) else { return }
         let earlier = reports[message.provider]
+        // Only a moment already past can order reports: one dated ahead, by a
+        // clock since set back, would keep out every report until that moment.
+        let dated = earlier.flatMap { $0.reportedAt <= now ? $0 : nil }
         // A session file's last report may be older than another session's.
-        if let earlier, report.reportedAt < earlier.reportedAt { return }
+        if let dated, report.reportedAt < dated.reportedAt { return }
         let merged = report.merged(after: earlier)
-        if let earlier, merged.hasSameValues(as: earlier),
-            report.reportedAt.timeIntervalSince(earlier.reportedAt) < Self.quietInterval
+        if let dated, merged.hasSameValues(as: dated),
+            report.reportedAt.timeIntervalSince(dated.reportedAt) < Self.quietInterval
         {
             return
         }

@@ -78,16 +78,26 @@ struct UsageTests {
                 id: UUID(), run: item.run, provider: .claude, event: "StatusLine", sentAt: time,
                 fields: ["five_hour_used": used])
         }
-        board.receive(message("10", at: now), from: item)
+        let later = now.addingTimeInterval(60)
+        board.receive(message("10", at: now), from: item, now: later)
         #expect(board.reports[.claude]?.fiveHour?.usedPercent == 10)
         #expect(board.reports[.claude]?.sessionTitle == "Checkout")
-        board.receive(message("10", at: now.addingTimeInterval(5)), from: item)
+        board.receive(message("10", at: now.addingTimeInterval(5)), from: item, now: later)
         #expect(board.reports[.claude]?.reportedAt == now, "the same numbers within the quiet interval")
-        board.receive(message("11", at: now.addingTimeInterval(6)), from: item)
+        board.receive(message("11", at: now.addingTimeInterval(6)), from: item, now: later)
         #expect(board.reports[.claude]?.fiveHour?.usedPercent == 11)
-        board.receive(message("9", at: now), from: item)
+        board.receive(message("9", at: now), from: item, now: later)
         #expect(board.reports[.claude]?.fiveHour?.usedPercent == 11, "an older report never replaces a newer one")
         #expect(board.reports[.codex] == nil)
+
+        // The clock was an hour ahead and has been set back: the report dated
+        // then no longer keeps out the ones that follow.
+        let ahead = later.addingTimeInterval(3600)
+        board.receive(message("20", at: ahead), from: item, now: ahead)
+        let setBack = later.addingTimeInterval(1)
+        board.receive(message("21", at: setBack), from: item, now: setBack)
+        #expect(board.reports[.claude]?.fiveHour?.usedPercent == 21)
+        #expect(board.reports[.claude]?.reportedAt == setBack)
     }
 
     @Test func theColumnsHeightsStayInRange() {

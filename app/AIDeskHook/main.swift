@@ -127,7 +127,17 @@ func runStatusLine(_ command: String, input: Data) -> Int32 {
     for number in [SIGPIPE, SIGALRM, SIGTERM] { sigaddset(&defaults, number) }
     posix_spawnattr_setsigdefault(&attributes, &defaults)
     posix_spawnattr_setpgroup(&attributes, 0)
-    posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETPGROUP))
+    // `stop` must not run between the spawn and `statusLine`, or the command
+    // would outlive this program. The child gets the mask this program had.
+    var ending = sigset_t()
+    sigemptyset(&ending)
+    sigaddset(&ending, SIGALRM)
+    sigaddset(&ending, SIGTERM)
+    var mask = sigset_t()
+    sigprocmask(SIG_BLOCK, &ending, &mask)
+    posix_spawnattr_setsigmask(&attributes, &mask)
+    posix_spawnattr_setflags(
+        &attributes, Int16(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK))
     var child: pid_t = 0
     let shell = ["/bin/sh", "-c", command]
     var argv: [UnsafeMutablePointer<CChar>?] = shell.map { strdup($0) } + [nil]
@@ -136,11 +146,12 @@ func runStatusLine(_ command: String, input: Data) -> Int32 {
     }
     let spawned = posix_spawn(&child, "/bin/sh", &actions, &attributes, &argv, environ)
     close(ends[0])
+    if spawned == 0 { statusLine = child }
+    sigprocmask(SIG_SETMASK, &mask, nil)
     guard spawned == 0 else {
         close(ends[1])
         return 0
     }
-    statusLine = child
     // A blocked write ends with the child or with the alarm.
     input.withUnsafeBytes { raw in
         var offset = 0
@@ -164,16 +175,17 @@ let environment = ProcessInfo.processInfo.environment
 if arguments.count == 3, let socketPath = environment["AIDESK_EVENTS_SOCKET"],
     let session = environment["AIDESK_SESSION_ID"], let run = environment["AIDESK_RUN_ID"]
 {
-    let envelope: [String: Any] = [
-        "v": 1, "id": UUID().uuidString, "session": session, "run": run, "provider": arguments[1],
-        "event": arguments[2], "sentAt": Date().timeIntervalSince1970,
-        "fields": summary(of: input).merging(usage(from: input, event: arguments[2])) { _, new in new },
-    ]
+    let limits = usage(from: input, event: arguments[2])
     // A status line says nothing to the app until it has the limits.
-    if !isStatusLine || !HookWire.claudeUsage(statusLineInput: input).isEmpty,
-        let line = try? JSONSerialization.data(withJSONObject: envelope)
-    {
-        send(line, to: socketPath)
+    if !isStatusLine || !limits.isEmpty {
+        let envelope: [String: Any] = [
+            "v": 1, "id": UUID().uuidString, "session": session, "run": run, "provider": arguments[1],
+            "event": arguments[2], "sentAt": Date().timeIntervalSince1970,
+            "fields": summary(of: input).merging(limits) { _, new in new },
+        ]
+        if let line = try? JSONSerialization.data(withJSONObject: envelope) {
+            send(line, to: socketPath)
+        }
     }
 }
 if isStatusLine, let command = environment[HookWire.userStatusLineVariable], !command.isEmpty {

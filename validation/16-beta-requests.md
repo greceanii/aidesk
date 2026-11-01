@@ -89,3 +89,25 @@ An oddity not explained: `terminalGrid` 98x41 instead of 105x41 in 3 of the firs
 ## Test notes
 
 Fixed: `PlainLinkClickTests` raced with tests holding the global `CommandKeyLinks` across an await; the suite is serialized. Seen once each, passing on rerun, unrelated, not fixed: `theTotalLimitRemovesTheOldestFinishedRecording`, `RuntimeTests.gracefulTimeoutIncludesTheKeyPresses`.
+
+## Review of PR 19 (2026-11-01)
+
+Fixed:
+- A cancelled drag left `dragged` set, and a later drag of the other list moved that row. Each list now has its own drag type; both are declared. New UI test `testACancelledDragIsNotMovedByADragOfTheOtherList`.
+- Move Tab Left / Right scrolled to the main pane's tab, not the moved one.
+- The tab gap fell back to 150 pt during a drag.
+- A usage report dated ahead by a clock since set back kept out the following reports.
+- `usedPercent` rounded up into the next level; it now rounds down (99.5 is 99, critical).
+- A signal between the spawn and `statusLine` could orphan the status line command; the signals are now blocked across it.
+- The sidebar's scroll at its lower edge had no limit.
+- Rows with `ReorderRowButtonStyle` gained `focusable(interactions: .activate)` and Space.
+- `testTheTopBarMovesAndZoomsTheWindow` pressed off screen when the menu bar is not at (0, 0).
+
+Not changed, after checking:
+- The Move Up / Move Down shortcut: the Project menu registers it (`ProjectActions`).
+- A status line held up by the socket: measured on this Mac, a full backlog refuses `connect` at once and `write` stops only after 8192 bytes, far above a usual hook line.
+- The rows' pressed dim: following the press would take the mouse from the drag again.
+
+Checks: `Scripts/check.sh` passed (365 Core tests, 345 app tests, Debug and Release) before the last change, which touches only `IslandsUITests`; after it, lint and the test build passed. A manual run showed SIGTERM and SIGALRM end the status line command. The window between the spawn and `statusLine` was not reproduced. The user's two `Scripts/test.sh ui-reorder` runs: 4 of 5 each. All four `ReorderUITests` passed in both themes. `testTheTopBarMovesAndZoomsTheWindow` failed in both: first no move (the off-screen press), then +89 against +60, the instability recorded above, cause unknown; the test stops there, so its zoom part did not run.
+
+Not checked: Space with Full Keyboard Access, the tab gap's width and the sidebar's lower-edge scroll have no test and were not looked at. The drag test lets go outside the lists; Escape was not tried.

@@ -20,6 +20,9 @@ struct TabStrip: View {
     @State private var dragged: SessionID?
     /// Where the dragged tab would land, while the pointer is over the row.
     @State private var slot: DropSlot?
+    /// As wide as the tab that will land in the gap, measured when the drag
+    /// begins: while lifted, that tab is laid out with no width.
+    @State private var gapWidth: CGFloat = 150
     @State private var rows = ReorderRows<SessionID>()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,7 +65,8 @@ struct TabStrip: View {
                         .padding(.trailing, slot == DropSlot(before: nil) && item.id == tabs.last?.id ? gapWidth : 0)
                         .onDrag {
                             dragged = item.id
-                            return ReorderDrag.itemProvider()
+                            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
+                            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
                         }
                         .onGeometryChange(for: CGRect.self) {
                             $0.frame(in: .named(Self.space))
@@ -87,7 +91,7 @@ struct TabStrip: View {
             }
             .coordinateSpace(.named(Self.space))
             .onDrop(
-                of: [ReorderDrag.type],
+                of: [ReorderDrag.tabType],
                 delegate: ReorderDropDelegate(
                     isDragging: { dragged != nil },
                     update: { point in
@@ -129,16 +133,10 @@ struct TabStrip: View {
             // After the row has its new tab laid out.
             Task { @MainActor in withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(id: id) } }
         }
-        .onChange(of: model.keyboardTabMoves) {
-            guard let active else { return }
-            Task { @MainActor in position.scrollTo(id: active) }
+        .onChange(of: model.keyboardTabMove) { _, move in
+            guard let move else { return }
+            Task { @MainActor in position.scrollTo(id: move.tab) }
         }
-    }
-
-    /// The gap is as wide as the tab that will land in it.
-    private var gapWidth: CGFloat {
-        guard let dragged, let span = rows.spans[dragged], span.upperBound > span.lowerBound else { return 150 }
-        return CGFloat(span.upperBound - span.lowerBound)
     }
 
     private func scrollAtEdges(_ x: CGFloat) {

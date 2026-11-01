@@ -68,8 +68,6 @@ public struct ProjectView: Hashable, Sendable, Codable {
     }
 }
 
-/// Everything the window needs at launch, read at once (phase 05): metadata
-/// only, never a recording or the event log.
 /// The tabs of a project in the order the user put them (F17, phase 16).
 public struct SavedTabOrder: Hashable, Sendable, Codable {
     public let project: ProjectID
@@ -81,6 +79,8 @@ public struct SavedTabOrder: Hashable, Sendable, Codable {
     }
 }
 
+/// Everything the window needs at launch, read at once (phase 05): metadata
+/// only, never a recording or the event log.
 public struct SavedState: Hashable, Sendable {
     public var projects: [Project]
     public var workspaces: [Workspace]
@@ -95,7 +95,7 @@ public struct SavedState: Hashable, Sendable {
     /// The attention queue when the last launch ended, of sessions that still exist.
     public var attention: [SavedAttention]
     /// The tabs' order of the projects where the user changed it; of
-    /// session that still exist.
+    /// sessions that still exist.
     public var tabOrder: [SavedTabOrder]
     /// The projects hidden until a moment (F10), of projects that still exist.
     public var hiddenUntil: [SavedHiddenUntil]

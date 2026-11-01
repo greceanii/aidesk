@@ -76,8 +76,10 @@ public struct ProviderUsage: Hashable, Sendable {
 
     private static func window(_ fields: [String: String], _ name: String) -> UsageWindow? {
         guard let used = fields["\(name)_used"].flatMap(Double.init), used.isFinite else { return nil }
+        // Rounded down: at 99.5 the limit is not yet reached, and a level says so.
         return UsageWindow(
-            usedPercent: Int(used.rounded().clamped(to: 0...100)), resetsAt: fields["\(name)_resets"].flatMap(seconds))
+            usedPercent: Int(min(max(used, 0), 100).rounded(.down)), resetsAt: fields["\(name)_resets"].flatMap(seconds)
+        )
     }
 
     /// This report after `earlier`: a window this one does not mention stays
@@ -98,12 +100,6 @@ public struct ProviderUsage: Hashable, Sendable {
     /// The higher of the windows whose reset has not passed: a folded island.
     public func higherWindow(at now: Date) -> UsageWindow? {
         [fiveHour, week].compactMap { $0 }.filter { !$0.hasReset(at: now) }.max { $0.usedPercent < $1.usedPercent }
-    }
-}
-
-extension Double {
-    fileprivate func clamped(to range: ClosedRange<Double>) -> Double {
-        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }
 }
 

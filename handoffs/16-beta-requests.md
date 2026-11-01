@@ -82,6 +82,8 @@ None confirmed yet by the user.
 
 None in this phase. The user pushes `phase-16` and opens the PR. Next ready phase: 17 (security audit). Open from this phase, in `BACKLOG.md`: B02 (the 300 ms stalls were not caught) and B04 (the user's remark: a drag seems to stall at the drop; the likely cause is the system's drag image). `testTheTopBarMovesAndZoomsTheWindow` is unstable with an unknown cause; the user sees the window stay under the pointer.
 
+The review of PR 19 changed the code after build 4; results in `../validation/16-beta-requests.md`, "Review of PR 19". Left for the user's look: the tab gap's width while dragging, the sidebar's scroll at its lower edge, Space on a row with Full Keyboard Access.
+
 ## Completion criteria
 
 - [x] The user's choices from the prototypes built and looked at by the user (build 4, 2026-11-01).

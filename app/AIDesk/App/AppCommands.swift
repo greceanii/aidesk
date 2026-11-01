@@ -288,18 +288,14 @@ struct ProjectActions: View {
                 model.projects.setGroup(project.id, nil)
             }
         }
-        let sections = model.projects.sections
-        let hidden = model.sidebarVisibility.hiddenProjects
-        let up = ProjectSection.step(of: project.id, up: true, in: sections, hidden: hidden)
-        let down = ProjectSection.step(of: project.id, up: false, in: sections, hidden: hidden)
         MenuEntry.button(
             "Move Up", shortcut: KeyboardShortcut(.upArrow, modifiers: [.shift, .option, .command]),
-            isEnabled: up != nil
-        ) { if let up { model.projects.move(project.id, before: up.before) } }
+            isEnabled: model.projectStep(of: project.id, up: true) != nil
+        ) { model.moveProject(project.id, up: true) }
         MenuEntry.button(
             "Move Down", shortcut: KeyboardShortcut(.downArrow, modifiers: [.shift, .option, .command]),
-            isEnabled: down != nil
-        ) { if let down { model.projects.move(project.id, before: down.before) } }
+            isEnabled: model.projectStep(of: project.id, up: false) != nil
+        ) { model.moveProject(project.id, up: false) }
         MenuEntry.button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([
                 URL(filePath: project.rootPath, directoryHint: .isDirectory)

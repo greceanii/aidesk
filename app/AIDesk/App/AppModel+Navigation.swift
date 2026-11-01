@@ -1,6 +1,13 @@
 import AIDeskCore
 import Foundation
 
+/// A tab moved by Move Tab Left / Right. `serial` tells two moves of one tab
+/// apart, so the row follows each of them.
+struct KeyboardTabMove: Equatable {
+    let tab: SessionID
+    let serial: Int
+}
+
 /// Projects, tabs and the split (03.2–03.9).
 ///
 /// Everything here only chooses what the window shows. Switching a project,
@@ -60,7 +67,18 @@ extension AppModel {
     func moveTab(_ item: SessionItem, left: Bool) {
         guard let step = tabStep(of: item, left: left) else { return }
         moveTab(item, before: step)
-        keyboardTabMoves += 1
+        keyboardTabMove = KeyboardTabMove(tab: item.id, serial: (keyboardTabMove?.serial ?? 0) + 1)
+    }
+
+    /// Where Move Up / Move Down puts the project; nil at its section's ends.
+    func projectStep(of id: ProjectID, up: Bool) -> ReorderStep? {
+        ProjectSection.step(of: id, up: up, in: projects.sections, hidden: sidebarVisibility.hiddenProjects)
+    }
+
+    /// Move Up / Move Down.
+    func moveProject(_ id: ProjectID, up: Bool) {
+        guard let step = projectStep(of: id, up: up) else { return }
+        projects.move(id, before: step.before)
     }
 
     func session(_ id: SessionID?) -> SessionItem? {
