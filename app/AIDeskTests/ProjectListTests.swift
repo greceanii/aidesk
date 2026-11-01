@@ -62,6 +62,8 @@ struct ProjectListTests {
     /// The drag of a row carries the one type the lists accept, known to this process only.
     @Test func aReorderDragCarriesItsOwnType() {
         #expect(ReorderDrag.type.identifier == "dev.aidesk.AIDesk.reorder-row")
+        // Undeclared, the drag starts but every drop is refused.
+        #expect(ReorderDrag.type.isDeclared)
         let provider = ReorderDrag.itemProvider()
         #expect(provider.hasItemConformingToTypeIdentifier(ReorderDrag.type.identifier))
         #expect(!provider.hasItemConformingToTypeIdentifier("public.text"))

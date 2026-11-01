@@ -71,7 +71,9 @@ final class IslandsUITests: XCTestCase {
         waitForExpectations(timeout: 10)
         let before = window.frame
         // The middle of the top bar, between the project title and the buttons.
-        let bar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.width / 2, dy: 20))
+        // From the menu bar, which stays: a point of the window moves with the drag.
+        let screen = app.menuBars.firstMatch.coordinate(withNormalizedOffset: .zero)
+        let bar = screen.withOffset(CGVector(dx: before.midX, dy: before.minY + 20))
         bar.press(forDuration: 0.2, thenDragTo: bar.withOffset(CGVector(dx: 60, dy: 40)))
         let moved = window.frame
         XCTAssertEqual(moved.minX, before.minX + 60, accuracy: 4, "dragging the top bar did not move the window")

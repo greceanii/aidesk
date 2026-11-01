@@ -3,15 +3,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Dragging a project row or a tab to another place in its list (phase 16,
-/// F9, F17). The drag carries a type only this process knows, so no other
-/// view takes it as text and nothing leaves the app. The list has one drop
-/// target, and finds the place from the rows' positions (`ReorderRows`).
+/// F9, F17). The drag carries a type of its own and no data, so no other
+/// view takes it as text and nothing leaves the app. A drop of a type the app
+/// does not declare is refused, so `Config/AIDesk-Info.plist` declares it. The
+/// list has one drop target, and finds the place from the rows' positions
+/// (`ReorderRows`).
 enum ReorderDrag {
     static let type = UTType(exportedAs: "dev.aidesk.AIDesk.reorder-row")
 
     static func itemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
-        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { done in
             done(Data(), nil)
             return nil
         }

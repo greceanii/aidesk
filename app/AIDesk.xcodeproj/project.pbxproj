@@ -441,6 +441,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/AIDesk-Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AIDesk;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Greceanii Nicolai";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
@@ -464,6 +465,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/AIDesk-Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AIDesk;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Greceanii Nicolai";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
