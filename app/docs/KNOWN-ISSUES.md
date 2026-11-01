@@ -58,6 +58,11 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 | Background work is read only from Claude Code | A Claude session with a background shell, subagent or workflow stays "working in the background"; a watch (an artifact's comment subscription, `monitor`) does not count. AIDesk reads no background work from Codex: its session is finished at its Stop | accepted 2026-10-30 | F3, F18; Claude Code 2.1.314 |
 | Other programs have no status | A shell or another CLI has no hooks: its state is unknown, a terminal's attention signal (OSC 9) still reaches Attention | by design | ADR-005 |
 
+## Git and security
+
+- AIDesk does not run filters a repository defines in its own configuration when it looks at it (status, diff; phase 17, `SECURITY.md` SEC-01). A repository with its own local filter (`git-crypt`, `git lfs install --local`) can therefore show a file as changed in Changes, and its diff shows the stored bytes. Filters from your `~/.gitconfig`, `git-lfs` usually, work as before.
+- AIDesk is not a sandbox: an agent runs with your rights. See `SECURITY.md` for the threat model.
+
 ## Not in this beta
 
 | Limit | What it means for you | Status | Source |

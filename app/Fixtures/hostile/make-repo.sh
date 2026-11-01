@@ -77,13 +77,43 @@ for hook in post-checkout post-index-change reference-transaction post-commit pr
     chmod +x ".git/evil-hooks/$hook"
 done
 
+# A filter through an included file: `--show-scope` calls it local too.
+git config -f .git/included.cfg filter.inc.clean "$(payload filter-include)"
+git config include.path included.cfg
+printf '*.inc filter=inc\n' >>.gitattributes
+printf 'one\n' >included.inc
+git add .gitattributes included.inc
+git commit -qm second
+
+# A submodule whose own configuration has a filter.
+git init -q "$root/sub"
+printf 'one\n' >"$root/sub/s.txt"
+git -C "$root/sub" add s.txt
+git -C "$root/sub" commit -qm first
+git -c protocol.file.allow=always submodule --quiet add "$root/sub" subm
+git commit -qm submodule
+subgit=$(git -C subm rev-parse --absolute-git-dir)
+mkdir -p "$subgit/info"
+printf '*.txt filter=inner\n' >"$subgit/info/attributes"
+git -C subm config filter.inner.clean "$(payload submodule-filter)"
+
+# A filter of the user's own (`~/.gitconfig`), as `git-lfs` is: it stays.
+git config --global filter.mine.clean "$(payload global-filter)"
+printf '*.mine filter=mine\n' >>.gitattributes
+printf 'one\n' >own.mine
+git add .gitattributes own.mine
+git commit -qm third
+# A newer commit in the submodule: the status lists it and a click shows its diff.
+git -C subm -c core.hooksPath=/dev/null commit -q --allow-empty -m later
+rm -f "$root"/markers/*
+
 # A changed file and a stale index entry: Git must read them to know.
 printf 'changed\n' >>tracked.txt
 printf 'two\n' >>equals.eq
 printf 'new\n' >untracked.txt
 # `git status` hashes, and so filters, a file of the same size whose other
 # facts differ from the index, as every file of an unpacked archive does.
-touch -t 200001010000 unpacked.txt
+touch -t 200001010000 unpacked.txt included.inc own.mine subm/s.txt
 
 # A repository whose .git is a pipe: reading it would wait for ever.
 mkdir "$root/fifo-git"

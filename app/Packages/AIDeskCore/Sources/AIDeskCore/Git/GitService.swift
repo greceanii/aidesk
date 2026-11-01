@@ -130,6 +130,8 @@ public struct CommandLineGit: GitService {
         if size > limits.maxFileBytes { return .tooLarge(bytes: size) }
         let common = [
             "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3",
+            // As in the status: a look into a submodule would run its filters (SEC-01).
+            "--ignore-submodules=dirty",
         ]
         // The whole file is new: an untracked one, or a conflict whose our
         // side deleted it (`git diff --ours` has no stage 2 to compare with).

@@ -13,10 +13,10 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 17.1 Threat model | IN_PROGRESS | | `SECURITY.md` to be written with the verdicts |
-| 17.2 Review by area | IN_PROGRESS | `app/Fixtures/hostile/make-repo.sh` | Git and data at rest looked at with a hostile repository; hook, terminal, files, dependencies in progress |
-| 17.3 Findings list agreed with the user | TODO | | The whole list is shown before any fix; each medium is the user's decision |
-| 17.4 Fixes | TODO | | Each with a test that fails without it |
+| 17.1 Threat model | DONE (awaits agreement) | `SECURITY.md` | The user agrees it at the end |
+| 17.2 Review by area | DONE | `SECURITY.md` "Verdict by area"; `app/Fixtures/hostile/`, `Hostile*Tests` | Every area has a verdict that says tried or read |
+| 17.3 Findings list agreed with the user | **BLOCKED on the user** | `SECURITY.md` "Findings" | The whole list was shown; decisions wanted on SEC-02, SEC-03, SEC-04, SEC-05 |
+| 17.4 Fixes | IN_PROGRESS | SEC-01 fixed, `HostileRepositoryTests` fail without it | The mediums after the decisions; their reproductions are disabled tests in `HostileHookTests`, `HostileHookAppTests`, `HostileLinkTests` |
 | 17.5 Docs, perf-smoke, report | TODO | | |
 
 ## Environment
@@ -28,11 +28,13 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Implemented
 
-Nothing in the app yet. The hostile repository fixture: `app/Fixtures/hostile/make-repo.sh`, which only creates it under a temporary folder.
+- SEC-01 (high): `GitTool.run` runs `status` and `diff` with the filters of the repository's own configuration turned off through `GIT_CONFIG_*`, the user's global values kept; diff has `--ignore-submodules=dirty`. Limit in `app/docs/KNOWN-ISSUES.md`.
+- Hostile fixtures: `app/Fixtures/hostile/make-repo.sh`, `escape-sequences.sh`; both write only under a temporary folder.
+- `SECURITY.md`, the low and info findings in `BACKLOG.md` (B05–B12), RISKS Q46.
 
 ## Not implemented
 
-Everything from 17.3 on.
+The mediums SEC-02 to SEC-05 (the user's decisions); perf-smoke, `validation/17-security-audit.md`, USER-GUIDE, the manual checks. No real CLI was run: SEC-03's launch argument was read in the code.
 
 ## Decisions
 
@@ -46,15 +48,17 @@ The user's answers to the phase questions (2026-11-01):
 
 ## Checks
 
+`Scripts/check.sh` PASS (core 374, unit 349 tests, Debug and Release builds) with SEC-01 in; `Scripts/lint.sh` PASS. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
+
 Baseline SHA-256 prefixes at the start: `~/.claude/settings.json` 737ffed598c56ce5; `~/.codex/config.toml` 5e69ab99d4e1eb26; `~/.codex/hooks.json` bfc538d6ce403cca; `~/.gitconfig` 1939f773738d6c42. `~/.claude.json` is rewritten by Claude Code itself, this session included: a fresh baseline right before any real CLI run.
 
 ## Running and manual checks
 
-Not yet.
+Not yet: Automation Mode UI tests, the `.app` from Finder and the user's look at the build wait for the fixes of the mediums.
 
 ## Next actions
 
-Finish 17.2 (forged hook events, hostile terminal program, symlinks in the editor, dependencies), write `SECURITY.md`, show the findings (17.3).
+The user's decisions on SEC-02, SEC-03, SEC-04, SEC-05. Then enable their tests and fix what was chosen, 17.5, the manual checks, the user's agreement on `SECURITY.md`.
 
 ## Completion criteria
 

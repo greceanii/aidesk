@@ -56,6 +56,10 @@ public struct GitOutput: Sendable {
 /// literal (`*` in a file name is a file name), paths are printed as they
 /// are (`core.quotepath=false`), there are no colours, pager, prompts or
 /// filesystem monitor daemon.
+///
+/// A folder's own configuration is not trusted to run anything just because
+/// the folder is shown (phase 17, SEC-01): the commands that read the work
+/// tree run without the filters it defines (`repositoryFilterOverrides`).
 public struct GitTool: Sendable {
     public let executable: String
     public let environment: [String: String]
@@ -136,6 +140,11 @@ public struct GitTool: Sendable {
         else { throw .folderMissing(directory) }
         observer?(arguments, directory)
         let command = arguments.first ?? ""
+        var environment = environment
+        if Self.commandsReadingTheWorkTree.contains(command) {
+            // Not counted by the observer: it is a part of this command.
+            environment.merge(try await repositoryFilterOverrides(in: directory)) { _, override in override }
+        }
         let result: ProcessRunResult
         do {
             result = try await ProcessRunner.run(
@@ -154,6 +163,62 @@ public struct GitTool: Sendable {
         }
         return GitOutput(
             exitCode: code, output: result.output, errorOutput: result.errorOutput, truncated: result.outputTruncated)
+    }
+
+    /// The commands that hash work tree files, and so start a clean filter,
+    /// when the folder is only being looked at. An action the user asked for
+    /// (Switch, a new worktree) behaves as in a terminal.
+    static let commandsReadingTheWorkTree: Set<String> = ["status", "diff"]
+
+    /// The environment that turns off the filters `directory`'s own
+    /// configuration defines. An error, not an empty answer, when it cannot
+    /// be read: the command must not then run with them on.
+    private func repositoryFilterOverrides(in directory: String) async throws(GitProblem) -> [String: String] {
+        let result: ProcessRunResult
+        do {
+            result = try await ProcessRunner.run(
+                executable, Self.globalOptions + ["config", "--list", "--show-scope", "-z"],
+                workingDirectory: directory, environment: environment, timeout: .seconds(15), input: nil,
+                outputLimit: nil)
+        } catch {
+            throw .launchFailed("\(error)")
+        }
+        guard !result.timedOut, case .exited(0) = result.termination else {
+            let line = result.errorOutput.split(whereSeparator: \.isNewline).first.map(String.init) ?? "no answer"
+            throw .failed(command: "config", message: line)
+        }
+        return Self.repositoryFilterOverrides(configList: result.output)
+    }
+
+    /// From `git config --list --show-scope -z`: a repository's or worktree's
+    /// `filter.<driver>.*` goes back to the value of the user's or system's
+    /// configuration, so `git-lfs` set up globally keeps working, or to
+    /// nothing. Through `GIT_CONFIG_*`, which sits above the repository's
+    /// file and, unlike `-c`, takes a driver named with `=`.
+    static func repositoryFilterOverrides(configList: String) -> [String: String] {
+        var trusted: [String: String] = [:]
+        var local: Set<String> = []
+        // `scope NUL key NEWLINE value NUL`, a key without a value has no newline.
+        let fields = configList.split(separator: "\0", omittingEmptySubsequences: false)
+        for index in stride(from: 0, to: fields.count - 1, by: 2) {
+            let entry = fields[index + 1].split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+            let key = String(entry[0])
+            guard key.hasPrefix("filter."),
+                ["clean", "smudge", "process", "required"].contains(key.split(separator: ".").last ?? "")
+            else { continue }
+            if ["local", "worktree"].contains(fields[index]) {
+                local.insert(key)
+            } else {
+                trusted[key] = entry.count > 1 ? String(entry[1]) : "true"
+            }
+        }
+        guard !local.isEmpty else { return [:] }
+        var overrides = ["GIT_CONFIG_COUNT": String(local.count)]
+        for (number, key) in local.sorted().enumerated() {
+            overrides["GIT_CONFIG_KEY_\(number)"] = key
+            overrides["GIT_CONFIG_VALUE_\(number)"] = trusted[key] ?? (key.hasSuffix(".required") ? "false" : "")
+        }
+        return overrides
     }
 
     /// Runs a command that must succeed and returns its output.
