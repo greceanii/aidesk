@@ -62,7 +62,7 @@ The perf-smoke row: 89ce9ec, interleaved A/B with d425d35, no regression (footpr
 
 NOT_RUN, the user's:
 
-1. From `app/`: `Scripts/test.sh ui` (Automation Mode permission; do not use the Mac meanwhile).
+1. DONE by the user at 7b51da6: `Scripts/test.sh ui` 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
 2. `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
 3. `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
