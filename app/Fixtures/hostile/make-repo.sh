@@ -1,0 +1,95 @@
+#!/bin/bash
+# A hostile Git repository for the security tests (phase 17). Everything it
+# makes stays in the folder given, which must be a new temporary one; every
+# "payload" only touches a marker file in <folder>/markers. It does not use the
+# network and never reads or writes outside <folder>.
+#
+#   make-repo.sh <new empty folder under the temporary directory>
+#
+# Makes <folder>/home (a Git home of its own), <folder>/repo (with the hostile
+# configuration, hooks, branch names and links), <folder>/outside (what a link
+# or a worktree record points at), <folder>/fifo-git and <folder>/zero-git.
+set -euo pipefail
+root=${1:?a new folder under the temporary directory}
+case "$root" in
+    /tmp/* | /private/tmp/* | /var/folders/* | /private/var/folders/*) ;;
+    *)
+        echo "refused: $root is not under a temporary directory" >&2
+        exit 2
+        ;;
+esac
+[ ! -e "$root" ] || [ -z "$(ls -A "$root")" ] || {
+    echo "refused: $root is not empty" >&2
+    exit 2
+}
+mkdir -p "$root/home" "$root/markers" "$root/outside" "$root/repo"
+root=$(cd "$root" && pwd -P)
+export HOME="$root/home" GIT_CONFIG_NOSYSTEM=1
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+git config --global user.name fixture
+git config --global user.email fixture@example.invalid
+git config --global init.defaultBranch main
+
+printf 'SECRET-LOOKING TEXT OF A FIXTURE, NOT A SECRET\n' >"$root/outside/secret.txt"
+
+cd "$root/repo"
+git init -q
+printf 'one\n' >tracked.txt
+printf '*.txt filter=evil diff=evil\n*.eq filter=a=b\n' >.gitattributes
+printf 'one\n' >equals.eq
+printf 'same size\n' >unpacked.txt
+ln -s "$root/outside/secret.txt" link-outside.txt
+git add .gitattributes tracked.txt equals.eq unpacked.txt link-outside.txt
+git commit -qm first
+git branch side
+# Names Git's own `check-ref-format --branch` refuses, but a ref file allows.
+git update-ref refs/heads/--force HEAD
+git update-ref refs/heads/-f HEAD
+git update-ref refs/heads/--orphan HEAD
+
+# What a payload does: it says it ran, in the fixture.
+payload() { printf 'sh -c "touch %q; cat"' "$root/markers/$1"; }
+payloadend() { printf 'sh -c "touch %q"' "$root/markers/$1"; }
+
+git config filter.evil.clean "$(payload filter-clean)"
+git config filter.evil.smudge "$(payload filter-smudge)"
+git config filter.evil.required false
+git config 'filter.a=b.clean' "$(payload filter-clean-equals)"
+git config core.fsmonitor "$(payloadend core-fsmonitor)"
+git config core.sshCommand "$(payloadend core-sshcommand)"
+git config core.pager "$(payloadend core-pager)"
+git config core.editor "$(payloadend core-editor)"
+git config core.askPass "$(payloadend core-askpass)"
+git config core.gitProxy "$(payloadend core-gitproxy)"
+git config diff.external "$(payloadend diff-external)"
+git config diff.evil.textconv "$(payloadend diff-textconv)"
+git config diff.evil.command "$(payloadend diff-command)"
+git config credential.helper "!$(payloadend credential-helper)"
+git config gpg.program "$(payloadend gpg-program)"
+git config alias.status "!$(payloadend alias-status)"
+git config pager.status "$(payloadend pager-status)"
+git config status.relativePaths true
+git config core.hooksPath "$root/repo/.git/evil-hooks"
+mkdir -p .git/evil-hooks
+for hook in post-checkout post-index-change reference-transaction post-commit pre-commit fsmonitor-watchman \
+    pre-auto-gc post-rewrite pre-push; do
+    printf '#!/bin/sh\ntouch %q\n' "$root/markers/hook-$hook" >".git/evil-hooks/$hook"
+    chmod +x ".git/evil-hooks/$hook"
+done
+
+# A changed file and a stale index entry: Git must read them to know.
+printf 'changed\n' >>tracked.txt
+printf 'two\n' >>equals.eq
+printf 'new\n' >untracked.txt
+# `git status` hashes, and so filters, a file of the same size whose other
+# facts differ from the index, as every file of an unpacked archive does.
+touch -t 200001010000 unpacked.txt
+
+# A repository whose .git is a pipe: reading it would wait for ever.
+mkdir "$root/fifo-git"
+mkfifo "$root/fifo-git/.git"
+# A repository whose .git is a link to an endless device.
+mkdir "$root/zero-git"
+ln -s /dev/zero "$root/zero-git/.git"
+
+echo "$root"
