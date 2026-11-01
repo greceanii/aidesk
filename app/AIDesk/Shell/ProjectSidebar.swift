@@ -393,7 +393,7 @@ struct ProjectRow: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReorderRowButtonStyle())
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(helpText)
@@ -636,7 +636,7 @@ struct WorktreeRow: View {
             .opacity(isRemoving ? 0.5 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReorderRowButtonStyle())
         .disabled(isRemoving)
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
@@ -720,7 +720,7 @@ struct RepositoryRow: View {
             .background(RowBackground(isSelected: isSelected, isHovered: isHovered, isActive: windowIsKey))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReorderRowButtonStyle())
         .padding(.horizontal, DesignTokens.rowSelectionInset)
         .onHover { isHovered = $0 }
         .help(repository.id)

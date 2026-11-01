@@ -1,6 +1,6 @@
 # Validation report 16 — the beta days' larger requests
 
-Status: IN PROGRESS. Open: the run of the UI tests, including the new drag test `ReorderUITests` (written and compiled, never run: it needs the user's Automation Mode), the user's look at the built app.
+Status: IN PROGRESS. Open: the UI tests. The user's run of 2026-11-01: 38 tests, 35 passed, 3 failed: `ReorderUITests` twice, which found a real bug, now fixed but not re-run (a standard button kept the mouse, so a row's drag never started), and `testTheTopBarMovesAndZoomsTheWindow` (the window moved +89 against +60, not yet explained). Then the user's look at a new build.
 
 Date / commit: 2026-10-30; phase start d1bc5f6 (branch `phase-16`); see `git log`.
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2, 3 screens; Xcode 26.3, Swift 6.2.4. Claude Code 2.1.314, Codex CLI 0.166.0.

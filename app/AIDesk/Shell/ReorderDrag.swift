@@ -23,6 +23,15 @@ enum ReorderDrag {
     static let scrollStep: CGFloat = 10
 }
 
+/// A row's button that leaves the drag to `onDrag`: a standard button keeps
+/// the pressed mouse to itself, so its row never starts a drag (found by
+/// `ReorderUITests`). Still a button for VoiceOver and the UI tests.
+struct ReorderRowButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onTapGesture { configuration.trigger() }
+    }
+}
+
 /// Where the rows of a list are on screen, along its axis. Read only by a
 /// drag: a reference, so a scroll does not redraw the list.
 @MainActor

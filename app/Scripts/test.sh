@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
@@ -75,6 +75,12 @@ for suite in $suites; do
     ui)
       run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests
       grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
+      ;;
+    ui-reorder)
+      run_xcodebuild test-ui-reorder test "${xcode_flags[@]}" -only-testing:AIDeskUITests/ReorderUITests \
+        -only-testing:AIDeskUITests/ReorderUITestsDark \
+        -only-testing:AIDeskUITests/IslandsUITests/testTheTopBarMovesAndZoomsTheWindow
+      grep -E 'Executed .* tests' "$build_dir/logs/test-ui-reorder.log" | tail -1
       ;;
     snapshots)
       shots="${AIDESK_SNAPSHOT_DIR:-${app_dir:h}/validation/14-design-system/raw/snapshots}"

@@ -14,7 +14,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 16.1 | DONE | 8446b1a, 773203f, b182035; prototype `1793378035-2071`, system `1793378040-8d30` | Page "Requests · phase 16": 16 boards (F9 / F17 ×4, F10 ×3, F11 ×5, F12 ×4) and the proposed system cards `AppIcon`, `UsagePanel`, published and read back. The user chose **F11 B**, **F12 F** (after asking for more variants: D, E, F added) with the agents' colour logos and blue bars, orange from 80% and red from 95%, and **N1**. 21 boards. **Waits for the user:** a look at the board of F's 12 states |
-| 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: `ReorderUITests` (projects and tabs dragged, both orders after a restart, both themes) compiles and waits for the user's Automation Mode; the user's look |
+| 16.2 | IN_PROGRESS | 9e8d59e; unit tests | F9, F17 built with the keyboard alternative. No schema migration (setting row, existing `sortOrder`), so nothing to copy (Q38). A real drag is not yet verified: The user's first run of `Scripts/test.sh ui` (2026-11-01, 38 tests, 3 failed): `ReorderUITests` in both themes showed no drag session at all (the recording: no drag image, no drop line), so **a standard button kept the mouse to itself and dragging did not start**. Fixed with `ReorderRowButtonStyle` on the project, repository, worktree and tab rows (these rows no longer dim while pressed); not yet re-run. Left: `Scripts/test.sh ui-reorder`, then all of `ui`; the user's look |
 | 16.3 | IN_PROGRESS | 6c32463; `HideUntilTests`, `HideUntilAppTests` on an injected clock | Built. The submenu says "Now until …" instead of a checkmark, a small difference from the board. The native menus wait for the user's look |
 | 16.4 | IN_PROGRESS | f92e139; Release has `AppIcon.icns`, 256 and 16 px looked at | Built, every size. The Dock and Finder wait for the user's look |
 | 16.5 | IN_PROGRESS | bcd14f2 (app), a3119b8 (design: cards `UsagePanel`, `AgentLogos`, `DragReorder`, `HideUntil`, tokens); system `1793380807-53b8`, prototype `1793380820-b277`; core 364, unit 342, `usage-*` snapshots looked at | Built against fake input and the real `aidesk-hook`. Real CLIs, the user's go ("CLI да"): `Scripts/test.sh cli-usage` passed, values match the CLIs' own screens and the user's status line is printed (report). **Left:** the user's look |
@@ -80,10 +80,10 @@ None confirmed yet by the user.
 
 ## Next actions
 
-All the agent's work is done. Waiting for the user:
+Waiting for the user:
 
-1. `Scripts/test.sh ui` with Automation Mode. `ReorderUITests` has never run; if it fails, look first at the test's drag (XCUITest and SwiftUI's `onDrag`), then at the app.
-2. The look at `app/build/AIDesk-beta-4e8a6b6.zip`, SHA-256 `23135b7e8bc9543f690aea7f1ae6dc37816bd74ee106c49774e5b54d910e6e1f`, build 1.0.0 (3): the icon, F9, F17, F10, F12. No app code changed since that build. No schema migration, nothing to copy first (Q38).
+1. `Scripts/test.sh ui-reorder` with Automation Mode: the drag fix, and `testTheTopBarMovesAndZoomsTheWindow`, which failed in the same run (the window moved +89 against +60; `WindowChrome.swift` has no change in this phase, and the test's target point is relative to the window that moves, so the test is the first suspect, not proven).
+2. When it passes: a new Release zip, build 4 (`app/build/AIDesk-beta-4e8a6b6.zip` has the bug: dragging does not start), all of `Scripts/test.sh ui`, then the user's look: the icon, F9, F17, F10, F12. No schema migration, nothing to copy first (Q38).
 
 Then: STATUS.md DONE, this handoff's completion, the final commit `Phase 16: <result>`. Next ready phase: 17.
 

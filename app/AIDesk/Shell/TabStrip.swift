@@ -215,7 +215,7 @@ struct TabButton: View {
             .background { TabShape(fill: fill, border: border) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReorderRowButtonStyle())
         // Below the overlay: a double click on the × only closes.
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
         // On the tab's own button, not on what holds it and the close button
