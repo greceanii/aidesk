@@ -76,8 +76,10 @@ class ReorderUITests: XCTestCase, ThemedUITest {
         let second = data.app(appearance: Self.appearance)
         second.launch()
         XCTAssertTrue(second.windows["AIDesk"].waitForExistence(timeout: 10))
-        waitForValue(second.buttons.matching(identifier: "tab"), "count == 3")
         assertProjects(second, ["ui-three", "ui-one", "ui-two"])
+        // No project was chosen by hand, so the first in the list is selected.
+        projectRow(second, "ui-one").click()
+        waitForValue(second.buttons.matching(identifier: "tab"), "count == 3")
         assertTabs(second, ["Session 2", "Session 3", "Session 1"])
         second.terminate()
     }
