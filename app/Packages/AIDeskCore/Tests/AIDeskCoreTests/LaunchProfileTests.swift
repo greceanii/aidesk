@@ -310,6 +310,21 @@ struct LaunchProfileResolverTests {
         }
     }
 
+    /// SEC-03: a reference saved before the check, or forged in the database.
+    @Test func aSavedReferenceThatIsAFlagIsNeverLaunched() async throws {
+        let sandbox = try Sandbox()
+        let resolver = sandbox.resolver(path: .success("\(sandbox.bin.path):/usr/bin"))
+        for provider in [SessionProvider.claude, .codex] {
+            await #expect(throws: LaunchProblem.invalidSessionReference) {
+                try await resolver.resolve(
+                    LaunchRequest(
+                        provider: provider, workingDirectory: sandbox.project.path,
+                        resume: ProviderSessionRef(provider: provider, value: "--dangerously-skip-permissions")),
+                    for: run)
+            }
+        }
+    }
+
     @Test func codexIsFoundInPathAndRunsWithoutTheDaemon() async throws {
         let sandbox = try Sandbox()
         let resolver = sandbox.resolver(path: .success("relative/bin:\(sandbox.bin.path):/usr/bin"))

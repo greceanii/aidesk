@@ -182,8 +182,22 @@ final class TextDocument: Identifiable {
         if isTruncated { return "Only the start of this large file is shown; it is not edited here." }
         if format?.isEditable == false { return "The file is not UTF-8 or UTF-16 text; it is not edited here." }
         if diskState == .deleted && !isDirty { return "The file was deleted on disk." }
+        if isGuardedLink { return "This link leads outside the project; Edit Anyway turns editing on." }
         return nil
     }
+
+    /// The file is a link to somewhere outside the workspace's folder (SEC-05).
+    /// The tab shows the link's name, and typing is saved at once, so a file
+    /// such as a shell's startup file is not edited without the user saying so.
+    var leadsOutsideTheProject: Bool {
+        LocalFileWorkspace.relativePath(key.canonicalPath, in: root) == nil
+    }
+
+    /// The user chose Edit Anyway; for as long as the document is open.
+    var allowsEditingOutsideTheProject = false
+
+    /// Nothing is written while this is so.
+    var isGuardedLink: Bool { leadsOutsideTheProject && !allowsEditingOutsideTheProject }
 
     // MARK: Reading (06.7)
 
@@ -467,7 +481,9 @@ final class TextDocument: Identifiable {
     }
 
     private func write(expected: FileVersion?, digest: ContentDigest?) async -> SaveOutcome {
-        guard content == .text, let format, readOnlyReason == nil || diskState == .deleted else { return .notSaved }
+        guard content == .text, let format, !isGuardedLink, readOnlyReason == nil || diskState == .deleted else {
+            return .notSaved
+        }
         let text = storage.string
         // The buffer is what the file holds: nothing to write.
         if text == savedText && diskState == .inSync && expected == baseline?.version {

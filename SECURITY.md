@@ -1,6 +1,6 @@
 # AIDesk security
 
-The threat model, the audit's verdict per area and its findings (phase 17). Status of this document: **a draft for the user's agreement**; phase 17 is not DONE before the user agreed it and the findings.
+The threat model, the audit's verdict per area and its findings (phase 17). Status of this document: the user decided each medium on 2026-11-01; **the document as a whole awaits the user's agreement**, and phase 17 is not DONE before it.
 
 Checked on macOS 15.7.4 (arm64), Git 2.52.0, at d425d35 and later commits of `phase-17`. The hostile fixtures are in `app/Fixtures/hostile/`; they create and write only under a temporary folder.
 
@@ -49,13 +49,13 @@ AIDesk is a local, single-user Mac app that runs the user's own CLIs. It has no 
 
 | Area | Verdict | Evidence |
 |---|---|---|
-| **Hook path** | **Findings SEC-02, SEC-03, SEC-08** — the transport itself holds | Tried: forged lines through `HookMessage.parse` (`HostileHookTests`, `HostileHookAppTests`). Socket: folder 0700, socket 0600, `getpeereid` same user, no network listener; lines over 64 KB refused; only the allow-listed fields kept, each cut to 200 characters; a run ID the app does not have is refused (existing tests). A sandbox that denies the network also denies the socket: `sandbox-exec` with `(deny network*)` gets `Operation not permitted`; one that only denies file writes connects |
+| **Hook path** | **Findings SEC-02, SEC-03 (fixed), SEC-08** — the transport itself holds | Tried: forged lines through `HookMessage.parse` (`HostileHookTests`, `HostileHookAppTests`). Socket: folder 0700, socket 0600, `getpeereid` same user, no network listener; lines over 64 KB refused; only the allow-listed fields kept, each cut to 200 characters; a run ID the app does not have is refused (existing tests). A sandbox that denies the network also denies the socket: `sandbox-exec` with `(deny network*)` gets `Operation not permitted`; one that only denies file writes connects |
 | **Process launch** | Clean | Read: argument vectors, never a shell line of user data; `cd --`; the environment built, `DYLD_*` and outer agents' markers removed; settings JSON through `--settings`, not a file in the project. The one way in from outside is SEC-03 |
 | **Status line command (phase 16)** | Clean | Read and tested (`UsageTests`): the user's own status line stays theirs; only the limits leave, model, path and cost do not |
 | **Terminal input from programs** | Clean | Tried: `Fixtures/hostile/escape-sequences.sh` in a real terminal (`HostileTerminalTests`). Answers that came back hold no title (CSI 20/21 give an empty report), no echoed DECRQSS or XTGETTCAP string, no line break; OSC 52 write and read denied, clipboard unchanged; 2 MB strings in OSC and DCS, huge CSI parameters and sizes, sixel and kitty images ended in 5 s with the app alive. Read: paste and dropped paths replace ESC and controls; OSC 9/99/777 text is not kept. SwiftTerm's own CVE-2022-23465 (title echo, before 1.2.0) does not apply to 1.99.0 and the fixture confirms it |
 | **Links and paths** | Clean but for SEC-09 | Read and tested: only http, https, mailto and existing files; other schemes refused; a file is never launched (Finder reveal or the editor); no URL types or Apple Events in `Info.plist` |
-| **Files** | **Finding SEC-05** | Tried: `HostileLinkTests`. Read: atomic save with `O_EXCL`, canonical keys, a tree that does not follow a link back up. `.git` as a FIFO or `/dev/zero` does not hang the app (tried) |
-| **Git** | **Findings SEC-01 (high), SEC-04, SEC-06** | Tried: `Fixtures/hostile/make-repo.sh`. Read commands with the fixture's `core.fsmonitor`, `diff.external`, textconv, pager, alias, `core.hooksPath` and post-index-change hook did not fire; only filters did. `git worktree remove` refuses a forged worktree record. Git runs with an absolute path and a built environment |
+| **Files** | **Finding SEC-05 (fixed)** | Tried: `HostileLinkTests`. Read: atomic save with `O_EXCL`, canonical keys, a tree that does not follow a link back up. `.git` as a FIFO or `/dev/zero` does not hang the app (tried) |
+| **Git** | **Findings SEC-01 (high, fixed), SEC-04 (accepted), SEC-06** | Tried: `Fixtures/hostile/make-repo.sh`. Read commands with the fixture's `core.fsmonitor`, `diff.external`, textconv, pager, alias, `core.hooksPath` and post-index-change hook did not fire; only filters did. `git worktree remove` refuses a forged worktree record. Git runs with an absolute path and a built environment |
 | **Data at rest** | **Finding SEC-10** (low) | `stat` on the user's data, nothing read or changed: database, WAL, recordings, drafts, sockets and logs 0600/0700; the data root 0755 and `projects.imported-*.json` 0644, under `~/Library` 0700. Recordings are excluded from Time Machine; the database is not (accepted, phase 11) |
 | **Privacy of the activity log and diagnostics** | Clean but for SEC-11 | Read and tested: diagnostics by allow-list with redaction; the activity log holds counts, no home path (0 lines). The unified log has paths as public |
 | **Dependencies** | Clean | `Scripts/verify-dependencies.sh` PASS, `Package.resolved` unchanged. OSV by public package name: GRDB.swift, swift-argument-parser, tree-sitter: none; SwiftTerm: only GHSA-jq43-q8mx-r7mq, fixed before our 1.99.0. tree-sitter's Wasm runtime, source of the 2026 advisories for 0.26 packages, is not built here. System SQLite: its advisories need attacker-written SQL or the session extension, and AIDesk runs only its own statements |
@@ -71,12 +71,12 @@ Severity is about this app's model above: the same-user program is not an attack
 | ID | Severity | Finding | State |
 |---|---|---|---|
 | SEC-01 | **High** | Showing a project runs a command from its `.git/config` (status and diff run a clean filter) | **Fixed**, `HostileRepositoryTests` |
-| SEC-02 | Medium | A forged hook line stops the app, and leaves a session's timeline unreadable for good | The user's decision |
-| SEC-03 | Medium | A forged hook line chooses the flags of a later Resume | The user's decision |
-| SEC-04 | Medium | Explicit Git actions run the repository's hooks and filters | The user's decision |
-| SEC-05 | Medium | Typing in a linked file writes outside the project, with only the link's name shown | The user's decision |
+| SEC-02 | Medium | A forged hook line stops the app, and leaves a session's timeline unreadable for good | **Fixed** (the user's decision, 2026-11-01), `HostileHookTests`, `HostileHookAppTests` |
+| SEC-03 | Medium | A forged hook line chooses the flags of a later Resume | **Fixed** (the user's decision), `HostileHookTests`, `HostileHookAppTests`, `LaunchProfileTests` |
+| SEC-04 | Medium | Explicit Git actions run the repository's hooks and filters | **Accepted and documented** (the user's decision: option A) |
+| SEC-05 | Medium | Typing in a linked file writes outside the project, with only the link's name shown | **Fixed** (the user's decision: option A), `HostileLinkTests` |
 | SEC-06 | Low | A branch named `--force` becomes a flag of `git worktree add` | Backlog |
-| SEC-07 | Low | A forged future date freezes a session's status until restart | Backlog, or with SEC-02 |
+| SEC-07 | Low | A forged future date freezes a session's status until restart | **Fixed** with SEC-02 |
 | SEC-08 | Low | No limit on hook lines: one program can grow the database without end | Backlog |
 | SEC-09 | Low | A terminal link's text can differ from the address a plain click opens | Backlog |
 | SEC-10 | Low | The data root and the imported project list are readable by other local users' processes if `~/Library` is ever opened | Backlog |
@@ -93,7 +93,7 @@ Severity is about this app's model above: the same-user program is not an attack
 
 **Fix (done).** Every status and diff runs with the filters defined in the repository's own configuration turned off through `GIT_CONFIG_*`, and diff gets `--ignore-submodules=dirty` as status has. Filters of the user's global configuration stay, `git-lfs` included; a driver the repository redefines goes back to the user's value. If the configuration cannot be listed the command does not run. `HostileRepositoryTests` fail without either part (run so on 2026-11-01); their control shows plain Git firing the same fixture. This needs Git 2.31 or later (`GIT_CONFIG_COUNT`); the Command Line Tools of every supported macOS have it.
 
-**Limit.** A repository with its own local filter (`git-crypt`, `git lfs install --local`) can show a file as changed in Changes when its stat data is stale, and its diff shows the stored bytes: AIDesk never runs that filter. An agent's or the user's own Git in a terminal is not touched.
+**Limit.** Git commands other than status and diff, such as an explicit Switch, still run filters (SEC-04). A repository with its own local filter (`git-crypt`, `git lfs install --local`) can show a file as changed in Changes when its stat data is stale, and its diff shows the stored bytes: AIDesk never runs that filter. An agent's or the user's own Git in a terminal is not touched.
 
 ### SEC-02 — Medium: a forged hook line stops the app
 
@@ -101,7 +101,7 @@ Severity is about this app's model above: the same-user program is not an attack
 
 **Reach.** A program in a session, or a sandbox that allows the network. A crash ends every live session; such a program could `kill` the app anyway, so what is new is the lasting damage to one session's timeline.
 
-**Fix proposed.** `HookMessage.parse` refuses a date that is not finite or outside 2000–2100; a date more than a minute in the future counts as the arrival time (closes SEC-07 too); `ProviderUsage` ignores such times; the conversions to `Int` saturate. Estimate: 1–2 hours, tests ready. No schema change. Rows already written are not repaired: the user's database has none unless forged.
+**Fix (done).** `HookMessage.parse` refuses a date outside 2000–2100; a date more than a minute ahead of its arrival counts as the arrival (closes SEC-07); `ProviderUsage` ignores implausible times; the conversions to whole numbers are bounded. No schema change. Rows already written are not repaired: a database has one only if a line was forged before this fix. A `usage_at` up to 2100 can still hold the board's order: only the numbers of SEC-14.
 
 ### SEC-03 — Medium: a forged hook line chooses the flags of a later Resume
 
@@ -109,7 +109,7 @@ Severity is about this app's model above: the same-user program is not an attack
 
 **Reach.** A program in a session writes it once; the flag is used when the user later presses Resume, with nothing visible. It would outlast a sandbox that allows the network (`--dangerously-bypass-approvals-and-sandbox`). Outside a sandbox the program could edit the CLI's configuration anyway.
 
-**Fix proposed.** Only `[A-Za-z0-9_-]`, first character a letter or digit, up to 128 characters: at adoption and again at launch, so a stored bad value is dropped. Estimate: under an hour; the formats are those of both CLIs' real IDs (UUIDs in the recordings of phase 04).
+**Fix (done).** Only `[A-Za-z0-9_-]`, first character a letter or digit, up to 128 characters. A line with another value does not change the reference, and a launch refuses one already saved, with a message: the user starts a new session. Both CLIs' IDs are UUIDs (`CLI-INTEGRATION.md`), which pass.
 
 ### SEC-04 — Medium: explicit Git actions run the repository's hooks and filters
 
@@ -117,10 +117,7 @@ Severity is about this app's model above: the same-user program is not an attack
 
 **Reach.** One click by the user on a hostile repository. It is what the same click in a terminal does; `GitTool` keeps it deliberately so that `git-lfs` and a project's own `post-checkout` work.
 
-**Options.**
-- **A (recommended).** Leave it, and say it in the USER-GUIDE and this file: Git actions in AIDesk behave as in a terminal, so do not act on a repository you do not trust. After SEC-01 nothing runs before the user acts. No code.
-- **B.** `-c core.hooksPath=/dev/null` and the filters off for AIDesk's writes. Safe, but a project's `post-checkout` and LFS smudge silently stop: a checkout can leave pointer files, which is a data-looking bug.
-- **C.** One warning per repository before the first Git action when it has hooks or local filters. About half a day, plus a dialog design.
+**Decision (the user, 2026-11-01): accepted.** Git actions in AIDesk behave as in a terminal, so do not act on a repository you do not trust (USER-GUIDE). After SEC-01 nothing runs before the user acts. Turning hooks and filters off was refused because a project's `post-checkout` and LFS smudge would silently stop; a warning was not wanted.
 
 ### SEC-05 — Medium: typing in a linked file writes outside the project
 
@@ -128,10 +125,7 @@ Severity is about this app's model above: the same-user program is not an attack
 
 **Reach.** A click and typing, with save as you type (no Save to think about). The tree marks a link and its tooltip names the target; the editor's header does not. Plain links to shared files inside a project are normal and must keep working.
 
-**Options.**
-- **A (recommended).** A file whose real path is outside the workspace's folder opens read-only, with a line "Link to <full path>, outside this project" and an **Edit Anyway** button; a link inside the project stays as it is. About 2 hours; no schema change.
-- **B.** Only the line, editable. An hour; save as you type still writes on the first character.
-- **C.** Leave it and document it.
+**Fix (done, the user's decision).** A file whose real path is outside the workspace's folder opens read-only, with a banner naming the full path, **Edit Anyway** and Show in Finder; nothing is written before Edit Anyway, which lasts as long as the document is open. A link inside the project stays editable, and a saved link stays a link. No schema change.
 
 ## Input for phase 12 (signed and notarized builds)
 

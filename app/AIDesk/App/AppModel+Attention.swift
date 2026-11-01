@@ -15,7 +15,8 @@ extension AppModel {
     /// A message of the hook command. It is accepted only for a run of this
     /// launch that is alive and of the same provider (ADR-005); anything else
     /// is refused and only counted.
-    func receiveHook(_ message: HookMessage) {
+    func receiveHook(_ line: HookMessage) {
+        let message = line.arrived(at: time.now().wall)
         guard let item = sessions.first(where: { $0.run == message.run }) else {
             hub.refuse("no run \(message.run.run) in this launch")
             return
@@ -69,7 +70,8 @@ extension AppModel {
             // that ends (after `/clear`, the old one): never the reference.
             if outcome != .duplicate, outcome != .otherRun, observation.source == .providerHook,
                 item.provider != .shell, observation.metadata["event"] != "SessionEnd",
-                let reference = observation.metadata["providerSession"], !reference.isEmpty
+                let reference = observation.metadata["providerSession"],
+                ProviderSessionRef.isSessionName(reference)
             {
                 adoptProviderSession(
                     ProviderSessionRef(provider: item.provider, value: reference), for: item,

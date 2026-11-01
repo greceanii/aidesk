@@ -53,6 +53,23 @@ public struct HookMessage: Hashable, Sendable {
         case missingRun
         case unknownProvider(String)
         case invalidEvent(String)
+        /// A time no hook command could have read from the Mac's clock (SEC-02).
+        case implausibleTime
+    }
+
+    /// The times a report can hold: outside them it is forged, and a date
+    /// far enough away cannot even be written to the database (SEC-02).
+    public static let plausibleTimes: ClosedRange<TimeInterval> = 946_684_800...4_102_444_800  // 2000 to 2100
+    /// How far ahead of the arrival a hook's own time may be: a hook command
+    /// runs on this Mac, so only a change of the clock explains any of it.
+    public static let futureTolerance: TimeInterval = 60
+
+    /// This message for the order of reports: a time ahead of its arrival
+    /// counts as the arrival. It would otherwise make every real report older
+    /// and so stale until the app restarts (SEC-07).
+    public func arrived(at now: Date) -> HookMessage {
+        guard sentAt.timeIntervalSince(now) > Self.futureTolerance else { return self }
+        return HookMessage(id: id, run: run, provider: provider, event: event, sentAt: now, fields: fields)
     }
 
     public static func parse(_ line: Data) throws(Problem) -> HookMessage {
@@ -68,6 +85,7 @@ public struct HookMessage: Hashable, Sendable {
         else { throw .missingRun }
         guard let provider = SessionProvider(rawValue: wire.provider) else { throw .unknownProvider(wire.provider) }
         guard isEventName(wire.event) else { throw .invalidEvent(String(wire.event.prefix(40))) }
+        guard plausibleTimes.contains(wire.sentAt) else { throw .implausibleTime }
         return HookMessage(
             id: id, run: RunIdentity(session: session, run: run), provider: provider, event: wire.event,
             sentAt: Date(timeIntervalSince1970: wire.sentAt), fields: wire.fields ?? [:])

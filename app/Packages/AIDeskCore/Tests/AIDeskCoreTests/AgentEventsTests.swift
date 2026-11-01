@@ -52,7 +52,7 @@ struct HookMessageTests {
     @Test func theAppFiltersTheFieldsAgain() throws {
         let line = """
             {"v":1,"id":"\(UUID().uuidString)","session":"\(run.session)","run":"\(run.run)","provider":"codex",\
-            "event":"Stop","sentAt":1,"fields":{"last_assistant_message":"reply text","turn_id":"t1"}}
+            "event":"Stop","sentAt":1800000000,"fields":{"last_assistant_message":"reply text","turn_id":"t1"}}
             """
         let parsed = try HookMessage.parse(Data(line.utf8))
         #expect(parsed.fields == ["turn_id": "t1"])
