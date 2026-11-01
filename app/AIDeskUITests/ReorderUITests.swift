@@ -46,7 +46,8 @@ class ReorderUITests: XCTestCase, ThemedUITest {
     @MainActor
     func testDraggedProjectsAndTabsKeepTheirOrderAfterARestart() throws {
         let data = try UITestData(projects: ["ui-one", "ui-two", "ui-three"])
-        let first = data.app(sessions: 3, appearance: Self.appearance)
+        // Wide enough for all three tabs: a drop beyond the visible strip is refused.
+        let first = data.app(sessions: 3, windowSize: "1500x800", appearance: Self.appearance)
         first.launch()
         XCTAssertTrue(first.windows["AIDesk"].waitForExistence(timeout: 10))
         let tabs = first.buttons.matching(identifier: "tab")
