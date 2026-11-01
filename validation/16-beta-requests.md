@@ -1,6 +1,8 @@
 # Validation report 16 — the beta days' larger requests
 
-Status: IN PROGRESS. Open: the UI tests. The user's run of 2026-11-01: 38 tests, 35 passed, 3 failed: `ReorderUITests` twice, which found two real bugs, both fixed (a standard button kept the mouse, so a row's drag never started; the drag's type was not declared, so every drop was refused): the project and tab drags now work in both themes, the test as a whole has not passed yet. And `testTheTopBarMovesAndZoomsTheWindow`: the window moves +85 to +90 against +60, also on d1bc5f6 before this phase (+87), so not caused by it, cause not known. Then the user's look at build 4.
+Status: IN PROGRESS. Open: the user's look at build 4.
+
+UI tests: the user's full run of 2026-11-01 15:50: **38 of 38 passed**. The new `ReorderUITests` found two real bugs on the way, both fixed: a standard button kept the mouse, so a row's drag never started; the drag's type was not declared, so every drop was refused. `testTheTopBarMovesAndZoomsTheWindow` is unstable: it failed in the 4 runs before that one (the window +85 to +90 against +60), also on d1bc5f6 before this phase (+87), then passed. Not caused by this phase; cause not known.
 
 Date / commit: 2026-10-30; phase start d1bc5f6 (branch `phase-16`); see `git log`.
 Environment: macOS 15.7.4 (24G517), Apple M2 Pro (12 cores), 32 GB, built-in Retina 120 Hz × 2, 3 screens; Xcode 26.3, Swift 6.2.4. Claude Code 2.1.314, Codex CLI 0.166.0.
