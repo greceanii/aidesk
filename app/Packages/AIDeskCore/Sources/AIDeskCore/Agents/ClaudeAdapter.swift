@@ -7,6 +7,12 @@ import Foundation
 /// `"$AIDESK_HOOK" claude <Event>`. Claude Code also reports its state in
 /// the terminal stream (OSC 7501), which keeps the status when hooks are off
 /// and covers what no hook reports, such as an interrupted turn.
+///
+/// `--settings` also sets the status line (phase 16, F12): the hook command
+/// takes the limits from its input and runs the user's own status line, so what
+/// it prints stays as it is. Only the one in the user's global settings: a
+/// status line in a project's files is a command of that repository, and this
+/// launch has no way to know whether the user trusted it.
 public struct ClaudeAdapter: AgentAdapter {
     public let provider = SessionProvider.claude
 
@@ -29,16 +35,54 @@ public struct ClaudeAdapter: AgentAdapter {
             return LaunchAdditions(
                 environment: links, hooks: context.hooksUnavailable.map { .unavailable(reason: $0) } ?? .off)
         }
+        let statusLine = Self.userStatusLine(environment: context.environment)
+        let environment = hooks.environment.merging(links) { own, _ in own }
         return LaunchAdditions(
-            arguments: ["--settings", Self.settingsJSON],
-            environment: hooks.environment.merging(links) { own, _ in own },
+            arguments: ["--settings", Self.settingsJSON(userStatusLine: statusLine)],
+            environment: environment.merging([HookWire.userStatusLineVariable: statusLine.command ?? ""]) { $1 },
             hooks: .attached)
     }
 
-    /// `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$AIDESK_HOOK\" claude Stop","timeout":5}]}],…}}`.
-    /// The command names the hook through the variable, so the JSON is the
-    /// same for every launch and holds no path.
-    public static let settingsJSON: String = {
+    /// The user's status line, read and never written: the command, and its
+    /// other settings (such as `padding`) to keep.
+    public struct UserStatusLine: Sendable {
+        public let command: String?
+        let settings: [String: Double]
+
+        public init(command: String? = nil, settings: [String: Double] = [:]) {
+            self.command = command
+            self.settings = settings
+        }
+    }
+
+    /// `statusLine` of `$CLAUDE_CONFIG_DIR/settings.json` or
+    /// `~/.claude/settings.json`; no other key of that file is looked at.
+    public static func userStatusLine(environment: [String: String]) -> UserStatusLine {
+        guard
+            let folder = environment["CLAUDE_CONFIG_DIR"].flatMap({ $0.isEmpty ? nil : $0 })
+                ?? environment["HOME"].map({ "\($0)/.claude" }),
+            let data = FileManager.default.contents(atPath: "\(folder)/settings.json"),
+            let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let line = settings["statusLine"] as? [String: Any], line["type"] as? String == "command",
+            let command = line["command"] as? String, !command.isEmpty
+        else { return UserStatusLine() }
+        var numbers: [String: Double] = [:]
+        for (key, value) in line {
+            if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                numbers[key] = number.doubleValue
+            }
+        }
+        return UserStatusLine(command: command, settings: numbers)
+    }
+
+    /// The settings without a status line of the user's.
+    public static var settingsJSON: String { settingsJSON(userStatusLine: UserStatusLine()) }
+
+    /// `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$AIDESK_HOOK\" claude Stop","timeout":5}]}],…},
+    /// "statusLine":{"type":"command","command":"\"$AIDESK_HOOK\" claude StatusLine"}}`.
+    /// The commands name the hook through the variable, so the JSON holds no
+    /// path, and the user's command is not in it either.
+    public static func settingsJSON(userStatusLine: UserStatusLine) -> String {
         var hooks: [String: Any] = [:]
         for event in hookEvents {
             let command: [String: Any] = [
@@ -46,9 +90,13 @@ public struct ClaudeAdapter: AgentAdapter {
             ]
             hooks[event] = [["hooks": [command]]]
         }
-        let data = (try? JSONSerialization.data(withJSONObject: ["hooks": hooks], options: [.sortedKeys])) ?? Data()
+        var statusLine: [String: Any] = userStatusLine.settings
+        statusLine["type"] = "command"
+        statusLine["command"] = "\"$\(HookEndpoint.commandVariable)\" claude \(HookWire.statusLineEvent)"
+        let settings: [String: Any] = ["hooks": hooks, "statusLine": statusLine]
+        let data = (try? JSONSerialization.data(withJSONObject: settings, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)
-    }()
+    }
 
     public func interpret(_ input: AgentInput, for run: RunIdentity) -> [AgentObservation] {
         switch input {

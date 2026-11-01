@@ -166,6 +166,7 @@ extension AppModel {
     /// status runs again. The terminals need nothing: their programs slept
     /// with the Mac and the PTYs are still open.
     func systemDidWake() {
+        checkHiddenUntil()
         for document in documents.documents.values { Task { await document.checkDisk() } }
         fileTree?.refreshAll()
         fileSearch?.markStale()

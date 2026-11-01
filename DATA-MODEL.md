@@ -51,6 +51,10 @@ Source: `runtime / providerHook / providerStructuredEvent / terminalSignal / use
 
 Phase 04 keeps each run's agent events in memory (the newest 200 per session), with the source's time (`occurredAt`: the hook command's clock or the arrival of a terminal signal) and the app's receive time. Since phase 05 they are stored through `SessionStore.append`: every hook event, and the terminal signals that changed the status or asked for attention (a busy agent's repeated status is not stored again). The runtime logs `sessionCreated`, `runStarted` (pid, the resumed reference), `runExited` (code, or a failed start), `runInterrupted` (signal and whether the user stopped it, a lost run, or "the app ended while the run was live" at the next launch); the user `historyOpened`, `providerResumed`; the hooks `providerSessionChanged` (`previous` and the new reference, phase 05). Sequences are per session and continue after the saved log across restarts. Terminal titles are kept in the session row, not as events.
 
+## Settings rows of phase 16
+
+The tab order (`tabOrder`) and the hidden-until moments (`hiddenUntil`) are JSON rows of the `setting` table, like `attentionQueue`; the project order is the existing `Project.sortOrder`, the Usage island's height and fold are in `WindowLayout` (read with defaults when absent). No schema migration, so nothing needs copying before the first launch (Q38). A rollback to an earlier build ignores these rows. Usage reports are not stored at all.
+
 ## Before SQLite
 
 Phase 03 kept only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009). Phase 05 imports it once into the `project` table with the same IDs and renames the file to `projects.imported-<UTC time>.json` (step 05.12, `ProjectListImport`).

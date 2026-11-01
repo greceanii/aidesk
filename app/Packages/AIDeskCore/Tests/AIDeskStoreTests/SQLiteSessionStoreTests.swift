@@ -216,6 +216,29 @@ import Testing
         #expect(try reopened.appliedMigrations() == StoreMigrations.names)
     }
 
+    /// Phase 16, F17: a setting too; a deleted session leaves the saved order.
+    @Test func theTabOrderOutlivesARestart() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        let item = sample()
+        try await store.save(item.project)
+        try await store.save(item.workspace)
+        let other = Session(
+            id: ids.makeID(), projectID: item.project.id, workspaceID: item.workspace.id, provider: .shell,
+            title: "Shell", createdAt: item.session.createdAt)
+        try await store.save([item.session, other])
+        let order = [SavedTabOrder(project: item.project.id, sessions: [other.id, item.session.id])]
+        try await store.save(order)
+        let reopened = try SQLiteSessionStore(url: url)
+        #expect(try await reopened.savedState().tabOrder == order)
+        try await reopened.deleteSession(other.id)
+        #expect(
+            try await reopened.savedState().tabOrder == [
+                SavedTabOrder(project: item.project.id, sessions: [item.session.id])
+            ])
+        // No new migration: an earlier AIDesk reads the same database.
+        #expect(try reopened.appliedMigrations() == StoreMigrations.names)
+    }
+
     @Test func aBackupIsAConsistentCopy() async throws {
         let store = try SQLiteSessionStore(url: url)
         let item = sample()

@@ -117,6 +117,27 @@ extension IslandLayout {
     static func attentionHeight(height: CGFloat, from start: CGFloat, by delta: CGFloat) -> CGFloat {
         leftColumnHeights(height: height, attention: start - delta).attention
     }
+
+    /// The shortest side panel and the shortest open Usage island in the side
+    /// column (phase 16).
+    static let sidePanelMinimum: CGFloat = 160
+    static let usageMinimum: CGFloat = 72
+
+    /// The heights of the side panel and the Usage island under it; a folded
+    /// island is its header.
+    static func sideColumnHeights(height: CGFloat, usage: CGFloat, isFolded: Bool) -> (panel: CGFloat, usage: CGFloat) {
+        let room = height - DesignTokens.islandGap
+        let usage =
+            isFolded
+            ? DesignTokens.barHeight : usage.clamped(to: usageMinimum...max(usageMinimum, room - sidePanelMinimum))
+        return (max(0, room - usage), usage)
+    }
+
+    /// The Usage island's height after the gap above it was dragged `delta`
+    /// points (down makes it shorter).
+    static func usageHeight(height: CGFloat, from start: CGFloat, by delta: CGFloat) -> CGFloat {
+        sideColumnHeights(height: height, usage: start - delta, isFolded: false).usage
+    }
 }
 
 extension Comparable {

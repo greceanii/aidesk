@@ -199,6 +199,77 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 16, F12: the states of board `Request-Usage-F-States`, and the
+    /// island in its window with a live session's report.
+    @Test(arguments: [false, true])
+    func usageStates(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        let now = Date()
+        func at(_ minutes: Double) -> Date { now.addingTimeInterval(minutes * 60) }
+        func window(_ used: Int, _ minutes: Double) -> UsageWindow {
+            UsageWindow(usedPercent: used, resetsAt: at(minutes))
+        }
+        func report(_ five: UsageWindow?, _ week: UsageWindow?, minutes: Double = -2) -> ProviderUsage {
+            ProviderUsage(
+                fiveHour: five, week: week, reportedAt: at(minutes), session: SessionID(UUID()),
+                sessionTitle: "Checkout totals")
+        }
+        func state(
+            _ title: String, _ claude: ProviderUsage?, _ codex: ProviderUsage?, folded: Bool = false
+        ) -> (String, AppModel) {
+            let model = AppModel()
+            model.usage.set(claude, for: .claude)
+            model.usage.set(codex, for: .codex)
+            model.shell.isUsageFolded = folded
+            return (title, model)
+        }
+        let normal = report(window(42, 198), window(62, 2880))
+        let codex = report(window(12, 103), window(30, 7200))
+        let states = [
+            state("Reported", normal, codex),
+            state("Nothing yet", nil, nil),
+            state("One window", normal, report(window(12, 103), nil)),
+            state("High", report(window(84, 198), window(62, 2880)), nil),
+            state("Critical and limit", report(window(97, 198), window(100, 2880)), nil),
+            state("Reset passed", report(window(42, -30), window(62, 2880), minutes: -72), nil),
+            state("An old report", report(window(42, 198), window(62, 2880), minutes: -180), nil),
+            state("Folded", normal, codex, folded: true),
+            state(
+                "Folded, high", report(window(97, 198), window(62, 2880)), report(window(84, 103), nil),
+                folded: true),
+        ]
+        let gallery = LazyVGrid(
+            columns: Array(repeating: GridItem(.fixed(260), spacing: 16), count: 5), alignment: .leading, spacing: 16
+        ) {
+            ForEach(states, id: \.0) { title, model in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(DesignTokens.secondaryFont).foregroundStyle(DesignTokens.textSecondary)
+                    UsageIsland(model: model)
+                        .frame(height: model.shell.isUsageFolded ? DesignTokens.barHeight : 330)
+                        .island()
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        try await render(
+            gallery, model: nil, size: NSSize(width: 1400, height: 760), dark: dark, name: "usage-\(theme)")
+        let (model, runs) = try await sampleModel()
+        defer {
+            NSApp.appearance = nil
+            Task { await stop(model) }
+        }
+        model.usage.set(
+            ProviderUsage(
+                fiveHour: window(42, 198), week: window(84, 2880), reportedAt: at(-1), session: runs[0].id,
+                sessionTitle: runs[0].title), for: .claude)
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "usage-window-\(theme)")
+        await stop(model)
+    }
+
     /// Phase 04: the agent states in tabs and rows, an unread ring, a
     /// project badge, the Attention section and the banner of a session
     /// waiting in another project.

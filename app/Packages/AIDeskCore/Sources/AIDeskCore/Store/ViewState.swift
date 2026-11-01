@@ -5,6 +5,10 @@ public struct WindowLayout: Hashable, Sendable, Codable {
     public var sidebarWidth: Double
     /// The Attention island's height under the projects island (phase 15).
     public var attentionHeight: Double
+    /// The Usage island's height under the side panel, and whether it is
+    /// folded to its header (phase 16).
+    public var usageHeight: Double
+    public var isUsageFolded: Bool
     public var isSidePanelVisible: Bool
     public var isSidePanelVisibleInSplit: Bool
     public var sidePanelWidth: Double
@@ -13,24 +17,30 @@ public struct WindowLayout: Hashable, Sendable, Codable {
 
     public init(
         isSidebarVisible: Bool = true, sidebarWidth: Double = 240, attentionHeight: Double = 200,
-        isSidePanelVisible: Bool = true, isSidePanelVisibleInSplit: Bool = false, sidePanelWidth: Double = 260,
+        usageHeight: Double = 320, isUsageFolded: Bool = false, isSidePanelVisible: Bool = true,
+        isSidePanelVisibleInSplit: Bool = false, sidePanelWidth: Double = 260,
         splitFraction: Double = 0.5
     ) {
         self.isSidebarVisible = isSidebarVisible
         self.sidebarWidth = sidebarWidth
         self.attentionHeight = attentionHeight
+        self.usageHeight = usageHeight
+        self.isUsageFolded = isUsageFolded
         self.isSidePanelVisible = isSidePanelVisible
         self.isSidePanelVisibleInSplit = isSidePanelVisibleInSplit
         self.sidePanelWidth = sidePanelWidth
         self.splitFraction = splitFraction
     }
 
-    /// A layout saved before phase 15 has no Attention height: the default.
+    /// A layout saved before phase 15 has no Attention height, and one saved
+    /// before phase 16 no Usage island: the defaults.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isSidebarVisible = try container.decode(Bool.self, forKey: .isSidebarVisible)
         sidebarWidth = try container.decode(Double.self, forKey: .sidebarWidth)
         attentionHeight = try container.decodeIfPresent(Double.self, forKey: .attentionHeight) ?? 200
+        usageHeight = try container.decodeIfPresent(Double.self, forKey: .usageHeight) ?? 320
+        isUsageFolded = try container.decodeIfPresent(Bool.self, forKey: .isUsageFolded) ?? false
         isSidePanelVisible = try container.decode(Bool.self, forKey: .isSidePanelVisible)
         isSidePanelVisibleInSplit = try container.decode(Bool.self, forKey: .isSidePanelVisibleInSplit)
         sidePanelWidth = try container.decode(Double.self, forKey: .sidePanelWidth)
@@ -58,6 +68,17 @@ public struct ProjectView: Hashable, Sendable, Codable {
     }
 }
 
+/// The tabs of a project in the order the user put them (F17, phase 16).
+public struct SavedTabOrder: Hashable, Sendable, Codable {
+    public let project: ProjectID
+    public let sessions: [SessionID]
+
+    public init(project: ProjectID, sessions: [SessionID]) {
+        self.project = project
+        self.sessions = sessions
+    }
+}
+
 /// Everything the window needs at launch, read at once (phase 05): metadata
 /// only, never a recording or the event log.
 public struct SavedState: Hashable, Sendable {
@@ -73,11 +94,17 @@ public struct SavedState: Hashable, Sendable {
     public var projectViews: [ProjectView]
     /// The attention queue when the last launch ended, of sessions that still exist.
     public var attention: [SavedAttention]
+    /// The tabs' order of the projects where the user changed it; of
+    /// sessions that still exist.
+    public var tabOrder: [SavedTabOrder]
+    /// The projects hidden until a moment (F10), of projects that still exist.
+    public var hiddenUntil: [SavedHiddenUntil]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
-        projectViews: [ProjectView] = [], attention: [SavedAttention] = []
+        projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
+        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -87,5 +114,7 @@ public struct SavedState: Hashable, Sendable {
         self.layout = layout
         self.projectViews = projectViews
         self.attention = attention
+        self.tabOrder = tabOrder
+        self.hiddenUntil = hiddenUntil
     }
 }

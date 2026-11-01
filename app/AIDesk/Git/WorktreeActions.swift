@@ -13,7 +13,13 @@ final class SidebarVisibility {
     static let projectsKey = "hiddenProjects"
     static let worktreesKey = "hiddenWorktrees"
 
-    private(set) var hiddenProjects: Set<ProjectID>
+    /// Hidden with no time, until the user shows them.
+    private(set) var alwaysHiddenProjects: Set<ProjectID>
+    /// Hidden until a moment (phase 16, F10): kept in the store, not here,
+    /// and restored at launch (`AppModel+HideUntil`).
+    private(set) var hiddenUntil: [ProjectID: Date] = [:]
+    /// Every project in the Hidden group.
+    var hiddenProjects: Set<ProjectID> { alwaysHiddenProjects.union(hiddenUntil.keys) }
     /// Worktree folders hidden from each project's tree.
     private(set) var hiddenWorktrees: [ProjectID: Set<String>]
     /// Projects whose hidden worktrees are shown for now (not kept).
@@ -23,17 +29,31 @@ final class SidebarVisibility {
     init(store: (any PreferenceStore)?) {
         self.store = store
         let projects = Self.decode([String].self, store?.string(forKey: Self.projectsKey)) ?? []
-        hiddenProjects = Set(projects.compactMap(ProjectID.init))
+        alwaysHiddenProjects = Set(projects.compactMap(ProjectID.init))
         let worktrees = Self.decode([String: [String]].self, store?.string(forKey: Self.worktreesKey)) ?? [:]
         hiddenWorktrees = Dictionary(
             uniqueKeysWithValues: worktrees.compactMap { key, paths in ProjectID(key).map { ($0, Set(paths)) } })
     }
 
-    func isHidden(_ project: ProjectID) -> Bool { hiddenProjects.contains(project) }
+    func isHidden(_ project: ProjectID) -> Bool {
+        alwaysHiddenProjects.contains(project) || hiddenUntil[project] != nil
+    }
 
+    /// With no time, or shown again; a moment set before no longer counts.
     func setHidden(_ project: ProjectID, _ hidden: Bool) {
-        if hidden { hiddenProjects.insert(project) } else { hiddenProjects.remove(project) }
+        hiddenUntil[project] = nil
+        if hidden { alwaysHiddenProjects.insert(project) } else { alwaysHiddenProjects.remove(project) }
         save()
+    }
+
+    func hide(_ project: ProjectID, until moment: Date) {
+        hiddenUntil[project] = moment
+        alwaysHiddenProjects.remove(project)
+        save()
+    }
+
+    func restore(hiddenUntil saved: [SavedHiddenUntil]) {
+        hiddenUntil = Dictionary(saved.map { ($0.project, $0.until) }, uniquingKeysWith: { _, last in last })
     }
 
     func isHidden(worktree path: String, in project: ProjectID) -> Bool {
@@ -60,8 +80,9 @@ final class SidebarVisibility {
     }
 
     func forget(_ project: ProjectID) {
-        guard hiddenProjects.contains(project) || hiddenWorktrees[project] != nil else { return }
-        hiddenProjects.remove(project)
+        guard isHidden(project) || hiddenWorktrees[project] != nil else { return }
+        alwaysHiddenProjects.remove(project)
+        hiddenUntil[project] = nil
         hiddenWorktrees[project] = nil
         showsHiddenWorktrees.remove(project)
         save()
@@ -69,7 +90,7 @@ final class SidebarVisibility {
 
     private func save() {
         guard let store else { return }
-        let projects = hiddenProjects.map(\.description).sorted()
+        let projects = alwaysHiddenProjects.map(\.description).sorted()
         let worktrees = Dictionary(
             uniqueKeysWithValues: hiddenWorktrees.map { ($0.key.description, $0.value.sorted()) })
         if let text = Self.encode(projects) { store.setString(text, forKey: Self.projectsKey) }

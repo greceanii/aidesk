@@ -45,6 +45,7 @@ struct TerminalLinkTests {
 /// such as one in the user's own prompt, opens on a click without Command;
 /// a plain path still needs Command; the agent's OSC 8 links stay as F1.
 @MainActor
+@Suite(.serialized)
 struct PlainLinkClickTests {
     static let columns = 80
     static let rows = 24

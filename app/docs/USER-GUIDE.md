@@ -24,6 +24,12 @@ The first launch with projects shows your earlier projects and sessions as histo
 - **History and resume** — a session whose program ended shows its recorded output read-only ("History"). **Resume** continues the agent's conversation in a new run with the CLI's own resume; **New Run** starts the program again. A history is never a live process.
 - **Dates** — the Timeline tab shows each event with its full date, time and zone; a tooltip gives UTC.
 
+Phase 16 adds:
+
+- **Order:** drag a project within its section, or a tab left and right; ⇧⌥⌘↑ ↓ and ⇧⌥⌘[ ] do the same. The order stays after a restart.
+- **Hide Until…** in a project's menu: the row hides until that moment; its sessions keep running and a waiting agent still reaches you.
+- **Usage,** under the side panel: the 5-hour and weekly limits as Claude Code and Codex reported them in sessions AIDesk started, with when and from which session. Nothing is fetched: before a CLI reports, the island says so. A status line set in a project's own `.claude` files does not run in AIDesk; the one in your global settings does, unchanged.
+
 ## Hotkeys
 
 | Action | Keys |

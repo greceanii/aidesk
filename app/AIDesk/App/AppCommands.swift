@@ -150,6 +150,18 @@ struct AppCommands: Commands {
                 .disabled(model.terminalFont.isActualSize)
             Divider()
         }
+        CommandGroup(before: .windowList) {
+            Group {
+                Button("Move Tab Left") { if let item = model.currentSession { model.moveTab(item, left: true) } }
+                    .keyboardShortcut("[", modifiers: [.shift, .option, .command])
+                    .disabled(model.currentSession.flatMap { model.tabStep(of: $0, left: true) } == nil)
+                Button("Move Tab Right") { if let item = model.currentSession { model.moveTab(item, left: false) } }
+                    .keyboardShortcut("]", modifiers: [.shift, .option, .command])
+                    .disabled(model.currentSession.flatMap { model.tabStep(of: $0, left: false) } == nil)
+            }
+            .disabled(!windowIsOpen)
+            Divider()
+        }
         CommandMenu("Terminal") {
             // Option as Meta sends Option+B as ESC b (word back in both CLIs);
             // off, Option types the layout's characters (phase 02.6).
@@ -276,6 +288,14 @@ struct ProjectActions: View {
                 model.projects.setGroup(project.id, nil)
             }
         }
+        MenuEntry.button(
+            "Move Up", shortcut: KeyboardShortcut(.upArrow, modifiers: [.shift, .option, .command]),
+            isEnabled: model.projectStep(of: project.id, up: true) != nil
+        ) { model.moveProject(project.id, up: true) }
+        MenuEntry.button(
+            "Move Down", shortcut: KeyboardShortcut(.downArrow, modifiers: [.shift, .option, .command]),
+            isEnabled: model.projectStep(of: project.id, up: false) != nil
+        ) { model.moveProject(project.id, up: false) }
         MenuEntry.button("Show in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([
                 URL(filePath: project.rootPath, directoryHint: .isDirectory)

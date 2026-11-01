@@ -274,6 +274,9 @@ enum DesignTokens {
     /// Editor and diff line numbers.
     static let lineNumberFontSize: CGFloat = 11
     static var lineNumberFont: NSFont { NSFont.monospacedSystemFont(ofSize: lineNumberFontSize, weight: .regular) }
+    /// The % of a usage tile.
+    static let usageFigureFontSize: CGFloat = 20
+    static let usageFigureFont = Font.system(size: usageFigureFontSize, weight: .semibold).monospacedDigit()
     /// The side panel's values: paths, PATH, versions, times.
     static let factFontSize: CGFloat = 12
     static let factFont = Font.system(size: factFontSize, design: .monospaced)
@@ -290,6 +293,7 @@ enum DesignTokens {
         "emptyTitle": (emptyTitleFontSize, false), "disclosure": (disclosureFontSize, true),
         "terminal": (terminalFontSize, false), "editor": (editorFontSize, false),
         "lineNumber": (lineNumberFontSize, false), "fact": (factFontSize, false), "mark": (markFontSize, false),
+        "usageFigure": (usageFigureFontSize, true),
     ]
 
     // MARK: Spacing
@@ -340,6 +344,10 @@ enum DesignTokens {
     static let sidebarWidth: CGFloat = 240
     /// The Attention island's default height, under the projects island.
     static let attentionIslandHeight: CGFloat = 200
+    /// The Usage island's default height, under the side panel.
+    static let usageIslandHeight: CGFloat = 320
+    /// The bar of a usage tile.
+    static let usageBarHeight: CGFloat = 6
     static let sidePanelWidth: CGFloat = 260
     static let windowMinWidth: CGFloat = 1000
     static let windowMinHeight: CGFloat = 680
@@ -369,6 +377,7 @@ enum DesignTokens {
         "iconButtonSize": iconButtonSize, "statusDotSize": statusDotSize, "statusDotFrame": statusDotFrame,
         "badgeMinWidth": badgeMinWidth, "badgeHeight": badgeHeight, "emptyStateIcon": emptyStateIcon,
         "sidebarWidth": sidebarWidth, "attentionIslandHeight": attentionIslandHeight,
+        "usageIslandHeight": usageIslandHeight, "usageBarHeight": usageBarHeight,
         "sidePanelWidth": sidePanelWidth, "windowMinWidth": windowMinWidth, "windowMinHeight": windowMinHeight,
         "terminalFontSizeMin": terminalFontSizeMin, "terminalFontSizeMax": terminalFontSizeMax,
         "strokeHairline": strokeHairline, "strokeFocus": strokeFocus, "strokeRing": strokeRing,

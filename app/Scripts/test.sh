@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
@@ -27,6 +27,10 @@
 #         phase 04): one short paid turn per CLI that asks for a permission and
 #         finishes, through the app's hooks and event socket; screens, OSC codes
 #         and Claude's debug log in validation/04-attention/raw/cli/ (not in Git).
+#         Never part of the default run.
+#   cli-usage  the real Claude Code / Codex report their limits (RealCLIUsageTests,
+#         phase 16): one short paid turn per CLI, then the CLI's own /usage or
+#         /status; screens in validation/16-beta-requests/raw/cli/ (not in Git).
 #         Never part of the default run.
 #   cli-resume  the real Claude Code / Codex saved, restored and resumed through
 #         the app (RealCLIResumeTests, phase 05): one short paid turn per CLI,
@@ -72,6 +76,12 @@ for suite in $suites; do
       run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests
       grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
       ;;
+    ui-reorder)
+      run_xcodebuild test-ui-reorder test "${xcode_flags[@]}" -only-testing:AIDeskUITests/ReorderUITests \
+        -only-testing:AIDeskUITests/ReorderUITestsDark \
+        -only-testing:AIDeskUITests/IslandsUITests/testTheTopBarMovesAndZoomsTheWindow
+      grep -E 'Executed .* tests' "$build_dir/logs/test-ui-reorder.log" | tail -1
+      ;;
     snapshots)
       shots="${AIDESK_SNAPSHOT_DIR:-${app_dir:h}/validation/14-design-system/raw/snapshots}"
       TEST_RUNNER_AIDESK_SNAPSHOTS="$shots" \
@@ -93,6 +103,11 @@ for suite in $suites; do
       TEST_RUNNER_AIDESK_REAL_CLI_ATTENTION=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
         run_xcodebuild test-cli-attention test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIAttentionTests
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-attention.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
+    cli-usage)
+      TEST_RUNNER_AIDESK_REAL_CLI_USAGE=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
+        run_xcodebuild test-cli-usage test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIUsageTests
+      grep -E 'Test run with|REAL-CLI|✘' "$build_dir/logs/test-cli-usage.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     cli-resume)
       TEST_RUNNER_AIDESK_REAL_CLI_RESUME=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
@@ -121,7 +136,7 @@ for suite in $suites; do
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     *)
-      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-resume, cli-kill, cli-beta)" >&2
+      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-usage, cli-resume, cli-kill, cli-beta)" >&2
       exit 2
       ;;
   esac

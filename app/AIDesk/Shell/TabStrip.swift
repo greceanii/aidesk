@@ -15,6 +15,23 @@ struct TabStrip: View {
     let project: Project
     @State private var position = ScrollPosition(idType: SessionID.self)
     @State private var edges = ScrollEdges()
+    /// The tab being dragged, set when the drag begins (F17). A drag has no
+    /// end to report, so what the row shows follows `slot` only.
+    @State private var dragged: SessionID?
+    /// Where the dragged tab would land, while the pointer is over the row.
+    @State private var slot: DropSlot?
+    /// As wide as the tab that will land in the gap, measured when the drag
+    /// begins: while lifted, that tab is laid out with no width.
+    @State private var gapWidth: CGFloat = 150
+    @State private var rows = ReorderRows<SessionID>()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    nonisolated private static let space = "tab-row"
+
+    /// `before` nil is after the last tab.
+    private struct DropSlot: Equatable {
+        var before: SessionID?
+    }
 
     struct ScrollEdges: Equatable {
         var offset: CGFloat = 0
@@ -35,11 +52,31 @@ struct TabStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
                     ForEach(tabs) { item in
+                        // In a drag the tab leaves its place and the others open a gap.
+                        let isLifted = slot != nil && item.id == dragged
                         TabButton(
                             model: model, item: item, isActive: item.id == active,
-                            isInSecondPane: item.id == model.secondarySession?.id)
+                            isInSecondPane: item.id == model.secondarySession?.id
+                        )
+                        .frame(width: isLifted ? 0 : nil)
+                        .opacity(isLifted ? 0 : 1)
+                        .clipped()
+                        .padding(.leading, slot?.before == item.id ? gapWidth : 0)
+                        .padding(.trailing, slot == DropSlot(before: nil) && item.id == tabs.last?.id ? gapWidth : 0)
+                        .onDrag {
+                            dragged = item.id
+                            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
+                            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
+                        }
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.space))
+                        } action: { frame in
+                            rows.set(item.id, frame.minX, frame.maxX)
+                        }
+                        .onDisappear { rows.spans[item.id] = nil }
                     }
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: slot)
                 .scrollTargetLayout()
             }
             .frame(maxWidth: edges.contentWidth > 0 ? edges.contentWidth : nil)
@@ -52,6 +89,30 @@ struct TabStrip: View {
             } action: { _, new in
                 edges = new
             }
+            .coordinateSpace(.named(Self.space))
+            .onDrop(
+                of: [ReorderDrag.tabType],
+                delegate: ReorderDropDelegate(
+                    isDragging: { dragged != nil },
+                    update: { point in
+                        guard let dragged else { return false }
+                        slot = DropSlot(
+                            before: Reorder.target(
+                                at: Double(point.x), rows: tabs.map(\.id), spans: rows.spans, moving: dragged))
+                        scrollAtEdges(point.x)
+                        return true
+                    },
+                    exited: { slot = nil },
+                    drop: {
+                        defer {
+                            slot = nil
+                            dragged = nil
+                        }
+                        guard let dragged, let slot, let item = model.session(dragged) else { return false }
+                        model.moveTab(item, before: slot.before)
+                        return true
+                    })
+            )
             .accessibilityIdentifier("tab-strip")
             NewSessionMenu(model: model)
                 .fixedSize()
@@ -71,6 +132,18 @@ struct TabStrip: View {
             guard let id else { return }
             // After the row has its new tab laid out.
             Task { @MainActor in withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(id: id) } }
+        }
+        .onChange(of: model.keyboardTabMove) { _, move in
+            guard let move else { return }
+            Task { @MainActor in position.scrollTo(id: move.tab) }
+        }
+    }
+
+    private func scrollAtEdges(_ x: CGFloat) {
+        if x < ReorderDrag.edge, edges.canGoBack {
+            position.scrollTo(x: max(0, edges.offset - ReorderDrag.scrollStep))
+        } else if x > edges.visibleWidth - ReorderDrag.edge, edges.canGoForward {
+            position.scrollTo(x: min(edges.contentWidth - edges.visibleWidth, edges.offset + ReorderDrag.scrollStep))
         }
     }
 }
@@ -140,7 +213,7 @@ struct TabButton: View {
             .background { TabShape(fill: fill, border: border) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReorderRowButtonStyle())
         // Below the overlay: a double click on the × only closes.
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.shell.renaming = item })
         // On the tab's own button, not on what holds it and the close button
@@ -163,6 +236,15 @@ struct TabButton: View {
             SessionActions.entries(model: model, item: item)
             MenuEntry.divider
             MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
+            MenuEntry.divider
+            MenuEntry.button(
+                "Move Tab Left", shortcut: KeyboardShortcut("[", modifiers: [.shift, .option, .command]),
+                isEnabled: model.tabStep(of: item, left: true) != nil
+            ) { model.moveTab(item, left: true) }
+            MenuEntry.button(
+                "Move Tab Right", shortcut: KeyboardShortcut("]", modifiers: [.shift, .option, .command]),
+                isEnabled: model.tabStep(of: item, left: false) != nil
+            ) { model.moveTab(item, left: false) }
         }
         .id(item.id)
     }

@@ -46,6 +46,7 @@ final class AppModel {
     let hub: AgentHub
     /// Sessions that need the user, for badges, the banner and the Dock (phase 04).
     let attention = AttentionModel()
+    let usage = UsageBoard()
     let attentionSettings: AttentionSettings
     /// The terminal font size (phase 15).
     let terminalFont: TerminalFontSetting
@@ -166,6 +167,12 @@ final class AppModel {
     /// Projects with the split open, and the session of each one's second pane.
     var splitProjects: Set<ProjectID> = []
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
+    /// The order of the tabs where the user changed it (phase 16, F17).
+    var tabOrderByProject: [ProjectID: [SessionID]] = [:]
+    /// The last tab moved by Move Tab Left / Right: the row keeps it in view.
+    var keyboardTabMove: KeyboardTabMove?
+    /// Sleeps until the next Hide Until… moment (phase 16, F10).
+    @ObservationIgnored var hideUntilTimer: any HideUntilTimer = SleepingHideUntilTimer()
 
     @ObservationIgnored private let resolver: LoginShellLaunchProfileResolver
     @ObservationIgnored private let pathProbe: LoginShellPathProbe
@@ -626,6 +633,7 @@ final class AppModel {
         persistence.projectRemoved(id)
         projects.remove(id)
         sidebarVisibility.forget(id)
+        hiddenUntilChanged()
         return true
     }
 

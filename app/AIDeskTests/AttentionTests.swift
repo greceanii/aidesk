@@ -143,6 +143,34 @@ struct AttentionTests {
         await bench.finish()
     }
 
+    /// F12: the status-line command and a Codex hook, as the CLIs run them,
+    /// report the limits of AIDesk's live sessions; a forged run reports nothing.
+    @Test func theLimitsReachTheBoardFromLiveSessionsOnly() async throws {
+        let bench = try Bench()
+        let claude = try bench.agent("Checkout", in: bench.projectA)
+        let socket = try #require(bench.model.hub.endpoint?.socket)
+        let statusLine =
+            #"{"cwd":"/secret","rate_limits":{"five_hour":{"used_percentage":42.4,"resets_at":1893456000},"#
+            + #""seven_day":{"used_percentage":81,"resets_at":1893456000}}}"#
+        let forged = RunIdentity(session: claude.id, run: RunID(UUID()))
+        let refused = bench.model.hub.refused
+        try await HookCommand.run(["claude", "StatusLine"], run: forged, socket: socket, input: statusLine)
+        #expect(await eventually { bench.model.hub.refused == refused + 1 })
+        #expect(bench.model.usage.reports[.claude] == nil)
+        try await HookCommand.run(["claude", "StatusLine"], run: claude.run, socket: socket, input: statusLine)
+        #expect(await eventually { bench.model.usage.reports[.claude] != nil })
+        let report = try #require(bench.model.usage.reports[.claude])
+        #expect(report.fiveHour?.usedPercent == 42)
+        #expect(report.week?.level == .high)
+        #expect(report.sessionTitle == "Checkout")
+        // A status line without limits says nothing to the app.
+        let accepted = bench.model.hub.accepted
+        try await HookCommand.run(["claude", "StatusLine"], run: claude.run, socket: socket, input: #"{"cwd":"/"}"#)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(bench.model.hub.accepted == accepted)
+        await bench.finish()
+    }
+
     /// TESTING.md, UI regression 8, in the model: a hidden session of another
     /// project asks for a permission → its badge, a notification, the Dock
     /// counter; Cmd+Shift+U opens exactly that session, which is then read.

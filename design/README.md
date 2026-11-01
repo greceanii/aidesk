@@ -7,7 +7,7 @@ The design of AIDesk (phase 15, [ADR-012](../decisions/ADR-012-product-design.md
 | `INVENTORY.md` | Screens, states, components and tokens of the app at the start of phase 15 | — |
 | `system/` | The design system in the Design System type's layout (the artifact's `project/` folder) | "AIDesk" — https://claude.ai/artifact/HQsBh7Axitjek3AM5r1mak |
 | `prototype/` | The prototype canvas in the Design type's layout (the artifact's `project/` folder, without the installed copy of the system `ds/`) | "AIDesk — prototype" — https://claude.ai/artifact/W6R4QiBFGVRPx15Cj4VBRQ |
-| `scripts/` | `contrast.py` (contrast of every pair the token notes name), `same_files.py` (repository against a read-back), `tokens_css.py` (the generated `tokens.css` for publishing and local previews), `directions.py` (the direction boards of 15.3) | — |
+| `scripts/` | `contrast.py` (contrast of every pair the token notes name), `same_files.py` (repository against a read-back), `tokens_css.py` (the generated `tokens.css` for publishing and local previews), `directions.py` (the direction boards of 15.3), `proposals.py` (the boards of phase 11's list), `requests.py` (the boards and proposed cards of phase 16) | — |
 
 The artifacts are private to the user's account; they are not shared or pinned.
 

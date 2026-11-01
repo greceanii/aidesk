@@ -2,6 +2,7 @@ import AIDeskCore
 import AIDeskStore
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 
 @testable import AIDesk
 
@@ -20,6 +21,82 @@ struct ProjectListTests {
         #expect(model.projects.projects.count == 1)
         #expect(model.selectedProjectID == first.id)
         #expect(model.selectedProject?.lastOpenedAt != nil)
+    }
+
+    /// Phase 16: the projects' and the tabs' order come back in a new launch;
+    /// a move never touches the selection.
+    @Test func theOrderSurvivesARelaunch() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-order")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "metadata.sqlite")
+        let first = AppModel(store: try SQLiteSessionStore(url: url))
+        await first.loadProjects()
+        let lumen = first.addProject(directory: "/private/tmp/aidesk-order/lumen").id
+        let harbor = first.addProject(directory: "/private/tmp/aidesk-order/harbor").id
+        let quill = first.addProject(directory: "/private/tmp/aidesk-order/quill").id
+        first.projects.move(quill, before: lumen)
+        #expect(first.projects.projects.map(\.id) == [quill, lumen, harbor])
+
+        first.selectProject(lumen)
+        let tabs = (1...4).compactMap {
+            first.addRecord(title: "Task \($0)", provider: .claude, in: lumen, visibility: .visible)
+        }
+        first.activate(tabs[1])
+        first.moveTab(tabs[3], before: tabs[0].id)
+        first.moveTab(tabs[0], left: false)
+        #expect(first.tabs(of: lumen).map(\.id) == [tabs[3], tabs[1], tabs[0], tabs[2]].map(\.id))
+        #expect(first.tabStep(of: tabs[3], left: true) == nil)
+        #expect(first.tabStep(of: tabs[2], left: false) == nil)
+        #expect(first.activeSession === tabs[1])
+        await first.projects.flush()
+        await first.persistence.flush()
+
+        let second = AppModel(store: try SQLiteSessionStore(url: url))
+        await second.loadProjects()
+        #expect(second.projects.projects.map(\.id) == [quill, lumen, harbor])
+        #expect(second.tabs(of: lumen).map(\.id) == [tabs[3], tabs[1], tabs[0], tabs[2]].map(\.id))
+        // A new tab comes after them.
+        let added = second.addRecord(title: "New", provider: .shell, in: lumen, visibility: .visible)
+        #expect(second.tabs(of: lumen).last === added)
+    }
+
+    /// The drag of a row carries the one type its list accepts: a drag of the
+    /// other list never reaches what a cancelled drag left in this one.
+    @Test(arguments: [
+        (ReorderDrag.projectType, ReorderDrag.tabType, "dev.aidesk.AIDesk.reorder-project"),
+        (ReorderDrag.tabType, ReorderDrag.projectType, "dev.aidesk.AIDesk.reorder-tab"),
+    ])
+    func aReorderDragCarriesItsListsOwnType(type: UTType, other: UTType, identifier: String) {
+        #expect(type.identifier == identifier)
+        // Undeclared, the drag starts but every drop is refused.
+        #expect(type.isDeclared)
+        #expect(!type.conforms(to: other))
+        let provider = ReorderDrag.itemProvider(of: type)
+        #expect(provider.hasItemConformingToTypeIdentifier(type.identifier))
+        #expect(!provider.hasItemConformingToTypeIdentifier(other.identifier))
+        #expect(!provider.hasItemConformingToTypeIdentifier("public.text"))
+    }
+
+    /// The row scrolls to the tab that moved, also when another one is active
+    /// and when the same tab moves twice.
+    @Test func moveTabNamesTheMovedTabForTheRow() throws {
+        let model = AppModel()
+        let project = model.addProject(directory: "/private/tmp/aidesk-order/moves").id
+        model.selectProject(project)
+        let tabs = (1...3).compactMap {
+            model.addRecord(title: "Task \($0)", provider: .claude, in: project, visibility: .visible)
+        }
+        model.activate(tabs[2])
+        model.moveTab(tabs[0], left: false)
+        let first = try #require(model.keyboardTabMove)
+        #expect(first.tab == tabs[0].id)
+        model.moveTab(tabs[0], left: false)
+        let second = try #require(model.keyboardTabMove)
+        #expect(second.tab == tabs[0].id)
+        #expect(second != first)
+        // At the row's end nothing moves, and nothing scrolls.
+        model.moveTab(tabs[0], left: false)
+        #expect(model.keyboardTabMove == second)
     }
 
     /// Changes reach the database in order and come back in a new launch.

@@ -216,6 +216,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     self?.model.systemDidWake()
                 }
             })
+        // A moment of Hide Until… may have come when the clock is set (F10).
+        focusObservers.append(
+            center.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.model.checkHiddenUntil() }
+            })
         // Closing the main window writes what the editor has waiting (10.11);
         // an alert, a panel or Settings closing is no reason to.
         focusObservers.append(
