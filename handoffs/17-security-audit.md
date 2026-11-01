@@ -1,7 +1,7 @@
 # Phase 17 handoff — Security audit
 
 Updated: 2026-11-01
-Status: IN_PROGRESS
+Status: IN_PROGRESS (waits for the user's manual checks and agreement)
 Phase file: [phases/17-security-audit.md](../phases/17-security-audit.md)
 Phase start commit: d425d35
 Last commit: see `git log phase-17`
@@ -17,7 +17,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 17.2 Review by area | DONE | `SECURITY.md` "Verdict by area"; `app/Fixtures/hostile/`, `Hostile*Tests` | Every area has a verdict that says tried or read |
 | 17.3 Findings list | DONE (`SECURITY.md` as a whole awaits agreement) | `SECURITY.md` "Findings" | The user's decisions below |
 | 17.4 Fixes | DONE | `HostileRepositoryTests`, `HostileHookTests`, `HostileHookAppTests`, `HostileLinkTests`, `LaunchProfileTests`; each ran failing with its fix turned off | SEC-01, 02, 03, 05, 07 fixed |
-| 17.5 Docs, perf-smoke, report | IN_PROGRESS | | Docs done; perf-smoke A/B running; the user's manual checks and agreement still to come |
+| 17.5 Docs, perf-smoke, report | IN_PROGRESS | [report](../validation/17-security-audit.md) | Docs and perf-smoke done (no regression); **waits for the user:** UI tests, the `.app` from Finder, the look at the build, agreement on `SECURITY.md` |
 
 ## Environment
 
@@ -37,7 +37,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Not implemented
 
-Perf-smoke, `validation/17-security-audit.md`, the manual checks. No real CLI was run: what a CLI does with a flag in SEC-03 was read, and the fix refuses it before the launch either way.
+The manual checks. No real CLI was run: what a CLI does with a flag in SEC-03 was read, and the fix refuses it before the launch either way.
 
 ## Decisions
 
@@ -56,14 +56,24 @@ The user's answers to the phase questions (2026-11-01):
 
 Baseline SHA-256 prefixes at the start: `~/.claude/settings.json` 737ffed598c56ce5; `~/.codex/config.toml` 5e69ab99d4e1eb26; `~/.codex/hooks.json` bfc538d6ce403cca; `~/.gitconfig` 1939f773738d6c42. `~/.claude.json` is rewritten by Claude Code itself, this session included: a fresh baseline right before any real CLI run.
 
+The perf-smoke row: 89ce9ec, interleaved A/B with d425d35, no regression (footprint +1%, CPU −8%, p95 +1% against e193543).
+
 ## Running and manual checks
 
-Not yet: Automation Mode UI tests, the `.app` from Finder and the user's look at the build.
+NOT_RUN, the user's:
+
+1. From `app/`: `Scripts/test.sh ui` (Automation Mode permission; do not use the Mac meanwhile).
+2. `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
+3. `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
 ## Next actions
 
-Perf-smoke, the report, the user's manual checks, the user's agreement on `SECURITY.md`.
+The user's manual checks and agreement on `SECURITY.md`; then DONE in the handoff and `STATUS.md`, the final commit. Next ready phase: 18.
 
 ## Completion criteria
 
-Not met yet.
+- `SECURITY.md` and the findings agreed with the user: **not met yet**; each medium decided, the whole document waits.
+- Each area has a written verdict with evidence: met (`SECURITY.md`).
+- Critical and high fixed, each with a test failing without it: met (SEC-01; no critical).
+- Hostile fixtures kept: met (`app/Fixtures/hostile/`, `Hostile*Tests`).
+- ACCEPTANCE rows unchanged: met, none touched.
