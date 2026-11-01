@@ -1,6 +1,8 @@
 # Validation report 16 — the beta days' larger requests
 
-Status: IN PROGRESS. Open: the user's look at build 4.
+Status: DONE, 2026-11-01. B02 stays open in `BACKLOG.md`: the 300 ms stalls were not caught.
+
+The user's look at build 1.0.0 (4), `AIDesk-beta-0a2ad8f.zip`, 2026-11-01: every item of the list confirmed (the window under the pointer, F11, F9, F17, the restart, F10, F12, the rows without a pressed dim). The colours of F12's high and critical states are also covered by snapshots. **One remark:** dragging a project or a tab "seems to slow down a little when the mouse is let go, as the position is saved; a subjective opinion". What the recording of a test run shows: the rows change place at once and the save is asynchronous, while the system's drag image stays over the row for about 0.27 s (4 frames at 15 per second, fixture data, a synthesized drag). So the likely cause is that image, not the save; not measured on the user's own data. Not changed: `BACKLOG.md` B04.
 
 UI tests: the user's full run of 2026-11-01 15:50: **38 of 38 passed**. The new `ReorderUITests` found two real bugs on the way, both fixed: a standard button kept the mouse, so a row's drag never started; the drag's type was not declared, so every drop was refused. `testTheTopBarMovesAndZoomsTheWindow` is unstable: it failed in the 4 runs before that one (the window +85 to +90 against +60), also on d1bc5f6 before this phase (+87), then passed. Not caused by this phase; cause not known.
 

@@ -1,6 +1,6 @@
 # Development status
 
-Updated: 2026-10-27. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — DONE (scale, resources, soaks; branch `phase-09`, not pushed). Phase 15 — DONE (own design system and prototype, the app restyled; branch `phase-15`, not pushed). Phase 10 — DONE (recovery and lifecycle; PR #15 merged, closed on the branch `phase-10-close`, not pushed). Phase 11 — IN_PROGRESS (branch `phase-11`, not pushed).**
+Updated: 2026-11-01. **Phase 00 — DONE (conditional GO). Phase 13 — DONE (project in English). Phase 01 — DONE (app structure and build). Phase 02 — DONE (PTY runtime, perf-smoke baseline). Phase 03 — DONE (projects, tabs, popup, split). Phase 14 — DONE (Islands look, light and dark). Phase 04 — DONE (agent statuses, attention, notifications). Phase 05 — DONE (persistence and history; PR #7 merged, closed on the branch `phase-05-close`). Phase 06 — DONE (tree, file search, editor, syntax highlighting). Phase 07 — DONE (Git status and diff viewing, worktrees; PR #10 merged). Phase 08 — DONE (timeline, task time, notes, resume errors; PR #11 merged). Phase 09 — DONE (scale, resources, soaks; branch `phase-09`, not pushed). Phase 15 — DONE (own design system and prototype, the app restyled; branch `phase-15`, not pushed). Phase 10 — DONE (recovery and lifecycle; PR #15 merged, closed on the branch `phase-10-close`, not pushed). Phase 11 — DONE (PR #17 merged). Phase 16 — DONE (project and tab order, Hide Until…, the app icon, usage limits; branch `phase-16`, not pushed).**
 
 ## Paths and environment
 
@@ -39,7 +39,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 10 | [Recovery and lifecycle](phases/10-recovery.md) | 05, 08 | DONE | [handoff](handoffs/10-recovery.md), [report](validation/10-recovery.md) | 2 / 2 |
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | DONE | [handoff](handoffs/11-beta-acceptance.md), [report](validation/11-beta-acceptance.md) | 1 / 4 |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
-| 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | IN_PROGRESS | [handoff](handoffs/16-beta-requests.md) | — |
+| 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | DONE | [handoff](handoffs/16-beta-requests.md), [report](validation/16-beta-requests.md) | 1 / 3 |
 | 17 | [Security audit](phases/17-security-audit.md) | 11 | TODO | — | — |
 | 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17, 18 | TODO · last | — | — |
