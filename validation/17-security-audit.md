@@ -53,12 +53,14 @@ SHA-256 prefixes, the same at the start and after the fixes: `~/.claude/settings
 
 | Check | Result |
 |---|---|
-| `Scripts/check.sh` | PASS: core 377 tests, unit 350 tests, Debug and Release builds, lint |
+| `Scripts/check.sh` | PASS on the final tree (2026-11-02, the `FileWatcher` fix in): core 389 tests, unit 357 tests, Debug and Release builds, lint. At e050ff5, the commit of the zip: PASS with core 389, unit 356. Before the fixes after PR 20: core 377, unit 350 |
 | `Scripts/verify-dependencies.sh` | PASS, `Package.resolved` unchanged |
-| `Scripts/test.sh ui` | The user's run at 7b51da6: **39 of 40**. `IslandsUITests.testGapsResizeTheIslands` failed once (the sidebar stayed 240 pt instead of 320), then passed 3 of 3 alone at load 13. The phase changed no layout code, and the failing drag was synthesized with the Mac busy (load up to 18). Likely a flake, not proven; the whole suite was not rerun |
+| `Scripts/test.sh ui` | The user's run at 7b51da6: **39 of 40**. `IslandsUITests.testGapsResizeTheIslands` failed once (the sidebar stayed 240 pt instead of 320), then passed 3 of 3 alone at load 13. The phase changed no layout code, and the failing drag was synthesized with the Mac busy (load up to 18). Likely a flake, not proven. **The user's run at decc576, 2026-11-02: 40 of 40**, load up to about 16, `testGapsResizeTheIslands` included. That is the final code, after a8ca36b's change of `EditorIsland.swift` and `TextDocument.swift`. Not run on the zip's commit e050ff5 itself, and no UI test opens the Edit Anyway banner |
 | The `.app` from Finder, the user's look at the build (the Edit Anyway banner, the markers on a hostile repository) | NOT_RUN as far as reported: the user agreed the document and findings without reporting these. The logic is under unit tests; the banner was seen by nobody |
 
-One flake: `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed by timeout once, at load 14, in a full unit run. It passed in 5 of 5 repeats of its suite right after and in the next full run. Not proven unrelated, since status now starts one more process; that process takes about 4 ms against a 10 s wait, so the load is the likely cause. To watch.
+One flake, **seen twice**: `aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed by timeout in a full unit run at load 14 and again at about load 9 (e050ff5, the build number's commit); six full runs in a row then passed at load about 11, and one test alone at load 50. After the first failure only, it passed in 5 of 5 repeats of its suite and in the next full run. The failures do not follow the load (9 and 14 failed; about 11 and 50 passed), so load alone does not explain them. **The cause is not known** (RISKS Q47); the extra status process, about 4 ms against a 10 s wait, is not proven unrelated either.
+
+Checking the reading that `FileWatcher`'s restart loses a write found a different defect, now fixed. A write right after `watch()` in the newly added folder was reported in 40 of 40 rounds, so a stream started with `SinceNow` misses nothing after it starts. But replacing the stream dropped what the old one still held for its latency: with a writer running and 20 replacements `FileWatcherRestartTests` lost 2493 of 2737 writes in the folder watched throughout, 0 with the fix (the old stream now ends latency + 1 s after the new one started). In the app that was a Changes list or tree stale until the next change, whenever opening a file in another folder replaced the stream within 0.3 s of a write; the code is older than this phase. In the flaky test the write comes after the stream's change, so **this fix is not shown to cure the flake**. The zip of build 5 does not have the fix.
 
 ## Perf-smoke
 
@@ -82,3 +84,9 @@ Interleaved A/B, profile v2, Built-in Retina Display 120 Hz, the same screen as 
 The fix's own cost, on this repository: `git config --list --show-scope -z` median 3.8 ms, p95 4.2 ms, once per status or diff (status itself 7.3 ms), off the main thread.
 
 `Scripts/perf-git.sh` at 89ce9ec, the 40 000-file repository: status first 133.9 ms, then 108.3 / 98.3 / 89.1 / 109.9 / 107.7 ms, stall at most 11.8 ms; quiet 30 s: 0 Git commands, app CPU 0.61%. Phase 07 (fea4e67): first 126.5 ms, then 106 / 98.8 / 85.8 / 102.2 / 105.1 ms, stall at most 15.5 ms. So about +2–5 ms a status, as the listing's cost says.
+
+## After the review of PR 21
+
+Reproduced on the zip of build 5: `ditto -x -k` gives an app that passes `codesign --verify --deep --strict`; `unzip` leaves the zip's 110 `._*` entries in the bundle and the check fails with "a sealed resource is missing or invalid". The SHA-256 matches either way. The same app packed with `ditto -c -k --norsrc --noextattr --keepParent` has no such entry and passes after both; `BUILD.md` step 5 now says so. The zip of build 5 was not repacked: its sum is the one in the handoff.
+
+The build number moved to the project-level configurations, one line for all targets; `-showBuildSettings` gives 5 for AIDesk, AIDeskTests, AIDeskUITests and AIDeskHook in Debug and Release.

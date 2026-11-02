@@ -36,6 +36,7 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
 | An agent may read a file in the middle of your typing | Save as you type writes within 1.5 s of a pause; an agent in the same folder can see a half-made change. Its own change is never overwritten (a conflict) | accepted 2026-10-22 | RISKS Q44 |
+| Build 5 only: a change can show late | In the zip of build 5, when opening a file in another folder comes within 0.3 s of a write, the Changes list or the tree may not show that write until the next change or a refresh | fixed in the code, gone from the next zip | `validation/17-security-audit.md` |
 | No version history of files (Local History) | Only the drafts of unwritten text and Revert to Opened Version; Git is the history | backlog (P1) | BACKLOG B01 |
 | Large and binary files are read-only | Above 10 MB, binary, not UTF or unreadable files open read-only; above 1 Mi characters without highlighting | by design (phase 06) | ADR-011 |
 | No commit, push or checkout from the UI | AIDesk shows changes and diffs; worktrees and branches only by an explicit action | by design (2026-10-20, 2026-10-22) | PRODUCT.md |
