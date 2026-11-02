@@ -57,7 +57,7 @@ The user's answers to the phase questions (2026-11-01):
 
 ## Checks
 
-`Scripts/check.sh` PASS on the final tree, 2026-11-02 (core 389, unit 357 tests, Debug and Release builds, lint); at e050ff5, the zip's commit, core 389, unit 356. `Scripts/test.sh ui` 40 of 40 at decc576, see below. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
+`Scripts/check.sh` PASS on the final tree, 2026-11-02 (core 389, unit 357 tests, Debug and Release builds, lint); at e050ff5, the zip's commit, core 389, unit 356. `Scripts/test.sh ui` 42 of 42 at 3cac016, see below; check.sh there: core 389, unit 357. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
 
 Baseline SHA-256 prefixes at the start: `~/.claude/settings.json` 737ffed598c56ce5; `~/.codex/config.toml` 5e69ab99d4e1eb26; `~/.codex/hooks.json` bfc538d6ce403cca; `~/.gitconfig` 1939f773738d6c42. `~/.claude.json` is rewritten by Claude Code itself, this session included: a fresh baseline right before any real CLI run.
 
@@ -67,15 +67,17 @@ The perf-smoke row: 89ce9ec, interleaved A/B with d425d35, no regression (footpr
 
 NOT_RUN, the user's:
 
-1. DONE by the user at decc576, 2026-11-02: `Scripts/test.sh ui` 40 of 40. Earlier at 7b51da6: 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
-2. **NOT_RUN as far as reported:** `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
-3. **NOT_RUN as far as reported:** `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
+1. DONE at 3cac016, 2026-11-02: `Scripts/test.sh ui` 42 of 42. At decc576, the user's run: 40 of 40. Earlier at 7b51da6: 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
+2. Partly done: the app unpacked from the zip of build 6 starts through LaunchServices (`open -n`, its own data folder) and shows build 6. **Still the user's, if wanted:** the first open from Finder itself, Control-click → Open. `spctl` rejects an ad-hoc app, as expected (ADR-006), and that dialog cannot be scripted here.
+3. DONE as a UI test, 2026-11-02: `HostileRepositoryUITests` in both themes does this look on every `Scripts/test.sh ui`, and the script checks that no payload ran, that the file behind the link is unchanged and, as a control, that plain `git status` does run them. The banner's pictures in both themes were looked at.
 
-The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). UI tests ran at decc576, not at this commit; decc576 adds the `FileWatcher` fix and no UI change (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: the next zip raises the build number to 6 and has both.
+**The zip for the user: `app/build/AIDesk-beta-3cac016.zip`, build 1.0.0 (6), SHA-256 3981990b416dba1541c95102f5aea63298955deb0bbd8fd787e8060a18c651fb.** `Scripts/check.sh` and `Scripts/test.sh ui` (42 of 42) PASS at that commit; no `._*` entries, the signature and build number verified after both `ditto -x -k` and `unzip`. No database migration; copying the data folder first is still advised.
+
+Earlier, replaced by it: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). UI tests ran at decc576, not at this commit; decc576 adds the `FileWatcher` fix and no UI change (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: build 6 has both.
 
 ## Next actions
 
-Next ready phase: 18. Still open from this phase: the two manual checks above and the flaky test (RISKS Q47). The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
+Next ready phase: 18. Still open from this phase: the first open from Finder (above), and the tests that failed: RISKS Q47 and Q48.
 
 ## Completion criteria
 
