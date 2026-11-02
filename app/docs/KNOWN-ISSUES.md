@@ -58,6 +58,15 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 | Background work is read only from Claude Code | A Claude session with a background shell, subagent or workflow stays "working in the background"; a watch (an artifact's comment subscription, `monitor`) does not count. AIDesk reads no background work from Codex: its session is finished at its Stop | accepted 2026-10-30 | F3, F18; Claude Code 2.1.314 |
 | Other programs have no status | A shell or another CLI has no hooks: its state is unknown, a terminal's attention signal (OSC 9) still reaches Attention | by design | ADR-005 |
 
+## Git and security
+
+- AIDesk does not run filters a repository defines in its own configuration when it looks at it (status, diff; phase 17, `SECURITY.md` SEC-01). A repository with its own local filter (`git-crypt`, `git lfs install --local`) can therefore show a file as changed in Changes, and its diff shows the stored bytes. Filters from your `~/.gitconfig`, `git-lfs` usually, work as before.
+- Switch, New Branch and the other Git actions you choose behave as in a terminal: the repository's hooks and filters run (`SECURITY.md` SEC-04). Do not act on a repository you do not trust.
+- A file that is a link to somewhere outside the project opens read-only until you choose Edit Anyway (SEC-05). It lasts until the tab is closed, or until the link leads somewhere else. A file whose folder later becomes such a link turns read-only too.
+- A repository with a filter whose name is not UTF-8 shows an error instead of its status (SEC-01). In a partial clone, a diff of a file not yet fetched shows Git's error: AIDesk never fetches.
+- A session whose saved reference is not a valid session ID cannot be resumed: AIDesk says so, start a new one (SEC-03).
+- AIDesk is not a sandbox: an agent runs with your rights. See `SECURITY.md` for the threat model.
+
 ## Not in this beta
 
 | Limit | What it means for you | Status | Source |

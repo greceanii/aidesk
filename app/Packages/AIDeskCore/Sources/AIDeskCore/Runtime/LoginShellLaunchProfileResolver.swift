@@ -95,6 +95,10 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
                 workingDirectory: request.workingDirectory, environment: environment(request, path: path, run: run),
                 gracefulStop: .hangUp)
         case .claude, .codex:
+            // Checked here too: the database may hold one from before the check.
+            if let resume = request.resume, !ProviderSessionRef.isSessionName(resume.value) {
+                throw .invalidSessionReference
+            }
             let path = try await pathSource.loginPath()
             let name = request.provider == .claude ? "claude" : "codex"
             let cli = try ExecutableLocator.locate(

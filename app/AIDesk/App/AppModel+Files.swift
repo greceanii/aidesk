@@ -145,6 +145,8 @@ extension AppModel {
         var documentPaths = batch.documents
         if !report.mustRescan {
             documentPaths.formUnion(report.paths.filter { documents.openPaths.contains($0) })
+            // A folder above an open file was replaced, perhaps by a link (SEC-05).
+            documentPaths.formUnion(documents.openPaths(under: report.paths))
         }
         if report.mustRescan {
             tree?.refreshAll()
@@ -310,7 +312,12 @@ extension AppModel {
         for draft in found {
             guard let key = draft.key, let workspace = workspaces[key.workspace] else { continue }
             let root = canonicalFolder(workspace.workingDirectory)
-            guard LocalFileWorkspace.relativePath(key.canonicalPath, in: root) != nil else { continue }
+            // A link in the folder that leads outside it counts: Edit Anyway
+            // lets such a file be typed in, and its draft comes back read-only.
+            guard
+                LocalFileWorkspace.relativePath(key.canonicalPath, in: root) != nil
+                    || LocalFileWorkspace.relativePath(draft.openedPath, in: root) != nil
+            else { continue }
             documents.open(
                 draft.openedPath, in: LocalFileWorkspace(workspace: workspace.id, root: root), draft: draft)
             recoveredDrafts += 1

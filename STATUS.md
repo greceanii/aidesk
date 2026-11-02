@@ -40,7 +40,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 11 | [Acceptance and personal beta](phases/11-beta-acceptance.md) | 09, 10 | DONE | [handoff](handoffs/11-beta-acceptance.md), [report](validation/11-beta-acceptance.md) | 1 / 4 |
 | 12 | [Installation and distribution](phases/12-distribution.md) | 11 | TODO · optional | — | — |
 | 16 | [The first beta day's larger requests](phases/16-beta-requests.md) | 11, 15 | DONE | [handoff](handoffs/16-beta-requests.md), [report](validation/16-beta-requests.md) | 1 / 3 |
-| 17 | [Security audit](phases/17-security-audit.md) | 11 | TODO | — | — |
+| 17 | [Security audit](phases/17-security-audit.md) | 11 | DONE | [handoff](handoffs/17-security-audit.md), [report](validation/17-security-audit.md) | 1 / 1 |
 | 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17, 18 | TODO · last | — | — |
 
@@ -48,6 +48,9 @@ Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a re
 
 ## Latest results
 
+- 2026-11-01, phase 17 — **DONE** (branch `phase-17`, not pushed). The user agreed `SECURITY.md` and the findings. UI tests 39 of 40, the failed one 3 of 3 alone. A run from Finder and a look at the Edit Anyway banner are not confirmed: recorded as not run. Next ready phase: 18.
+- 2026-11-01, phase 17 — the findings shown and each medium decided by the user: SEC-01 (high: showing a project ran its Git filter), SEC-02, SEC-03, SEC-05, SEC-07 fixed, SEC-04 accepted; no critical. Perf-smoke A/B: no regression. Waits for the user's UI tests, the look at the build and agreement on `SECURITY.md`.
+- 2026-11-01, phase 17 — **IN_PROGRESS** (branch `phase-17` from `main` fast-forwarded to `origin/main` d425d35, not pushed). The user's answers at the start are in the handoff's "Decisions": critical and high fixed here, medium one by one, low and info to the backlog; second look only the phase session; the beta stays ad hoc signed. Handoff — `handoffs/17-security-audit.md`.
 - 2026-10-30, phase 16 — **IN_PROGRESS** (branch `phase-16` from `main` fast-forwarded to `origin/main` d1bc5f6, not pushed). Question 3 (F10) answered by the user at the start; 16.1 the prototype boards first, the user then chooses F11 and F12. Handoff — `handoffs/16-beta-requests.md`.
 - 2026-10-30, phase 11 — **DONE** (branch `phase-11`, not pushed). After the short check the plain addresses are blue as the agents' links and About is on two lines (1ca767f, T56–T57); the known limits agreed with the user (T58): A26 and A28 met, terminal search to BACKLOG B03. Final perf-smoke 7cf1c0a (T59): against phase 10 footprint +5%, switch p95 −31%; against the phase's first row the footprint +22 MB (+20%), constant, within the budget — to phase 16.6 with the main-thread stalls (B02) by the user's decision. Next ready phase: 16.
 - 2026-10-30, phase 11 — the second beta day (almost the whole day in AIDesk; AIDesk's own CPU 1771 s against 3618 s of the terminals' programs, day 1: 4232 against 1875) classified as F13–F23 (10c27c8). Fixed in 11.8 (5e81bc6, 2360116; T53–T55): the attention queue survives Stop & Quit (a setting row, no migration), a Claude artifact subscription no longer counts as background work, plain web links in the prompt clickable, "N running" stronger, the session list by last activity, search by session ID, About and build 2. Tab reorder (F17) → phase 16; new phases 17 (security audit) and 18 (scenarios), order 16 → 17 → 18 → 12. Next: the user's short check of `AIDesk-beta-5e81bc6.zip`, then 11.9 / 11.10.

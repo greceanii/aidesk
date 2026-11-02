@@ -70,6 +70,10 @@ Everything is in `~/Library/Application Support/dev.aidesk.AIDesk/`, readable by
 
 **Before a new build or going back to an older one:** quit AIDesk and copy the whole folder (`ditto ~/Library/Application\ Support/dev.aidesk.AIDesk ~/Desktop/aidesk-backup-$(date +%Y%m%d)`). A build older than your data refuses a database a newer one changed ("written by a newer AIDesk") and saves nothing; the copy is the way back.
 
+## A project you do not trust
+
+Showing a folder in AIDesk does not run anything of it: status and diff turn off the filters its own Git configuration defines. Git actions you choose (Switch, New Branch, a new worktree) behave as in a terminal, so they run the repository's hooks and filters; do not use them on a repository you do not trust. An agent runs with your rights: AIDesk does not sandbox it. A file that is a link to somewhere outside the project opens read-only, with its real path, until you choose **Edit Anyway**. The threat model is in `SECURITY.md`.
+
 ## When something goes wrong
 
 - **AIDesk crashed or was force-quit.** Its programs ended with it (the app owns them; nothing runs on in the background). Start AIDesk again: every session comes back as a history marked "interrupted", nothing starts, and Resume continues an agent's conversation. Codex may leave its MCP servers running after a crash — see KNOWN-ISSUES.

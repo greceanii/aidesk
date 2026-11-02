@@ -5,7 +5,11 @@ import Synchronization
 /// How a run of `ProcessRunner` ended and what it printed.
 public struct ProcessRunResult: Sendable {
     public let termination: ProcessExitStatus
-    public let output: String
+    /// What the program printed, as it printed it: a name in Git's
+    /// configuration is bytes, not text (SEC-01).
+    public let outputBytes: Data
+    /// The same as text; bytes that are not UTF-8 become U+FFFD.
+    public var output: String { String(decoding: outputBytes, as: UTF8.self) }
     public let errorOutput: String
     /// The program was killed because it ran longer than the timeout.
     public let timedOut: Bool
@@ -85,7 +89,8 @@ public enum ProcessRunner {
             // so the input stays open until the answer is there.
             watcher = Task {
                 while !Task.isCancelled {
-                    if input.isComplete(readText(outputPath, limit: nil).text) {
+                    let soFar = readBytes(outputPath, limit: nil).bytes
+                    if input.isComplete(String(decoding: soFar, as: UTF8.self)) {
                         stdin.close()
                         return
                     }
@@ -96,11 +101,11 @@ public enum ProcessRunner {
         defer { watcher?.cancel() }
         let status = try await waitForExit(pid, state)
 
-        let output = readText(outputPath, limit: outputLimit)
+        let output = readBytes(outputPath, limit: outputLimit)
         var result = ProcessRunResult(
             termination: ProcessExitStatus(waitStatus: status),
-            output: output.text,
-            errorOutput: readText(errorPath, limit: 64 * 1024).text,
+            outputBytes: output.bytes,
+            errorOutput: String(decoding: readBytes(errorPath, limit: 64 * 1024).bytes, as: UTF8.self),
             timedOut: state.timedOut,
             processGroup: pid)
         result.outputTruncated = output.truncated
@@ -183,17 +188,14 @@ public enum ProcessRunner {
         }
     }
 
-    /// The file's text, or only its first `limit` bytes: a caller with a
-    /// limit (a large Git diff) never holds more than that in memory.
-    private static func readText(_ path: String, limit: Int?) -> (text: String, truncated: Bool) {
-        guard let limit else {
-            let data = FileManager.default.contents(atPath: path) ?? Data()
-            return (String(decoding: data, as: UTF8.self), false)
-        }
-        guard let handle = FileHandle(forReadingAtPath: path) else { return ("", false) }
+    /// The file's bytes, or only its first `limit`: a caller with a limit (a
+    /// large Git diff) never holds more than that in memory.
+    private static func readBytes(_ path: String, limit: Int?) -> (bytes: Data, truncated: Bool) {
+        guard let limit else { return (FileManager.default.contents(atPath: path) ?? Data(), false) }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return (Data(), false) }
         defer { try? handle.close() }
         let data = (try? handle.read(upToCount: limit + 1)) ?? Data()
-        return (String(decoding: data.prefix(limit), as: UTF8.self), data.count > limit)
+        return (data.prefix(limit), data.count > limit)
     }
 }
 

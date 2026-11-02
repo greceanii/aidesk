@@ -70,4 +70,15 @@ public struct ProviderSessionRef: Hashable, Sendable, Codable {
         self.provider = provider
         self.value = value
     }
+
+    /// Whether `value` can stand as one word of a CLI's command line: a
+    /// session ID, never a flag. It comes from a hook line, which any program
+    /// in the session can write, and goes into a later resume (SEC-03).
+    public static func isSessionName(_ value: String) -> Bool {
+        guard (1...128).contains(value.utf8.count), let first = value.utf8.first else { return false }
+        func isLetterOrDigit(_ byte: UInt8) -> Bool {
+            (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
+        }
+        return isLetterOrDigit(first) && value.utf8.allSatisfy { isLetterOrDigit($0) || $0 == 45 || $0 == 95 }
+    }
 }

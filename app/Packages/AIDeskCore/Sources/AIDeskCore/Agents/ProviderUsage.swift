@@ -70,7 +70,7 @@ public struct ProviderUsage: Hashable, Sendable {
     }
 
     private static func seconds(_ text: String) -> Date? {
-        guard let value = Double(text), value.isFinite, value > 0 else { return nil }
+        guard let value = Double(text), HookMessage.plausibleTimes.contains(value) else { return nil }
         return Date(timeIntervalSince1970: value)
     }
 
@@ -122,9 +122,12 @@ public struct UsageText: Sendable {
         return "\(date.formatted(style.weekday(.abbreviated))) \(time)"
     }
 
+    /// More than any real report spans; below it a whole number always fits.
+    private static let longestSpan: TimeInterval = 1e12
+
     /// "42 min", "3 h 18 min", "2 days", rounded down.
     public func span(from now: Date, to date: Date) -> String {
-        let minutes = Int(max(0, date.timeIntervalSince(now)) / 60)
+        let minutes = Int(min(max(0, date.timeIntervalSince(now)), Self.longestSpan) / 60)
         if minutes < 1 { return "under a minute" }
         if minutes < 60 { return "\(minutes) min" }
         if minutes < 24 * 60 {
@@ -144,7 +147,7 @@ public struct UsageText: Sendable {
     /// Under the tiles: "Reported 14:21:08 · Checkout totals", after an hour
     /// "Reported 3 h ago · Checkout totals, closed".
     public func sourceLine(_ usage: ProviderUsage, isSessionLive: Bool, now: Date) -> String {
-        let age = now.timeIntervalSince(usage.reportedAt)
+        let age = min(now.timeIntervalSince(usage.reportedAt), Self.longestSpan)
         let when: String
         if age < 3600 {
             when = format.time(usage.reportedAt)

@@ -100,6 +100,8 @@ public enum LaunchProblem: Error, Hashable, Sendable {
     case spawnFailed(errno: Int32)
     /// A resume of another provider's session, or of a shell.
     case resumeNotSupported(SessionProvider)
+    /// The saved session reference is not a session's name (SEC-03).
+    case invalidSessionReference
 }
 
 /// Turns a launch request into a resolved launch (phase 02.3).
@@ -138,6 +140,8 @@ extension LaunchProblem: CustomStringConvertible {
             return "The process could not be started: \(String(cString: strerror(code)))."
         case .resumeNotSupported(let provider):
             return "A \(provider.rawValue) session cannot be resumed this way."
+        case .invalidSessionReference:
+            return "The saved session reference is not valid, so this session cannot be resumed. Start a new one."
         }
     }
 }

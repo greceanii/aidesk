@@ -800,10 +800,11 @@ struct GitReadOnlyTests {
             for: WorktreeCreation(path: fixture.sibling("x"), branch: .new(name: "x", base: "main")), in: location)
         #expect(try fixture.gitDirectoryDigest() == before, "a read changed .git")
         let allowed: Set<String> = [
-            "rev-parse", "status", "diff", "cat-file", "worktree", "for-each-ref", "check-ref-format",
+            "rev-parse", "status", "diff", "cat-file", "worktree", "for-each-ref", "check-ref-format", "config",
         ]
         #expect(Set(log.subcommands).isSubset(of: allowed), "\(Set(log.subcommands))")
         #expect(log.all.filter { $0.first == "worktree" }.allSatisfy { $0.dropFirst().first == "list" })
+        #expect(log.all.filter { $0.first == "config" }.allSatisfy { $0.dropFirst().first == "--list" })
         let forbidden: Set<String> = [
             "add", "commit", "push", "checkout", "switch", "reset", "stash", "fetch", "pull", "gc", "clean", "rm",
             "prune", "remove", "merge", "rebase", "restore", "--force", "-f",

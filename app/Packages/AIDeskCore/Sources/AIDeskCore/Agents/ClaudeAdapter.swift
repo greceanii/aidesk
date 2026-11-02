@@ -186,11 +186,22 @@ public struct ClaudeAdapter: AgentAdapter {
 }
 
 extension HookMessage {
+    /// In a summary: the line's `session_id` could not be a session's name.
+    public static let refusedSessionKey = "providerSessionRefused"
+
     /// What an event log keeps of a hook message: the event and the short
     /// fields, never content.
     var summary: [String: String] {
         var summary = ["event": event]
-        if let session = fields["session_id"] { summary["providerSession"] = session }
+        // Any program in the session can write a hook line: what cannot be a
+        // session's name is neither kept nor shown, only said (SEC-03).
+        if let session = fields["session_id"] {
+            if ProviderSessionRef.isSessionName(session) {
+                summary["providerSession"] = session
+            } else {
+                summary[Self.refusedSessionKey] = "true"
+            }
+        }
         for key in ["notification_type", "source", "reason", "tool_name", "agent_id", "error", "background_tasks"] {
             if let value = fields[key] { summary[key] = value }
         }

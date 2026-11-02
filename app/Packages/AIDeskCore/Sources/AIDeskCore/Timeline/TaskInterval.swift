@@ -25,6 +25,7 @@ public enum MeasuredDuration: Hashable, Sendable {
     public static func between(_ start: Date, _ end: Date) -> MeasuredDuration {
         let seconds = end.timeIntervalSince(start)
         guard seconds >= 0 else { return .unknown("the clock was set back between its start and its end") }
+        guard seconds < 1e12 else { return .unknown("its end time is not plausible") }
         return .estimated(.milliseconds(Int64((seconds * 1000).rounded())))
     }
 
