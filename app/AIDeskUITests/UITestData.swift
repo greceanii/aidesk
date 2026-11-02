@@ -9,14 +9,17 @@ final class UITestData {
     let root: URL
     private(set) var projectFolders: [URL] = []
 
-    init(projects names: [String]) throws {
+    /// A name in `rootPaths` is a project in a folder that exists already.
+    init(projects names: [String], rootPaths: [String: String] = [:]) throws {
         // Letters only: the tests search by digits, which a path must not contain.
         let name = String((0..<12).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
         root = FileManager.default.temporaryDirectory.appending(path: "aidesk-ui-\(name)")
         var records: [String] = []
         for (index, name) in names.enumerated() {
-            let folder = root.appending(path: "projects/\(name)")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let folder = rootPaths[name].map { URL(filePath: $0) } ?? root.appending(path: "projects/\(name)")
+            if rootPaths[name] == nil {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
             projectFolders.append(folder)
             records.append(
                 """

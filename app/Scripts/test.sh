@@ -73,7 +73,29 @@ for suite in $suites; do
       grep -E 'Test run with' "$build_dir/logs/test-unit.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     ui)
-      run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests
+      # The hostile repository is made here: the runner's sandbox would keep its
+      # payloads from running at all, and the test could not tell.
+      hostile=$(mktemp -d /tmp/aidesk-hostile-ui.XXXXXX)
+      "$app_dir/Fixtures/hostile/make-repo.sh" "$hostile"
+      secret_before=$(shasum "$hostile/outside/secret.txt")
+      TEST_RUNNER_AIDESK_HOSTILE_REPO="$hostile/repo" \
+        run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests
+      if [[ -n $(ls -A "$hostile/markers") ]]; then
+        echo "FAIL: looking at a hostile repository ran: $(ls "$hostile/markers")" >&2
+        exit 1
+      fi
+      if [[ $(shasum "$hostile/outside/secret.txt") != "$secret_before" ]]; then
+        echo "FAIL: read-only text changed the file behind the link" >&2
+        exit 1
+      fi
+      # The control: without AIDesk's protection the fixture does run its payloads.
+      HOME="$hostile/home" git -C "$hostile/repo" status >/dev/null 2>&1 || true
+      if [[ -z $(ls -A "$hostile/markers") ]]; then
+        echo "FAIL: the hostile fixture is not armed, so its check says nothing" >&2
+        exit 1
+      fi
+      echo "hostile repository: no payload ran in AIDesk, $(ls "$hostile/markers" | wc -l | xargs) with plain git"
+      rm -rf "$hostile"
       grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
       ;;
     ui-reorder)

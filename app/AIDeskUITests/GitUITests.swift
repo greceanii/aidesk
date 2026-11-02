@@ -206,3 +206,78 @@ class GitUITests: XCTestCase, ThemedUITest {
 final class GitUITestsDark: GitUITests {
     override class var appearance: String { "dark" }
 }
+
+/// Phase 17's look at a hostile repository, in a window: its changes and a
+/// diff, then a link that leads outside the project, read-only with a banner
+/// until Edit Anyway. `Scripts/test.sh ui` makes the fixture outside the
+/// runner's sandbox, where its payloads could not run at all, gives its folder
+/// in `AIDESK_HOSTILE_REPO`, and afterwards checks that no payload ran and
+/// that the file behind the link is unchanged.
+class HostileRepositoryUITests: XCTestCase, ThemedUITest {
+    class var appearance: String { "light" }
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor
+    func testChangesAndALinkOutsideThatNeedsEditAnyway() throws {
+        guard let repo = ProcessInfo.processInfo.environment["AIDESK_HOSTILE_REPO"] else {
+            throw XCTSkip("Scripts/test.sh ui makes the fixture")
+        }
+        let data = try UITestData(projects: ["repo"], rootPaths: ["repo": repo])
+
+        let changes = data.app(appearance: Self.appearance, sidePanel: "changes")
+        changes.launch()
+        XCTAssertTrue(changes.windows["AIDesk"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(changes, "changes-panel").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(changes, "changes-group-unstaged").waitForExistence(timeout: 20), "no changed files")
+
+        // A diff of a file with a hostile filter and diff driver.
+        let rows = changes.descendants(matching: .any).matching(identifier: "change-row")
+        let tracked = rows.matching(NSPredicate(format: "label == 'tracked.txt'")).firstMatch
+        XCTAssertTrue(tracked.waitForExistence(timeout: 10), "no row of tracked.txt")
+        tracked.click()
+        XCTAssertTrue(element(changes, "diff-tab").waitForExistence(timeout: 10), "no diff tab")
+        XCTAssertTrue(element(changes, "diff-text").waitForExistence(timeout: 10), "no diff")
+        changes.terminate()
+
+        // The link, from the tree.
+        let files = data.app(appearance: Self.appearance, sidePanel: "files")
+        files.launch()
+        XCTAssertTrue(element(files, "files-panel").waitForExistence(timeout: 10))
+        let link = files.descendants(matching: .any).matching(NSPredicate(format: "label == 'link-outside.txt'"))
+            .matching(NSPredicate(format: "identifier IN {'tree-folder', 'tree-file'}")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 15), "no link in the tree")
+        link.click()
+        let banner = element(files, "editor-outside-link")
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "no banner")
+        XCTAssertTrue(element(files, "editor-mode").exists, "the link is not read-only")
+        let shot = XCTAttachment(screenshot: files.windows["AIDesk"].screenshot())
+        shot.name = "edit-anyway-banner-\(Self.appearance)"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // Read-only means it: the script checks the file after the test.
+        let text = files.textViews["editor-text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.click()
+        text.typeText("2026")
+        Thread.sleep(forTimeInterval: 2.5)
+
+        // Edit Anyway turns editing on, and the banner goes.
+        element(files, "outside-link-edit").click()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: banner)
+        waitForExpectations(timeout: 5)
+        XCTAssertFalse(element(files, "editor-mode").exists, "still read-only")
+    }
+}
+
+final class HostileRepositoryUITestsDark: HostileRepositoryUITests {
+    override class var appearance: String { "dark" }
+}
