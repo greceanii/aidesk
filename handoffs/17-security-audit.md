@@ -69,7 +69,7 @@ NOT_RUN, the user's:
 2. **NOT_RUN as far as reported:** `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
 3. **NOT_RUN as far as reported:** `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
-The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 86a4e681298f052b912db83242090b9f203693744432b9d5d9b288cba779675a. `Scripts/check.sh` PASS at that commit; the signature verified, also after unpacking.
+The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified, also after unpacking.
 
 ## Next actions
 
