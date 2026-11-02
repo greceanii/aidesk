@@ -109,6 +109,17 @@ The Timeline tab lists a session's tasks and events, with the full date, time an
 
 ![The Timeline tab of a session, with a finished task selected and its details below.](app/docs/images/timeline.png)
 
+### Light and dark themes
+
+AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appearance. The whole window changes at once, the terminals get a palette of their own, and nothing restarts. Claude Code follows the switch in a running session. Codex keeps its old background until a new session or a resume.
+
+<table>
+<tr>
+<td width="50%"><img src="app/docs/images/overview-light.png" alt="The AIDesk window in the light theme."></td>
+<td width="50%"><img src="app/docs/images/overview-dark.png" alt="The same AIDesk window in the dark theme."></td>
+</tr>
+</table>
+
 ### Made to be left alone
 
 <table>
@@ -119,7 +130,6 @@ The Timeline tab lists a session's tasks and events, with the full date, time an
 - **Your data stays on your Mac.** There is no account, and AIDesk sends nothing of its own to any server.
 - **Opening a project runs nothing of it.** Status and diff turn off the filters a repository defines in its own Git configuration. A link to a file outside the project opens read-only until you choose otherwise.
 - **Recordings have limits.** By default 2 GB in all and 90 days per run, and you can change both. They stay out of Time Machine, because they can hold secrets a program printed.
-- **Light and dark themes**, native macOS controls.
 
 </td>
 <td width="36%"><img src="app/docs/images/settings.png" alt="The Settings window: agent events, attention, terminal font size, editor and terminal history."></td>
