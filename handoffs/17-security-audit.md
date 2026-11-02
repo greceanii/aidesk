@@ -57,7 +57,7 @@ The user's answers to the phase questions (2026-11-01):
 
 ## Checks
 
-`Scripts/check.sh` PASS on the final tree, 2026-11-02 (core 389, unit 357 tests, Debug and Release builds, lint); at e050ff5, the zip's commit, core 389, unit 356. `Scripts/test.sh ui` was not run after 7b51da6, see below. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
+`Scripts/check.sh` PASS on the final tree, 2026-11-02 (core 389, unit 357 tests, Debug and Release builds, lint); at e050ff5, the zip's commit, core 389, unit 356. `Scripts/test.sh ui` 40 of 40 at decc576, see below. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
 
 Baseline SHA-256 prefixes at the start: `~/.claude/settings.json` 737ffed598c56ce5; `~/.codex/config.toml` 5e69ab99d4e1eb26; `~/.codex/hooks.json` bfc538d6ce403cca; `~/.gitconfig` 1939f773738d6c42. `~/.claude.json` is rewritten by Claude Code itself, this session included: a fresh baseline right before any real CLI run.
 
@@ -67,15 +67,15 @@ The perf-smoke row: 89ce9ec, interleaved A/B with d425d35, no regression (footpr
 
 NOT_RUN, the user's:
 
-1. DONE by the user at 7b51da6: `Scripts/test.sh ui` 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
+1. DONE by the user at decc576, 2026-11-02: `Scripts/test.sh ui` 40 of 40. Earlier at 7b51da6: 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
 2. **NOT_RUN as far as reported:** `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
 3. **NOT_RUN as far as reported:** `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
-The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). **UI tests were not run on this build**, though a8ca36b changed the editor's UI (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: the next zip raises the build number to 6 and has both.
+The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). UI tests ran at decc576, not at this commit; decc576 adds the `FileWatcher` fix and no UI change (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: the next zip raises the build number to 6 and has both.
 
 ## Next actions
 
-Next ready phase: 18. Still open from this phase: the two manual checks above, `Scripts/test.sh ui` on the final tree (the user approves Automation Mode), and the flaky test (RISKS Q47). The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
+Next ready phase: 18. Still open from this phase: the two manual checks above and the flaky test (RISKS Q47). The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
 
 ## Completion criteria
 
