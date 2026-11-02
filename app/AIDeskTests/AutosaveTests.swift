@@ -241,6 +241,40 @@ struct AutosaveTests {
 
     // MARK: Drafts (10.7)
 
+    /// Edit Anyway let the text be typed, so a crash must not lose it; the
+    /// choice itself is not kept, so it comes back without writing anything.
+    @Test func aDraftOfALinkOutsideComesBackReadOnly() async throws {
+        let data = try FileFixtures.project(named: "data").deletingLastPathComponent()
+        let outside = try FileFixtures.project(named: "outside").deletingLastPathComponent()
+        let store = InMemorySessionStore()
+        let (first, folder, _) = try await model(store: store, data: data)
+        let projects = folder.deletingLastPathComponent()
+        defer { Task { await cleanUp(first, [projects, data, outside]) } }
+        first.editorSettings.setAutosave(false)
+        let target = outside.appending(path: "notes.txt")
+        try "text\n".write(to: target, atomically: true, encoding: .utf8)
+        let link = folder.appending(path: "notes-link.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let document = try #require(first.openFile(link.path))
+        document.draftInterval = .milliseconds(100)
+        #expect(await eventually { document.content == .text })
+        document.allowEditingOutsideTheProject()
+        type("unsaved ", into: document)
+        #expect(await eventually { document.draftWrites == 1 })
+        await document.draftsWritten()
+        await first.persistence.flush()
+        first.fileWatcher?.stop()
+
+        let (second, _, _) = try await model(store: store, data: data, folder: folder)
+        defer { Task { await cleanUp(second, []) } }
+        #expect(second.recoveredDrafts == 1)
+        let restored = try #require(second.documents.documents.values.first { $0.fileName == "notes-link.txt" })
+        #expect(await eventually { restored.content == .text })
+        #expect(restored.recoveredDraft != nil)
+        #expect(restored.isGuardedLink, "the choice lasted as long as the document was open")
+        #expect(try contents(target) == "text\n")
+    }
+
     /// What a crash left unwritten comes back with the file, to restore or
     /// discard; a file changed meanwhile makes the restore a conflict.
     @Test func aDraftComesBackAfterACrashWithRestoreAndDiscard() async throws {

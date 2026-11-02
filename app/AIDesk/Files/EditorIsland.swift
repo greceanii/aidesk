@@ -235,16 +235,16 @@ private struct EditorBanners: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if document.isGuardedLink {
+            if document.offersEditAnyway {
                 banner(
                     .warning, "link", "A link outside this project",
-                    "It leads to \(document.key.canonicalPath). Typing here would change that file, so editing is off.",
+                    "It leads to \(document.realPath). Typing here would change that file, so editing is off.",
                     id: "editor-outside-link"
                 ) {
-                    Button("Edit Anyway") { document.allowsEditingOutsideTheProject = true }
+                    Button("Edit Anyway") { document.allowEditingOutsideTheProject() }
                         .help("Turn editing on for this file for as long as it is open")
                         .accessibilityIdentifier("outside-link-edit")
-                    Button("Show in Finder") { FileActions.reveal(document.key.canonicalPath) }
+                    Button("Show in Finder") { FileActions.reveal(document.realPath) }
                 }
             }
             if let recovered = document.recoveredDraft {
@@ -330,7 +330,7 @@ private struct EditorBanners: View {
     }
 
     private var hasBanner: Bool {
-        document.isGuardedLink || document.recoveredDraft != nil || document.diskState != .inSync
+        document.offersEditAnyway || document.recoveredDraft != nil || document.diskState != .inSync
             || document.problem != nil
             || document.isTruncated
             || document.format?.encoding == .unknown8Bit

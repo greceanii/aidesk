@@ -146,6 +146,7 @@ final class TextDocument: Identifiable {
         self.key = key
         self.openedPath = openedPath
         self.files = files
+        realPath = key.canonicalPath
         root = files.root
         fileName = (openedPath as NSString).lastPathComponent
         language = SyntaxLanguage.detect(fileName: fileName)
@@ -161,6 +162,7 @@ final class TextDocument: Identifiable {
     /// Why the buffer is not on disk, in words (the close and Quit questions).
     var unwrittenReason: String {
         if recoveredDraft != nil { return "recovered changes wait for Restore Changes or Discard" }
+        if isGuardedLink { return "the file is now reached through a link outside the project" }
         switch diskState {
         case .changed: return "the file changed on disk"
         case .deleted: return "the file was deleted on disk"
@@ -186,27 +188,51 @@ final class TextDocument: Identifiable {
         return nil
     }
 
-    /// The file is a link to somewhere outside the workspace's folder (SEC-05).
-    /// The tab shows the link's name, and typing is saved at once, so a file
-    /// such as a shell's startup file is not edited without the user saying so.
+    /// Where the file really is, as of the last read, disk check or save: a
+    /// folder above it can become a link after it was opened (SEC-05).
+    private(set) var realPath: String
+
+    /// The file is reached through a link to somewhere outside the workspace's
+    /// folder (SEC-05). The tab shows the link's name, and typing is saved at
+    /// once, so a file such as a shell's startup file is not edited without
+    /// the user saying so.
     var leadsOutsideTheProject: Bool {
-        LocalFileWorkspace.relativePath(key.canonicalPath, in: root) == nil
+        LocalFileWorkspace.relativePath(realPath, in: root) == nil
     }
 
-    /// The user chose Edit Anyway; for as long as the document is open.
-    var allowsEditingOutsideTheProject = false
+    /// Where the user chose Edit Anyway: only there, while the document is open.
+    private var allowedOutsidePath: String?
 
     /// Nothing is written while this is so.
-    var isGuardedLink: Bool { leadsOutsideTheProject && !allowsEditingOutsideTheProject }
+    var isGuardedLink: Bool { leadsOutsideTheProject && allowedOutsidePath != realPath }
+
+    /// Edit Anyway means something: the text could be typed in. A binary,
+    /// partly read or still unread file has its own read-only reason.
+    var offersEditAnyway: Bool {
+        isGuardedLink && content == .text && format?.isEditable == true && !isTruncated
+    }
+
+    /// Edit Anyway: typing and saving go to the file it names.
+    func allowEditingOutsideTheProject() {
+        allowedOutsidePath = realPath
+    }
+
+    /// Looks again at where the file really is.
+    private func refreshRealPath() async {
+        let path = key.canonicalPath
+        let real = await Task.detached { LocalFileWorkspace.realLocation(of: path) }.value
+        if real != realPath { realPath = real }
+    }
 
     // MARK: Reading (06.7)
 
     /// Reads the file off the main thread and shows it: whole up to
     /// `FileOpenPolicy.fullTextLimit`, the start of a larger one.
     func load() async {
+        let editsBefore = edits
+        await refreshRealPath()
         let files = files
         let path = key.canonicalPath
-        let editsBefore = edits
         let result = await Task.detached(priority: .userInitiated) { () -> Result<Loaded, FileProblem> in
             do throws(FileProblem) {
                 return .success(try Loaded.read(path, in: files))
@@ -481,6 +507,9 @@ final class TextDocument: Identifiable {
     }
 
     private func write(expected: FileVersion?, digest: ContentDigest?) async -> SaveOutcome {
+        // What the guard says is about the moment of the write, not of the
+        // last look: no report of the watcher has to come first.
+        await refreshRealPath()
         guard content == .text, let format, !isGuardedLink, readOnlyReason == nil || diskState == .deleted else {
             return .notSaved
         }
@@ -551,6 +580,7 @@ final class TextDocument: Identifiable {
         // A save of this document may be under way: its rename is what was
         // reported, and its new version is known once it ends.
         if let writing { _ = await writing.value }
+        await refreshRealPath()
         // Not read before: the file may be back, or readable now.
         if case .failed = content {
             await load()

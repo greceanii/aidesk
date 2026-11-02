@@ -62,6 +62,9 @@ extension AppModel {
             {
                 log(event)
             }
+            if outcome != .duplicate, observation.metadata[HookMessage.refusedSessionKey] != nil {
+                hub.refuse("a \(item.provider.rawValue) session name that could not be resumed")
+            }
             // The agent names its session in its hooks (ADR-005): the
             // reference for its resume. Codex has no other; Claude's is preset
             // and changes with `/clear`. The newest by the hook's own time

@@ -150,7 +150,8 @@ extension CommandLineGit {
                 throw .failed(command: "switch", message: "“\(target)” is not a tag or commit of this repository.")
             }
         }
-        let output = try await tool.run(checkout.arguments, in: location.topLevel, timeout: .seconds(120))
+        let output = try await tool.run(
+            checkout.arguments, in: location.topLevel, timeout: .seconds(120), purpose: .userAction)
         guard output.exitCode == 0 else {
             throw .failed(command: "switch", message: Self.refusal(output.errorOutput))
         }

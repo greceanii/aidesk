@@ -35,6 +35,8 @@ Source of truth for resuming: the next session continues from the first step tha
 - SEC-05: a link outside the workspace opens read-only with a banner and Edit Anyway.
 - `SECURITY.md`, the low and info findings in `BACKLOG.md`, RISKS Q46, USER-GUIDE, KNOWN-ISSUES.
 
+After the reviews of PR 20: `GitTool` parses the configuration as bytes and protects every command but user actions and a short list, diffs pin `--submodule=short`, looks run with `GIT_NO_LAZY_FETCH=1`, the document guard resolves the real path again, a draft of an outside link comes back, and a refused session name is counted and not logged. Proof: `validation/17-security-audit.md`, "After the review of PR 20".
+
 ## Not implemented
 
 The manual checks. No real CLI was run: what a CLI does with a flag in SEC-03 was read, and the fix refuses it before the launch either way.

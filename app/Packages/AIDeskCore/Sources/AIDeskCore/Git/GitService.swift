@@ -132,6 +132,10 @@ public struct CommandLineGit: GitService {
             "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3",
             // As in the status: a look into a submodule would run its filters (SEC-01).
             "--ignore-submodules=dirty",
+            // Over `diff.submodule=diff`, which starts a `git diff` in the
+            // submodule: none of the options above reaches it, and it would
+            // run the `diff.external` of the submodule's own file (SEC-01).
+            "--submodule=short",
         ]
         // The whole file is new: an untracked one, or a conflict whose our
         // side deleted it (`git diff --ours` has no stage 2 to compare with).
@@ -235,7 +239,8 @@ public struct CommandLineGit: GitService {
             let facts = try await facts(for: creation, in: location)
             let refusals = WorktreeChecks.refusals(creation, facts: facts)
             guard refusals.isEmpty else { throw WorktreeCreationError.refused(refusals) }
-            let output = try await tool.run(creation.arguments, in: location.topLevel, timeout: .seconds(300))
+            let output = try await tool.run(
+                creation.arguments, in: location.topLevel, timeout: .seconds(300), purpose: .userAction)
             guard output.exitCode == 0 else {
                 throw WorktreeCreationError.git(.failed(command: "worktree", message: output.firstErrorLine))
             }
@@ -254,7 +259,8 @@ public struct CommandLineGit: GitService {
 
     public func removeWorktree(at path: String, in location: GitLocation) async throws(GitProblem) {
         _ = try await tool.checked(
-            ["worktree", "remove", "--end-of-options", path], in: location.topLevel, timeout: .seconds(120))
+            ["worktree", "remove", "--end-of-options", path], in: location.topLevel, timeout: .seconds(120),
+            purpose: .userAction)
     }
 
     public func createBranch(_ name: String, from base: String, switching: Bool, at location: GitLocation)
@@ -275,7 +281,7 @@ public struct CommandLineGit: GitService {
                 throw WorktreeCreationError.refused([.baseMissing(base)])
             }
             let arguments = switching ? ["switch", "-c", name, base] : ["branch", name, base]
-            let output = try await tool.run(arguments, in: top, timeout: .seconds(120))
+            let output = try await tool.run(arguments, in: top, timeout: .seconds(120), purpose: .userAction)
             guard output.exitCode == 0 else {
                 throw WorktreeCreationError.git(.failed(command: arguments[0], message: output.firstErrorLine))
             }

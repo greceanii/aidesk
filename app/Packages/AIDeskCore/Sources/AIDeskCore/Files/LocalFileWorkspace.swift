@@ -26,6 +26,16 @@ public struct LocalFileWorkspace: FileWorkspace {
         return String(cString: resolved)
     }
 
+    /// Where `path` really is now: every link resolved as far as anything
+    /// exists. A file that is gone is named in its real folder, since a save
+    /// would create it there.
+    public static func realLocation(of path: String) -> String {
+        if let resolved = canonicalPath(path) { return resolved }
+        let parent = (path as NSString).deletingLastPathComponent
+        guard !parent.isEmpty, parent != path else { return path }
+        return join(realLocation(of: parent), (path as NSString).lastPathComponent)
+    }
+
     /// `path` relative to `root` ("src/a.php"), or nil when it is outside it.
     public static func relativePath(_ path: String, in root: String) -> String? {
         if path == root { return "" }

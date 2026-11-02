@@ -93,12 +93,17 @@ final class HostileHookAppTests {
             item, "SessionStart", sentAt: "\(Date().timeIntervalSince1970)", fields: #"{"session_id":"\#(flag)"}"#)
         model.receiveHook(line)
         #expect(item.providerSessionRef?.value != flag)
+        #expect(model.hub.refused == 1, "a name that cannot be used is said")
         let real = "4f3c2a10-0000-4000-8000-000000000001"
         model.receiveHook(
             try forged(
                 item, "SessionStart", sentAt: "\(Date().timeIntervalSince1970 + 1)",
                 fields: #"{"session_id":"\#(real)"}"#))
+        await model.persistence.flush()
+        let events = try await model.persistence.store.events(of: item.id, after: nil, limit: 50)
+        #expect(!events.contains { $0.metadata.values.contains(flag) }, "the forged name was kept in the log")
         #expect(item.providerSessionRef?.value == real)
+        #expect(model.hub.refused == 1)
         model.runtime.write(Array("bye\r".utf8), to: item.run)
         #expect(await eventually(.seconds(10)) { !item.isLive && item.recorder == nil })
         await model.finishSavingForQuit()

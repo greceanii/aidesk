@@ -187,6 +187,19 @@ final class DocumentStore {
         Set(documents.keys.map(\.canonicalPath))
     }
 
+    /// The open paths with one of `changed` among the folders above them.
+    func openPaths(under changed: [String]) -> Set<String> {
+        let changed = Set(changed)
+        return openPaths.filter { path in
+            var folder = (path as NSString).deletingLastPathComponent
+            while folder.count > 1 {
+                if changed.contains(folder) { return true }
+                folder = (folder as NSString).deletingLastPathComponent
+            }
+            return false
+        }
+    }
+
     func documents(atCanonicalPaths paths: Set<String>) -> [TextDocument] {
         documents.values.filter { paths.contains($0.key.canonicalPath) }
     }

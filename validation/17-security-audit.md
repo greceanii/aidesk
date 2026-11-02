@@ -19,6 +19,24 @@ Clean results, tried: `HostileTerminalTests` with `Fixtures/hostile/escape-seque
 
 Low and info findings: `BACKLOG.md` B05, B07–B12; SEC-14 accepted.
 
+## After the review of PR 20
+
+Date: 2026-11-01. macOS 15.7.4, arm64, Git 2.52.0. Two reviews of 6048139 found the first fixes of SEC-01 and SEC-05 incomplete, and a few smaller faults; `SECURITY.md` has the details. Each fix below was turned off in turn and the named tests failed; the code was then put back.
+
+| Fix turned off | Tests that failed |
+|---|---|
+| `--submodule=short` | `theStatusAndEveryDiffRunNothingOfTheRepository` |
+| `GIT_NO_LAZY_FETCH` | `aLookFetchesNothingAPartialCloneLacks` |
+| Protected by default | `aCommandNotNamedAnywhereIsProtected`, `onlyWhatNeverHashesAWorkTreeFileGoesWithoutTheProtection` and others |
+| Names compared as bytes | `twoSpellingsOfANameAreTwoDrivers`, `namesThatLookAlikeToSwiftAreDifferentFiltersToGit` |
+| A name that is not UTF-8 refused | The suite failed, with 3 issues |
+| The real path looked at again | `aFolderThatBecomesALinkOutsideGuardsAnOpenFile`, `aSaveRightAfterTheFolderChangedWritesNothingOutside`, `editAnywayDoesNotFollowTheLinkElsewhere` |
+| The banner gated on editable text | `aBinaryLinkOutsideOffersNoEditAnyway` |
+| The draft of an outside link restored | `aDraftOfALinkOutsideComesBackReadOnly` |
+| The refusal counted | `aForgedSessionNameIsNotKeptForResume` |
+
+Not run after these fixes: `Scripts/test.sh ui` (needs the user's Automation Mode approval), `Scripts/perf-smoke.sh` and `Scripts/perf-git.sh`. The numbers in this report are from before them. The observer now also sees `git config --list`, so a later `perf-git` run counts more Git commands than the earlier ones for the same work.
+
 ## Isolation
 
 The hostile fixtures were made only under temporary folders; `make-repo.sh` refuses any other path. Payloads only touch a marker in the fixture. The folders were removed by name afterwards, and tests remove theirs. No test touched `~/Library/Application Support/dev.aidesk.AIDesk/`; its permissions were only read with `stat`. No fix changes a permission or the database schema, so no copy is needed before the first launch (Q38).

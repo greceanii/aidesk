@@ -470,11 +470,11 @@ struct CodexAdapterTests {
     ])
     func mapsHooks(event: String, state: AgentState, detail: AgentStatusDetail?) throws {
         let message = HookMessage(
-            id: UUID(), run: run, provider: .codex, event: event, sentAt: Date(), fields: ["session_id": "019a…"])
+            id: UUID(), run: run, provider: .codex, event: event, sentAt: Date(), fields: ["session_id": "019a-0000"])
         let observation = try #require(CodexAdapter().interpret(.hook(message), for: run).first)
         #expect(observation.state == state)
         #expect(observation.detail == detail)
-        #expect(observation.metadata["providerSession"] == "019a…")
+        #expect(observation.metadata["providerSession"] == "019a-0000")
     }
 
     @Test func permissionsAndFinishedToolsNameTheirCall() {

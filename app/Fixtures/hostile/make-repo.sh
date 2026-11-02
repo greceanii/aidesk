@@ -104,7 +104,13 @@ printf 'one\n' >own.mine
 git add .gitattributes own.mine
 git commit -qm third
 # A newer commit in the submodule: the status lists it and a click shows its diff.
-git -C subm -c core.hooksPath=/dev/null commit -q --allow-empty -m later
+printf 'later\n' >subm/later.new
+git -C subm add later.new
+git -C subm -c core.hooksPath=/dev/null commit -q -m later
+# `diff.submodule=diff` starts a `git diff` in the submodule, which reads the
+# submodule's own `diff.external`: no option of the outer command reaches it.
+git config diff.submodule diff
+git -C subm config diff.external "$(payloadend submodule-diff-external)"
 rm -f "$root"/markers/*
 
 # A changed file and a stale index entry: Git must read them to know.
@@ -114,6 +120,51 @@ printf 'new\n' >untracked.txt
 # `git status` hashes, and so filters, a file of the same size whose other
 # facts differ from the index, as every file of an unpacked archive does.
 touch -t 200001010000 unpacked.txt included.inc own.mine subm/s.txt
+
+# Filter names a Swift String does not tell apart or see the end of, as Git
+# does by bytes. First the harmless spelling of a name, then the payload's.
+nfc=$'caf\xc3\xa9'
+nfd=$'cafe\xcc\x81'
+combining=$'\xcc\x81x'
+arabic=$'x\xd8\x80'
+git init -q "$root/unicode-repo"
+cd "$root/unicode-repo"
+printf 'one\n' | tee a.nfd a.combining a.arabic >/dev/null
+printf '*.nfc filter=%s\n*.nfd filter=%s\n*.combining filter=%s\n*.arabic filter=%s\n' \
+    "$nfc" "$nfd" "$combining" "$arabic" >.gitattributes
+git add .gitattributes a.nfd a.combining a.arabic
+git commit -qm first
+git config "filter.$nfc.clean" cat
+# Git on a Mac would write the name given as an argument in the first spelling.
+git -c core.precomposeunicode=false config "filter.$nfd.clean" "$(payload filter-nfd)"
+git config "filter.$combining.clean" "$(payload filter-combining)"
+git config "filter.$arabic.clean" "$(payload filter-arabic)"
+touch -t 200001010000 a.nfd a.combining a.arabic
+
+# A filter whose name is not UTF-8: it cannot be named in the environment.
+badname=$'d\xff'
+git init -q "$root/bytes-repo"
+cd "$root/bytes-repo"
+printf 'one\n' >a.bad
+printf '*.bad filter=%s\n' "$badname" >.gitattributes
+git add .gitattributes a.bad
+git commit -qm first
+git config "filter.$badname.clean" "$(payload filter-bytes)"
+git config "filter.$badname.required" false
+touch -t 200001010000 a.bad
+
+# A partial clone without the blob of its last commit, whose configuration says
+# how to fetch it. The "ssh" is the payload, so nothing reaches a network.
+git init -q "$root/partial-source"
+cd "$root/partial-source"
+printf 'one\n' >a.txt
+git add a.txt
+git commit -qm first
+git config uploadpack.allowFilter true
+git clone -q --no-local --filter=blob:none --no-checkout "file://$root/partial-source" "$root/partial-repo"
+cd "$root/partial-repo"
+git config remote.origin.url ssh://fixture.invalid/x
+git config core.sshCommand "sh -c 'touch \"$root/markers/lazy-fetch\"; exit 1' --"
 
 # A repository whose .git is a pipe: reading it would wait for ever.
 mkdir "$root/fifo-git"
