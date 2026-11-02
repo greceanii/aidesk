@@ -109,3 +109,21 @@ At 3cac016: `Scripts/check.sh` PASS (core 389, unit 357); `Scripts/test.sh ui` 4
 | It fails in a full run under load | 10 full unit runs, load about 30 to 120 | It did not fail; three other tests did (Q48) |
 
 A next failure says more: its message now has the watcher's reports and events, the watched folders, the status runs and the staleness.
+
+## After the reviews of PR 22 (2026-11-02)
+
+Only tests, fixtures and scripts changed; no file of the app's target. So `AIDesk-beta-3cac016.zip` stays build 1.0.0 (6) and was not made again.
+
+| Found | Changed |
+|---|---|
+| A failed UI test ended `Scripts/test.sh ui` before the checks and left the fixture behind | `ui` runs `ui-hostile` even after a failure; the fixture goes in an exit trap |
+| A skipped hostile test still reported "no payload ran" | The script needs the test's `passed` line for each theme |
+| One marker was enough for the control, possibly the fixture's own `~/.gitconfig` filter, and no control for the diff | Nine markers by name from `status`, `diff` and `diff --no-ext-diff`, none from that filter |
+| Edit Anyway checked only that the banner went; a refused edit looked like keys that never arrived | A second link: the same keys are refused, then reach the text after Edit Anyway; the script checks the saved file. The text's value is compared, the links are checked |
+| One fixture for both themes: a marker could not be tied to one | One fixture per theme, a log per theme |
+| `GIT_CONFIG_GLOBAL` or `XDG_CONFIG_HOME` sent the fixture's `git config --global` to the user's file | `make-repo.sh` removes `GIT_*` and `XDG_CONFIG_HOME`; the control runs under `env -i` |
+| The two first waits of the Q47 test had no message | Every wait has it |
+
+Tried: `make-repo.sh` with `GIT_CONFIG_GLOBAL` and `XDG_CONFIG_HOME` on scratch files changes neither, and the old version did change the first. A stand-in `xcodebuild` that skips, fails, touches a marker, changes the secret or replaces a link makes `ui-hostile` exit 1 with the right message and no folder left; one that behaves exits 0.
+
+Runs: `Scripts/test.sh ui` 40 of 40, then `HostileRepositoryUITests` in both themes, no payload in AIDesk, 12 markers with plain Git. `Scripts/check.sh` failed once at load about 15, on the clipboard check of a test already in Q48, then PASS on the same tree (core 389, unit 357); that failure is not explained, see Q48.

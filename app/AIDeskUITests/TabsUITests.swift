@@ -14,11 +14,6 @@ class TabsUITests: XCTestCase, ThemedUITest {
     /// An element by identifier whatever its type (a SwiftUI list may be an
     /// outline or a table).
     @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    @MainActor
     private func tabs(_ app: XCUIApplication) -> XCUIElementQuery {
         app.buttons.matching(identifier: "tab")
     }
@@ -57,7 +52,7 @@ class TabsUITests: XCTestCase, ThemedUITest {
         // One row: every tab has the same vertical position.
         let rows = Set(tabs(app).allElementsBoundByIndex.map { Int($0.frame.minY) })
         XCTAssertEqual(rows.count, 1, "the tabs wrapped: \(rows)")
-        let strip = element(app, "tab-strip")
+        let strip = app.element("tab-strip")
         XCTAssertTrue(strip.exists)
         let twentieth = tabs(app)["Session 20"]
         XCTAssertFalse(strip.frame.contains(twentieth.frame), "tab 20 should start outside the visible row")
@@ -200,7 +195,7 @@ class TabsUITests: XCTestCase, ThemedUITest {
         // Side Panel during a split but gets no point on the screen for it,
         // while the item shows and works for a person (the user's check,
         // 2026-10-29): the button runs the same action.
-        element(app, "toggle-side-panel").click()
+        app.element("toggle-side-panel").click()
         waitForValue(renderers, "value == '2'")
 
         second.click()
@@ -226,7 +221,7 @@ class TabsUITests: XCTestCase, ThemedUITest {
         XCTAssertGreaterThanOrEqual(content.width, 1000)
         XCTAssertGreaterThanOrEqual(content.height, 680)
 
-        let parts = [element(app, "projects"), element(app, "tab-strip"), host, element(app, "diagnostics")]
+        let parts = [app.element("projects"), app.element("tab-strip"), host, app.element("diagnostics")]
         for part in parts { XCTAssertTrue(part.exists, "\(part) is missing") }
         let frames = parts.map(\.frame)
         for (index, frame) in frames.enumerated() {

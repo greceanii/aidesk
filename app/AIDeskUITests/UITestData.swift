@@ -3,7 +3,7 @@ import XCTest
 
 /// A data directory for one UI test: the app keeps its project list there
 /// (`--data-root`), never in the user's Application Support. The projects
-/// are empty temporary folders; seeded sessions run `app/Fixtures/silent.sh`
+/// are empty temporary folders unless `rootPaths` names one; seeded sessions run `app/Fixtures/silent.sh`
 /// and no login shell.
 final class UITestData {
     let root: URL
@@ -16,14 +16,19 @@ final class UITestData {
         root = FileManager.default.temporaryDirectory.appending(path: "aidesk-ui-\(name)")
         var records: [String] = []
         for (index, name) in names.enumerated() {
-            let folder = rootPaths[name].map { URL(filePath: $0) } ?? root.appending(path: "projects/\(name)")
-            if rootPaths[name] == nil {
+            let folder: URL
+            if let existing = rootPaths[name] {
+                folder = URL(filePath: existing)
+            } else {
+                folder = root.appending(path: "projects/\(name)")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             }
+            // A path from outside this class: it can hold what JSON must escape.
+            let rootPath = String(decoding: try JSONEncoder().encode(folder.path), as: UTF8.self)
             projectFolders.append(folder)
             records.append(
                 """
-                {"id":"\(UUID().uuidString)","name":"\(name)","rootPath":"\(folder.path)",\
+                {"id":"\(UUID().uuidString)","name":"\(name)","rootPath":\(rootPath),\
                 "isFavorite":false,"sortOrder":\(index),"createdAt":"2026-10-14T08:00:00.000Z"}
                 """)
         }
@@ -93,6 +98,11 @@ protocol ThemedUITest {
 
 @MainActor
 extension XCUIApplication {
+    /// The element with this accessibility identifier, of any type.
+    func element(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
     /// Chooses an item of a menu's submenu, such as View → Appearance → Dark.
     func choose(_ item: String, inSubmenu submenu: String, ofMenu menu: String) {
         let bar = menuBars.menuBarItems[menu]

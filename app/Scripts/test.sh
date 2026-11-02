@@ -1,11 +1,14 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [ui-hostile] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
 #         password or Touch ID to enable Automation Mode for UI testing;
 #         without it the runner fails with "Timed out while enabling automation mode".
+#         Runs ui-hostile too, even when another UI test failed.
+#   ui-hostile  HostileRepositoryUITests, one new hostile repository per theme,
+#         with the checks around them; also needs Automation Mode.
 #   recovery  the lifecycle checks of phase 10 with whole app processes
 #         (Scripts/recovery.py): a second copy on the same data quits and
 #         writes nothing (RISKS Q34); kill -9 of the app ends its runs, the
@@ -56,6 +59,95 @@
 #         fixture project). Never part of the default run.
 set -euo pipefail
 source "${0:A:h}/common.sh"
+
+# The fixture in use: removed however the script ends.
+hostile=""
+remove_hostile() {
+  if [[ -n $hostile ]]; then
+    rm -rf -- "$hostile"
+    hostile=""
+  fi
+}
+trap remove_hostile EXIT
+trap 'exit 130' INT TERM
+
+# Plain Git in the fixture, with an environment built here: what the user has
+# set, such as GIT_CONFIG_GLOBAL, must neither reach it nor decide the control.
+hostile_plain_git() {
+  env -i PATH="$PATH" HOME="$hostile/home" GIT_CONFIG_NOSYSTEM=1 \
+    git -C "$hostile/repo" --no-pager "$@" >/dev/null 2>&1 || true
+}
+
+# A link of the fixture still leads where it was made to.
+hostile_link_is_intact() {
+  [[ -L "$hostile/repo/$1" && $(readlink "$hostile/repo/$1") == "${hostile:A}/outside/$2" ]]
+}
+
+# One theme's look at a new hostile repository, made here: the runner's sandbox
+# would keep its payloads from running at all, and the test could not tell.
+# Called on the left of `||`, where zsh ignores `set -e`: every step says itself
+# how it ended, and the checks run after a failed test as well.
+hostile_ui_checks() {
+  local class=$1 log=$2 failed=0 marker
+  "$app_dir/Fixtures/hostile/make-repo.sh" "$hostile" >/dev/null || return 1
+  local secret_before=$(shasum "$hostile/outside/secret.txt")
+  TEST_RUNNER_AIDESK_HOSTILE_REPO="$hostile/repo" \
+    run_xcodebuild "$log" test "${xcode_flags[@]}" "-only-testing:AIDeskUITests/$class" || failed=1
+  # A test that skips itself or never ran still ends in success, with no marker.
+  if ! grep -q "Test Case '-\[AIDeskUITests.$class testChangesAndALinkOutsideThatNeedsEditAnyway\]' passed" \
+    "$build_dir/logs/$log.log"; then
+    echo "FAIL: $class did not pass, so its checks prove nothing" >&2
+    failed=1
+  fi
+  if [[ -n $(ls -A "$hostile/markers") ]]; then
+    echo "FAIL: looking at a hostile repository ran: $(ls "$hostile/markers")" >&2
+    return 1
+  fi
+  if [[ $(shasum "$hostile/outside/secret.txt") != "$secret_before" ]]; then
+    echo "FAIL: read-only text changed the file behind the link" >&2
+    failed=1
+  fi
+  if ! hostile_link_is_intact link-outside.txt secret.txt || ! hostile_link_is_intact link-editable.txt editable.txt; then
+    echo "FAIL: a link of the fixture was replaced" >&2
+    failed=1
+  fi
+  local edited=$(<"$hostile/outside/editable.txt")
+  if [[ $edited != *2027* || $edited == *2026* ]]; then
+    echo "FAIL: Edit Anyway did not save just what was typed after it, through the link" >&2
+    failed=1
+  fi
+  # The control: without AIDesk's protection the fixture does run its payloads.
+  # By name, each from the repository's own files: the fixture's `~/.gitconfig`
+  # is not the one AIDesk reads, and `status` does not run the diff's payloads.
+  hostile_plain_git status
+  hostile_plain_git diff
+  hostile_plain_git diff --no-ext-diff
+  for marker in core-fsmonitor filter-clean filter-include hook-post-index-change submodule-filter \
+    diff-command diff-external diff-textconv submodule-diff-external; do
+    if [[ ! -e "$hostile/markers/$marker" ]]; then
+      echo "FAIL: the hostile fixture is not armed ($marker), so its check says nothing" >&2
+      failed=1
+    fi
+  done
+  (( failed == 0 )) || return 1
+  echo "hostile repository, $class: no payload ran in AIDesk, $(ls "$hostile/markers" | wc -l | xargs) with plain git"
+}
+
+hostile_ui_test() {
+  hostile=$(mktemp -d /tmp/aidesk-hostile-ui.XXXXXX) || return 1
+  local result=0
+  hostile_ui_checks "$1" "$2" || result=1
+  remove_hostile
+  return $result
+}
+
+hostile_ui_tests() {
+  local result=0
+  hostile_ui_test HostileRepositoryUITests test-ui-hostile || result=1
+  hostile_ui_test HostileRepositoryUITestsDark test-ui-hostile-dark || result=1
+  return $result
+}
+
 if (( $# )); then
   suites=("$@")
 else
@@ -73,30 +165,16 @@ for suite in $suites; do
       grep -E 'Test run with' "$build_dir/logs/test-unit.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     ui)
-      # The hostile repository is made here: the runner's sandbox would keep its
-      # payloads from running at all, and the test could not tell.
-      hostile=$(mktemp -d /tmp/aidesk-hostile-ui.XXXXXX)
-      "$app_dir/Fixtures/hostile/make-repo.sh" "$hostile"
-      secret_before=$(shasum "$hostile/outside/secret.txt")
-      TEST_RUNNER_AIDESK_HOSTILE_REPO="$hostile/repo" \
-        run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests
-      if [[ -n $(ls -A "$hostile/markers") ]]; then
-        echo "FAIL: looking at a hostile repository ran: $(ls "$hostile/markers")" >&2
-        exit 1
-      fi
-      if [[ $(shasum "$hostile/outside/secret.txt") != "$secret_before" ]]; then
-        echo "FAIL: read-only text changed the file behind the link" >&2
-        exit 1
-      fi
-      # The control: without AIDesk's protection the fixture does run its payloads.
-      HOME="$hostile/home" git -C "$hostile/repo" status >/dev/null 2>&1 || true
-      if [[ -z $(ls -A "$hostile/markers") ]]; then
-        echo "FAIL: the hostile fixture is not armed, so its check says nothing" >&2
-        exit 1
-      fi
-      echo "hostile repository: no payload ran in AIDesk, $(ls "$hostile/markers" | wc -l | xargs) with plain git"
-      rm -rf "$hostile"
-      grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1
+      ui_failed=0
+      run_xcodebuild test-ui test "${xcode_flags[@]}" -only-testing:AIDeskUITests \
+        -skip-testing:AIDeskUITests/HostileRepositoryUITests \
+        -skip-testing:AIDeskUITests/HostileRepositoryUITestsDark || ui_failed=1
+      grep -E 'Executed .* tests' "$build_dir/logs/test-ui.log" | tail -1 || true
+      hostile_ui_tests || ui_failed=1
+      (( ui_failed == 0 )) || exit 1
+      ;;
+    ui-hostile)
+      hostile_ui_tests || exit 1
       ;;
     ui-reorder)
       run_xcodebuild test-ui-reorder test "${xcode_flags[@]}" -only-testing:AIDeskUITests/ReorderUITests \

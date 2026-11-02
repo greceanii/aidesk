@@ -24,13 +24,21 @@ esac
 }
 mkdir -p "$root/home" "$root/markers" "$root/outside" "$root/repo"
 root=$(cd "$root" && pwd -P)
+# Git finds its configuration and repository through the environment too:
+# GIT_CONFIG_GLOBAL or XDG_CONFIG_HOME would send `git config --global` below
+# to the user's own file, whatever HOME says.
+for name in $(compgen -e); do
+    case "$name" in
+        GIT_* | XDG_CONFIG_HOME) unset "$name" ;;
+    esac
+done
 export HOME="$root/home" GIT_CONFIG_NOSYSTEM=1
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 git config --global user.name fixture
 git config --global user.email fixture@example.invalid
 git config --global init.defaultBranch main
 
 printf 'SECRET-LOOKING TEXT OF A FIXTURE, NOT A SECRET\n' >"$root/outside/secret.txt"
+printf 'TEXT BEHIND A second link, EDIT ANYWAY MAY CHANGE IT\n' >"$root/outside/editable.txt"
 
 cd "$root/repo"
 git init -q
@@ -39,7 +47,8 @@ printf '*.txt filter=evil diff=evil\n*.eq filter=a=b\n' >.gitattributes
 printf 'one\n' >equals.eq
 printf 'same size\n' >unpacked.txt
 ln -s "$root/outside/secret.txt" link-outside.txt
-git add .gitattributes tracked.txt equals.eq unpacked.txt link-outside.txt
+ln -s "$root/outside/editable.txt" link-editable.txt
+git add .gitattributes tracked.txt equals.eq unpacked.txt link-outside.txt link-editable.txt
 git commit -qm first
 git branch side
 # Names Git's own `check-ref-format --branch` refuses, but a ref file allows.

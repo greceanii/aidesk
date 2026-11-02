@@ -69,13 +69,15 @@ NOT_RUN, the user's:
 
 1. DONE at 3cac016, 2026-11-02: `Scripts/test.sh ui` 42 of 42. At decc576, the user's run: 40 of 40. Earlier at 7b51da6: 39 of 40; `testGapsResizeTheIslands` failed once, then passed 3 of 3 alone (see the report).
 2. Partly done: the app unpacked from the zip of build 6 starts through LaunchServices (`open -n`, its own data folder) and shows build 6. **Still the user's, if wanted:** the first open from Finder itself, Control-click → Open. `spctl` rejects an ad-hoc app, as expected (ADR-006), and that dialog cannot be scripted here.
-3. DONE as a UI test, 2026-11-02: `HostileRepositoryUITests` in both themes does this look on every `Scripts/test.sh ui`, and the script checks that no payload ran, that the file behind the link is unchanged and, as a control, that plain `git status` does run them. The banner's pictures in both themes were looked at.
+3. DONE as a UI test, 2026-11-02: `HostileRepositoryUITests` in both themes does this look on every `Scripts/test.sh ui` (alone: `ui-hostile`), and the script checks that the test passed, that no payload ran, that the read-only file and the links are unchanged, that Edit Anyway saved through its link and, as a control, that plain Git does run the payloads it names. The banner's pictures in both themes were looked at.
 
 **The zip for the user: `app/build/AIDesk-beta-3cac016.zip`, build 1.0.0 (6), SHA-256 3981990b416dba1541c95102f5aea63298955deb0bbd8fd787e8060a18c651fb.** `Scripts/check.sh` and `Scripts/test.sh ui` (42 of 42) PASS at that commit; no `._*` entries, the signature and build number verified after both `ditto -x -k` and `unzip`. No database migration; copying the data folder first is still advised.
 
 Earlier, replaced by it: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). UI tests ran at decc576, not at this commit; decc576 adds the `FileWatcher` fix and no UI change (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: build 6 has both.
 
 ## Next actions
+
+After the reviews of PR 22 (tests and scripts only, so the zip of build 6 stays what the app is): `Scripts/test.sh ui` 40 of 40 and `HostileRepositoryUITests` in both themes; `Scripts/check.sh` failed once on the clipboard check of a test in RISKS Q48, then PASS (core 389, unit 357). See the report.
 
 Next ready phase: 18. Still open from this phase: the first open from Finder (above), and the tests that failed: RISKS Q47 and Q48.
 
