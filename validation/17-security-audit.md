@@ -90,3 +90,40 @@ The fix's own cost, on this repository: `git config --list --show-scope -z` medi
 Reproduced on the zip of build 5: `ditto -x -k` gives an app that passes `codesign --verify --deep --strict`; `unzip` leaves the zip's 110 `._*` entries in the bundle and the check fails with "a sealed resource is missing or invalid". The SHA-256 matches either way. The same app packed with `ditto -c -k --norsrc --noextattr --keepParent` has no such entry and passes after both; `BUILD.md` step 5 now says so. The zip of build 5 was not repacked: its sum is the one in the handoff.
 
 The build number moved to the project-level configurations, one line for all targets; `-showBuildSettings` gives 5 for AIDesk, AIDeskTests, AIDeskUITests and AIDeskHook in Debug and Release.
+
+## Closing the phase's open items (2026-11-02, branch `phase-17-close`)
+
+At 3cac016: `Scripts/check.sh` PASS (core 389, unit 357); `Scripts/test.sh ui` 42 of 42, with `HostileRepositoryUITests` in both themes. Zip `AIDesk-beta-3cac016.zip`, build 1.0.0 (6).
+
+**The look at a hostile repository** is now a UI test. Made inside the UI test runner, the fixture is useless: the runner's sandbox refuses to run the hooks it writes (`cannot exec … Operation not permitted`), so no payload could ever run and an empty `markers` would prove nothing. So `Scripts/test.sh ui` makes it outside the sandbox and checks afterwards: 0 markers from AIDesk, the file behind the link unchanged, 6 markers from a plain `git status` as the control. The banner's pictures in the light and the dark theme were looked at: the real path, Read-only, Edit Anyway and Show in Finder are all there and readable. They are in the run's result bundle, not in Git.
+
+**From Finder:** not done. The unpacked app started with `open -n` and its own data folder, stayed up and reported build 6. Finder's Control-click → Open cannot be scripted here; `spctl` rejects an ad-hoc app, as expected.
+
+**The flaky test (Q47): not reproduced, the cause still unknown.** What was ruled out, by runs and not by reading:
+
+| Hypothesis | Run | Result |
+|---|---|---|
+| A replaced stream dropped the write | A trace of the test | The model's stream is not replaced in this test: its first start comes after `showChanges`, the write about 22 ms later. The `FileWatcher` fix cannot be what cures it |
+| A write soon after a new stream starts is missed under load | 150 fresh streams, a write right after each; load up to 150 | 0 missed, slowest report 0.17 s |
+| The test fails alone under load | 40 iterations, load up to 300 | 40 of 40 passed |
+| It fails in a full run under load | 10 full unit runs, load about 30 to 120 | It did not fail; three other tests did (Q48) |
+
+A next failure says more: its message now has the watcher's reports and events, the watched folders, the status runs and the staleness.
+
+## After the reviews of PR 22 (2026-11-02)
+
+Only tests, fixtures and scripts changed; no file of the app's target. So `AIDesk-beta-3cac016.zip` stays build 1.0.0 (6) and was not made again.
+
+| Found | Changed |
+|---|---|
+| A failed UI test ended `Scripts/test.sh ui` before the checks and left the fixture behind | `ui` runs `ui-hostile` even after a failure; the fixture goes in an exit trap |
+| A skipped hostile test still reported "no payload ran" | The script needs the test's `passed` line for each theme |
+| One marker was enough for the control, possibly the fixture's own `~/.gitconfig` filter, and no control for the diff | Nine markers by name from `status`, `diff` and `diff --no-ext-diff`, none from that filter |
+| Edit Anyway checked only that the banner went; a refused edit looked like keys that never arrived | A second link: the same keys are refused, then reach the text after Edit Anyway; the script checks the saved file. The text's value is compared, the links are checked |
+| One fixture for both themes: a marker could not be tied to one | One fixture per theme, a log per theme |
+| `GIT_CONFIG_GLOBAL` or `XDG_CONFIG_HOME` sent the fixture's `git config --global` to the user's file | `make-repo.sh` removes `GIT_*` and `XDG_CONFIG_HOME`; the control runs under `env -i` |
+| The two first waits of the Q47 test had no message | Every wait has it |
+
+Tried: `make-repo.sh` with `GIT_CONFIG_GLOBAL` and `XDG_CONFIG_HOME` on scratch files changes neither, and the old version did change the first. A stand-in `xcodebuild` that skips, fails, touches a marker, changes the secret or replaces a link makes `ui-hostile` exit 1 with the right message and no folder left; one that behaves exits 0.
+
+Runs: `Scripts/test.sh ui` 40 of 40, then `HostileRepositoryUITests` in both themes, no payload in AIDesk, 12 markers with plain Git. `Scripts/check.sh` failed once at load about 15, on the clipboard check of a test already in Q48, then PASS on the same tree (core 389, unit 357); that failure is not explained, see Q48.

@@ -796,17 +796,26 @@ struct GitWatcherTests {
         let project = model.addProject(directory: LocalFileWorkspace.join(repo.root, "app"))
         model.selectProject(project.id)
         let git = try #require(model.shownGit)
-        #expect(await eventually { git.location != nil })
+        // This test failed twice in full runs, never alone (RISKS Q47): a failure
+        // says which step of the way from the write to the status stopped.
+        let state = { @MainActor in
+            let watcher = model.fileWatcher
+            return "reports \(model.fileChangeReports), events \(watcher?.counters.events ?? -1), "
+                + "watched \(watcher?.watchedPaths ?? []), status runs \(git.statusRuns), stale \(git.isStale), "
+                + "changes \(git.status?.changes(in: .unstaged).map(\.path) ?? []), problem \(git.statusProblem ?? "none")"
+        }
+        #expect(await eventually { git.location != nil }, "\(state())")
         let location = try #require(git.location)
         #expect(git.watchedGitFolders == [location.gitDirectory], "only `.git` while nobody looks at the changes")
         model.showChanges()
         #expect(git.watchedGitFolders == [location.gitDirectory, location.topLevel])
-        #expect(await eventually { git.status?.isClean == true })
+        #expect(await eventually { git.status?.isClean == true }, "\(state())")
 
         try repo.write("lib/b.txt", "changed\n")
-        #expect(await eventually { git.status?.changes(in: .unstaged).map(\.path) == ["lib/b.txt"] })
+        #expect(
+            await eventually { git.status?.changes(in: .unstaged).map(\.path) == ["lib/b.txt"] }, "\(state())")
         try await repo.run("add", "lib/b.txt")
-        #expect(await eventually { git.status?.changes(in: .staged).map(\.path) == ["lib/b.txt"] })
+        #expect(await eventually { git.status?.changes(in: .staged).map(\.path) == ["lib/b.txt"] }, "\(state())")
     }
 
     /// `.git` removed: the status cannot be read, and the folder is found

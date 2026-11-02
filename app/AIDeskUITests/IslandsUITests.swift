@@ -9,11 +9,6 @@ final class IslandsUITests: XCTestCase {
     }
 
     @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    @MainActor
     private func waitForValue(_ element: Any, _ predicate: String, timeout: TimeInterval = 10) {
         expectation(for: NSPredicate(format: predicate), evaluatedWith: element)
         waitForExpectations(timeout: timeout)
@@ -112,14 +107,14 @@ final class IslandsUITests: XCTestCase {
         let app = data.app(sessions: 2, windowSize: "1280x760", appearance: "dark")
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
-        let projects = element(app, "projects")
+        let projects = app.element("projects")
         let terminal = app.groups["terminal-host"]
-        let panel = element(app, "diagnostics")
+        let panel = app.element("diagnostics")
         waitForValue(terminal, "value == 'attached'")
         let projectsWidth = projects.frame.width
         let terminalWidth = terminal.frame.width
 
-        let sidebarGap = element(app, "resize-sidebar")
+        let sidebarGap = app.element("resize-sidebar")
         XCTAssertTrue(sidebarGap.exists)
         let start = sidebarGap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 80, dy: 0)))
@@ -127,7 +122,7 @@ final class IslandsUITests: XCTestCase {
         XCTAssertEqual(terminal.frame.width, terminalWidth - 80, accuracy: 3, "the workspace did not give way")
 
         let panelWidth = panel.frame.width
-        let panelGap = element(app, "resize-side-panel")
+        let panelGap = app.element("resize-side-panel")
         let panelStart = panelGap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         panelStart.press(forDuration: 0.2, thenDragTo: panelStart.withOffset(CGVector(dx: -60, dy: 0)))
         XCTAssertEqual(panel.frame.width, panelWidth + 60, accuracy: 3, "the side panel did not widen")

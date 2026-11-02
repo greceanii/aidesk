@@ -15,11 +15,6 @@ class FilesUITests: XCTestCase, ThemedUITest {
     }
 
     @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    @MainActor
     private func waitForValue(_ element: Any, _ predicate: String, timeout: TimeInterval = 10) {
         expectation(for: NSPredicate(format: predicate), evaluatedWith: element)
         waitForExpectations(timeout: timeout)
@@ -71,9 +66,9 @@ class FilesUITests: XCTestCase, ThemedUITest {
         let app = data.app(appearance: Self.appearance, sidePanel: "files")
         app.launch()
         XCTAssertTrue(app.windows["AIDesk"].waitForExistence(timeout: 10))
-        XCTAssertTrue(element(app, "files-panel").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.element("files-panel").waitForExistence(timeout: 10))
         // The folder's name is the label since phase 11 (P1); the value says expanded or not.
-        XCTAssertTrue(element(app, "files-root").label.contains("ui-files"))
+        XCTAssertTrue(app.element("files-root").label.contains("ui-files"))
 
         // The lazy tree, then the file: editable at once, no Edit / Done.
         let text = openInvoice(app)
@@ -97,14 +92,14 @@ class FilesUITests: XCTestCase, ThemedUITest {
         text.typeKey(.downArrow, modifierFlags: .command)
         text.typeText("77")
         try Data("<?php\n// three\n".utf8).write(to: file)
-        XCTAssertTrue(element(app, "editor-conflict").waitForExistence(timeout: 10), "no conflict banner")
+        XCTAssertTrue(app.element("editor-conflict").waitForExistence(timeout: 10), "no conflict banner")
         waitForValue(saved, "value == 'Not saved — the file changed on disk'")
         Thread.sleep(forTimeInterval: 2.5)
         app.choose("Save", inMenu: "File")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "<?php\n// three\n")
         app.buttons["conflict-reload"].click()
         waitForText(text, "<?php\n// three\n")
-        XCTAssertFalse(element(app, "editor-conflict").exists)
+        XCTAssertFalse(app.element("editor-conflict").exists)
 
         // Find File: this workspace, generated folders skipped.
         app.choose("Find File…", inMenu: "File")
@@ -139,26 +134,26 @@ class FilesUITests: XCTestCase, ThemedUITest {
         let file = try data.write("<?php\n// one\n", to: "src/Billing/Invoice.php")
         let app = data.app(appearance: Self.appearance, sidePanel: "files")
         app.launch()
-        XCTAssertTrue(element(app, "files-panel").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.element("files-panel").waitForExistence(timeout: 10))
         let text = openInvoice(app)
         text.click()
         text.typeKey(.downArrow, modifierFlags: .command)
         text.typeText("55")
         try Data("<?php\n// theirs\n".utf8).write(to: file)
-        XCTAssertTrue(element(app, "editor-conflict").waitForExistence(timeout: 10), "no conflict banner")
+        XCTAssertTrue(app.element("editor-conflict").waitForExistence(timeout: 10), "no conflict banner")
         // Ended without Quit, as a crash (the draft of a conflict is written at once).
         Thread.sleep(forTimeInterval: 1)
         app.terminate()
 
         let again = data.app(appearance: Self.appearance, sidePanel: "files")
         again.launch()
-        let recovered = element(again, "editor-recovered")
+        let recovered = again.element("editor-recovered")
         XCTAssertTrue(recovered.waitForExistence(timeout: 10), "the draft did not come back")
         let shown = again.textViews["editor-text"]
         waitForText(shown, "<?php\n// one\n55")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "<?php\n// theirs\n")
         again.buttons["draft-restore"].click()
-        XCTAssertTrue(element(again, "editor-conflict").waitForExistence(timeout: 5), "the restore is no conflict")
+        XCTAssertTrue(again.element("editor-conflict").waitForExistence(timeout: 5), "the restore is no conflict")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "<?php\n// theirs\n")
         again.buttons["conflict-overwrite"].click()
         waitForFile(file, "<?php\n// one\n55")
