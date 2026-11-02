@@ -1,22 +1,188 @@
-# AIDesk — plan and code of a macOS app
+<p align="center">
+  <img src="app/AIDesk/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="112" height="112" alt="AIDesk icon">
+</p>
 
-Working name: **AIDesk**. The mockups still carry the name Agent Desk. The plan was prepared on 9 October 2026 and restructured after a review on 13 October 2026 (see `git log`).
+<h1 align="center">AIDesk</h1>
 
-Goal: replace the many PhpStorm windows, used mostly for Claude CLI / Codex CLI terminals, with one macOS app. Reduce the interface overhead, keep the familiar terminals, see at once which agent is waiting for a reply, and add organization of projects, sessions and task history.
+<p align="center">
+  <strong>Every coding agent, one window.</strong><br>
+  A native Mac app for running Claude Code, Codex and shells across all your projects,<br>
+  and for seeing at once which agent is waiting for you.
+</p>
 
-Right now this is **a plan and materials**, not an implemented app. All phases have status TODO. The interactive mockup imitates terminals, processes and files.
+<p align="center">
+  <img src="https://img.shields.io/badge/status-beta-c0690a" alt="Status: beta">
+  <img src="https://img.shields.io/badge/macOS-15%2B-2f64e0" alt="macOS 15 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon-M1%2B-2f64e0" alt="Apple silicon, M1 or later">
+  <img src="https://img.shields.io/badge/Swift-6-1f8a4c" alt="Swift 6">
+</p>
 
-## Quick start of a new session
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/overview-dark.png">
+  <img src="app/docs/images/overview-light.png" alt="The AIDesk window: projects with attention badges on the left, a Claude Code terminal in the middle, the file tree and usage limits on the right.">
+</picture>
 
-1. `cd /Users/macbook/Sites/aidesk` and start Claude Code (or Codex).
-2. Claude Code: `/phase 00`. Codex: the text of [prompts/RUN-PHASE.txt](prompts/RUN-PHASE.txt) with `NN` = `00`.
-3. The agent works according to [START-HERE.md](START-HERE.md) and at the end of the phase makes a commit with the code, the report and the status.
-4. After the phase, check `STATUS.md`, its report in `handoffs/` and `git log`.
-5. Start the next phase in a separate session. An unfinished phase is continued by the same launch, from the step table in the handoff.
+<p align="center"><sub>All screenshots show demo projects and demo sessions, drawn by the app's own views. They follow your GitHub theme where both versions exist.</sub></p>
 
-Each phase may take several sessions: its context lives in files and Git; the previous conversation is not needed.
+## Why AIDesk
 
-## Map of materials
+AIDesk began as a way out of a stack of PhpStorm windows that stayed open mostly for their terminals. It keeps the real terminals you already know and adds what a window per project cannot give you: one place that knows every session of every project.
+
+It is a small tool of our own, written in Swift for our own process. When something gets in the way, we change it.
+
+| You want to | With an IDE window per project | With AIDesk |
+|---|---|---|
+| Work across many projects | Windows on top of each other, each with its own terminal tabs | One window, projects in a column, <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> to switch |
+| Know who waits for you | Look through the windows and tabs | Attention list, notification, Dock counter, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> opens the next one |
+| Find a session | Remember its window and tab | <kbd>⌘</kbd><kbd>K</kbd> searches all projects by title, agent, folder, notes and session ID |
+| Return to a conversation | Find the ID, type `--resume` by hand | History with the recorded output and a Resume button |
+| See what an agent changed | A full IDE for its changes panel | The Changes tab beside the terminal, with worktree and branch |
+| Check your limits | Ask each CLI separately | 5-hour and weekly limits, as the CLIs reported them |
+
+AIDesk does not replace a full IDE: it has no inspections, refactorings or debugger. Keep your IDE for that work.
+
+## Features
+
+### Know who needs you
+
+An agent that waits for permission or finishes its turn gets a ring on its tab, a badge on its project, a row in the Attention list, a macOS notification and the Dock counter. <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> opens the next one.
+
+- **Statuses come from facts.** They are read from the CLIs' own hooks and terminal signals. Without them the state is "unknown", never a guess from silence.
+- **Mark as Unread** puts a session back in the list, so you can return to it later. It survives Quit and a restart.
+- **Background work is understood.** A Claude Code session with commands still running stays "working in the background" and does not call you until it is really done.
+- **No notification** for the session you are looking at, and sound and the Dock counter can be turned off.
+
+### Sessions side by side
+
+Each session is a real terminal tab with Claude Code, Codex or a shell, in the project's folder or one of its worktrees. <kbd>⌘</kbd><kbd>D</kbd> shows a second session beside the first, and hidden tabs keep running.
+
+![Two sessions in a split: Claude Code working on the left, another one asking for permission on the right.](app/docs/images/split.png)
+
+- Links in a terminal open with a click, and file paths with <kbd>⌘</kbd>-click: a project's file opens in the editor.
+- <kbd>⌘</kbd><kbd>V</kbd> with a screenshot on the clipboard attaches it in Claude Code and Codex.
+- <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> change the terminal font size.
+
+### Your projects, in your order
+
+- Drag projects and tabs to reorder them. The order stays after a restart.
+- Pin the projects you use most, group the rest, rename any of them.
+- **Hide** a project, or **Hide Until** a chosen moment. Its sessions keep running, and a waiting agent still reaches you.
+
+### History and Resume
+
+Sessions are saved when you quit. Quitting asks first and then ends the programs still running. After a restart, every session comes back as a read-only history with its recorded output, and nothing starts by itself. **Resume** continues the agent's conversation with the CLI's own resume, and **New Run** starts the program again.
+
+![A finished session shown as history, with the Resume and New Run buttons above its recorded output.](app/docs/images/history.png)
+
+### Find anything
+
+<table>
+<tr>
+<td width="50%"><img src="app/docs/images/search.png" alt="The search popup, listing the Claude Code sessions of all projects with their states."></td>
+<td>
+
+<kbd>⌘</kbd><kbd>K</kbd> searches every project by title, agent, folder, notes and session ID, including the ID that Claude Code's `/status` shows.
+
+<kbd>⌘</kbd><kbd>E</kbd> lists the current project's sessions, latest activity first.
+
+<kbd>⌘</kbd><kbd>P</kbd> finds a file in the shown folder.
+
+</td>
+</tr>
+</table>
+
+### Changes, worktrees and branches
+
+The Changes tab shows the Git status and diff next to the terminal. AIDesk only reads Git unless you ask: viewing a diff never stages or commits. On request it creates or removes a worktree, creates a branch and switches branches, never by force. Projects with several repositories list each one with its branch. Commit, push and the rest stay in the terminal.
+
+![A read-only diff of a PHP file in a worktree above the terminal, with the list of changed files on the right.](app/docs/images/changes.png)
+
+### A light editor that respects your agents
+
+A file tree and an editor with syntax highlighting, for the small fixes that do not need an IDE. Files are saved as you type, and a file that another program changed is never written over: you choose what to keep. Text that could not be written is kept as a draft and offered back.
+
+![The editor with the banner "The file changed on disk", offering Reload from Disk and Overwrite.](app/docs/images/editor-conflict.png)
+
+### Timeline and usage
+
+The Timeline tab lists a session's tasks and events, with the full date, time and zone, and you can add your own notes to them. The Usage panel shows the 5-hour and weekly limits as Claude Code and Codex reported them in sessions AIDesk started, with when and from which session. AIDesk fetches nothing for this.
+
+![The Timeline tab of a session, with a finished task selected and its details below.](app/docs/images/timeline.png)
+
+### Made to be left alone
+
+<table>
+<tr>
+<td>
+
+- **Your CLI settings stay yours.** Hooks attach only to the sessions AIDesk starts, and only while you keep them on. `~/.claude` and `~/.codex` are not changed.
+- **Your data stays on your Mac.** There is no account, and AIDesk sends nothing of its own to any server.
+- **Opening a project runs nothing of it.** Status and diff turn off the filters a repository defines in its own Git configuration. A link to a file outside the project opens read-only until you choose otherwise.
+- **Recordings have limits.** By default 2 GB in all and 90 days per run, and you can change both. They stay out of Time Machine, because they can hold secrets a program printed.
+- **Light and dark themes**, native macOS controls.
+
+</td>
+<td width="36%"><img src="app/docs/images/settings.png" alt="The Settings window: agent events, attention, terminal font size, editor and terminal history."></td>
+</tr>
+</table>
+
+### Fast with a large archive
+
+| Measure | Result |
+|---|---|
+| Switching tabs, p95, with 30 running sessions and 1000 saved | 38.5 ms |
+| Memory of the app itself in the same run, without the programs in it | 128 MB |
+| Launch with 1000 saved sessions | up to 303 ms |
+
+Measured on an M2 Pro with deterministic test programs instead of real agents. The method and budgets are in [PERFORMANCE.md](PERFORMANCE.md).
+
+## Keyboard
+
+| Action | Keys | Action | Keys |
+|---|---|---|---|
+| New session | <kbd>⌘</kbd><kbd>T</kbd> | Next agent that waits | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> |
+| Close session | <kbd>⌘</kbd><kbd>W</kbd> | Search everything | <kbd>⌘</kbd><kbd>K</kbd> |
+| Tab 1–9 | <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Project's sessions | <kbd>⌘</kbd><kbd>E</kbd> |
+| Previous / next tab | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>[</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>]</kbd> | Find file | <kbd>⌘</kbd><kbd>P</kbd> |
+| Previous / next project | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> | Side panel | <kbd>⌘</kbd><kbd>B</kbd> |
+| Split / close the split | <kbd>⌘</kbd><kbd>D</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd> | Branches | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> |
+| Terminal font size | <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> | Back to the terminal | <kbd>⌘</kbd><kbd>J</kbd> |
+
+## Install
+
+You need an Apple silicon Mac (M1 or later) with macOS 15 or later. Claude Code and Codex are not included: install and sign in to them as usual.
+
+1. Open `AIDesk-<version>-<build>.dmg` and drag AIDesk to Applications.
+2. Double-click AIDesk. The build is signed with a Developer ID but not notarized, so macOS refuses the first time: choose **Done**, not Move to Trash.
+3. Open System Settings → Privacy & Security, scroll to the message about AIDesk and choose **Open Anyway**.
+
+Updating, going back and removing the app are described in [INSTALL.md](app/docs/INSTALL.md). There is no automatic update.
+
+To build from source (commands and tool versions are in [BUILD.md](app/docs/BUILD.md)):
+
+```sh
+cd app
+Scripts/build.sh Release
+Scripts/check.sh
+```
+
+## Good to know
+
+- **It is a beta.** The full list of limits is in [KNOWN-ISSUES.md](app/docs/KNOWN-ISSUES.md).
+- **Programs do not survive Quit or a crash.** AIDesk owns its terminals, so they end with it. Resume continues an agent's conversation in a new run.
+- **There is no search inside terminal output** yet. <kbd>⌘</kbd><kbd>K</kbd> searches titles, agents, folders, notes and IDs.
+- **AIDesk is not a sandbox.** Like Terminal, it and what you run in it can reach what your user can. See [SECURITY.md](SECURITY.md).
+- **Terminal recordings can hold secrets** that a program printed. Do not send the data folder to anyone.
+
+The everyday guide is in [USER-GUIDE.md](app/docs/USER-GUIDE.md).
+
+## Built with
+
+Swift 6, SwiftUI and AppKit, [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal, [GRDB](https://github.com/groue/GRDB.swift) over SQLite for storage, and the Git CLI you already have installed. There is no Electron, no server and no cloud sync.
+
+## Developing AIDesk
+
+The project is built in phases, and a phase is run by an agent in its own session. Start one with `/phase NN` in Claude Code, or with [prompts/RUN-PHASE.txt](prompts/RUN-PHASE.txt) in Codex. The procedure is in [START-HERE.md](START-HERE.md), and the current state is in [STATUS.md](STATUS.md).
 
 | File / folder | Purpose |
 |---|---|
@@ -25,42 +191,23 @@ Each phase may take several sessions: its context lives in files and Git; the pr
 | [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | General rules for agents in this project |
 | [PRODUCT.md](PRODUCT.md) | User requirements, boundaries and priorities |
 | [UX.md](UX.md) | Interface behaviour, hotkeys, close policy, notifications |
-| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Visual style: JetBrains Islands look, light and dark themes, tokens, terminal palette; from phase 15 the engineering contract of the own design system in `design/` (ADR-012) |
+| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | The own design system in `design/`, light and dark themes, tokens, terminal palette |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, processes, data flows, storage |
 | [DATA-MODEL.md](DATA-MODEL.md) | Entities, events, states and migrations |
 | [CLI-INTEGRATION.md](CLI-INTEGRATION.md) | Real terminals, CLI flags, hooks, terminal signals, time |
 | [PERFORMANCE.md](PERFORMANCE.md) | Load, perf-smoke, measurement method, budgets |
 | [TESTING.md](TESTING.md) | Automated tests, manual checks, load and recovery |
 | [ROADMAP.md](ROADMAP.md) | Phase order, dependency graph, scope and checkpoints |
+| [BACKLOG.md](BACKLOG.md) | Ideas and wishes |
 | [RISKS.md](RISKS.md) | Open decisions and technical risks |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Verifiable acceptance of requirements |
 | [SOURCES.md](SOURCES.md) | Official sources and ready-made products for comparison |
-| `phases/` | Phase assignments 00–15: goal, steps with IDs, checks, criteria |
+| `phases/` | Phase assignments: goal, steps with IDs, checks, criteria |
 | `prompts/`, `.claude/commands/` | The single phase launch assignment |
 | `handoffs/` | Template and phase reports with the step table |
 | `decisions/` | Register of architecture decisions, ADRs and template |
 | `validation/` | Report template, perf-smoke, plan check |
 | `prototypes/` | Screenshots, sources of the variants and the openable mockup |
 | `references/` | Original screenshot of the PhpStorm workflow |
-| `app/` | App code since phase 01; build, test and run — `app/docs/BUILD.md` |
-| `experiments/` | Throwaway phase spikes (phase 00) |
-
-## Mockup
-
-Open `prototypes/agent-desk-tabs-standalone.html` in a browser. This is the latest variant: horizontal tabs, a list of all sessions, the file tree on the right, the terminal by default. In a narrow area the mockup shows a hint; increase the preview width.
-
-Screenshots: [main window](prototypes/screenshots/main.png), [session list](prototypes/screenshots/sessions-popup.png), [dark variant](prototypes/screenshots/dark.png).
-
-The preview uses an external CDN for some auxiliary resources. The native app must not depend on the HTML mockup or a CDN. The "Message the agent…" field under the terminal in the mockup is part of the imitation; in the app, input goes straight into the terminal (see `UX.md`).
-
-## Repository
-
-One local Git repository `/Users/macbook/Sites/aidesk` (ADR-007): the plan in the root, code in `app/`, experiments in `experiments/`. The outcome of a phase is a commit that contains the code, report, status and decisions together. There is no remote repository; push only at the user's direct request.
-
-The project is not related to AI Radar / STARS.MD / BRTEAM-COMBINED. Their sources, Git, Docker and production processes are not used.
-
-## Main choice
-
-Swift + SwiftUI/AppKit, a ready-made terminal engine, local SQLite storage, Git through the installed CLI. SwiftTerm is the initial candidate, libghostty an alternative with a working embedding example (cmux). Phase 00 checks the engine with real Claude/Codex and compares ready-made products (cmux, Conductor, Superset) before building our own (ADR-008).
-
-We do not promise a fixed RAM consumption before measurements. The memory of the app, the terminal engines and the child CLIs is measured separately and together.
+| `app/` | App code; build, test and run: [BUILD.md](app/docs/BUILD.md) |
+| `experiments/` | Throwaway phase spikes |
