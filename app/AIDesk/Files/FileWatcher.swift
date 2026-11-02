@@ -11,7 +11,8 @@ import Synchronization
 /// actor: the changed paths (canonical, as the system gives them), which of
 /// them were created, removed or renamed, and whether events were dropped. A burst of more than `pathLimit` paths
 /// becomes one "check everything shown". A change of the watched folders
-/// replaces the stream.
+/// replaces the stream; the old one lives on for a moment, because stopping a
+/// stream drops the events it still holds (`retire`).
 final class FileWatcher: Sendable {
     struct Report: Sendable {
         let paths: [String]
@@ -32,6 +33,8 @@ final class FileWatcher: Sendable {
     private let latency: CFTimeInterval
     private let coalescing: Duration
     static let pathLimit = 10_000
+    /// How long a replaced stream outlives its `latency`, for a busy Mac.
+    private static let replacedStreamMargin: TimeInterval = 1
     private let queue = DispatchQueue(label: "dev.aidesk.AIDesk.file-watcher")
     private let state = Mutex<State>(State())
     private let onReport: @MainActor @Sendable (Report) -> Void
@@ -76,8 +79,11 @@ final class FileWatcher: Sendable {
     func watch(_ paths: [String]) {
         let wanted = Array(Set(paths)).sorted()
         guard wanted != watchedPaths else { return }
-        stop()
-        guard !wanted.isEmpty else { return }
+        guard !wanted.isEmpty else {
+            stop()
+            return
+        }
+        let replaced = takeStream()
         let target = Target(self)
         var context = FSEventStreamContext(
             version: 0, info: Unmanaged.passUnretained(target).toOpaque(), retain: Self.retainTarget,
@@ -90,6 +96,9 @@ final class FileWatcher: Sendable {
                 kCFAllocatorDefault, Self.callback, &context, wanted as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags)
         }
+        // The old stream ends only after the new one runs: a write in between
+        // is seen by at least one of them, and a path reported twice is harmless.
+        defer { if let replaced { retire(replaced, after: latency + Self.replacedStreamMargin) } }
         guard let stream = created else { return }
         FSEventStreamSetDispatchQueue(stream, queue)
         FSEventStreamStart(stream)
@@ -106,16 +115,24 @@ final class FileWatcher: Sendable {
     /// Events still delivered meanwhile find the watcher gone, or are
     /// reported like any other change.
     func stop() {
-        let stream = state.withLock { state -> FSEventStreamRef? in
+        if let stream = takeStream() { retire(stream, after: 0) }
+    }
+
+    private func takeStream() -> FSEventStreamRef? {
+        state.withLock { state in
             defer {
                 state.stream = nil
                 state.paths = []
             }
             return state.stream
         }
-        guard let stream else { return }
+    }
+
+    /// Ends a stream on its own queue after `delay`. Until then it reports as
+    /// usual; its target holds the watcher weakly, so it may outlive the watcher.
+    private func retire(_ stream: FSEventStreamRef, after delay: TimeInterval) {
         let retired = RetiredStream(stream: stream)
-        queue.async {
+        queue.asyncAfter(deadline: .now() + delay) {
             FSEventStreamStop(retired.stream)
             FSEventStreamInvalidate(retired.stream)
             FSEventStreamRelease(retired.stream)

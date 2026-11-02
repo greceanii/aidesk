@@ -1,6 +1,6 @@
 # Phase 17 handoff — Security audit
 
-Updated: 2026-11-01
+Updated: 2026-11-02
 Status: DONE
 Phase file: [phases/17-security-audit.md](../phases/17-security-audit.md)
 Phase start commit: d425d35
@@ -37,6 +37,8 @@ Source of truth for resuming: the next session continues from the first step tha
 
 After the reviews of PR 20: `GitTool` parses the configuration as bytes and protects every command but user actions and a short list, diffs pin `--submodule=short`, looks run with `GIT_NO_LAZY_FETCH=1`, the document guard resolves the real path again, a draft of an outside link comes back, and a refused session name is counted and not logged. Proof: `validation/17-security-audit.md`, "After the review of PR 20".
 
+After the review of PR 21: replacing the `FileWatcher` stream no longer drops what the old stream held (`FileWatcherRestartTests`, red before); `BUILD.md`'s zip without `._*` entries; the build number in one place. Not in the zip of build 5. Proof: the report's "Checks" and "After the review of PR 21".
+
 ## Not implemented
 
 The manual checks. No real CLI was run: what a CLI does with a flag in SEC-03 was read, and the fix refuses it before the launch either way.
@@ -55,7 +57,7 @@ The user's answers to the phase questions (2026-11-01):
 
 ## Checks
 
-`Scripts/check.sh` PASS (core 377, unit 350 tests, Debug and Release builds) with all fixes in; `Scripts/lint.sh` PASS. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
+`Scripts/check.sh` PASS on the final tree, 2026-11-02 (core 389, unit 357 tests, Debug and Release builds, lint); at e050ff5, the zip's commit, core 389, unit 356. `Scripts/test.sh ui` was not run after 7b51da6, see below. `verify-dependencies.sh` PASS. Without the fix `HostileRepositoryTests` fail (run on 2026-11-01).
 
 Baseline SHA-256 prefixes at the start: `~/.claude/settings.json` 737ffed598c56ce5; `~/.codex/config.toml` 5e69ab99d4e1eb26; `~/.codex/hooks.json` bfc538d6ce403cca; `~/.gitconfig` 1939f773738d6c42. `~/.claude.json` is rewritten by Claude Code itself, this session included: a fresh baseline right before any real CLI run.
 
@@ -69,11 +71,11 @@ NOT_RUN, the user's:
 2. **NOT_RUN as far as reported:** `app/build/DerivedData/Build/Products/Release/AIDesk.app` from Finder, Control-click → Open.
 3. **NOT_RUN as far as reported:** `app/Fixtures/hostile/make-repo.sh /tmp/aidesk-hostile-look`, add `/tmp/aidesk-hostile-look/repo` as a project, open Changes and a diff: `ls /tmp/aidesk-hostile-look/markers` stays empty. Click `link-outside.txt`: read-only, a banner with the real path; Edit Anyway turns editing on. Then remove the project from the list and the folder.
 
-The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified, also after unpacking.
+The zip for the user: `app/build/AIDesk-beta-e050ff5.zip`, build 1.0.0 (5), SHA-256 9008f2e032abff33e3c5bf71396e11fe044cb7c7057befd113d3c70dc812fe9b. `Scripts/check.sh` PASS at that commit (one earlier run failed, see the report); the signature and the build number verified after unpacking with `ditto -x -k`. **Unpack it by a double-click or `ditto`:** `unzip` leaves `._*` files in the bundle and breaks the signature (the report). **UI tests were not run on this build**, though a8ca36b changed the editor's UI (`BUILD.md` step 2). No database migration in this phase; copying the data folder first is still advised (step 3). The zip has neither the `FileWatcher` fix (a Changes list can stay stale until the next change, KNOWN-ISSUES) nor a clean packing: the next zip raises the build number to 6 and has both.
 
 ## Next actions
 
-Next ready phase: 18. Still open from this phase: the two manual checks above. The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
+Next ready phase: 18. Still open from this phase: the two manual checks above, `Scripts/test.sh ui` on the final tree (the user approves Automation Mode), and the flaky test (RISKS Q47). The Edit Anyway banner has unit tests of its logic only and nobody has looked at it in a window, so look at it in the next build you use.
 
 ## Completion criteria
 

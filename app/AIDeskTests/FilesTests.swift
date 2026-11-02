@@ -874,3 +874,53 @@ struct FileWatcherLifetimeTests {
         try await Task.sleep(for: .milliseconds(100))
     }
 }
+
+/// A change of the watched folders replaces the stream. A folder watched
+/// before and after must not lose a write in between: no status or listing
+/// runs after such a change, so the shown state would stay stale until the
+/// next change.
+@Suite(.serialized)
+struct FileWatcherRestartTests {
+    @Test func aWriteWhileTheStreamIsReplacedIsReported() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "aidesk-restart-\(UUID().uuidString)")
+        let kept = root.appending(path: "kept")
+        let other = root.appending(path: "other")
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let reported = Mutex<Set<String>>([])
+        // The app's default latency: the old stream holds its events that long.
+        let watcher = FileWatcher(coalescing: .milliseconds(1)) { report in
+            reported.withLock { $0.formUnion(report.paths.map { URL(filePath: $0).lastPathComponent }) }
+        }
+        defer { watcher.stop() }
+        watcher.watch([kept.path])
+        try await Task.sleep(for: .milliseconds(500))
+
+        let written = Mutex<[String]>([])
+        let writing = Atomic<Bool>(true)
+        let writer = Thread {
+            var index = 0
+            while writing.load(ordering: .relaxed) {
+                let name = "w\(index).txt"
+                try? Data("x".utf8).write(to: kept.appending(path: name))
+                written.withLock { $0.append(name) }
+                index += 1
+                usleep(200)
+            }
+        }
+        writer.start()
+        for round in 0..<20 {
+            watcher.watch(round % 2 == 0 ? [kept.path, other.path] : [kept.path])
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        writing.store(false, ordering: .relaxed)
+        try await Task.sleep(for: .milliseconds(100))
+
+        let names = written.withLock { $0 }
+        _ = await eventually(.seconds(5)) { reported.withLock { seen in names.allSatisfy(seen.contains) } }
+        let missed = reported.withLock { seen in names.filter { !seen.contains($0) } }
+        #expect(missed.isEmpty, "\(missed.count) of \(names.count) not reported, first: \(missed.prefix(5))")
+    }
+}
