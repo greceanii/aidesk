@@ -122,6 +122,8 @@ extension AppModel {
         let limit = backgroundSilenceLimit
         item.backgroundSilence = Task { [weak self, weak item] in
             try? await Task.sleep(for: limit)
+            // The work's processes are known first, however slow the look.
+            await item?.treeLook?.value
             guard let self, let item, !Task.isCancelled else { return }
             if item.backgroundProcesses.contains(where: ProcessInspector.isAlive) {
                 watchBackgroundSilence(of: item)
