@@ -8,7 +8,7 @@ Build AIDesk for Intel Macs as well: a universal app (arm64 + x86_64) that insta
 
 ## Dependencies
 
-Hard: 16, 17, 18 (every functional change done). If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
+Hard: 16, 17, 18 (every functional change done). Also after 20 and 21 (the user's order 12 → 20 → 21 → 18 → 19; not listed as hard dependencies only because the bundle check wants lower numbers). If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
 
 ## Questions for the user before starting
 
