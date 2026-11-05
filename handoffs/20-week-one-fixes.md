@@ -1,7 +1,7 @@
 # Phase 20 handoff — The first week's fixes
 
 Updated: 2026-11-05
-Status: IN_PROGRESS
+Status: IN_PROGRESS (waiting for the user's checks)
 Phase file: [phases/20-week-one-fixes.md](../phases/20-week-one-fixes.md)
 Phase start commit: fff2da1 (`origin/main`, the plan of phases 20 and 21; phase 12 not merged yet)
 Last commit: see `git log phase-20`
@@ -19,7 +19,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 20.4 F30 the background working icon | IN_PROGRESS | `AttentionTests.backgroundWorkLastsWhileItsProcessesRun` (red without the fix, green with it); `ProjectPinTests.aWorkingRowKeepsItsRingOutOfSight` (green before and after) | Done in code; the user's look in the build remains |
 | 20.5 F34 the crash | DONE | `PopupSizingTests` (red before, green after); the 2026-11-05 crash's unified log (`raw/crash-0511-unified-log.txt`); RISKS Q49 | Cause found for the second crash and fixed; the first one most likely the same, not confirmed (Q49) |
 | 20.6 F35 a new project's highlight | IN_PROGRESS | `ProjectPinTests.aNewProjectsFillFollowsTheSelection` (green before and after: not reproduced); UI test `ProjectListUITests` (a row that changed section is not marked after another is chosen) | Same kind as F24, fixed by the same change; the user's UI run and look in the build decide |
-| 20.7 Tests, perf-smoke, zip, docs, report | TODO | | |
+| 20.7 Tests, perf-smoke, zip, docs, report | IN_PROGRESS | lint, unit 370 PASS, core 342 with 1 failure that `origin/main` has too, Debug and Release builds; perf-smoke A/B (row recorded), perf-store; zip `app/build/AIDesk-beta-085ece0.zip`; UX, USER-GUIDE, KNOWN-ISSUES; [report](../validation/20-week-one-fixes.md) | Waiting for the user: the UI run (Automation Mode) and the look at build 8 |
 
 ## Environment
 
@@ -60,11 +60,11 @@ Recorded in [the report](../validation/20-week-one-fixes.md) when the phase clos
 
 ## Running and manual checks
 
-Not yet.
+Waiting for the user (2026-11-05): (1) `cd app && Scripts/test.sh ui` with the Automation Mode approval; (2) the look at build 8 by the list in `app/docs/USER-GUIDE.md`, "The check of build 8". Not marked done until the user confirms.
 
 ## Next actions
 
-20.7: `check.sh`, the user's UI run, perf-smoke and the launch measurement, the build and its zip, documents, the report.
+The user's UI run and look at build 8; then the results into the report and STATUS, and DONE if every item passes. Next phase after DONE: 21 (needs 15 and 20).
 
 ## Completion criteria
 
