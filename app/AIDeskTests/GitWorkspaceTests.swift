@@ -370,8 +370,9 @@ struct GitWorkspaceTests {
         #expect(FileManager.default.fileExists(atPath: setup.second + "/notes.txt"))
     }
 
-    /// Another project shown: the first one's list is kept and nothing more is read for it.
-    @Test func aProjectNotShownReadsNothing() async throws {
+    /// Another project shown: the first one's list is kept, and follows its
+    /// repository through the background survey, not the shown read (F25).
+    @Test func aProjectNotShownFollowsItsRecordsInTheBackground() async throws {
         let setup = try await setUp()
         defer { Task { await cleanUp(setup) } }
         let model = setup.model
@@ -382,9 +383,9 @@ struct GitWorkspaceTests {
         #expect(await eventually { model.worktreeLists.reads == 2 })
         let reads = model.worktreeLists.reads
         try await setup.repo.run("worktree", "add", "-q", "-b", "docs", setup.repo.sibling("shop.worktrees/docs"))
-        try await Task.sleep(for: .milliseconds(800))
-        #expect(model.worktreeLists.reads == reads, "a project not shown is not read")
-        #expect(model.worktreeEntries(of: setup.project.id).count == 3, "its last list is kept")
+        #expect(await eventually { model.worktreeEntries(of: setup.project.id).count == 4 })
+        #expect(model.worktreeLists.reads == reads, "the shown read is the other project's")
+        #expect(model.worktreeLists.surveyReads == 1)
     }
 
     // MARK: Phase 15 The worktree tree, after the review of PR 14

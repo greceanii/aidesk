@@ -159,3 +159,43 @@ public enum GitPaths {
         return path == folder || path.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
     }
 }
+
+/// What the file system says about a folder's repository, with no Git
+/// process (phase 20, F25): the common directory Git keeps every work
+/// tree's records in, and whether it records a linked worktree. A folder in
+/// no repository has none. Only `.git`, its `gitdir:` and `commondir` lines
+/// and the `worktrees` folder's names are read.
+public struct GitRecords: Hashable, Sendable {
+    public let commonDirectory: String
+    /// `worktrees/` in the common directory holds an entry: Git lists more
+    /// than the main work tree.
+    public let hasLinkedWorktrees: Bool
+
+    public init(commonDirectory: String, hasLinkedWorktrees: Bool) {
+        self.commonDirectory = commonDirectory
+        self.hasLinkedWorktrees = hasLinkedWorktrees
+    }
+
+    public static func look(from folder: String) -> GitRecords? {
+        guard let (_, entry) = GitDotEntry.nearest(from: folder) else { return nil }
+        let common: String
+        switch entry {
+        case .directory(let path):
+            common = path
+        case .file(let gitdir):
+            // A linked worktree's own Git directory names the common one
+            // (relative to itself); a submodule's has none and is its own.
+            let line = (try? String(contentsOfFile: LocalFileWorkspace.join(gitdir, "commondir"), encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let line, !line.isEmpty {
+                common = line.hasPrefix("/") ? line : LocalFileWorkspace.join(gitdir, line)
+            } else {
+                common = gitdir
+            }
+        }
+        let canonical = GitPaths.canonical(common)
+        let names =
+            (try? FileManager.default.contentsOfDirectory(atPath: LocalFileWorkspace.join(canonical, "worktrees")))
+        return GitRecords(commonDirectory: canonical, hasLinkedWorktrees: !(names ?? []).isEmpty)
+    }
+}

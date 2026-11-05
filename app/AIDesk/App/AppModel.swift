@@ -169,6 +169,8 @@ final class AppModel {
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
     /// The order of the tabs where the user changed it (phase 16, F17).
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
+    /// The folded trees of the projects island, kept in the store (phase 20, F25).
+    var foldedTrees: Set<SavedFoldedTree> = []
     /// The last tab moved by Move Tab Left / Right: the row keeps it in view.
     var keyboardTabMove: KeyboardTabMove?
     /// Sleeps until the next Hide Until… moment (phase 16, F10).
@@ -634,6 +636,10 @@ final class AppModel {
         projects.remove(id)
         sidebarVisibility.forget(id)
         hiddenUntilChanged()
+        if foldedTrees.contains(where: { $0.project == id }) {
+            foldedTrees = foldedTrees.filter { $0.project != id }
+            foldedTreesChanged()
+        }
         return true
     }
 

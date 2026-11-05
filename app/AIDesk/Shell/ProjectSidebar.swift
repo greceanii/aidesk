@@ -12,12 +12,8 @@ import SwiftUI
 struct ProjectSidebar: View {
     let model: AppModel
     @State private var collapsedGroups: Set<String> = []
-    /// Projects whose worktree tree is folded.
-    @State private var foldedTrees: Set<ProjectID> = []
     /// The "Hidden" group is folded unless opened.
     @State private var showsHiddenProjects = false
-    /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
-    @State private var foldedRepositories: Set<String> = []
     /// The project being dragged, set when the drag begins (F9). A drag has
     /// no end to report, so what the list shows follows `slot` only, and a
     /// cancelled drag leaves this set (`ReorderDrag`).
@@ -209,7 +205,8 @@ struct ProjectSidebar: View {
         let isCurrent = project.id == model.currentProjectID
         // The environment the window shows: the active session's, or the one chosen in the tree.
         let shownWorkspace = isCurrent ? model.currentWorkspaceID : nil
-        let isFolded = foldedTrees.contains(project.id)
+        // Folded or open as the user left it, across launches (F25).
+        let isFolded = model.isFolded(project.id)
         // The current project is always marked; with its tree open the
         // shown environment's row has the selection and the project row
         // the quieter inactive colour.
@@ -217,11 +214,7 @@ struct ProjectSidebar: View {
             model: model, project: project, isSelected: isCurrent,
             tree: repositories.isEmpty && entries.isEmpty ? nil : !isFolded
         ) {
-            if foldedTrees.contains(project.id) {
-                foldedTrees.remove(project.id)
-            } else {
-                foldedTrees.insert(project.id)
-            }
+            model.toggleFolded(project.id)
         }
         if !isFolded {
             // Read once for the whole tree, not once per row.
@@ -241,16 +234,12 @@ struct ProjectSidebar: View {
                     let repository = item.value
                     let children = model.worktreeEntries(of: repository, in: project.id)
                     let showsOne = children.contains { model.isShown($0, in: project.id) }
-                    let isOpen = showsOne || !foldedRepositories.contains(item.id)
+                    let isOpen = showsOne || !model.isFolded(project.id, repository: repository.id)
                     RepositoryRow(
                         model: model, project: project.id, repository: repository,
                         isSelected: repository.id == chosen, tree: children.isEmpty ? nil : isOpen
                     ) {
-                        if foldedRepositories.contains(item.id) {
-                            foldedRepositories.remove(item.id)
-                        } else {
-                            foldedRepositories.insert(item.id)
-                        }
+                        model.toggleFolded(project.id, repository: repository.id)
                     }
                     if isOpen {
                         ForEach(TreeItem.keyed(children, under: item.id)) { child in

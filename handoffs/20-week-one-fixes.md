@@ -14,8 +14,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 20.1 F24 pin / unpin | IN_PROGRESS | `ProjectPinTests` (two tests red before the fix, green after) | Reproduced and fixed; the UI test and the user's look in the build remain |
-| 20.2 F25 worktrees at launch | TODO | | |
-| 20.3 F27 image paste | TODO | | |
+| 20.2 F25 worktrees at launch | IN_PROGRESS | `WorktreeLaunchTests` (both red without the change, green with it), `GitLocationTests.theRecordsWithoutGitMatchWhatGitSays`, `Scripts/test.sh perf-worktrees` | Done in code; the user's look in the build remains |
+| 20.3 F27 image paste | IN_PROGRESS | ed63338; `InputTests.anImageFileCopiedInFinderReachesAnAgentAsItsPath` (red without the fix); `Scripts/test.sh cli-paste`: Codex 0 of 5 names before, Claude Code and Codex 5 of 5 after | Done in code; the user's look in the build remains |
 | 20.4 F30 the background working icon | TODO | | |
 | 20.5 F34 the crash | IN_PROGRESS | `PopupSizingTests` (red before, green after); the 2026-11-05 crash's unified log | Cause found in the second crash's log; RISKS entry and the report remain |
 | 20.6 F35 a new project's highlight | IN_PROGRESS | `ProjectPinTests.aNewProjectsFillFollowsTheSelection` (green before and after: not reproduced) | Same kind as F24; the user's look in the build decides |
@@ -34,6 +34,9 @@ Source of truth for resuming: the next session continues from the first step tha
 - F24: the project list is one flat `ForEach` of `SidebarLine`s with IDs that name the line, not its place (`ProjectSidebar.swift`). With a `ForEach` per section inside the `LazyVStack`, a row that changed section kept its old values: a pinned project stayed with the folder icon and "Pin" in its menu (the user's screenshots). The row's menu also reads the stored project (`ProjectActions.entries`).
 - F34: the popups' content (`IslandPopupPresenter`) is hosted by an `NSHostingController` with `sizingOptions = []`, inside a plain container view, not as the panel's content view; the content reports its size (`IslandPopupContent`) and only the presenter sizes the panel.
 
+- F27: an image file copied in Finder (its file URL, its name as text and its icon's TIFF) is pasted with Cmd+V as its quoted path, as a dropped file is (`ClipboardImage.imageFiles`, `PTYTerminalView.paste`); Claude Code and Codex attach it as an image. The raw image data path (Ctrl+V of a screenshot) is unchanged.
+- F25: every project's worktrees are known at launch with no click (`WorktreeLists.follow`): the file system tells whether a project's repository records a linked worktree (`GitRecords.look`: `.git`, its `gitdir:` and `commondir` lines, the `worktrees` folder's names); only then `git rev-parse` and `git worktree list` run (purpose `.look`, no filter, hook or fsmonitor), one project at a time, in the background. One FSEvents stream follows every project's common directory; a change reads again only the projects of that repository; a project without worktrees runs no Git. The folded trees (a project's and a repository's in it) are kept in the store as the setting `foldedTrees` of the existing settings table: no new table, no migration; an earlier build ignores the setting.
+
 ## Not implemented
 
 See the step table.
@@ -48,7 +51,10 @@ The user's answers to the phase questions (2026-11-05):
 
 ## Checks
 
-Recorded in [the report](../validation/20-week-one-fixes.md) when the phase closes.
+Recorded in [the report](../validation/20-week-one-fixes.md) when the phase closes. So far:
+
+- F25 cost, `Scripts/test.sh perf-worktrees` (Debug test host, 24 repositories, 8 with two worktrees, a project without worktrees shown), interleaved on / off / on: every tree known 211.5 / 217.6 ms after `loadProjects` with the change (without it, never in 10 s); Git: 8 × (`rev-parse` + `worktree list`) for the 8 repositories with worktrees, none for the 16 without; the main thread's longest stall 4.1 / 3.4 ms (3.0 ms without); app CPU until known 0.19 s; idle 30 s from 10 s after the launch: 0 Git, 0 survey reads, 0 record events, app CPU 0.62 / 0.63% (1.23% without: the test host's noise). An earlier pair measured the idle right after the survey for one variant and 30 s later for the other (0.67 against 0.38%): not comparable, replaced by the aligned window.
+- `Scripts/test.sh core`: 342 tests, one failure `TimelineTests.theSameMomentInTwoZones` (`"GMT"` expected for UTC): the same on `origin/main`'s code (run from a `git archive` copy), macOS 27.2's zone name; not this phase's code.
 
 ## Running and manual checks
 
@@ -56,7 +62,7 @@ Not yet.
 
 ## Next actions
 
-20.2 F25.
+20.4 F30.
 
 ## Completion criteria
 
