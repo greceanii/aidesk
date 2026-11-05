@@ -13,7 +13,7 @@ Deterministic test programs. They need no network, model, API key or user source
 | `ticker.sh [interval]` | Prints a numbered 80-byte line every interval seconds (default 0.1) until killed |
 | `burst.sh [n]` | Prints n numbered 80-byte lines (default 100000) as fast as the terminal reads them, then `BURST-DONE n`, then waits for Enter |
 | `winch.sh` | Prints `SIZE <rows> <cols>` at start and after every SIGWINCH |
-| `agent-events.sh <dir> [provider]` | Plays an agent CLI (phase 04): prints `AGENT-READY`, then runs the actions in `<dir>/*.event` files as they appear, in name order — `hook <Event>` through the real `$AIDESK_HOOK` (provider `claude` by default), `osc <payload>` (OSC 7501), `title <text>` (OSC 2), `notify` (OSC 9), `bell` — and prints `DID <action>` after each |
+| `agent-events.sh <dir> [provider]` | Plays an agent CLI (phase 04): prints `AGENT-READY`, then runs the actions in `<dir>/*.event` files as they appear, in name order — `hook <Event>` through the real `$AIDESK_HOOK` (provider `claude` by default), `hookjson <Event> <fields>` with more JSON fields, `spawn <seconds>` (a `sleep` child in the background, phase 20), `osc <payload>` (OSC 7501), `title <text>` (OSC 2), `notify` (OSC 9), `bell` — and prints `DID <action>` after each |
 | `agent-load.sh [provider]` | A busy agent for perf-smoke (phase 04): an OSC 2 title spinner ten times a second with the topic changing every 5 s, and a hook event through the real `$AIDESK_HOOK` every half second (a prompt, tool uses, a Stop every 5 s); prints `LOAD-READY` |
 | `osc-emitter.sh` | Prints OSC 0/2/7/9/99/777/133/52 and BEL, then `cat`s `escape-in-file.txt`, which has the same codes inside ordinary text |
 | `altscreen.py` | Enters the alternate screen, draws a box, exits it on `x` |

@@ -16,7 +16,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 20.1 F24 pin / unpin | IN_PROGRESS | `ProjectPinTests` (two tests red before the fix, green after) | Reproduced and fixed; the UI test and the user's look in the build remain |
 | 20.2 F25 worktrees at launch | IN_PROGRESS | `WorktreeLaunchTests` (both red without the change, green with it), `GitLocationTests.theRecordsWithoutGitMatchWhatGitSays`, `Scripts/test.sh perf-worktrees` | Done in code; the user's look in the build remains |
 | 20.3 F27 image paste | IN_PROGRESS | ed63338; `InputTests.anImageFileCopiedInFinderReachesAnAgentAsItsPath` (red without the fix); `Scripts/test.sh cli-paste`: Codex 0 of 5 names before, Claude Code and Codex 5 of 5 after | Done in code; the user's look in the build remains |
-| 20.4 F30 the background working icon | TODO | | |
+| 20.4 F30 the background working icon | IN_PROGRESS | `AttentionTests.backgroundWorkLastsWhileItsProcessesRun` (red without the fix, green with it); `ProjectPinTests.aWorkingRowKeepsItsRingOutOfSight` (green before and after) | Done in code; the user's look in the build remains |
 | 20.5 F34 the crash | IN_PROGRESS | `PopupSizingTests` (red before, green after); the 2026-11-05 crash's unified log | Cause found in the second crash's log; RISKS entry and the report remain |
 | 20.6 F35 a new project's highlight | IN_PROGRESS | `ProjectPinTests.aNewProjectsFillFollowsTheSelection` (green before and after: not reproduced) | Same kind as F24; the user's look in the build decides |
 | 20.7 Tests, perf-smoke, zip, docs, report | TODO | | |
@@ -36,6 +36,8 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - F27: an image file copied in Finder (its file URL, its name as text and its icon's TIFF) is pasted with Cmd+V as its quoted path, as a dropped file is (`ClipboardImage.imageFiles`, `PTYTerminalView.paste`); Claude Code and Codex attach it as an image. The raw image data path (Ctrl+V of a screenshot) is unchanged.
 - F25: every project's worktrees are known at launch with no click (`WorktreeLists.follow`): the file system tells whether a project's repository records a linked worktree (`GitRecords.look`: `.git`, its `gitdir:` and `commondir` lines, the `worktrees` folder's names); only then `git rev-parse` and `git worktree list` run (purpose `.look`, no filter, hook or fsmonitor), one project at a time, in the background. One FSEvents stream follows every project's common directory; a change reads again only the projects of that repository; a project without worktrees runs no Git. The folded trees (a project's and a repository's in it) are kept in the store as the setting `foldedTrees` of the existing settings table: no new table, no migration; an earlier build ignores the setting.
+
+- F30: the only timer on "working" was F3's: after a Stop with `background_tasks` > 0 the claim "working in the background" ended 15 minutes (`backgroundSilenceLimit`) after the last report, on the continuous clock, so also when the Mac slept that long, while the background command still ran; the ring then went. Now the claim lasts while the processes the work left run: of the run's tree, those that are not helpers (what ran when the first task started and after each task that finished with nothing in the background — the agent, its shell, MCP or language servers). Each limit they are looked at again (one scan of the process table off the main thread); gone, with no report, the status is unknown as before. A plain long turn has no timer: its row keeps the ring with the project not shown, the window out of sight and after a wake (the test of that is green before and after). `Fixtures/agent-events.sh` gained `hookjson` and `spawn`.
 
 ## Not implemented
 
@@ -62,7 +64,7 @@ Not yet.
 
 ## Next actions
 
-20.4 F30.
+20.5 F34's RISKS entry, 20.6, then 20.7.
 
 ## Completion criteria
 

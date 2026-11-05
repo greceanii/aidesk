@@ -77,6 +77,16 @@ struct ProjectPinTests {
             action()
         }
 
+        /// The working rings in the window, each with its turning animation or not.
+        var rings: [Bool] {
+            func collect(_ view: NSView) -> [SpinningRingView] {
+                (view as? SpinningRingView).map { [$0] } ?? view.subviews.flatMap(collect)
+            }
+            return (window.contentView.map(collect) ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }.map {
+                $0.ring.animation(forKey: SpinningRingView.animationKey) != nil
+            }
+        }
+
         /// "Pin" or "Unpin" of each project row, top to bottom.
         var pinTitles: [String] { projectRows.map { $0.menu[1].title } }
 
@@ -155,6 +165,35 @@ struct ProjectPinTests {
         await host.settle()
         #expect(model.projects.sections.map(\.title) == ["Main", "Other"])
         #expect(host.pinTitles == ["Pin", "Pin", "Pin", "Pin"])
+    }
+
+    /// F30, the other reading of "in the background": an agent working for a
+    /// long time in a project not shown, the window out of sight and the Mac
+    /// awake again. Nothing but a report ends "working" (no timer outside the
+    /// background work), so its row keeps the turning ring.
+    @Test func aWorkingRowKeepsItsRingOutOfSight() async throws {
+        let (model, ids) = groupOfFour()
+        let host = Hosted(model)
+        defer { host.close() }
+        let item = try model.addResolvedSession(title: "agent", in: ids[0], provider: .claude) {
+            FixtureLaunch.zsh("silent.sh", run: $0)
+        }
+        defer {
+            Task { await model.stopAll(mode: .forced(.init(terminateGrace: .seconds(1), killGrace: .seconds(1)))) }
+        }
+        model.selectProject(ids[3])
+        model.receiveTerminalSignal(.programStatus("state=working"), for: item)
+        await host.settle()
+        #expect(item.indicator == .working)
+        #expect(host.rings == [true])
+        host.window.orderOut(nil)
+        model.focusChanged(windowIsKey: false, appIsActive: false)
+        try await Task.sleep(for: .seconds(2))
+        model.systemDidWake()
+        host.window.orderFront(nil)
+        await host.settle()
+        #expect(item.indicator == .working)
+        #expect(host.rings == [true])
     }
 
     /// F35: added projects, sorted, moved into a group; the fill follows the

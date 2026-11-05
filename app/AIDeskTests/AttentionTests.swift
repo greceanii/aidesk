@@ -403,6 +403,34 @@ struct AttentionTests {
         #expect(item.lastAgentEvent?.metadata[TaskRules.Key.state] == AgentState.unknown.rawValue, "in the log too")
     }
 
+    /// F30 (the user, 2026-11-05): an agent's background command running
+    /// longer than the silence limit (15 min; a Mac asleep counts too) lost
+    /// the working ring while the command went on. Now the claim lasts while
+    /// the processes the work left run: a helper that ran before the first
+    /// task (an MCP server) does not count, and once the command ends with
+    /// no report, the status is unknown as before.
+    @Test func backgroundWorkLastsWhileItsProcessesRun() async throws {
+        let bench = try Bench()
+        bench.look(at: try bench.agent("Here", in: bench.projectA))
+        bench.model.backgroundSilenceLimit = .milliseconds(300)
+        let item = try bench.agent("Agent", in: bench.projectB)
+        try await bench.play("spawn 30", in: item)
+        try await bench.play("hook UserPromptSubmit", in: item)
+        #expect(await eventually { item.agentStatus.state == .working && item.helperProcesses != nil })
+        try await bench.play("spawn 3", in: item)
+        try await bench.play(#"hookjson Stop "background_tasks":[{"type":"shell"}]"#, in: item)
+        #expect(await eventually { item.agentStatus.detail == .background })
+        #expect(await eventually { item.backgroundProcesses.count == 1 }, "only the command, not the helper")
+        // Several limits pass while the command runs: still working, the ring stays.
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(item.agentStatus.state == .working && item.agentStatus.detail == .background)
+        #expect(item.indicator == .working)
+        // The command ended and nothing reported: unknown, and nothing asked.
+        #expect(await eventually(.seconds(5)) { item.agentStatus.state == .unknown })
+        #expect(bench.model.attention.item(for: item.id) == nil)
+        await bench.finish()
+    }
+
     /// A tool finishing beside a permission request (a subagent, a parallel
     /// call) keeps the wait, its item and its notice; the tool the permission
     /// was for ends it.
