@@ -13,12 +13,12 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 20.1 F24 pin / unpin | IN_PROGRESS | `ProjectPinTests` (two tests red before the fix, green after) | Reproduced and fixed; the UI test and the user's look in the build remain |
+| 20.1 F24 pin / unpin | IN_PROGRESS | `ProjectPinTests` (two tests red before the fix, green after); UI test `ProjectListUITests` (compiled; run in the user's UI run) | Reproduced and fixed; the user's UI run and look in the build remain |
 | 20.2 F25 worktrees at launch | IN_PROGRESS | `WorktreeLaunchTests` (both red without the change, green with it), `GitLocationTests.theRecordsWithoutGitMatchWhatGitSays`, `Scripts/test.sh perf-worktrees` | Done in code; the user's look in the build remains |
 | 20.3 F27 image paste | IN_PROGRESS | ed63338; `InputTests.anImageFileCopiedInFinderReachesAnAgentAsItsPath` (red without the fix); `Scripts/test.sh cli-paste`: Codex 0 of 5 names before, Claude Code and Codex 5 of 5 after | Done in code; the user's look in the build remains |
 | 20.4 F30 the background working icon | IN_PROGRESS | `AttentionTests.backgroundWorkLastsWhileItsProcessesRun` (red without the fix, green with it); `ProjectPinTests.aWorkingRowKeepsItsRingOutOfSight` (green before and after) | Done in code; the user's look in the build remains |
-| 20.5 F34 the crash | IN_PROGRESS | `PopupSizingTests` (red before, green after); the 2026-11-05 crash's unified log | Cause found in the second crash's log; RISKS entry and the report remain |
-| 20.6 F35 a new project's highlight | IN_PROGRESS | `ProjectPinTests.aNewProjectsFillFollowsTheSelection` (green before and after: not reproduced) | Same kind as F24; the user's look in the build decides |
+| 20.5 F34 the crash | DONE | `PopupSizingTests` (red before, green after); the 2026-11-05 crash's unified log (`raw/crash-0511-unified-log.txt`); RISKS Q49 | Cause found for the second crash and fixed; the first one most likely the same, not confirmed (Q49) |
+| 20.6 F35 a new project's highlight | IN_PROGRESS | `ProjectPinTests.aNewProjectsFillFollowsTheSelection` (green before and after: not reproduced); UI test `ProjectListUITests` (a row that changed section is not marked after another is chosen) | Same kind as F24, fixed by the same change; the user's UI run and look in the build decide |
 | 20.7 Tests, perf-smoke, zip, docs, report | TODO | | |
 
 ## Environment
@@ -64,7 +64,7 @@ Not yet.
 
 ## Next actions
 
-20.5 F34's RISKS entry, 20.6, then 20.7.
+20.7: `check.sh`, the user's UI run, perf-smoke and the launch measurement, the build and its zip, documents, the report.
 
 ## Completion criteria
 
