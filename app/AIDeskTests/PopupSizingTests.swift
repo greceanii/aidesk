@@ -47,13 +47,8 @@ struct PopupSizingTests {
         // A menu near the right edge: it grows to the left, its top-right corner kept.
         panel.keepCorner(growingLeading: true)
         let corner = try #require(panel.corner)
-        var frames: [NSRect] = []
-        let observer = NotificationCenter.default.addObserver(
-            forName: NSWindow.didResizeNotification, object: panel, queue: nil
-        ) { _ in
-            MainActor.assumeIsolated { frames.append(panel.frame) }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let log = FrameLog(panel)
+        defer { log.stop() }
         // Sizes that do not fall on whole pixels too, as on a 1x screen.
         for (width, height) in [(440.0, 120.0), (301.3, 207.7), (495.5, 413.25), (230.0, 90.0)] {
             size.width = width
@@ -61,11 +56,33 @@ struct PopupSizingTests {
             #expect(await eventually { abs(panel.frame.width - width) < 1 && abs(panel.frame.height - height) < 1 })
         }
         try await Task.sleep(for: .milliseconds(200))
-        #expect(!frames.isEmpty)
-        for frame in frames {
+        #expect(!log.frames.isEmpty)
+        for frame in log.frames {
             #expect(
                 abs(frame.maxX - corner.x) < 1 && abs(frame.maxY - corner.y) < 1,
                 "a frame not from the presenter: \(frame)")
         }
+    }
+}
+
+/// Every frame a window takes, as it takes it.
+@MainActor
+private final class FrameLog: NSObject {
+    private(set) var frames: [NSRect] = []
+    private let window: NSWindow
+
+    init(_ window: NSWindow) {
+        self.window = window
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(resized), name: NSWindow.didResizeNotification, object: window)
+    }
+
+    @objc private func resized() {
+        frames.append(window.frame)
+    }
+
+    func stop() {
+        NotificationCenter.default.removeObserver(self)
     }
 }
