@@ -43,13 +43,14 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 17 | [Security audit](phases/17-security-audit.md) | 11 | DONE | [handoff](handoffs/17-security-audit.md), [report](validation/17-security-audit.md) | 1 / 1 |
 | 18 | [Scenarios across sessions](phases/18-scenarios.md) | 11, 15 | TODO | — | — |
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17, 18 | TODO · last | — | — |
-| 20 | [The first week's fixes](phases/20-week-one-fixes.md) | 11 | TODO | — | — |
+| 20 | [The first week's fixes](phases/20-week-one-fixes.md) | 11 | IN_PROGRESS | [handoff](handoffs/20-week-one-fixes.md) | — |
 | 21 | [The first week's features](phases/21-week-one-features.md) | 15, 20 | TODO | — | — |
 
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
 ## Latest results
 
+- 2026-11-05, phase 20 — **IN_PROGRESS** (branch `phase-20` from `origin/main` fff2da1, not pushed; phase 12 not merged, so it starts before 12 closes — hard dependency 11 is DONE). The user's answers at the start are in the handoff's "Decisions". F24 reproduced and fixed (the lazy project list kept a moved row's old values); F34 found from a second crash on 2026-11-05 whose log names an `IslandPopupPanel` (two sizers of one popup panel) and fixed. Handoff — `handoffs/20-week-one-fixes.md`.
 - 2026-11-05, plan — the user's list after about a week of daily use (F24–F36) as two phases: 20, the fixes (pin / unpin, worktrees at launch, image paste, the background working icon, the crash of 2026-11-03, a new project's highlight), and 21, the features with prototypes (a play button for suggested commands, the notification history, tab groups, Codex Full Access, Markdown preview, search as in PhpStorm, larger agent icons). The user's order: 12 → 20 → 21 → 18 → 19.
 - 2026-11-02, phase 17 — after the reviews of PR 22: tests and scripts only, the zip stays build 6. `Scripts/test.sh ui` 40 of 40 plus `HostileRepositoryUITests` in both themes; `check.sh` failed once on the clipboard check (RISKS Q48), then PASS: core 389, unit 357. Report — `validation/17-security-audit.md`.
 - 2026-11-02, phase 17 — the open items closed (branch `phase-17-close`, PR #22). The zip for the user is `AIDesk-beta-3cac016.zip`, build 1.0.0 (6). `check.sh` PASS: core 389, unit 357; UI tests 42 of 42. The look at a hostile repository and the Edit Anyway banner are now a UI test. Not done: the first open from Finder itself (the user's). Open: the flaky test, not reproduced (RISKS Q47), and three tests that fail at load 30–120 (Q48). Next ready phase: 18.

@@ -38,6 +38,15 @@ struct ProjectSidebar: View {
         var before: ProjectID?
     }
 
+    /// The lines of the list in order, after the sections, the folded groups
+    /// and the hidden projects.
+    private var lines: [SidebarLine] {
+        SidebarLine.lines(
+            sections: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects,
+            collapsedGroups: collapsedGroups, showsHidden: showsHiddenProjects,
+            hiddenProjects: ProjectSection.sidebarOrder(of: model.projects.projects).compactMap(model.projects.project))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             SearchEverythingButton(model: model)
@@ -62,33 +71,27 @@ struct ProjectSidebar: View {
                             .foregroundStyle(DesignTokens.textSecondary)
                             .padding(.horizontal, DesignTokens.space12)
                     }
-                    let hidden = model.sidebarVisibility.hiddenProjects
-                    ForEach(model.projects.sections) { section in
-                        let shown = section.projects.filter { !hidden.contains($0.id) }
-                        if !shown.isEmpty {
+                    // One flat list with explicit IDs (F24): with a ForEach per
+                    // section, a row that changed section (pinned, unpinned,
+                    // moved to a group) or a new project kept its old values in
+                    // the lazy stack — the old icon, "Pin" in its menu, the
+                    // selection — until a restart.
+                    ForEach(lines) { line in
+                        switch line {
+                        case .header(let section, let count):
                             SectionHeader(
-                                title: section.title, count: isGroup(section) ? shown.count : nil,
+                                title: section.title, count: isGroup(section) ? count : nil,
                                 isCollapsible: isGroup(section), isExpanded: isExpanded(section)
                             ) { toggle(section) }
-                            if isExpanded(section) {
-                                ForEach(shown) { project in
-                                    draggableRows(project, in: section, isLast: project.id == shown.last?.id)
-                                }
-                            }
-                        }
-                    }
-                    // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
-                    let hiddenProjects = ProjectSection.sidebarOrder(of: model.projects.projects)
-                        .filter(hidden.contains).compactMap(model.projects.project)
-                    if !hiddenProjects.isEmpty {
-                        SectionHeader(
-                            title: "Hidden", count: hiddenProjects.count, isCollapsible: true,
-                            isExpanded: showsHiddenProjects
-                        ) { showsHiddenProjects.toggle() }
-                        if showsHiddenProjects {
-                            ForEach(hiddenProjects) { project in
-                                projectRows(project)
-                            }
+                        case .project(let project, let section, let isLast):
+                            draggableRows(project, in: section, isLast: isLast)
+                        case .hiddenHeader(let count):
+                            // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
+                            SectionHeader(
+                                title: "Hidden", count: count, isCollapsible: true, isExpanded: showsHiddenProjects
+                            ) { showsHiddenProjects.toggle() }
+                        case .hiddenProject(let project):
+                            VStack(alignment: .leading, spacing: 0) { projectRows(project) }
                         }
                     }
                 }
@@ -287,6 +290,47 @@ struct TreeItem<Value: Identifiable<String>>: Identifiable {
 
     static func keyed(_ values: [Value], under parent: String) -> [TreeItem] {
         values.map { TreeItem(id: parent + "|" + $0.id, value: $0) }
+    }
+}
+
+/// One line of the project list: a section's header or a project with its
+/// tree. The ID says what the line is, never where it is, so a project that
+/// moves to another section stays the same line with its new values (F24).
+enum SidebarLine: Identifiable {
+    case header(ProjectSection, count: Int)
+    case project(Project, section: ProjectSection, isLast: Bool)
+    case hiddenHeader(count: Int)
+    case hiddenProject(Project)
+
+    var id: String {
+        switch self {
+        case .header(let section, _): "section|\(section.kind)"
+        case .project(let project, _, _): "project|\(project.id)"
+        case .hiddenHeader: "hidden"
+        case .hiddenProject(let project): "project|\(project.id)"
+        }
+    }
+
+    /// `hiddenProjects` in the sidebar's order; only the hidden ones are listed
+    /// under "Hidden". A collapsed group shows its header only.
+    static func lines(
+        sections: [ProjectSection], hidden: Set<ProjectID>, collapsedGroups: Set<String>, showsHidden: Bool,
+        hiddenProjects: [Project]
+    ) -> [SidebarLine] {
+        var lines: [SidebarLine] = []
+        for section in sections {
+            let shown = section.projects.filter { !hidden.contains($0.id) }
+            guard let last = shown.last else { continue }
+            lines.append(.header(section, count: shown.count))
+            if case .group(let name) = section.kind, collapsedGroups.contains(name) { continue }
+            lines += shown.map { .project($0, section: section, isLast: $0.id == last.id) }
+        }
+        let hiddenOnes = hiddenProjects.filter { hidden.contains($0.id) }
+        if !hiddenOnes.isEmpty {
+            lines.append(.hiddenHeader(count: hiddenOnes.count))
+            if showsHidden { lines += hiddenOnes.map(SidebarLine.hiddenProject) }
+        }
+        return lines
     }
 }
 
