@@ -190,11 +190,18 @@ struct LaunchOptions {
         return try? AppPaths.standard(bundleIdentifier: AppModel.bundleIdentifier).root
     }
 
-    /// Sets the main window's size once SwiftUI has made the window (UI tests).
+    /// Sets the main window's size once SwiftUI has made the window (UI tests),
+    /// in the middle of the screen with the menu bar. The frame AppKit restores
+    /// is the one the app saved last, on any screen: one saved on a side
+    /// screen put the test's window across two screens, where XCUITest's
+    /// drags, typing and clicks missed (the user's UI run, 2026-11-05).
     @MainActor
     func applyWindowSize(_ model: AppModel) async {
-        guard let windowSize else { return }
-        await MainWindow.ensure(using: model)?.setContentSize(windowSize)
+        guard let windowSize, let window = await MainWindow.ensure(using: model) else { return }
+        window.setContentSize(windowSize)
+        guard let visible = NSScreen.screens.first?.visibleFrame else { return }
+        let size = window.frame.size
+        window.setFrameOrigin(NSPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2))
     }
 
     /// Adds the seeded sessions to the first project of the list (UI tests).

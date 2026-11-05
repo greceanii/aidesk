@@ -63,6 +63,34 @@ struct PopupSizingTests {
                 "a frame not from the presenter: \(frame)")
         }
     }
+    /// With the hosting view inside a container (F34) the popup's search
+    /// field still takes the focus once the panel is shown, so typing reaches
+    /// it (checked after the user's UI run of 2026-11-05, whose typing misses
+    /// came from a window across two screens, not from the panel).
+    @Test func thePopupsSearchFieldHasTheFocus() async throws {
+        let screen = try #require(NSScreen.main)
+        let visible = screen.visibleFrame
+        let parent = NSWindow(
+            contentRect: NSRect(x: visible.minX + 40, y: visible.minY + 40, width: 400, height: 300),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        parent.isReleasedWhenClosed = false
+        parent.makeKeyAndOrderFront(nil)
+        let presenter = IslandPopupPresenter()
+        presenter.show(
+            PopupSearchField(text: .constant(""), placeholder: "Find", onMove: { _ in }, onSubmit: {}, onCancel: {})
+                .frame(width: 240),
+            at: try #require(parent.contentView), edge: .bottom)
+        let panel = try #require(presenter.shownPanel)
+        defer {
+            presenter.close()
+            parent.close()
+        }
+        let focused = await eventually(.seconds(3)) {
+            guard let editor = panel.firstResponder as? NSText else { return false }
+            return (editor.delegate as? NSSearchField)?.accessibilityIdentifier() == "session-search"
+        }
+        #expect(focused, "the first responder: \(String(describing: panel.firstResponder))")
+    }
 }
 
 /// Every frame a window takes, as it takes it.
