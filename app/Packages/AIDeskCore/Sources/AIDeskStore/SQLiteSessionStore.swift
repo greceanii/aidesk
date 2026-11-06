@@ -179,6 +179,9 @@ public final class SQLiteSessionStore: SessionStore {
             let markdownModes = try SettingRow.fetchOne(db, key: Self.markdownModesKey).flatMap { row in
                 try? JSONDecoder().decode([SavedMarkdownMode].self, from: Data(row.value.utf8))
             }
+            let fullAccess = try SettingRow.fetchOne(db, key: Self.fullAccessKey).flatMap { row in
+                try? JSONDecoder().decode([SavedFullAccess].self, from: Data(row.value.utf8))
+            }?.filter { known.contains($0.session) }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -186,7 +189,7 @@ public final class SQLiteSessionStore: SessionStore {
                 projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [],
                 tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [], foldedTrees: foldedTrees ?? [],
                 tabGroups: tabGroups ?? [], notices: Array((notices ?? []).prefix(NotificationHistory.limit)),
-                markdownModes: MarkdownModes(markdownModes ?? []).saved)
+                markdownModes: MarkdownModes(markdownModes ?? []).saved, fullAccess: fullAccess ?? [])
         }
     }
 
@@ -301,6 +304,10 @@ public final class SQLiteSessionStore: SessionStore {
 
     public func save(_ markdownModes: [SavedMarkdownMode]) async throws {
         try await saveSetting(markdownModes, key: Self.markdownModesKey)
+    }
+
+    public func save(_ fullAccess: [SavedFullAccess]) async throws {
+        try await saveSetting(fullAccess, key: Self.fullAccessKey)
     }
 
     private func saveSetting(_ value: some Encodable, key: String) async throws {
@@ -435,6 +442,7 @@ public final class SQLiteSessionStore: SessionStore {
     static let tabGroupsKey = "tabGroups"
     static let noticesKey = "notificationHistory"
     static let markdownModesKey = "markdownModes"
+    static let fullAccessKey = "fullAccessSessions"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

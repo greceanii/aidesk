@@ -310,6 +310,39 @@ struct LaunchProfileResolverTests {
         }
     }
 
+    /// Phase 21, F31: "Codex — Full Access" is Codex's own Full Access preset
+    /// for that launch and its resume; nothing else gets it, nothing dangerous
+    /// is added.
+    @Test func fullAccessIsCodexsPresetForThatLaunchOnly() async throws {
+        let sandbox = try Sandbox()
+        let resolver = sandbox.resolver(path: .success("\(sandbox.bin.path):/usr/bin"))
+        let cli = sandbox.bin.appending(path: "codex").path
+        let full = try await resolver.resolve(
+            LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path, fullAccess: true), for: run)
+        #expect(
+            Array(full.arguments.drop { $0 != cli })
+                == [cli, "--no-daemon", "--sandbox", "danger-full-access", "--ask-for-approval", "never"])
+        let codexRef = ProviderSessionRef(provider: .codex, value: "019a0000-1111-7222-8333-444455556666")
+        let resumed = try await resolver.resolve(
+            LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path, resume: codexRef, fullAccess: true),
+            for: run)
+        #expect(
+            Array(resumed.arguments.drop { $0 != cli })
+                == [
+                    cli, "resume", "--no-daemon", "--sandbox", "danger-full-access", "--ask-for-approval", "never",
+                    codexRef.value,
+                ])
+        let plain = try await resolver.resolve(
+            LaunchRequest(provider: .codex, workingDirectory: sandbox.project.path), for: run)
+        #expect(!plain.arguments.contains("danger-full-access"))
+        let claude = try await resolver.resolve(
+            LaunchRequest(provider: .claude, workingDirectory: sandbox.project.path, fullAccess: true), for: run)
+        #expect(!claude.arguments.contains("danger-full-access"))
+        for launch in [full, resumed] {
+            #expect(!launch.arguments.contains { $0.hasPrefix("--dangerously") })
+        }
+    }
+
     /// SEC-03: a reference saved before the check, or forged in the database.
     @Test func aSavedReferenceThatIsAFlagIsNeverLaunched() async throws {
         let sandbox = try Sandbox()

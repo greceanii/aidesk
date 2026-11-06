@@ -14,6 +14,8 @@ import Foundation
 ///   `--no-daemon`, so its agent stays a descendant of the PTY (ADR-002).
 /// - A resume (phase 05) is `claude --resume <id>` (the session keeps its ID)
 ///   or `codex resume … <id>` (the subcommand first, its options after it).
+/// - A Codex tab started as "Codex — Full Access" (phase 21, F31) gets
+///   `CodexAdapter.fullAccessArguments` on every launch, its resume too.
 /// - PATH comes from the login shell probe; LANG from the system locale.
 public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
     /// What the resolver knows about the user and the app.
@@ -112,6 +114,9 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
                     executable: cli, workingDirectory: request.workingDirectory, environment: base,
                     hooks: request.hooks, hooksUnavailable: request.hooksUnavailable))
             var arguments = (additions?.arguments ?? []) + request.arguments
+            if request.fullAccess, request.provider == .codex {
+                arguments = (additions?.arguments ?? []) + CodexAdapter.fullAccessArguments + request.arguments
+            }
             var reference: ProviderSessionRef?
             if request.provider == .claude {
                 if let resume = request.resume {

@@ -249,6 +249,9 @@ struct NewSessionMenu: View {
             MenuEntry.button("Shell", identifier: "new-shell") { model.newSession(.shell) }
             MenuEntry.button("Claude Code", identifier: "new-claude") { model.newSession(.claude) }
             MenuEntry.button("Codex", identifier: "new-codex") { model.newSession(.codex) }
+            MenuEntry.button("Codex — Full Access", identifier: "new-codex-full-access") {
+                model.newSession(.codex, fullAccess: true)
+            }
             if let project = model.selectedProject {
                 let worktrees = model.worktrees(of: project.id)
                 if !worktrees.isEmpty {
@@ -261,6 +264,9 @@ struct NewSessionMenu: View {
                                 MenuEntry.button(provider.displayName) {
                                     model.newSession(provider, in: project.id, workspace: workspace.id)
                                 }
+                            }
+                            MenuEntry.button("Codex — Full Access") {
+                                model.newSession(.codex, in: project.id, workspace: workspace.id, fullAccess: true)
                             }
                         }
                     }

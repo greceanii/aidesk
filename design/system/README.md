@@ -15,7 +15,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 - **A state message says what happened, what it means and what to do:** "The file changed on disk. Your edits are kept here. Reload from Disk discards them; Overwrite writes yours over the new version." "The folder is gone. Nothing is recreated." Never blame the user, never guess.
 - **Name the source and its reliability** where a fact could be doubted: "hook · confirmed", "terminal signal · confirmed", "AIDesk · confirmed", "you · confirmed".
 - **Times and counters** use tabular figures (`font-variant-numeric: tabular-nums` / `.monospacedDigit()`): "14:02:10", "working · 3m 12s", "All 24", "+12 −3 lines". A short time ("Today, 14:02") always has the exact one in its tooltip ("21 October 2026 at 14:02:10 GMT+3 · 11:02:10 UTC").
-- Agent names are written as the products write them: Claude Code, Codex. The agent marks in tabs are `$` (shell), `✳` (Claude Code), `›` (Codex).
+- Agent names are written as the products write them: Claude Code, Codex. In tabs and the sessions popup the agents show their logos at `agent-logo-size` 14 pt (phase 21); the shell shows `$` in `shellMark`. A "Codex — Full Access" tab adds an amber shield.
 - Examples in designs use invented projects (`lumen-shop`, `harbor-api`, `quill-cms`, `orbit-docs`) and paths under `~/work/`.
 
 ## Colour
@@ -35,7 +35,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 
 - **SF Pro** (the system font) for the UI, **SF Mono** for the terminal, the editor and values. Nothing is bundled.
 - `body` 13/16 for rows, buttons and tabs; `body-strong` for the project name and a pane's title; `secondary` 11/14 for paths, counts, times, chips, banners and the status bar; `secondary-strong` for section headers and badges; `empty-title` 15 for an empty window; `disclosure` 9 semibold chevrons.
-- Mono: `terminal` 12 (the default of a setting), `editor` 13, `line-number` 11, `fact` 12 (side panel values), `mark` 11 (agent marks, status letters).
+- Mono: `terminal` 12 (the default of a setting), `editor` 13, `line-number` 11, `fact` 12 (side panel values), `mark` 11 (status letters), `shellMark` 15 (the shell's `$` beside the agents' logos).
 - **The terminal font size is a setting:** View → Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0, or Settings → Terminal; 10–20 pt (`terminal-font-size-min`, `-max`), 12 by default, line height × 1.25. One size for every terminal, applied live. The family stays SF Mono; ligatures are off.
 
 ## Geometry

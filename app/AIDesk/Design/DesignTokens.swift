@@ -285,9 +285,12 @@ enum DesignTokens {
     /// The side panel's values: paths, PATH, versions, times.
     static let factFontSize: CGFloat = 12
     static let factFont = Font.system(size: factFontSize, design: .monospaced)
-    /// A tab's agent mark ("$", "✳", "›") and a change row's status letter.
+    /// A change row's status letter.
     static let markFontSize: CGFloat = 11
     static let markFont = Font.system(size: markFontSize, design: .monospaced)
+    /// The shell's "$" beside the agents' logos (phase 21, F36).
+    static let shellMarkFontSize: CGFloat = 15
+    static let shellMarkFont = Font.system(size: shellMarkFontSize, design: .monospaced)
     /// The symbol of an empty window, at `emptyStateIcon`.
     static let emptyStateIconFont = Font.system(size: emptyStateIcon)
 
@@ -298,7 +301,7 @@ enum DesignTokens {
         "emptyTitle": (emptyTitleFontSize, false), "disclosure": (disclosureFontSize, true),
         "terminal": (terminalFontSize, false), "editor": (editorFontSize, false),
         "lineNumber": (lineNumberFontSize, false), "fact": (factFontSize, false), "mark": (markFontSize, false),
-        "usageFigure": (usageFigureFontSize, true),
+        "shellMark": (shellMarkFontSize, false), "usageFigure": (usageFigureFontSize, true),
     ]
 
     // MARK: Spacing
@@ -339,6 +342,8 @@ enum DesignTokens {
     /// A pane header; the editor's path bar.
     static let barHeight: CGFloat = 30
     static let iconButtonSize: CGFloat = 22
+    /// The Claude Code and Codex logos of a session tab (phase 21, F36).
+    static let agentLogoSize: CGFloat = 14
     static let statusDotSize: CGFloat = 7
     /// The dot's room and its unread ring's diameter.
     static let statusDotFrame: CGFloat = 13
@@ -379,7 +384,8 @@ enum DesignTokens {
         "controlRadius": controlRadius, "rowSelectionRadius": rowSelectionRadius,
         "topBarHeight": topBarHeight, "statusBarHeight": statusBarHeight, "tabHeight": tabHeight,
         "tabRowHeight": tabRowHeight, "rowHeight": rowHeight, "barHeight": barHeight,
-        "iconButtonSize": iconButtonSize, "statusDotSize": statusDotSize, "statusDotFrame": statusDotFrame,
+        "iconButtonSize": iconButtonSize, "agentLogoSize": agentLogoSize,
+        "statusDotSize": statusDotSize, "statusDotFrame": statusDotFrame,
         "badgeMinWidth": badgeMinWidth, "badgeHeight": badgeHeight, "emptyStateIcon": emptyStateIcon,
         "sidebarWidth": sidebarWidth, "attentionIslandHeight": attentionIslandHeight,
         "usageIslandHeight": usageIslandHeight, "usageBarHeight": usageBarHeight,

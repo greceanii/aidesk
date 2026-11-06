@@ -20,11 +20,14 @@ public struct LaunchRequest: Hashable, Sendable {
     /// Continue this agent conversation (provider resume, ADR-002): a new
     /// run of the CLI with its own resume, never a reattach to a process.
     public var resume: ProviderSessionRef?
+    /// Codex without its sandbox and approvals (phase 21, F31); ignored for
+    /// any other provider.
+    public var fullAccess: Bool
 
     public init(
         provider: SessionProvider, workingDirectory: String, arguments: [String] = [],
         environmentOverrides: [String: String] = [:], hooks: HookEndpoint? = nil, hooksUnavailable: String? = nil,
-        resume: ProviderSessionRef? = nil
+        resume: ProviderSessionRef? = nil, fullAccess: Bool = false
     ) {
         self.provider = provider
         self.workingDirectory = workingDirectory
@@ -33,6 +36,7 @@ public struct LaunchRequest: Hashable, Sendable {
         self.hooks = hooks
         self.hooksUnavailable = hooksUnavailable
         self.resume = resume
+        self.fullAccess = fullAccess
     }
 }
 

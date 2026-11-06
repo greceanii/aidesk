@@ -61,6 +61,9 @@ extension AppModel {
                 }
             }
         }
+        // A Full Access tab stays one (phase 21, F31); only a Codex tab can be.
+        let fullAccess = Set(saved.fullAccess.map(\.session))
+        for item in sessions where fullAccess.contains(item.id) && item.provider == .codex { item.fullAccess = true }
         restoreViews(saved)
         restoreAttention(saved.attention)
         for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }

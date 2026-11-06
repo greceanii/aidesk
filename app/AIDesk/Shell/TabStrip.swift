@@ -192,9 +192,8 @@ struct TabButton: View {
         } label: {
             HStack(spacing: 6) {
                 StatusDot(indicator: item.indicator, isUnread: needsAttention)
-                Text(item.provider.mark)
-                    .font(DesignTokens.markFont)
-                    .foregroundStyle(item.provider.markColor)
+                AgentMark(provider: item.provider)
+                if item.fullAccess { FullAccessMark() }
                 Text(item.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -221,7 +220,8 @@ struct TabButton: View {
         .accessibilityIdentifier("tab")
         .accessibilityLabel(item.title)
         .accessibilityValue(
-            "\(item.provider.displayName), \(item.statusLine)\(needsAttention ? ", needs attention" : "")"
+            "\(item.provider.displayName)\(item.fullAccess ? ", Full Access" : ""), \(item.statusLine)"
+                + (needsAttention ? ", needs attention" : "")
                 + (isActive ? ", selected" : "")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -231,7 +231,10 @@ struct TabButton: View {
         }
         .padding(.horizontal, DesignTokens.tabSpacing)
         .onHover { isHovered = $0 }
-        .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
+        .help(
+            "\(item.title)\n\(item.provider.displayName)\(item.fullAccess ? " · Full Access: no sandbox, no approvals" : "")"
+                + " · \(item.statusLine)"
+        )
         .islandContextMenu(model: model) {
             SessionActions.entries(model: model, item: item)
             MenuEntry.divider
@@ -338,7 +341,49 @@ struct AllSessionsButton: View {
     }
 }
 
+/// The agent of a tab or a session row (phase 21, F36): the Claude Code and
+/// Codex logos at `agentLogoSize`, the shell's "$" at `shellMarkFont`.
+struct AgentMark: View {
+    let provider: SessionProvider
+
+    var body: some View {
+        Group {
+            if let logo = provider.logo {
+                Image(logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: DesignTokens.agentLogoSize, height: DesignTokens.agentLogoSize)
+            } else {
+                Text(provider.mark)
+                    .font(DesignTokens.shellMarkFont)
+                    .foregroundStyle(provider.markColor)
+                    .frame(minWidth: DesignTokens.agentLogoSize)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The amber shield of a "Codex — Full Access" tab (phase 21, F31).
+struct FullAccessMark: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.shield")
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(DesignTokens.statusWarning)
+            .accessibilityHidden(true)
+    }
+}
+
 extension SessionProvider {
+    /// The asset of the agent's logo; nil for the shell.
+    var logo: String? {
+        switch self {
+        case .shell: nil
+        case .claude: "AgentClaude"
+        case .codex: "AgentCodex"
+        }
+    }
+
     /// A short mark that tells the agents apart in a tab, as in the mockup.
     var mark: String {
         switch self {

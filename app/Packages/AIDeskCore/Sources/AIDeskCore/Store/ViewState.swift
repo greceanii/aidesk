@@ -107,13 +107,16 @@ public struct SavedState: Hashable, Sendable {
     public var notices: [SavedNotice]
     /// The view mode chosen per Markdown file (phase 21, F32).
     public var markdownModes: [SavedMarkdownMode]
+    /// The Codex tabs started as "Codex — Full Access" (phase 21, F31), of sessions that still exist.
+    public var fullAccess: [SavedFullAccess]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
         tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = [],
-        tabGroups: [SavedTabGroup] = [], notices: [SavedNotice] = [], markdownModes: [SavedMarkdownMode] = []
+        tabGroups: [SavedTabGroup] = [], notices: [SavedNotice] = [], markdownModes: [SavedMarkdownMode] = [],
+        fullAccess: [SavedFullAccess] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -129,6 +132,7 @@ public struct SavedState: Hashable, Sendable {
         self.tabGroups = tabGroups
         self.notices = notices
         self.markdownModes = markdownModes
+        self.fullAccess = fullAccess
     }
 }
 
@@ -157,5 +161,15 @@ public struct SavedTabGroup: Hashable, Sendable, Codable {
         self.project = project
         self.group = group
         self.sessions = sessions
+    }
+}
+
+/// A Codex tab started as "Codex — Full Access" (phase 21, F31): every run of
+/// it, a resume too, starts without the sandbox and approvals.
+public struct SavedFullAccess: Hashable, Sendable, Codable {
+    public let session: SessionID
+
+    public init(session: SessionID) {
+        self.session = session
     }
 }

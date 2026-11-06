@@ -80,6 +80,14 @@ struct PaneHeader: View {
                     .accessibilityIdentifier("pane-title")
             }
             if let item {
+                if item.fullAccess {
+                    FeedbackChip(kind: .warning, text: "Full Access · no sandbox, no approvals")
+                        .help(
+                            "Started as Codex — Full Access: Codex runs commands without its sandbox and never asks"
+                                + " (--sandbox danger-full-access --ask-for-approval never)"
+                        )
+                        .accessibilityIdentifier(role == .primary ? "full-access-chip" : "full-access-chip.secondary")
+                }
                 if model.showsHistory(of: item) {
                     FeedbackChip(kind: .info, text: "History")
                         .help("The saved output of an earlier run, read-only")
