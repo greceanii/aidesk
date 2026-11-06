@@ -25,6 +25,9 @@ struct EditorIsland: View {
                 DiffPane(model: model, diff: diff)
             } else if let document {
                 EditorToolbar(model: model, document: document)
+                if document.find.isShown, document.content == .text {
+                    EditorFindBar(document: document)
+                }
                 EditorBanners(model: model, document: document)
                 EditorContent(model: model, document: document)
                 EditorStatusLine(document: document, autosave: model.editorSettings.autosave)
@@ -422,7 +425,7 @@ private struct EditorContent: View {
     private var code: some View {
         CodeTextView(
             document: document, isEditable: document.isEditable, highlightRevision: document.highlightRevision,
-            highlight: document.highlight,
+            highlight: document.highlight, findRevision: document.find.drawRevision, reveal: document.reveal,
             onFocusChange: { focused in model.editorFocusChanged(focused, document: document) }
         )
         .clipped()

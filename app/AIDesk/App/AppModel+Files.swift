@@ -184,6 +184,38 @@ extension AppModel {
         shell.fileSearchFocusRequest += 1
     }
 
+    // MARK: Find in Files, Go to File (phase 21, F33)
+
+    /// Shift+Cmd+O: Find File's search in a popup over the window.
+    func showGoToFile() {
+        guard fileSearch != nil else { return }
+        shell.showsFindInFiles = false
+        shell.goToFileFocusRequest += 1
+        shell.showsGoToFile = true
+    }
+
+    /// Shift+Cmd+F: the popup over the window, for the shown workspace's
+    /// files; the editor's selection on one line becomes the query.
+    func showFindInFiles() {
+        guard files != nil else { return }
+        let editor = NSApp.keyWindow?.firstResponder as? EditorTextView
+        let selection = editor.map { ($0.string as NSString).substring(with: $0.selectedRange()) }
+        findInFiles.opened(selection: selection)
+        shell.showsGoToFile = false
+        shell.showsFindInFiles = true
+    }
+
+    /// Opens a result's file at its line, its first match selected; false
+    /// when the result is of another workspace than the one shown now.
+    @discardableResult
+    func openFindResult(_ match: FileContentMatch, root: String) -> Bool {
+        guard files?.root == root else { return false }
+        guard let document = openFile(LocalFileWorkspace.join(root, match.path)) else { return false }
+        let first = match.ranges.first
+        document.revealLine(match.line, column: first?.location ?? 0, length: first?.length ?? 0)
+        return true
+    }
+
     /// ↑ / ↓ in the search field: the previous or next result.
     func moveFileSearchHighlight(by delta: Int) {
         let last = max(0, (fileSearch?.results.count ?? 0) - 1)

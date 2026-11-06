@@ -48,6 +48,29 @@ struct AppCommands: Commands {
             Button("Find File…") { model.findFile() }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model.selectedProject == nil || !windowIsOpen)
+            // Phase 21, F33: Go to File is Find File by another key, as in the IDE.
+            Button("Go to File…") { model.showGoToFile() }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(model.selectedProject == nil || !windowIsOpen)
+        }
+        // Edit → Find (phase 21, F33). Find, Find Next, Find Previous and Use
+        // Selection go to the focused view: the editor's text opens its find
+        // bar, a terminal SwiftTerm's own; without either they do nothing.
+        CommandGroup(after: .textEditing) {
+            Menu("Find") {
+                Button("Find…") { FindMenu.send(.showFindInterface) }
+                    .keyboardShortcut("f", modifiers: .command)
+                Button("Find in Files…") { model.showFindInFiles() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                    .disabled(model.files == nil || !windowIsOpen)
+                Divider()
+                Button("Find Next") { FindMenu.send(.nextMatch) }
+                    .keyboardShortcut("g", modifiers: .command)
+                Button("Find Previous") { FindMenu.send(.previousMatch) }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                // ⌘E is Show All Sessions (03.6).
+                Button("Use Selection for Find") { FindMenu.send(.setSearchString) }
+            }
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") { model.saveFocusedDocument() }
@@ -352,5 +375,17 @@ enum ProjectPicker {
         if panel.runModal() == .OK, let url = panel.url {
             model.addProject(directory: url.path(percentEncoded: false))
         }
+    }
+}
+
+/// The Find items' actions: AppKit's text finder action, sent along the
+/// focused window's responder chain with the action's tag, as AppKit's own
+/// Find menu sends it (`EditorTextView` and SwiftTerm's view read the tag).
+@MainActor
+enum FindMenu {
+    static func send(_ action: NSTextFinder.Action) {
+        let item = NSMenuItem(title: "", action: #selector(NSResponder.performTextFinderAction(_:)), keyEquivalent: "")
+        item.tag = action.rawValue
+        NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: item)
     }
 }

@@ -20,7 +20,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 21.4 F28 notification history | DONE | this step's commit; `NotificationHistoryAppTests` (2), `AttentionTests.aWaitingSessionElsewhereIsBadgedNotifiedAndJumpedTo` (the real hook path records what was posted), `NotificationHistoryTests` (core) | The popup's look: in the user's look in 21.8 |
 | 21.5 F29 tab groups | DONE | this step's commit; `TabGroupAppTests` (3), `TabGroupsTests` (core, 12) | ⌥⇧⌘G instead of the board's ⇧⌘G (see Decisions). The look and the drag with the mouse: in the user's look in 21.8 |
 | 21.6 F32 Markdown preview | DONE | this step's commit; `MarkdownTests` (core, 5), `MarkdownAppTests` (2), `DesignTokensTests` (the new type styles) | Type styles `markdown-h1/h2/h3` added to `tokens.json` (to republish in 21.8). Not done: the preview following the editor's scroll in Split (see Not implemented). The look: in the user's look in 21.8 |
-| 21.7 F33 search | TODO | | The background search may start before the choice |
+| 21.7 F33 search | DONE | this step's commit; `TextFindTests` (core, 3), `FindAppTests` (app, 3: the find bar and the Edit menu's items on a hosted text view, the menus without a shortcut on two items, Find in Files' skips, cancel and open at the line, the two popups one at a time); `FilesTests`, `AutosaveTests`, `MarkdownAppTests`, `FileMenuTests`, `PopupSizingTests` green | The app's Edit menu had no Find items at all (a hosted test's dump of `NSApp.mainMenu`): Cmd+F did nothing in the editor or a terminal before. Find in Files on a large fixture: measured in 21.8. The look: in the user's look in 21.8 |
 | 21.8 Tests, perf-smoke, documents, zip, report | TODO | | |
 
 ## Environment
@@ -43,10 +43,13 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - F32: a Code / Split / Preview segmented control in the editor's path bar for `.md`, `.markdown`, `.mdown`, `.mkd`; Split on a file's first open; the mode per file (`markdownModes` row). The preview (`MarkdownPreview`) draws headings (type styles `markdown-h1/h2/h3`), paragraphs with emphasis, code and links, bulleted, numbered and task lists with nesting, quotes, fenced code, tables, rules and images on a line of their own; parsed off the main thread 250 ms after the last edit. Links: http(s) to the browser on a click, project files to the editor, the rest refused with the reason in a chip. Images: project bitmaps only; a remote one is a box naming the host, never fetched.
 
+- F33: Edit → Find (Find… ⌘F, Find in Files… ⇧⌘F, Find Next ⌘G, Find Previous ⇧⌘G, Use Selection for Find) sends AppKit's text finder action along the focused window's responder chain (`FindMenu`). The editor's text (`EditorTextView`, AppKit's find bar and panel off) opens the file's own find bar (`EditorFindBar` under the path bar): the field (a one-line selection becomes its text), Aa / W / .*, "2 of 4" ("No matches", "Invalid pattern" in the error colour with the reason in its tooltip), ↑ / ↓ buttons, Done; ↩ / ⌘G next, ⇧↩ / ⇧⌘G previous, wrapping; Esc or Done closes it and gives the focus back to the text. Matches (`TextFind`, at most 10 000) are found off the main thread 80 ms after the query or the text changes, only while the bar is shown, and drawn as temporary background attributes (`searchMatch`, the current one `searchMatchCurrent` underlined in `searchMatchBorder`); a new query selects its first match from the caret and scrolls it to the middle. A focused terminal gets SwiftTerm 1.99.0's own find bar from the same items. Find in Files (⇧⌘F, `FindInFilesPopup`, 900 × 540 under the top bar): the scope "project · environment · folder", the field and Aa / W / .*, "23 matches in 6 files" ("The first 2000 matches…" at the limit), the results by file (name, folder, count; the line's number and text with the matches marked, indent trimmed) and on the right the selected line with seven lines around it read from disk off the main thread; the footer "vendor, node_modules and ignored files skipped" with the counts of large, binary and unreadable files, "↩ Open in Editor · ⌘↩ Keep Open · Esc closes". The engine (`FileContentSearch`) runs 250 ms after the last change in a detached task that the next query cancels; it walks the folder without following links, skips `GeneratedFolders` and what the `.gitignore` files met on the way ignore (read by AIDesk, no Git run), files over 10 MB and files with a NUL in the first 8000 bytes, and stops at 2000 matches. A click or ↩ opens the file with the first match of the line selected, scrolled to the middle and focused; ⌘-click or ⌘↩ keeps the popup. Reopened, it searches again (the files may have changed). Go to File (⇧⌘O, `GoToFilePopup`): Find File's name search in a popup over the window, sharing the side panel's index and query; ⌘P stays the side panel's field.
+
 ## Not implemented
 
 See the step table.
 
+- F33: no replace (out of scope). The terminal's find bar is SwiftTerm's own AppKit bar, not drawn on the design system. A Markdown file in Preview opened from Find in Files shows the preview; the line is selected when the user switches to Code or Split.
 - F32: in Split the preview does not follow the editor's scroll yet (the board's note); each pane scrolls on its own. The blocks keep their source line (`MarkdownBlockAt.line`) for it.
 
 ## Decisions
@@ -67,6 +70,7 @@ The user's decisions of 2026-11-05 (the phase file and the start message of 2026
   - F29: A, a chip with a colour square and the name, a 2 pt line of the group's colour under its tabs.
   - F32: A, Code / Split / Preview as a switch in the editor's path bar; Split on a file's first open; the mode kept per file.
   - F33: A, Find in Files as a popup over the window; Cmd+F in the file and Shift+Cmd+O go to file as drawn.
+- F33: Go to File is a popup on ⇧⌘O only; ⌘P stays the side panel's Find File (the user's "Cmd+P stays"), though the board's subtitle read "⇧⌘O or ⌘P". Use Selection for Find has no shortcut: ⌘E is Show All Sessions (03.6). To confirm in the user's look.
 - F29's New Group shortcut is ⌥⇧⌘G, not the board's ⇧⌘G: the F33 board (also chosen) gives ⇧⌘G to Find Previous in the find bar, as every Mac editor does; one key cannot do both. Collapse / Expand Group stays ⌥⌘G. Said to the user in the step's report.
 - 21.1: prototypes of all seven features in both themes on the phase 15 design system; F36 with two or three icon sizes; both artifacts republished (ADR-012: compared with `design/`, the user's page edits taken in their own commit, never force); links given and the session stops until the user chooses; what does not depend on the choice (the group model, the notification store, the background search) may go on meanwhile.
 - A schema change: before the user's first launch, say what to copy (Q38). Tests never touch the user's data.
@@ -84,9 +88,7 @@ Filled when the build is ready.
 
 ## Next actions
 
-21.7: F33 search: Cmd+F find bar in the open file (Aa / W / .*, "2 of 3", ↩ / ⇧↩, ⌘G / ⇧⌘G, Esc), Shift+Cmd+F Find in Files as a popup with a background engine in AIDeskCore (off the main thread, cancellable, 250 ms debounce, skips generated and ignored folders, files over 10 MB and binaries, at most 2000 matches; a click opens the file at the line), Shift+Cmd+O go to file (Cmd+P stays).
-
-Then 21.8.
+21.8: republish `tokens.json` (search colours, Markdown type styles) to both artifacts; snapshots of the new views in both themes; UX.md (hotkeys: ⌘F, ⇧⌘F, ⌘G, ⇧⌘G, ⇧⌘O, ⌥⇧⌘G, ⌥⌘G), USER-GUIDE, DATA-MODEL (the setting rows), DESIGN-SYSTEM; perf-smoke (the same main screen as phase 20's last row, Find in Files on a large fixture, idle CPU); `check.sh` on a quiet Mac; the report; the zip; the user's UI run and look.
 
 Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48). In 21.3's full run `PopupSizingTests.thePopupsSearchFieldHasTheFocus` and `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed once and passed on a rerun of both suites (22 of 22); the full `check.sh` again on a quiet Mac in 21.8.
 

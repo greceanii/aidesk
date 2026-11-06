@@ -175,6 +175,8 @@ final class AppModel {
     var tabGroupsByProject: [ProjectID: TabGrouping] = [:]
     /// The view of each Markdown file the user chose (phase 21, F32).
     var markdownModes = MarkdownModes()
+    /// Find in Files' query, options and last result (phase 21, F33).
+    let findInFiles = FindInFiles()
     /// The folded trees of the projects island, kept in the store (phase 20, F25).
     var foldedTrees: Set<SavedFoldedTree> = []
     /// The last tab moved by Move Tab Left / Right: the row keeps it in view.

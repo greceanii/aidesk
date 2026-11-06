@@ -89,6 +89,16 @@ final class TextDocument: Identifiable {
     private(set) var lines = LineIndex(text: "")
     /// The selection and scroll position of its last view (a tab switch).
     @ObservationIgnored var viewState = DocumentViewState()
+    /// The find bar of this file (phase 21, F33).
+    let find = EditorFind()
+    /// A place the text view selects and scrolls to: a match of the find
+    /// bar or a line Find in Files opened (F33).
+    private(set) var reveal: TextReveal?
+    /// The last reveal a text view showed: a view made again later (a tab
+    /// switch) keeps its own scroll position.
+    @ObservationIgnored var shownRevealSerial = 0
+    /// A line asked for before the text was read.
+    @ObservationIgnored private var pendingLine: (line: Int, column: Int, length: Int)?
 
     @ObservationIgnored private let files: LocalFileWorkspace
     @ObservationIgnored private var baseline: (version: FileVersion, digest: ContentDigest)?
@@ -291,6 +301,7 @@ final class TextDocument: Identifiable {
             recoveredDraft = nil
             undoManager.removeAllActions()
             content = .text
+            revealPendingLine()
             if let draft = pendingDraft {
                 pendingDraft = nil
                 adopt(draft, over: loaded.snapshot)
@@ -659,6 +670,7 @@ final class TextDocument: Identifiable {
         diskState = missing ? .deleted : .inSync
         recoveredDraft = RecoveredDraft(savedAt: draft.savedAt, fileChanged: true)
         content = .text
+        revealPendingLine()
         startHighlighting()
     }
 
@@ -880,6 +892,42 @@ final class TextDocument: Identifiable {
     /// Whether the highlighter ever ran on the main thread (tests of 06.11).
     func highlighterRanOnMainThread() async -> Bool {
         await highlighter?.ranOnMainThread ?? false
+    }
+}
+
+// MARK: Reveal (phase 21, F33)
+
+/// A range for the text view to select and scroll to; `serial` tells a new
+/// request from one already shown.
+struct TextReveal: Equatable {
+    let range: NSRange
+    let serial: Int
+    /// The text takes the keyboard focus (a result of Find in Files).
+    var focuses = false
+}
+
+extension TextDocument {
+    /// Selects `range` in the text view and scrolls to it.
+    func reveal(_ range: NSRange, focuses: Bool = false) {
+        reveal = TextReveal(range: range, serial: (reveal?.serial ?? shownRevealSerial) + 1, focuses: focuses)
+    }
+
+    /// Selects `length` characters at a 1-based line and its UTF-16
+    /// column, once the text is read, and gives the text the focus.
+    func revealLine(_ line: Int, column: Int = 0, length: Int = 0) {
+        pendingLine = (line, column, length)
+        if content == .text { revealPendingLine() }
+    }
+
+    fileprivate func revealPendingLine() {
+        guard let pending = pendingLine else { return }
+        pendingLine = nil
+        let starts = lines.starts
+        let index = min(max(0, pending.line - 1), starts.count - 1)
+        let start = starts[index]
+        let end = index + 1 < starts.count ? starts[index + 1] : storage.length
+        let location = min(start + max(0, pending.column), end)
+        reveal(NSRange(location: location, length: max(0, min(pending.length, end - location))), focuses: true)
     }
 }
 

@@ -152,6 +152,11 @@ final class ShellState {
     var sessionList: SessionListScope?
     /// The notification history popup after "Attention" is open (F28).
     var showsNotificationHistory = false
+    /// The Find in Files popup is open (phase 21, F33).
+    var showsFindInFiles = false
+    /// The Go to File popup is open (Shift+Cmd+O, F33), and its field's focus requests.
+    var showsGoToFile = false
+    var goToFileFocusRequest = 0
     /// Where the top bar's buttons are, in the window's top-left coordinates:
     /// a double click elsewhere in the top bar is a title bar double click.
     /// A button that leaves the top bar takes its frame away.
