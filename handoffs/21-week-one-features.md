@@ -21,7 +21,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 21.5 F29 tab groups | DONE | this step's commit; `TabGroupAppTests` (3), `TabGroupsTests` (core, 12) | ⌥⇧⌘G instead of the board's ⇧⌘G (see Decisions). The look and the drag with the mouse: in the user's look in 21.8 |
 | 21.6 F32 Markdown preview | DONE | this step's commit; `MarkdownTests` (core, 5), `MarkdownAppTests` (2), `DesignTokensTests` (the new type styles) | Type styles `markdown-h1/h2/h3` added to `tokens.json` (to republish in 21.8). Not done: the preview following the editor's scroll in Split (see Not implemented). The look: in the user's look in 21.8 |
 | 21.7 F33 search | DONE | this step's commit; `TextFindTests` (core, 3), `FindAppTests` (app, 3: the find bar and the Edit menu's items on a hosted text view, the menus without a shortcut on two items, Find in Files' skips, cancel and open at the line, the two popups one at a time); `FilesTests`, `AutosaveTests`, `MarkdownAppTests`, `FileMenuTests`, `PopupSizingTests` green | The app's Edit menu had no Find items at all (a hosted test's dump of `NSApp.mainMenu`): Cmd+F did nothing in the editor or a terminal before. Find in Files on a large fixture: measured in 21.8. The look: in the user's look in 21.8 |
-| 21.8 Tests, perf-smoke, documents, zip, report | IN_PROGRESS: waiting for the user | 081acce (documents, snapshots), 8394da6 (perf-files), 49e7674 (version 1.1.0 (9), perf-smoke row); `check.sh` PASS (core 425, unit 391); perf-smoke A/B against c80a020: no regression (row recorded); Find in Files on 58 005 files; zip `app/build/AIDesk-beta-49e7674.zip`; [report](../validation/21-week-one-features.md) | Left: the user's UI run (Automation Mode), the launch from Finder and the look at build 1.1.0 (9) by USER-GUIDE "The check of build 9" |
+| 21.8 Tests, perf-smoke, documents, zip, report | IN_PROGRESS: waiting for the user | 081acce (documents, snapshots), 8394da6 (perf-files), 49e7674 (version 1.1.0 (9), perf-smoke row); `check.sh` PASS (core 425, unit 391); perf-smoke A/B against c80a020: no regression (row recorded); Find in Files on 58 005 files; zip `app/build/AIDesk-beta-49e7674.zip`; [report](../validation/21-week-one-features.md) | The user's UI run: 35 of 41, the 6 failures in RISKS Q50's classes (drags, the sessions popup's keyboard focus), as on `origin/main` in phase 20. Left: the launch from Finder and the look at build 1.1.0 (9) by USER-GUIDE "The check of build 9" |
 
 ## Environment
 
@@ -85,7 +85,7 @@ The user's decisions of 2026-11-05 (the phase file and the start message of 2026
 
 ## Running and manual checks
 
-The zip: `app/build/AIDesk-beta-49e7674.zip`, 1.1.0 (9), SHA-256 `e965875d…9efb`. Waiting for the user: the UI run (`cd app && Scripts/test.sh ui`, Automation Mode approved at the Mac), the launch from Finder after copying the data folder, and the eight items of USER-GUIDE "The check of build 9" (⌥⇧⌘G for New Group; ⌘P stays the side panel's Find File, ⇧⌘O is the Go to File popup).
+The zip: `app/build/AIDesk-beta-49e7674.zip`, 1.1.0 (9), SHA-256 `e965875d…9efb`. Done by the user: the UI run (2026-11-06): 35 of 41, `ui-hostile` passed in both themes; the 6 failures in RISKS Q50's classes. Waiting for the user: the launch from Finder after copying the data folder, and the eight items of USER-GUIDE "The check of build 9" (⌥⇧⌘G for New Group; ⌘P stays the side panel's Find File, ⇧⌘O is the Go to File popup).
 
 ## Next actions
 
