@@ -271,7 +271,9 @@ struct ProjectActions: View {
         NativeMenuContent(entries: Self.entries(model: model, project: project))
     }
 
-    @MenuBuilder static func entries(model: AppModel, project: Project) -> [MenuEntry] {
+    @MenuBuilder static func entries(model: AppModel, project shown: Project) -> [MenuEntry] {
+        // The stored project, not the copy the row was drawn with (F24).
+        let project = model.projects.project(shown.id) ?? shown
         MenuEntry.button("Rename Project…") { model.shell.renamingProject = project.id }
         MenuEntry.button(project.isFavorite ? "Unpin" : "Pin") {
             model.projects.setPinned(project.id, !project.isFavorite)

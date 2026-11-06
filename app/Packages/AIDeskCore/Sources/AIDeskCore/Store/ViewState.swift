@@ -99,12 +99,14 @@ public struct SavedState: Hashable, Sendable {
     public var tabOrder: [SavedTabOrder]
     /// The projects hidden until a moment (F10), of projects that still exist.
     public var hiddenUntil: [SavedHiddenUntil]
+    /// The folded trees of the projects island (phase 20, F25), of projects that still exist.
+    public var foldedTrees: [SavedFoldedTree]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
-        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = []
+        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -116,5 +118,20 @@ public struct SavedState: Hashable, Sendable {
         self.attention = attention
         self.tabOrder = tabOrder
         self.hiddenUntil = hiddenUntil
+        self.foldedTrees = foldedTrees
+    }
+}
+
+/// A folded tree of the projects island, as saved (phase 20, F25): a
+/// project's worktrees, or the worktrees of one repository in its folder.
+/// A tree is open unless saved folded.
+public struct SavedFoldedTree: Hashable, Sendable, Codable {
+    public let project: ProjectID
+    /// The repository's folder; nil for the project's own tree.
+    public let repository: String?
+
+    public init(project: ProjectID, repository: String? = nil) {
+        self.project = project
+        self.repository = repository
     }
 }

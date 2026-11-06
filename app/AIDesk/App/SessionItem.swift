@@ -103,6 +103,15 @@ final class SessionItem: Identifiable {
     @ObservationIgnored private var agentMachine: AgentStatusMachine
     /// Waits for the next report of the agent's background work.
     @ObservationIgnored var backgroundSilence: Task<Void, Never>?
+    /// The processes of the run's tree that are not background work (F30):
+    /// those running when the first task started and after each finished
+    /// one — the agent itself, the shell around it, an MCP or language server.
+    @ObservationIgnored var helperProcesses: Set<ProcessIdentity>?
+    /// The processes the agent's background work runs in: of the run's tree,
+    /// those that are not helpers, when the turn that left the work paused.
+    @ObservationIgnored var backgroundProcesses: [ProcessIdentity] = []
+    /// The run's tree is read one look after another, in the order of the reports.
+    @ObservationIgnored var treeLook: Task<Void, Never>?
     /// The run's newest agent events in memory, newest last; the event log
     /// keeps them all (`SessionPersistence`).
     @ObservationIgnored private(set) var agentEvents: [SessionEvent] = []
@@ -202,6 +211,14 @@ final class SessionItem: Identifiable {
         isFromEarlierLaunch = false
         wasLostAtRestart = false
         agentMachine = AgentStatusMachine(run: next)
+        // The previous run's tree is gone: its helpers, its background work
+        // and a look at it still under way say nothing of this run's (F30).
+        backgroundSilence?.cancel()
+        backgroundSilence = nil
+        treeLook?.cancel()
+        treeLook = nil
+        helperProcesses = nil
+        backgroundProcesses = []
         agentEvents = []
         lastAgentEvent = nil
         task = TaskTracker()

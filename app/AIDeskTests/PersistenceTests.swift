@@ -620,6 +620,28 @@ final class PersistenceTests {
         #expect(item.providerSessionRef == old)
     }
 
+    /// A resume or New Run in the same tab starts a new process tree (F30,
+    /// the review of PR 24): the old run's helpers and background work are
+    /// forgotten, so the new run's first task learns its own helpers.
+    @Test func aNewRunForgetsTheOldRunsProcesses() throws {
+        let session = Session(
+            id: SessionID(UUID()), projectID: ProjectID(UUID()), workspaceID: WorkspaceID(UUID()), provider: .claude,
+            title: "Claude", createdAt: .now)
+        let item = SessionItem(
+            record: session, run: RunIdentity(session: session.id, run: RunID(UUID())),
+            workingDirectory: projectFolder.path)
+        let old = ProcessIdentity(pid: 4242, startTimeMicroseconds: 1)
+        item.helperProcesses = [old]
+        item.backgroundProcesses = [old]
+        let look = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        item.treeLook = look
+        item.beginRun(RunIdentity(session: item.id, run: RunID(UUID())), at: .now, resuming: nil)
+        #expect(item.helperProcesses == nil)
+        #expect(item.backgroundProcesses.isEmpty)
+        #expect(item.treeLook == nil)
+        #expect(look.isCancelled, "a look at the old tree hands nothing to the new run")
+    }
+
     /// Removing a project with sessions: its view is not written after its
     /// row is gone (the database refuses it).
     @Test func removingAProjectWithSessionsLeavesNoWriteBehind() async throws {

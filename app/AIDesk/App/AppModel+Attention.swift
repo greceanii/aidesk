@@ -85,6 +85,7 @@ extension AppModel {
             case .changed: attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
             case .unchanged: break
             }
+            learnHelpers(of: item, from: observation)
             followBackgroundWork(of: item, reported: observation.detail == .background)
             if observation.kind == .attentionSignal {
                 attentionChanged(
@@ -95,23 +96,72 @@ extension AppModel {
 
     /// "Working in the background" lasts only as long as something can stand
     /// behind it (F3): the hook that said so is the last report when the user
-    /// kills the work, so the claim ends `backgroundSilenceLimit` after it.
+    /// kills the work, so the claim ends `backgroundSilenceLimit` after it —
+    /// unless the work's own processes still run (F30, the user 2026-11-05: a
+    /// background command longer than the limit, or a Mac asleep past it,
+    /// lost the working ring while the command went on). Then it is looked at
+    /// again one limit later; nothing polls in between.
     private func followBackgroundWork(of item: SessionItem, reported: Bool) {
         guard item.agentStatus.detail == .background else {
             item.backgroundSilence?.cancel()
             item.backgroundSilence = nil
+            item.backgroundProcesses = []
             return
         }
         guard reported else { return }
+        // The work's processes: of the run's tree, those not known as helpers.
+        lookAtTree(of: item) { item, tree in
+            guard let helpers = item.helperProcesses else { return }
+            item.backgroundProcesses = tree.filter { !helpers.contains($0) }
+        }
+        watchBackgroundSilence(of: item)
+    }
+
+    private func watchBackgroundSilence(of item: SessionItem) {
         item.backgroundSilence?.cancel()
         let limit = backgroundSilenceLimit
         item.backgroundSilence = Task { [weak self, weak item] in
             try? await Task.sleep(for: limit)
+            // The work's processes are known first, however slow the look.
+            await item?.treeLook?.value
             guard let self, let item, !Task.isCancelled else { return }
+            if item.backgroundProcesses.contains(where: ProcessInspector.isAlive) {
+                watchBackgroundSilence(of: item)
+                return
+            }
             if let event = item.backgroundWorkWentSilent(at: self.time.now().wall, eventID: ids.makeID()) {
                 log(event)
                 attentionChanged(attention.statusChanged(of: item.id, to: item.agentStatus))
             }
+        }
+    }
+
+    /// What runs in the run's tree with no background work (F30): at the
+    /// start of its first task, and whenever a task finished with nothing
+    /// left in the background. Only an agent with hooks reports either.
+    /// Each look replaces the one before: with nothing in the background the
+    /// whole tree is helpers, and helpers that ended are not kept.
+    private func learnHelpers(of item: SessionItem, from observation: AgentObservation) {
+        let isFirstTask = observation.kind == .taskStarted && item.helperProcesses == nil
+        let finished = observation.state == .taskCompleted && item.helperProcesses != nil
+        guard observation.source == .providerHook, isFirstTask || finished else { return }
+        lookAtTree(of: item) { item, tree in item.helperProcesses = Set(tree) }
+    }
+
+    /// Reads the run's tree off the main thread (one scan of the process
+    /// table), after the look before it, and hands it to `use`.
+    private func lookAtTree(of item: SessionItem, _ use: @escaping @MainActor (SessionItem, [ProcessIdentity]) -> Void)
+    {
+        guard let leader = runtime.lifecycle(of: item.run)?.leader else { return }
+        let before = item.treeLook
+        item.treeLook = Task { [weak item] in
+            await before?.value
+            let tree = await Task.detached(priority: .utility) {
+                (try? DarwinProcessTreeController().snapshot(leader: leader))?.descendants
+            }.value
+            // A new run of the item cancels the look at the old run's tree.
+            guard let item, let tree, !Task.isCancelled else { return }
+            use(item, tree)
         }
     }
 

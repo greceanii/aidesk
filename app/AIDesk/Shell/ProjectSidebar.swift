@@ -12,12 +12,8 @@ import SwiftUI
 struct ProjectSidebar: View {
     let model: AppModel
     @State private var collapsedGroups: Set<String> = []
-    /// Projects whose worktree tree is folded.
-    @State private var foldedTrees: Set<ProjectID> = []
     /// The "Hidden" group is folded unless opened.
     @State private var showsHiddenProjects = false
-    /// Repository rows (`TreeItem` IDs) whose worktrees are folded (the user, 2026-10-28).
-    @State private var foldedRepositories: Set<String> = []
     /// The project being dragged, set when the drag begins (F9). A drag has
     /// no end to report, so what the list shows follows `slot` only, and a
     /// cancelled drag leaves this set (`ReorderDrag`).
@@ -36,6 +32,14 @@ struct ProjectSidebar: View {
     private struct DropSlot: Equatable {
         let section: ProjectSection.Kind
         var before: ProjectID?
+    }
+
+    /// The lines of the list in order, after the sections, the folded groups
+    /// and the hidden projects.
+    private var lines: [SidebarLine] {
+        SidebarLine.lines(
+            sections: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects,
+            showsHidden: showsHiddenProjects, isExpanded: isExpanded)
     }
 
     var body: some View {
@@ -62,33 +66,27 @@ struct ProjectSidebar: View {
                             .foregroundStyle(DesignTokens.textSecondary)
                             .padding(.horizontal, DesignTokens.space12)
                     }
-                    let hidden = model.sidebarVisibility.hiddenProjects
-                    ForEach(model.projects.sections) { section in
-                        let shown = section.projects.filter { !hidden.contains($0.id) }
-                        if !shown.isEmpty {
+                    // One flat list with explicit IDs (F24): with a ForEach per
+                    // section, a row that changed section (pinned, unpinned,
+                    // moved to a group) or a new project kept its old values in
+                    // the lazy stack — the old icon, "Pin" in its menu, the
+                    // selection — until a restart.
+                    ForEach(lines) { line in
+                        switch line {
+                        case .header(let section, let count):
                             SectionHeader(
-                                title: section.title, count: isGroup(section) ? shown.count : nil,
+                                title: section.title, count: isGroup(section) ? count : nil,
                                 isCollapsible: isGroup(section), isExpanded: isExpanded(section)
                             ) { toggle(section) }
-                            if isExpanded(section) {
-                                ForEach(shown) { project in
-                                    draggableRows(project, in: section, isLast: project.id == shown.last?.id)
-                                }
-                            }
-                        }
-                    }
-                    // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
-                    let hiddenProjects = ProjectSection.sidebarOrder(of: model.projects.projects)
-                        .filter(hidden.contains).compactMap(model.projects.project)
-                    if !hiddenProjects.isEmpty {
-                        SectionHeader(
-                            title: "Hidden", count: hiddenProjects.count, isCollapsible: true,
-                            isExpanded: showsHiddenProjects
-                        ) { showsHiddenProjects.toggle() }
-                        if showsHiddenProjects {
-                            ForEach(hiddenProjects) { project in
-                                projectRows(project)
-                            }
+                        case .project(let project, let section, let isLast):
+                            draggableRows(project, in: section, isLast: isLast)
+                        case .hiddenHeader(let count):
+                            // Hidden projects (gate 3): one folded group at the end; their sessions keep running.
+                            SectionHeader(
+                                title: "Hidden", count: count, isCollapsible: true, isExpanded: showsHiddenProjects
+                            ) { showsHiddenProjects.toggle() }
+                        case .hiddenProject(let project):
+                            VStack(alignment: .leading, spacing: 0) { projectRows(project) }
                         }
                     }
                 }
@@ -206,7 +204,8 @@ struct ProjectSidebar: View {
         let isCurrent = project.id == model.currentProjectID
         // The environment the window shows: the active session's, or the one chosen in the tree.
         let shownWorkspace = isCurrent ? model.currentWorkspaceID : nil
-        let isFolded = foldedTrees.contains(project.id)
+        // Folded or open as the user left it, across launches (F25).
+        let isFolded = model.isFolded(project.id)
         // The current project is always marked; with its tree open the
         // shown environment's row has the selection and the project row
         // the quieter inactive colour.
@@ -214,11 +213,7 @@ struct ProjectSidebar: View {
             model: model, project: project, isSelected: isCurrent,
             tree: repositories.isEmpty && entries.isEmpty ? nil : !isFolded
         ) {
-            if foldedTrees.contains(project.id) {
-                foldedTrees.remove(project.id)
-            } else {
-                foldedTrees.insert(project.id)
-            }
+            model.toggleFolded(project.id)
         }
         if !isFolded {
             // Read once for the whole tree, not once per row.
@@ -238,16 +233,12 @@ struct ProjectSidebar: View {
                     let repository = item.value
                     let children = model.worktreeEntries(of: repository, in: project.id)
                     let showsOne = children.contains { model.isShown($0, in: project.id) }
-                    let isOpen = showsOne || !foldedRepositories.contains(item.id)
+                    let isOpen = showsOne || !model.isFolded(project.id, repository: repository.id)
                     RepositoryRow(
                         model: model, project: project.id, repository: repository,
                         isSelected: repository.id == chosen, tree: children.isEmpty ? nil : isOpen
                     ) {
-                        if foldedRepositories.contains(item.id) {
-                            foldedRepositories.remove(item.id)
-                        } else {
-                            foldedRepositories.insert(item.id)
-                        }
+                        model.toggleFolded(project.id, repository: repository.id)
                     }
                     if isOpen {
                         ForEach(TreeItem.keyed(children, under: item.id)) { child in
@@ -287,6 +278,48 @@ struct TreeItem<Value: Identifiable<String>>: Identifiable {
 
     static func keyed(_ values: [Value], under parent: String) -> [TreeItem] {
         values.map { TreeItem(id: parent + "|" + $0.id, value: $0) }
+    }
+}
+
+/// One line of the project list: a section's header or a project with its
+/// tree. The ID says what the line is, never where it is, so a project that
+/// moves to another section stays the same line with its new values (F24).
+enum SidebarLine: Identifiable {
+    case header(ProjectSection, count: Int)
+    case project(Project, section: ProjectSection, isLast: Bool)
+    case hiddenHeader(count: Int)
+    case hiddenProject(Project)
+
+    var id: String {
+        switch self {
+        case .header(let section, _): "section|\(section.kind)"
+        case .project(let project, _, _): "project|\(project.id)"
+        case .hiddenHeader: "hidden"
+        case .hiddenProject(let project): "project|\(project.id)"
+        }
+    }
+
+    /// The hidden projects are listed under "Hidden", in the sidebar's order
+    /// (the sections' own). A section that is not expanded (`isExpanded`, the
+    /// same rule its header's chevron shows) lists its header only.
+    static func lines(
+        sections: [ProjectSection], hidden: Set<ProjectID>, showsHidden: Bool,
+        isExpanded: (ProjectSection) -> Bool
+    ) -> [SidebarLine] {
+        var lines: [SidebarLine] = []
+        for section in sections {
+            let shown = section.projects.filter { !hidden.contains($0.id) }
+            guard let last = shown.last else { continue }
+            lines.append(.header(section, count: shown.count))
+            guard isExpanded(section) else { continue }
+            lines += shown.map { .project($0, section: section, isLast: $0.id == last.id) }
+        }
+        let hiddenOnes = sections.flatMap(\.projects).filter { hidden.contains($0.id) }
+        if !hiddenOnes.isEmpty {
+            lines.append(.hiddenHeader(count: hiddenOnes.count))
+            if showsHidden { lines += hiddenOnes.map(SidebarLine.hiddenProject) }
+        }
+        return lines
     }
 }
 

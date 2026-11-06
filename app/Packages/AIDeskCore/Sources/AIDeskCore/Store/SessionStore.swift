@@ -43,6 +43,8 @@ public protocol SessionStore: ProjectStore {
     func save(_ tabOrder: [SavedTabOrder]) async throws
     /// Replaces the saved Hide Until… moments (phase 16, F10).
     func save(_ hiddenUntil: [SavedHiddenUntil]) async throws
+    /// Replaces the saved folded trees of the projects island (phase 20, F25).
+    func save(_ foldedTrees: [SavedFoldedTree]) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

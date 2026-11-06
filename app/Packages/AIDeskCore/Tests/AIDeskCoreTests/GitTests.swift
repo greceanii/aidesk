@@ -70,6 +70,32 @@ struct GitLocationTests {
         #expect(main.readHead() == .branch("main"))
     }
 
+    /// F25 (phase 20): the file system alone gives the common directory Git
+    /// gives, from the main work tree, a subfolder and a linked worktree, and
+    /// says when the repository has a linked worktree; no process runs.
+    @Test func theRecordsWithoutGitMatchWhatGitSays() async throws {
+        let none = try FixturePaths.makeTemporaryDirectory(named: "no git records")
+        defer { try? FileManager.default.removeItem(at: none) }
+        #expect(GitRecords.look(from: none.path) == nil)
+        let fixture = try await GitFixture(name: "records é")
+        try fixture.write("src/a.txt", "a\n")
+        try await fixture.commit()
+        let service = fixture.service()
+        let main = try #require(try await service.location(of: fixture.root))
+        #expect(
+            GitRecords.look(from: fixture.root + "/src")
+                == GitRecords(commonDirectory: main.commonDirectory, hasLinkedWorktrees: false))
+        let path = fixture.sibling("records wt ü")
+        try await fixture.run("worktree", "add", "-q", "-b", "records", path)
+        let linked = try #require(try await service.location(of: path))
+        let expected = GitRecords(commonDirectory: main.commonDirectory, hasLinkedWorktrees: true)
+        #expect(GitRecords.look(from: path) == expected)
+        #expect(GitRecords.look(from: fixture.root) == expected)
+        #expect(linked.commonDirectory == main.commonDirectory)
+        try await fixture.run("worktree", "remove", path)
+        #expect(GitRecords.look(from: fixture.root)?.hasLinkedWorktrees == false)
+    }
+
     @Test func aMissingFolderIsAProblemNotANewRepository() async throws {
         let fixture = try await GitFixture()
         let missing = fixture.sibling("gone")

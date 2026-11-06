@@ -46,6 +46,8 @@ final class SessionPersistence {
     @ObservationIgnored private var savedTabOrder: [SavedTabOrder] = []
     @ObservationIgnored private var hiddenUntil: [SavedHiddenUntil]?
     @ObservationIgnored private var savedHiddenUntil: [SavedHiddenUntil] = []
+    @ObservationIgnored private var foldedTrees: [SavedFoldedTree]?
+    @ObservationIgnored private var savedFoldedTrees: [SavedFoldedTree] = []
     /// Sessions the user deleted: a late report about one (a title, a
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
@@ -86,6 +88,7 @@ final class SessionPersistence {
         savedAttention = saved.attention
         savedTabOrder = saved.tabOrder
         savedHiddenUntil = saved.hiddenUntil
+        savedFoldedTrees = saved.foldedTrees
         savedViews = Dictionary(saved.projectViews.map { ($0.projectID, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -140,6 +143,12 @@ final class SessionPersistence {
         if self.hiddenUntil != nil { scheduleBatch() }
     }
 
+    /// The folded trees of the projects island after a fold (phase 20, F25).
+    func save(_ foldedTrees: [SavedFoldedTree]) {
+        self.foldedTrees = foldedTrees == savedFoldedTrees ? nil : foldedTrees
+        if self.foldedTrees != nil { scheduleBatch() }
+    }
+
     func save(_ view: ProjectView) {
         views[view.projectID] = view == savedViews[view.projectID] ? nil : view
         if views[view.projectID] != nil { scheduleBatch() }
@@ -188,6 +197,7 @@ final class SessionPersistence {
         let attention = self.attention
         let tabOrder = self.tabOrder
         let hiddenUntil = self.hiddenUntil
+        let foldedTrees = self.foldedTrees
         self.workspaces = [:]
         self.sessions = [:]
         self.runs = [:]
@@ -198,14 +208,17 @@ final class SessionPersistence {
         self.attention = nil
         self.tabOrder = nil
         self.hiddenUntil = nil
+        self.foldedTrees = nil
         if let layout { savedLayout = layout }
         if let attention { savedAttention = attention }
         if let tabOrder { savedTabOrder = tabOrder }
         if let hiddenUntil { savedHiddenUntil = hiddenUntil }
+        if let foldedTrees { savedFoldedTrees = foldedTrees }
         for view in views { savedViews[view.projectID] = view }
         guard
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
                 || layout != nil || !views.isEmpty || attention != nil || tabOrder != nil || hiddenUntil != nil
+                || foldedTrees != nil
         else { return }
         let ordered = events.sorted {
             ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
@@ -232,6 +245,7 @@ final class SessionPersistence {
             if let attention { await attempt { try await store.save(attention) } }
             if let tabOrder { await attempt { try await store.save(tabOrder) } }
             if let hiddenUntil { await attempt { try await store.save(hiddenUntil) } }
+            if let foldedTrees { await attempt { try await store.save(foldedTrees) } }
             if let first = failures.first { throw first }
         }
     }

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Runs the tests.
-# Usage: Scripts/test.sh [core] [unit] [ui] [ui-hostile] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta]   (default: core unit)
+# Usage: Scripts/test.sh [core] [unit] [ui] [ui-hostile] [ui-reorder] [recovery] [snapshots] [cli] [cli-theme] [cli-look] [cli-attention] [cli-usage] [cli-resume] [cli-kill] [cli-beta] [cli-paste] [perf-worktrees]   (default: core unit)
 #   core  AIDeskCore and AIDeskTestSupport with SwiftPM, warnings as errors
 #   unit  the app's unit tests (AIDeskTests) through the AIDesk scheme
 #   ui    the UI smoke tests (AIDeskUITests). macOS asks for the user's
@@ -53,6 +53,16 @@
 #         notice, until the command wakes it) and prints a Markdown link (OSC 8);
 #         screens and the recording in validation/11-beta-acceptance/raw/cli/
 #         (not in Git). Never part of the default run.
+#   cli-paste  an image file copied in Finder and pasted with Cmd+V into the
+#         real Claude Code and Codex (RealCLIPasteTests, phase 20): names with
+#         spaces, Cyrillic, an em dash and Unicode spaces; each paste cleared
+#         with Ctrl+C, no request; the clipboard is given back; screens in
+#         validation/20-week-one-fixes/raw/cli/ (not in Git). Never part of the default run.
+#   perf-worktrees  F25's cost (phase 20): 24 temporary repositories as
+#         projects, 8 with worktrees; a launch on them: the time until every
+#         tree is known, the Git processes, the main thread's longest stall,
+#         the app's CPU then and over 30 s of idle (WorktreeSurveyCostTests,
+#         one PERF-WORKTREES line). Never part of the default run.
 #   cli   the real Claude Code / Codex smoke tests (RealCLISmokeTests): they
 #         run the login shell startup files, the installed CLIs and one short
 #         paid request per CLI, in AIDESK_CLI_FIXTURE (default: the phase 00
@@ -229,6 +239,16 @@ for suite in $suites; do
         run_xcodebuild test-cli-beta test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIBetaTests
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-beta.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
+    cli-paste)
+      TEST_RUNNER_AIDESK_REAL_CLI_PASTE=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
+        run_xcodebuild test-cli-paste test "${xcode_flags[@]}" -only-testing:AIDeskTests/RealCLIPasteTests
+      grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli-paste.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
+    perf-worktrees)
+      TEST_RUNNER_AIDESK_PERF_WORKTREES=1 \
+        run_xcodebuild test-perf-worktrees test "${xcode_flags[@]}" -only-testing:AIDeskTests/WorktreeSurveyCostTests
+      grep -E 'Test run with|PERF-WORKTREES' "$build_dir/logs/test-perf-worktrees.log" | sed 's/\x1b\[[0-9;]*m//g'
+      ;;
     cli)
       # xcodebuild passes TEST_RUNNER_<name> to the test process as <name>.
       TEST_RUNNER_AIDESK_REAL_CLI=1 TEST_RUNNER_AIDESK_CLI_FIXTURE="${AIDESK_CLI_FIXTURE:-}" \
@@ -236,7 +256,7 @@ for suite in $suites; do
       grep -E 'Test run with|REAL-CLI' "$build_dir/logs/test-cli.log" | sed 's/\x1b\[[0-9;]*m//g'
       ;;
     *)
-      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-usage, cli-resume, cli-kill, cli-beta)" >&2
+      echo "unknown suite: $suite (core, unit, ui, recovery, snapshots, cli, cli-theme, cli-look, cli-attention, cli-usage, cli-resume, cli-kill, cli-beta, cli-paste, perf-worktrees)" >&2
       exit 2
       ;;
   esac

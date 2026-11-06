@@ -138,6 +138,73 @@ struct KeyBytesTests {
         }
     }
 
+    /// F27: an image file copied in Finder (its URL, its name as text and its
+    /// icon) reaches an agent as the file's path, as a drop gives it; the
+    /// CLIs attach a pasted image path. Names as the user's screenshots.
+    @Test func anImageFileCopiedInFinderReachesAnAgentAsItsPath() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-paste")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // "Screenshot" in Russian, an em dash and a narrow no-break space.
+        let file = folder.appending(
+            path: "\u{0421}\u{043D}\u{0438}\u{043C}\u{043E}\u{043A} \u{2014} 13.45.55\u{202F}PM.png")
+        try FileManager.default.copyItem(at: URL(filePath: FixturePaths.fixture("red-square.png")), to: file)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("aidesk-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        Self.copyInFinder([file], to: pasteboard)
+        #expect(ClipboardImage.imageFiles(pasteboard) == [file])
+        #expect(!ClipboardImage.isImageOnly(pasteboard))
+
+        let harness = RuntimeHarness()
+        let (run, terminal) = try await startKeyBytes([], harness: harness)
+        terminal.view.pastesImagesWithControlV = true
+        terminal.view.imagePasteboard = pasteboard
+        terminal.view.paste(self)
+        let expected = hex(DroppedFiles.text(forPaths: [file.path(percentEncoded: false)]) ?? "-")
+        #expect(await eventually { received(terminal).contains(expected) }, "got \(received(terminal))")
+        await quit(run, harness)
+    }
+
+    /// What is not image files keeps the paste as it was (F27): a text file,
+    /// an image file and a text file together, a file that is gone, text.
+    @Test func otherFinderCopiesKeepTheirPaste() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "aidesk-tests-\(UUID())-paste")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = folder.appending(path: "shot.png")
+        let text = folder.appending(path: "notes.txt")
+        try FileManager.default.copyItem(at: URL(filePath: FixturePaths.fixture("red-square.png")), to: image)
+        try "notes".write(to: text, atomically: true, encoding: .utf8)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("aidesk-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        Self.copyInFinder([text], to: pasteboard)
+        #expect(ClipboardImage.imageFiles(pasteboard) == nil)
+        Self.copyInFinder([image, text], to: pasteboard)
+        #expect(ClipboardImage.imageFiles(pasteboard) == nil)
+        Self.copyInFinder([image, image], to: pasteboard)
+        #expect(ClipboardImage.imageFiles(pasteboard) == [image, image])
+        Self.copyInFinder([folder.appending(path: "gone.png")], to: pasteboard)
+        #expect(ClipboardImage.imageFiles(pasteboard) == nil)
+        pasteboard.clearContents()
+        pasteboard.writeObjects([image.path as NSString])
+        #expect(ClipboardImage.imageFiles(pasteboard) == nil, "a path as text stays text")
+    }
+
+    /// Finder's Copy: one item per file with its URL, its name and its icon.
+    static func copyInFinder(_ files: [URL], to pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.writeObjects(
+            files.map { file in
+                let item = NSPasteboardItem()
+                item.setString(file.absoluteString, forType: .fileURL)
+                item.setString(file.lastPathComponent, forType: .string)
+                if let icon = NSWorkspace.shared.icon(forFile: file.path).tiffRepresentation {
+                    item.setData(icon, forType: .tiff)
+                }
+                return item
+            })
+    }
+
     @Test func textOnTheClipboardIsPastedAsText() {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("aidesk-test-\(UUID())"))
         defer { pasteboard.releaseGlobally() }

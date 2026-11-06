@@ -124,6 +124,13 @@ final class IslandPopupPresenter {
     private var pending: (() -> Void)?
     /// What the panel shows, as its caller names it.
     private var contentID: AnyHashable?
+    /// The content's own size, as it last reported it.
+    private var contentSize = CGSize.zero
+    /// Owns the panel's content view while it is shown.
+    private var hostController: NSViewController?
+    /// Where the shown content reports its size; cut off at `close()`, so a
+    /// report the closed content queued never resizes the next popup.
+    private var sizeChanged: IslandPopupSizeChange?
 
     /// The space between the anchor and the popup.
     private static let offset: CGFloat = 4
@@ -143,9 +150,20 @@ final class IslandPopupPresenter {
         pending = nil
         self.anchor = anchor
         self.edge = edge
-        let host = IslandPopupHost(rootView: content)
-        host.onSizeChange = { [weak self] in self?.fitToContent() }
-        let size = host.fittingSize
+        let sizeChanged = IslandPopupSizeChange()
+        // No size constraints of the hosting view's own, from the start (F34):
+        // the first size is measured, later ones the content reports.
+        let host = NSHostingController(rootView: IslandPopupContent(content: content, sizeChanged: sizeChanged))
+        host.sizingOptions = []
+        let size = host.sizeThatFits(
+            in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
+        contentSize = size
+        hostController = host
+        sizeChanged.action = { [weak self] size in
+            self?.contentSize = size
+            self?.fitToContent()
+        }
+        self.sizeChanged = sizeChanged
         let panel = IslandPopupPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
         panel.isReleasedWhenClosed = false
@@ -153,7 +171,14 @@ final class IslandPopupPresenter {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = true
-        panel.contentView = host
+        // Inside a plain view, not as the window's content view: a hosting
+        // view that is one resizes its window itself when the window is laid
+        // out (`updateAnimatedWindowSize`), a second sizer in that layout.
+        let container = NSView(frame: NSRect(origin: .zero, size: size))
+        host.view.frame = container.bounds
+        host.view.autoresizingMask = [.width, .height]
+        container.addSubview(host.view)
+        panel.contentView = container
         panel.onCancel = { [weak self] in self?.closeByItself() }
         panel.setFrame(
             Self.frame(for: size, at: anchor, point: point, edge: edge, alignsLeading: alignsLeading, in: parent),
@@ -174,11 +199,10 @@ final class IslandPopupPresenter {
     /// The content grew or shrank (a list read, a section opened): the
     /// panel takes its new size and stays at its anchor.
     private func fitToContent() {
-        guard let panel, let host = panel.contentView, let anchor, let parent = panel.parent else { return }
-        let size = host.fittingSize
-        // The hosting view may have resized the panel already (from its
-        // bottom-left corner): the place is set again from the corner kept
-        // or the anchor, whatever the panel's size is now.
+        guard let panel, let anchor, let parent = panel.parent, contentSize.width > 0, contentSize.height > 0
+        else { return }
+        let size = contentSize
+        // The place from the corner kept (a menu's submenu opening) or the anchor.
         var frame =
             panel.corner.map { corner in
                 NSRect(
@@ -233,6 +257,9 @@ final class IslandPopupPresenter {
         self.panel = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        sizeChanged?.action = nil
+        sizeChanged = nil
+        hostController = nil
         let parent = panel.parent
         let wasKey = panel.isKeyWindow
         parent?.removeChildWindow(panel)
@@ -275,23 +302,34 @@ final class IslandPopupPresenter {
     }
 }
 
-/// The popup's content view: it says when SwiftUI changed its size.
-final class IslandPopupHost<Content: View>: NSHostingView<Content> {
-    var onSizeChange: (() -> Void)?
+/// The popup's content is hosted without size constraints of its own and
+/// not as the panel's content view; the presenter alone sizes the panel
+/// (`fitToContent`, F34). Before, the hosting view also sized it: it asked
+/// for another constraints pass when the content's size changed while a
+/// window was laid out, and resized its window in that layout. AppKit ended
+/// the app with `_postWindowNeedsUpdateConstraints` once the passes
+/// outnumbered the panel's few views (the crashes of 2026-11-03 and
+/// 2026-11-05; the second one's log names the `IslandPopupPanel`).
+/// What the content reports its size to; set once the presenter exists.
+@MainActor
+final class IslandPopupSizeChange {
+    var action: ((CGSize) -> Void)?
+}
 
-    override func invalidateIntrinsicContentSize() {
-        super.invalidateIntrinsicContentSize()
-        // After the update that changed it, so the new size is known.
-        Task { @MainActor [weak self] in self?.onSizeChange?() }
-    }
+/// The content at its own size, reporting each new size after the update
+/// that changed it — never inside a layout pass.
+struct IslandPopupContent<Content: View>: View {
+    let content: Content
+    let sizeChanged: IslandPopupSizeChange
 
-    /// The hosting view also resizes the panel itself, from its bottom-left
-    /// corner, without the call above (a menu's submenu opening): the panel
-    /// is put at its place again then too (the user's look, 2026-10-28).
-    override func setFrameSize(_ newSize: NSSize) {
-        let changed = newSize != frame.size
-        super.setFrameSize(newSize)
-        if changed { Task { @MainActor [weak self] in self?.onSizeChange?() } }
+    var body: some View {
+        content
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: { size in
+                Task { @MainActor in sizeChanged.action?(size) }
+            }
     }
 }
 

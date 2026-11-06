@@ -161,12 +161,16 @@ public final class SQLiteSessionStore: SessionStore {
             let hiddenUntil = try SettingRow.fetchOne(db, key: Self.hiddenUntilKey).flatMap { row in
                 try? JSONDecoder().decode([SavedHiddenUntil].self, from: Data(row.value.utf8))
             }?.filter { knownProjects.contains($0.project) }
+            // And the folded trees of the projects island (phase 20, F25).
+            let foldedTrees = try SettingRow.fetchOne(db, key: Self.foldedTreesKey).flatMap { row in
+                try? JSONDecoder().decode([SavedFoldedTree].self, from: Data(row.value.utf8))
+            }?.filter { knownProjects.contains($0.project) }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
                 lastEventSequences: sequences, layout: layout,
                 projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [],
-                tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [])
+                tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [], foldedTrees: foldedTrees ?? [])
         }
     }
 
@@ -261,6 +265,13 @@ public final class SQLiteSessionStore: SessionStore {
         let data = try JSONEncoder().encode(hiddenUntil)
         try await pool.write { db in
             try SettingRow(key: Self.hiddenUntilKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
+    public func save(_ foldedTrees: [SavedFoldedTree]) async throws {
+        let data = try JSONEncoder().encode(foldedTrees)
+        try await pool.write { db in
+            try SettingRow(key: Self.foldedTreesKey, value: String(decoding: data, as: UTF8.self)).save(db)
         }
     }
 
@@ -385,6 +396,7 @@ public final class SQLiteSessionStore: SessionStore {
     static let attentionKey = "attentionQueue"
     static let tabOrderKey = "tabOrder"
     static let hiddenUntilKey = "hiddenUntil"
+    static let foldedTreesKey = "foldedTrees"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {
