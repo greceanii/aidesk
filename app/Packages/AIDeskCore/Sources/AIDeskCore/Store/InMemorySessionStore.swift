@@ -15,6 +15,9 @@ public actor InMemorySessionStore: SessionStore {
     private var tabOrder: [SavedTabOrder] = []
     private var hiddenUntil: [SavedHiddenUntil] = []
     private var foldedTrees: [SavedFoldedTree] = []
+    private var tabGroups: [SavedTabGroup] = []
+    private var notices: [SavedNotice] = []
+    private var markdownModes: [SavedMarkdownMode] = []
     private var views: [ProjectID: ProjectView] = [:]
     private var segmentIndex: [RunIdentity: [Int: TranscriptSegment]] = [:]
     private var notesByID: [NoteID: SessionNote] = [:]
@@ -61,7 +64,14 @@ public actor InMemorySessionStore: SessionStore {
                 SavedTabOrder(project: order.project, sessions: order.sessions.filter { sessionsByID[$0] != nil })
             },
             hiddenUntil: hiddenUntil.filter { projectsByID[$0.project] != nil },
-            foldedTrees: foldedTrees.filter { projectsByID[$0.project] != nil })
+            foldedTrees: foldedTrees.filter { projectsByID[$0.project] != nil },
+            tabGroups: tabGroups.filter { projectsByID[$0.project] != nil }.map { entry in
+                SavedTabGroup(
+                    project: entry.project, group: entry.group,
+                    sessions: entry.sessions.filter { sessionsByID[$0] != nil })
+            }.filter { !$0.sessions.isEmpty },
+            notices: Array(notices.prefix(NotificationHistory.limit)),
+            markdownModes: MarkdownModes(markdownModes).saved)
     }
 
     public func workspaces(of project: ProjectID) -> [Workspace] {
@@ -141,6 +151,18 @@ public actor InMemorySessionStore: SessionStore {
 
     public func save(_ foldedTrees: [SavedFoldedTree]) {
         self.foldedTrees = foldedTrees
+    }
+
+    public func save(_ tabGroups: [SavedTabGroup]) {
+        self.tabGroups = tabGroups
+    }
+
+    public func save(_ notices: [SavedNotice]) {
+        self.notices = notices
+    }
+
+    public func save(_ markdownModes: [SavedMarkdownMode]) {
+        self.markdownModes = markdownModes
     }
 
     public func save(_ view: ProjectView) {

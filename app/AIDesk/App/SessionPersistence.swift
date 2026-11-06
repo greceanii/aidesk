@@ -48,6 +48,12 @@ final class SessionPersistence {
     @ObservationIgnored private var savedHiddenUntil: [SavedHiddenUntil] = []
     @ObservationIgnored private var foldedTrees: [SavedFoldedTree]?
     @ObservationIgnored private var savedFoldedTrees: [SavedFoldedTree] = []
+    @ObservationIgnored private var tabGroups: [SavedTabGroup]?
+    @ObservationIgnored private var savedTabGroups: [SavedTabGroup] = []
+    @ObservationIgnored private var notices: [SavedNotice]?
+    @ObservationIgnored private var savedNotices: [SavedNotice] = []
+    @ObservationIgnored private var markdownModes: [SavedMarkdownMode]?
+    @ObservationIgnored private var savedMarkdownModes: [SavedMarkdownMode] = []
     /// Sessions the user deleted: a late report about one (a title, a
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
@@ -89,6 +95,9 @@ final class SessionPersistence {
         savedTabOrder = saved.tabOrder
         savedHiddenUntil = saved.hiddenUntil
         savedFoldedTrees = saved.foldedTrees
+        savedTabGroups = saved.tabGroups
+        savedNotices = saved.notices
+        savedMarkdownModes = saved.markdownModes
         savedViews = Dictionary(saved.projectViews.map { ($0.projectID, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -149,6 +158,24 @@ final class SessionPersistence {
         if self.foldedTrees != nil { scheduleBatch() }
     }
 
+    /// The tab groups after a change (phase 21, F29).
+    func save(_ tabGroups: [SavedTabGroup]) {
+        self.tabGroups = tabGroups == savedTabGroups ? nil : tabGroups
+        if self.tabGroups != nil { scheduleBatch() }
+    }
+
+    /// The notification history after a notification or Clear History (phase 21, F28).
+    func save(_ notices: [SavedNotice]) {
+        self.notices = notices == savedNotices ? nil : notices
+        if self.notices != nil { scheduleBatch() }
+    }
+
+    /// The Markdown view modes after a switch (phase 21, F32).
+    func save(_ markdownModes: [SavedMarkdownMode]) {
+        self.markdownModes = markdownModes == savedMarkdownModes ? nil : markdownModes
+        if self.markdownModes != nil { scheduleBatch() }
+    }
+
     func save(_ view: ProjectView) {
         views[view.projectID] = view == savedViews[view.projectID] ? nil : view
         if views[view.projectID] != nil { scheduleBatch() }
@@ -198,6 +225,9 @@ final class SessionPersistence {
         let tabOrder = self.tabOrder
         let hiddenUntil = self.hiddenUntil
         let foldedTrees = self.foldedTrees
+        let tabGroups = self.tabGroups
+        let notices = self.notices
+        let markdownModes = self.markdownModes
         self.workspaces = [:]
         self.sessions = [:]
         self.runs = [:]
@@ -209,16 +239,22 @@ final class SessionPersistence {
         self.tabOrder = nil
         self.hiddenUntil = nil
         self.foldedTrees = nil
+        self.tabGroups = nil
+        self.notices = nil
+        self.markdownModes = nil
         if let layout { savedLayout = layout }
         if let attention { savedAttention = attention }
         if let tabOrder { savedTabOrder = tabOrder }
         if let hiddenUntil { savedHiddenUntil = hiddenUntil }
         if let foldedTrees { savedFoldedTrees = foldedTrees }
+        if let tabGroups { savedTabGroups = tabGroups }
+        if let notices { savedNotices = notices }
+        if let markdownModes { savedMarkdownModes = markdownModes }
         for view in views { savedViews[view.projectID] = view }
         guard
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
                 || layout != nil || !views.isEmpty || attention != nil || tabOrder != nil || hiddenUntil != nil
-                || foldedTrees != nil
+                || foldedTrees != nil || tabGroups != nil || notices != nil || markdownModes != nil
         else { return }
         let ordered = events.sorted {
             ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
@@ -246,6 +282,9 @@ final class SessionPersistence {
             if let tabOrder { await attempt { try await store.save(tabOrder) } }
             if let hiddenUntil { await attempt { try await store.save(hiddenUntil) } }
             if let foldedTrees { await attempt { try await store.save(foldedTrees) } }
+            if let tabGroups { await attempt { try await store.save(tabGroups) } }
+            if let notices { await attempt { try await store.save(notices) } }
+            if let markdownModes { await attempt { try await store.save(markdownModes) } }
             if let first = failures.first { throw first }
         }
     }

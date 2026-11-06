@@ -165,12 +165,28 @@ public final class SQLiteSessionStore: SessionStore {
             let foldedTrees = try SettingRow.fetchOne(db, key: Self.foldedTreesKey).flatMap { row in
                 try? JSONDecoder().decode([SavedFoldedTree].self, from: Data(row.value.utf8))
             }?.filter { knownProjects.contains($0.project) }
+            // Phase 21: the tab groups (F29), the notification history (F28)
+            // and the Markdown view modes (F32), settings like the above.
+            let tabGroups = try SettingRow.fetchOne(db, key: Self.tabGroupsKey).flatMap { row in
+                try? JSONDecoder().decode([SavedTabGroup].self, from: Data(row.value.utf8))
+            }?.filter { knownProjects.contains($0.project) }.map { entry in
+                SavedTabGroup(
+                    project: entry.project, group: entry.group, sessions: entry.sessions.filter(known.contains))
+            }.filter { !$0.sessions.isEmpty }
+            let notices = try SettingRow.fetchOne(db, key: Self.noticesKey).flatMap { row in
+                try? JSONDecoder().decode([SavedNotice].self, from: Data(row.value.utf8))
+            }
+            let markdownModes = try SettingRow.fetchOne(db, key: Self.markdownModesKey).flatMap { row in
+                try? JSONDecoder().decode([SavedMarkdownMode].self, from: Data(row.value.utf8))
+            }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
                 lastEventSequences: sequences, layout: layout,
                 projectViews: try ProjectViewRow.fetchAll(db).map { try $0.view() }, attention: attention ?? [],
-                tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [], foldedTrees: foldedTrees ?? [])
+                tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [], foldedTrees: foldedTrees ?? [],
+                tabGroups: tabGroups ?? [], notices: Array((notices ?? []).prefix(NotificationHistory.limit)),
+                markdownModes: MarkdownModes(markdownModes ?? []).saved)
         }
     }
 
@@ -272,6 +288,25 @@ public final class SQLiteSessionStore: SessionStore {
         let data = try JSONEncoder().encode(foldedTrees)
         try await pool.write { db in
             try SettingRow(key: Self.foldedTreesKey, value: String(decoding: data, as: UTF8.self)).save(db)
+        }
+    }
+
+    public func save(_ tabGroups: [SavedTabGroup]) async throws {
+        try await saveSetting(tabGroups, key: Self.tabGroupsKey)
+    }
+
+    public func save(_ notices: [SavedNotice]) async throws {
+        try await saveSetting(notices, key: Self.noticesKey)
+    }
+
+    public func save(_ markdownModes: [SavedMarkdownMode]) async throws {
+        try await saveSetting(markdownModes, key: Self.markdownModesKey)
+    }
+
+    private func saveSetting(_ value: some Encodable, key: String) async throws {
+        let data = try JSONEncoder().encode(value)
+        try await pool.write { db in
+            try SettingRow(key: key, value: String(decoding: data, as: UTF8.self)).save(db)
         }
     }
 
@@ -397,6 +432,9 @@ public final class SQLiteSessionStore: SessionStore {
     static let tabOrderKey = "tabOrder"
     static let hiddenUntilKey = "hiddenUntil"
     static let foldedTreesKey = "foldedTrees"
+    static let tabGroupsKey = "tabGroups"
+    static let noticesKey = "notificationHistory"
+    static let markdownModesKey = "markdownModes"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

@@ -58,6 +58,9 @@ actor CountingStore: SessionStore {
     func save(_ tabOrder: [SavedTabOrder]) async throws { await saved.save(tabOrder) }
     func save(_ hiddenUntil: [SavedHiddenUntil]) async throws { await saved.save(hiddenUntil) }
     func save(_ foldedTrees: [SavedFoldedTree]) async throws { await saved.save(foldedTrees) }
+    func save(_ tabGroups: [SavedTabGroup]) async throws { await saved.save(tabGroups) }
+    func save(_ notices: [SavedNotice]) async throws { await saved.save(notices) }
+    func save(_ markdownModes: [SavedMarkdownMode]) async throws { await saved.save(markdownModes) }
     func save(_ view: ProjectView) async throws { await saved.save(view) }
     func save(_ segment: TranscriptSegment) async throws { await saved.save(segment) }
     func segments(of run: RunIdentity) async throws -> [TranscriptSegment] { await saved.segments(of: run) }
@@ -129,6 +132,11 @@ actor CrashableStore: SessionStore {
     func save(_ tabOrder: [SavedTabOrder]) async throws { if !crashed { try await base.save(tabOrder) } }
     func save(_ hiddenUntil: [SavedHiddenUntil]) async throws { if !crashed { try await base.save(hiddenUntil) } }
     func save(_ foldedTrees: [SavedFoldedTree]) async throws { if !crashed { try await base.save(foldedTrees) } }
+    func save(_ tabGroups: [SavedTabGroup]) async throws { if !crashed { try await base.save(tabGroups) } }
+    func save(_ notices: [SavedNotice]) async throws { if !crashed { try await base.save(notices) } }
+    func save(_ markdownModes: [SavedMarkdownMode]) async throws {
+        if !crashed { try await base.save(markdownModes) }
+    }
     func save(_ view: ProjectView) async throws { if !crashed { try await base.save(view) } }
     func save(_ segment: TranscriptSegment) async throws { if !crashed { try await base.save(segment) } }
 

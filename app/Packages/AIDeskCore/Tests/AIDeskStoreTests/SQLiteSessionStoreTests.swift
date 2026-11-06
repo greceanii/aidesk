@@ -239,6 +239,46 @@ import Testing
         #expect(try reopened.appliedMigrations() == StoreMigrations.names)
     }
 
+    /// Phase 21: the tab groups (F29), the notification history (F28) and
+    /// the Markdown view modes (F32) are settings too; no migration.
+    @Test func groupsNoticesAndMarkdownModesOutliveARestart() async throws {
+        let store = try SQLiteSessionStore(url: url)
+        let item = sample()
+        try await store.save(item.project)
+        try await store.save(item.workspace)
+        let other = Session(
+            id: ids.makeID(), projectID: item.project.id, workspaceID: item.workspace.id, provider: .shell,
+            title: "Shell", createdAt: item.session.createdAt)
+        try await store.save([item.session, other])
+        let group = TabGroup(id: ids.makeID(), name: "API", color: .teal, isCollapsed: true)
+        let groups = [SavedTabGroup(project: item.project.id, group: group, sessions: [item.session.id, other.id])]
+        let notices = (0..<25).map { index in
+            SavedNotice(
+                session: item.session.id, title: "Claude Code needs permission", sessionTitle: "Fix \(index)",
+                project: "shop", date: Date(timeIntervalSince1970: 1_800_000_000 - Double(index)))
+        }
+        let modes = [SavedMarkdownMode(path: "/p/README.md", mode: .preview)]
+        try await store.save(groups)
+        try await store.save(notices)
+        try await store.save(modes)
+        let reopened = try SQLiteSessionStore(url: url)
+        let state = try await reopened.savedState()
+        #expect(state.tabGroups == groups)
+        #expect(state.notices == Array(notices.prefix(20)))
+        #expect(state.markdownModes == modes)
+        // A deleted session leaves its group; a group with no tab left is gone.
+        try await reopened.deleteSession(other.id)
+        #expect(
+            try await reopened.savedState().tabGroups == [
+                SavedTabGroup(project: item.project.id, group: group, sessions: [item.session.id])
+            ])
+        try await reopened.deleteSession(item.session.id)
+        #expect(try await reopened.savedState().tabGroups.isEmpty)
+        // The history keeps what the notification showed, also of a deleted session.
+        #expect(try await reopened.savedState().notices.count == 20)
+        #expect(try reopened.appliedMigrations() == StoreMigrations.names)
+    }
+
     @Test func aBackupIsAConsistentCopy() async throws {
         let store = try SQLiteSessionStore(url: url)
         let item = sample()
