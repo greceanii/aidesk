@@ -1,0 +1,162 @@
+import AIDeskCore
+import AppKit
+import Foundation
+import Observation
+import SwiftTerm
+
+/// A second, unseen terminal that parses the same output as an agent
+/// session's view (phase 21, F26).
+///
+/// SwiftTerm 1.99.0 keeps the colours of the view's cells to itself: its
+/// public snapshots carry text only. Finding a command the agent suggests
+/// needs them (`SuggestedCommands`), so an agent session also feeds its
+/// output to this terminal, which only keeps state: it draws nothing,
+/// answers nothing and holds `scrollbackLines` lines above the screen. It
+/// works only while output comes; an idle session costs nothing.
+///
+/// Fed on SwiftTerm's IO thread and read on the main actor, behind a lock.
+final class ShadowScreen: @unchecked Sendable {
+    /// Lines kept above the screen: enough for a command the user scrolled
+    /// back to, far fewer than the view's.
+    static let scrollbackLines = 300
+
+    private let lock = NSLock()
+    private let terminal: Terminal
+    private let delegate = Delegate()
+
+    init(columns: Int, rows: Int) {
+        var options = TerminalOptions.default
+        options.cols = max(columns, 1)
+        options.rows = max(rows, 1)
+        options.scrollback = Self.scrollbackLines
+        terminal = Terminal(delegate: delegate, options: options)
+    }
+
+    func feed(_ bytes: ArraySlice<UInt8>) {
+        lock.withLock { terminal.feed(byteArray: Array(bytes)) }
+    }
+
+    func resize(columns: Int, rows: Int) {
+        lock.withLock {
+            guard columns > 0, rows > 0, columns != terminal.cols || rows != terminal.rows else { return }
+            terminal.resize(cols: columns, rows: rows)
+        }
+    }
+
+    /// The lines kept, scrollback and screen, as cells with their colours;
+    /// and the row of the cursor among them (the agent's own input line).
+    func cells() -> (lines: [[SuggestedCommands.Cell]], cursorRow: Int) {
+        lock.withLock {
+            let screenTop = terminal.buffer.yDisp
+            let first = terminal.buffer.totalLinesTrimmed
+            var lines: [[SuggestedCommands.Cell]] = []
+            lines.reserveCapacity(screenTop + terminal.rows)
+            for row in first..<(first + screenTop + terminal.rows) {
+                guard let line = terminal.getScrollInvariantLine(row: row) else { continue }
+                lines.append(Self.cells(of: line, columns: terminal.cols))
+            }
+            return (lines, lines.count - terminal.rows + terminal.buffer.y)
+        }
+    }
+
+    private static func cells(of line: BufferLine, columns: Int) -> [SuggestedCommands.Cell] {
+        var cells: [SuggestedCommands.Cell] = []
+        cells.reserveCapacity(columns)
+        for column in 0..<min(columns, line.count) {
+            let data = line[column]
+            // The second cell of a wide character holds nothing.
+            if data.width == 0 { continue }
+            // A cell nothing was written to holds NUL; the screen shows a space.
+            let character = data.getCharacter()
+            cells.append(
+                SuggestedCommands.Cell(character == "\0" ? " " : character, colour: colourKey(data.attribute.fg)))
+        }
+        return cells
+    }
+
+    /// A colour as a key that only compares; nil for the default colour.
+    private static func colourKey(_ colour: Attribute.Color) -> String? {
+        switch colour {
+        case .defaultColor, .defaultInvertedColor: return nil
+        case .ansi256(let code): return "a\(code)"
+        case .trueColor(let red, let green, let blue): return "t\(red),\(green),\(blue)"
+        }
+    }
+
+    /// Answers nothing: the session's view already answers the program.
+    private final class Delegate: TerminalDelegate {
+        func send(source: Terminal, data: ArraySlice<UInt8>) {}
+    }
+}
+
+/// The commands an agent suggested that the terminal shows now, with the
+/// row of the shown screen each one starts on (F26). Owned by the session's
+/// view; read by the pane's overlay of ▶ buttons.
+@MainActor
+@Observable
+final class SuggestedCommandScanner {
+    struct Placed: Hashable, Identifiable {
+        let command: SuggestedCommand
+        /// The row of the shown screen, from the top.
+        let row: Int
+        var id: String { "\(row):\(command.text)" }
+    }
+
+    /// The commands on the shown screen, top to bottom.
+    private(set) var placed: [Placed] = []
+    /// The height of a row in points.
+    private(set) var rowHeight: CGFloat = 16
+    /// What the last click did, for the button it was on; cleared by the next scan
+    /// that no longer shows that command.
+    var outcome: (command: String, message: String)?
+
+    @ObservationIgnored let screen: ShadowScreen
+    @ObservationIgnored private var found: [SuggestedCommand] = []
+    @ObservationIgnored private weak var view: TerminalView?
+
+    init(view: TerminalView) {
+        let dimensions = view.terminalDimensions
+        screen = ShadowScreen(columns: dimensions.cols, rows: dimensions.rows)
+        self.view = view
+    }
+
+    /// The output changed: find the commands again, then place them.
+    func scan() {
+        let (lines, cursorRow) = screen.cells()
+        // The agent's own input line is not a suggestion: what the user
+        // types after `!` there is drawn in the shell mode's colour too.
+        found = SuggestedCommands.find(in: lines).filter { !$0.rows.contains(cursorRow) }
+        place()
+    }
+
+    /// The shown screen moved (a scroll, a resize): place the commands again.
+    func place() {
+        guard let view else { return }
+        let dimensions = view.terminalDimensions
+        if dimensions.rows > 0 {
+            rowHeight = view.getOptimalFrameSize().height / CGFloat(dimensions.rows)
+        }
+        guard !found.isEmpty else {
+            if !placed.isEmpty { placed = [] }
+            return
+        }
+        let shown = view.visibleRowsText(0..<dimensions.rows).map(Self.trimmedEnd)
+        var result: [Placed] = []
+        for command in found {
+            for (row, text) in shown.enumerated() where text == command.firstRowText {
+                result.append(Placed(command: command, row: row))
+            }
+        }
+        // A row shown twice (the same command printed twice) keeps one button per row.
+        var seen: Set<Int> = []
+        result = result.sorted { $0.row < $1.row }.filter { seen.insert($0.row).inserted }
+        if result != placed { placed = result }
+        if let outcome, !result.contains(where: { $0.command.text == outcome.command }) { self.outcome = nil }
+    }
+
+    private static func trimmedEnd(_ text: String) -> String {
+        var text = text
+        while text.last?.isWhitespace == true { text.removeLast() }
+        return text
+    }
+}

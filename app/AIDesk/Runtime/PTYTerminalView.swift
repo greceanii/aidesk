@@ -31,6 +31,8 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     /// The clipboard Cmd+V looks at for an image; tests use one of their own.
     var imagePasteboard = NSPasteboard.general
     private let tap: OutputTap
+    /// The commands the agent suggests to run with `!` (F26); agent sessions only.
+    private(set) var suggestedCommands: SuggestedCommandScanner?
 
     init(frame: NSRect, font: NSFont, options: TerminalOptions) {
         let tap = OutputTap()
@@ -115,6 +117,16 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         fatalError("not used")
     }
 
+    /// Finds the commands the agent suggests (F26): its output is parsed a
+    /// second time for their colours. Set before the start.
+    func findSuggestedCommands() {
+        guard suggestedCommands == nil else { return }
+        let scanner = SuggestedCommandScanner(view: self)
+        suggestedCommands = scanner
+        tap.onShadowChanged = { [weak scanner] in scanner?.scan() }
+        tap.shadow.withLock { $0 = scanner.screen }
+    }
+
     /// Where the run's output goes besides the terminal; set before the start.
     var recorder: TranscriptRecorder? {
         get { tap.recorder.withLock { $0 } }
@@ -163,6 +175,10 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         tap.windowSize.withLock { $0 = size }
         _ = process.updateWindowSize(&size)
         tap.recorder.withLock { $0 }?.recordSize(TerminalSize(columns: newCols, rows: newRows))
+        if let suggestedCommands {
+            suggestedCommands.screen.resize(columns: newCols, rows: newRows)
+            suggestedCommands.scan()
+        }
     }
 
     func setTerminalTitle(source: TerminalView, title: String) {
@@ -177,7 +193,9 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
         process.send(data: data)
     }
 
-    func scrolled(source: TerminalView, position: Double) {}
+    func scrolled(source: TerminalView, position: Double) {
+        suggestedCommands?.place()
+    }
 
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
 
@@ -217,8 +235,16 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
     let windowSize = Mutex(winsize())
     /// Web addresses of the plain text drawn as links (F15).
     private let links = Mutex(PlainLinkMarker())
+    /// The unseen terminal that finds suggested commands (F26), if any.
+    let shadow = Mutex<ShadowScreen?>(nil)
+    /// A look at the shadow is due on the main queue.
+    private let shadowLookDue = Mutex(false)
     /// Set once on the main actor before the start; called there.
     nonisolated(unsafe) var onTerminated: (@MainActor (Int32?) -> Void)?
+    /// Set once on the main actor before the start; called there, at most
+    /// every `shadowLookDelay` while output comes, and once after it stops.
+    nonisolated(unsafe) var onShadowChanged: (@MainActor () -> Void)?
+    static let shadowLookDelay = 0.3
     nonisolated(unsafe) private weak var view: TerminalView?
 
     @MainActor
@@ -230,6 +256,19 @@ private final class OutputTap: LocalProcessDelegate, @unchecked Sendable {
         // Recorded first, so the recording has the batch even if the parse
         // stops the program (it never does; the order only keeps them equal).
         recorder.withLock { $0 }?.record(slice)
+        if let screen = shadow.withLock({ $0 }) {
+            screen.feed(slice)
+            let schedule = shadowLookDue.withLock { due in
+                defer { due = true }
+                return !due
+            }
+            if schedule {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.shadowLookDelay) { [self] in
+                    shadowLookDue.withLock { $0 = false }
+                    MainActor.assumeIsolated { onShadowChanged?() }
+                }
+            }
+        }
         if let marked = links.withLock({ $0.mark(slice) }) {
             view?.feed(byteArray: marked[...])
         } else {

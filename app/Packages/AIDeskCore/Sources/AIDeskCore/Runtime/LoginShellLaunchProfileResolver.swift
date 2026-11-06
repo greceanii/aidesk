@@ -144,7 +144,8 @@ public struct LoginShellLaunchProfileResolver: LaunchProfileResolver {
                 workingDirectory: request.workingDirectory,
                 environment: environment(request, path: path, run: run, agent: additions?.environment ?? [:]),
                 providerSessionRef: reference, gracefulStop: .interruptKeys(times: 3),
-                hooks: additions?.hooks ?? .none, pastesImagesWithControlV: true)
+                hooks: additions?.hooks ?? .none, pastesImagesWithControlV: true,
+                findsSuggestedCommands: true)
         }
     }
 

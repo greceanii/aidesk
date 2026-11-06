@@ -63,11 +63,14 @@ public struct ResolvedLaunch: Hashable, Sendable {
     /// Ctrl+V: Claude Code and Codex read the image from the clipboard
     /// themselves on Ctrl+V; a shell would take it as a quoted insert (F2).
     public var pastesImagesWithControlV: Bool
+    /// Whether the app looks in the output for commands the agent suggests
+    /// the user run with `!` (phase 21, F26): Claude Code and Codex.
+    public var findsSuggestedCommands: Bool
 
     public init(
         executable: String, arguments: [String], workingDirectory: String, environment: [String: String],
         providerSessionRef: ProviderSessionRef? = nil, gracefulStop: GracefulStop = .hangUp,
-        hooks: HookAttachment = .none, pastesImagesWithControlV: Bool = false
+        hooks: HookAttachment = .none, pastesImagesWithControlV: Bool = false, findsSuggestedCommands: Bool = false
     ) {
         self.executable = executable
         self.arguments = arguments
@@ -77,6 +80,7 @@ public struct ResolvedLaunch: Hashable, Sendable {
         self.gracefulStop = gracefulStop
         self.hooks = hooks
         self.pastesImagesWithControlV = pastesImagesWithControlV
+        self.findsSuggestedCommands = findsSuggestedCommands
     }
 }
 

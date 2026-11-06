@@ -35,7 +35,14 @@ struct TerminalPane: View {
                     TerminalHostView(
                         surface: surface, role: role, caption: "Terminal: \(item.title)",
                         focusesOnAttach: model.shell.focusedPane == role,
-                        focusRequest: model.shell.focusedPane == role ? model.shell.terminalFocusRequest : nil)
+                        focusRequest: model.shell.focusedPane == role ? model.shell.terminalFocusRequest : nil
+                    )
+                    .overlay(alignment: .topLeading) {
+                        // The commands the agent suggests to run with `!` (F26).
+                        if let scanner = model.suggestedCommands(of: item) {
+                            SuggestedCommandButtons(model: model, item: item, scanner: scanner, role: role)
+                        }
+                    }
                 } else if item.isResolving || item.problem != nil || item.launchWasCancelled {
                     // No terminal: the launch is resolved, failed or was cancelled.
                     if !item.isResolving { RunBanner(model: model, item: item, mode: .ended) }
