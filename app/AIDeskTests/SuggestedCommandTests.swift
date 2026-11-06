@@ -75,6 +75,27 @@ struct SuggestedCommandTests {
         #expect(scanner.placed.map(\.command.text) == ["! ls -la"])
     }
 
+    /// Claude Code 2.1.319 in its shell mode (21.3's and 21.8's recordings):
+    /// the hint "! for shell mode" below the input is drawn in the mode's
+    /// pink like a command; nothing at or below the input is a suggestion.
+    @Test func theShellModesHintBelowTheInputHasNoButton() {
+        let view = TerminalView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 600), font: DesignTokens.terminalFont(size: 13))
+        view.resize(cols: 60, rows: 12)
+        let scanner = SuggestedCommandScanner(view: view)
+        let pink = "\u{1B}[38;2;255;0;135m"
+        let rule = String(repeating: "─", count: 60)
+        let bytes = Array(
+            ("Run \u{1B}[38;2;87;105;247m! ls -la\u{1B}[39m here.\r\n"
+                + "\(pink)\(rule)\u{1B}[39m\r\n"
+                + "\(pink)!\u{A0}\u{1B}[39m ls -la\r\n"
+                + "\(pink)\(rule)\r\n  ! for shell mode\u{1B}[39m\u{1B}[2A\u{1B}[10G").utf8)
+        view.feed(byteArray: bytes[...])
+        scanner.screen.feed(bytes[...])
+        scanner.scan()
+        #expect(scanner.placed.map(\.command.text) == ["! ls -la"])
+    }
+
     @Test func theAgentsInputLineIsNotASuggestion() {
         let view = TerminalView(
             frame: NSRect(x: 0, y: 0, width: 800, height: 600), font: DesignTokens.terminalFont(size: 13))

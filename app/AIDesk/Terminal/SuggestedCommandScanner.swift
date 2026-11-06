@@ -123,9 +123,10 @@ final class SuggestedCommandScanner {
     /// The output changed: find the commands again, then place them.
     func scan() {
         let (lines, cursorRow) = screen.cells()
-        // The agent's own input line is not a suggestion: what the user
-        // types after `!` there is drawn in the shell mode's colour too.
-        found = SuggestedCommands.find(in: lines).filter { !$0.rows.contains(cursorRow) }
+        // Only the agent's reply above its input: what the user types after
+        // `!` is drawn in the shell mode's colour too, and so is Claude
+        // Code's hint "! for shell mode" below the input.
+        found = SuggestedCommands.find(in: lines).filter { $0.rows.upperBound < cursorRow }
         place()
     }
 
