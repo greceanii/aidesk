@@ -17,7 +17,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 21.1 Prototypes of the seven features, both artifacts republished | DONE | 9acae04 (boards, `features.py`, `render.py`), 559dc06 (search tokens), this step's commit (the choices); prototype 1793947874-35f5, system 1793947293-16c2, every sent file equal to `design/` by SHA-256 | Both artifacts equal to `design/` before the change, no page edits to take in. The user chose on 2026-11-06 (see Decisions); F28 is the user's own variant, drawn on its board |
 | 21.2 F36 agent icons, F31 Codex Full Access | DONE | c87f9c7 (the models and setting rows of groups, notices, Markdown modes, Full Access), 7b01a86 (F36 logos, F31) | `FullAccessTests`, `LaunchProfileResolverTests.fullAccessIsCodexsPresetForThatLaunchOnly`, `TabGroupsTests`, `NotificationHistoryTests`, the store's restart test; SECURITY.md and CLI-INTEGRATION.md rows for F31. The user's look at the build: in 21.8 |
 | 21.3 F26 run a suggested command | DONE | this step's commit; `SuggestedCommandsTests` (core, 7), `SuggestedCommandTests` (app, 7, on the real output of both CLIs) | One short paid request each to Claude Code 2.1.319 and Codex 0.166.0 in `/private/tmp/aidesk-fixtures/phase-00/proj-a` (approved), plus local `!ls -la` runs without a request; the global CLI configs' SHA-256 equal before and after (`validation/21-week-one-features/raw/config-checksums-*.txt`, not in Git). SECURITY.md row. The click on a real CLI: in the user's look in 21.8 |
-| 21.4 F28 notification history | TODO | | Model and store done in 21.2 |
+| 21.4 F28 notification history | DONE | this step's commit; `NotificationHistoryAppTests` (2), `AttentionTests.aWaitingSessionElsewhereIsBadgedNotifiedAndJumpedTo` (the real hook path records what was posted), `NotificationHistoryTests` (core) | The popup's look: in the user's look in 21.8 |
 | 21.5 F29 tab groups | TODO | | Model and store done in 21.2 |
 | 21.6 F32 Markdown preview | TODO | | The mode store done in 21.2 |
 | 21.7 F33 search | TODO | | The background search may start before the choice |
@@ -37,6 +37,7 @@ Source of truth for resuming: the next session continues from the first step tha
 - F36: the agents' colour logos at 14 pt (`AgentMark`) in tabs, the session list and wherever a tab's mark is shown; the shell keeps `$` at 15 pt (tokens `agent-logo-size`, `shellMark`).
 - F31: "Codex — Full Access" in "+ Session" (the shared folder and each worktree): `--sandbox danger-full-access --ask-for-approval never` for that tab's runs only, kept across restarts (setting row `fullAccessSessions`); the amber shield after the tab's mark, the pane header's warning chip.
 - F26: an agent session's output also goes to a second, unseen SwiftTerm `Terminal` (`ShadowScreen`, 300 lines), because SwiftTerm 1.99.0 shows the view's cell colours to no one. At most every 0.3 s while output comes, and once after it stops, `SuggestedCommandScanner` finds the runs of one non-default colour starting with `!` (`SuggestedCommands.find`: the agent's wrap and a `\` continuation joined, controls dropped, the cursor's own line skipped) and places them on the shown rows by their text. The pane draws a 16 pt ▶ at the left of each first row (`SuggestedCommandButtons`); hover shows the command or "Not now" with the reason. The click (`SuggestedCommandRun`): nothing if the prompt is already in shell mode; types the text as keys; Return (kitty-encoded when the agent asked for all keys) only after "shell mode" shows in the rows around the prompt within 1.5 s; otherwise the typed text is deleted again. An idle session parses nothing, so no idle CPU.
+- F28: every posted notification is also recorded (`AppModel.remember`: its title, the session's and the project's names, the time, the session; nothing else) in `NotificationHistory`, saved in the `notificationHistory` row. The `clock.arrow.circlepath` button right after "Attention" and its count (the count only while something needs you) opens an Islands popup: the last 20, newest first, each row the session's name, its time, "project · why" and "· closed" for a closed or deleted session; a click opens the session (a closed tab comes back), Clear History empties the list without asking; "No notifications yet" when empty.
 
 ## Not implemented
 
@@ -76,9 +77,9 @@ Filled when the build is ready.
 
 ## Next actions
 
-21.4: F28 the history button after "Attention", its popup of the last 20 notices (a click opens the session, Clear History), notices recorded where the app posts them and kept in the `notificationHistory` row.
+21.5: F29 tab groups in the tab strip over `TabGrouping` (chip with a colour square and the name, a 2 pt line under the group's tabs, collapse with the waiting dot, the group's menu, the tab menu's "Add Tab to Group", drag in and out, Close Group… with the usual confirmation), saved in the `tabGroups` row.
 
-Then 21.5 (F29 UI over `TabGrouping`), 21.6 (F32), 21.7 (F33), 21.8.
+Then 21.6 (F32), 21.7 (F33), 21.8.
 
 Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48). In 21.3's full run `PopupSizingTests.thePopupsSearchFieldHasTheFocus` and `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed once and passed on a rerun of both suites (22 of 22); the full `check.sh` again on a quiet Mac in 21.8.
 

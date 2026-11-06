@@ -314,12 +314,42 @@ extension AppModel {
             let item = self.session(session)
         else { return }
         let project = projects.project(item.projectID)?.name ?? "a removed project"
+        let title = "\(item.provider.displayName) \(entry.reason.phrase(detail: item.agentStatus.detail))"
         notifier.post(
             AttentionNotice(
-                session: session,
-                title: "\(item.provider.displayName) \(entry.reason.phrase(detail: item.agentStatus.detail))",
-                body: "\(item.title) · \(project)", sound: attentionSettings.notificationSound))
+                session: session, title: title, body: "\(item.title) · \(project)",
+                sound: attentionSettings.notificationSound))
         postedNotices.insert(session)
+        // Only what the notification showed (F28).
+        remember(
+            SavedNotice(
+                session: session, title: title, sessionTitle: item.title, project: project, date: time.now().wall))
+    }
+
+    // MARK: Notification history (phase 21, F28)
+
+    /// A posted notification joins the history, saved with the next batch.
+    func remember(_ notice: SavedNotice) {
+        notificationHistory.record(notice)
+        persistence.save(notificationHistory.notices)
+    }
+
+    /// A row of the history popup was clicked: its session opens, also a
+    /// closed one (its tab comes back); a deleted one opens nothing.
+    func openNotice(_ notice: SavedNotice) {
+        shell.showsNotificationHistory = false
+        if let item = session(notice.session) { open(item) }
+    }
+
+    /// The session of a notice is closed or gone: the row says "closed".
+    func noticeIsClosed(_ notice: SavedNotice) -> Bool {
+        guard let item = session(notice.session) else { return true }
+        return !item.hasTab
+    }
+
+    func clearNotificationHistory() {
+        notificationHistory.clear()
+        persistence.save(notificationHistory.notices)
     }
 
     // MARK: For views

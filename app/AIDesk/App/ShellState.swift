@@ -150,6 +150,8 @@ final class ShellState {
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
     var sessionList: SessionListScope?
+    /// The notification history popup after "Attention" is open (F28).
+    var showsNotificationHistory = false
     /// Where the top bar's buttons are, in the window's top-left coordinates:
     /// a double click elsewhere in the top bar is a title bar double click.
     /// A button that leaves the top bar takes its frame away.

@@ -325,12 +325,14 @@ enum SidebarLine: Identifiable {
 
 /// "Pinned", a group's name with its count, "Projects", or "Attention" with
 /// its count (`SectionHeader` of the system).
-struct SectionHeader: View {
+struct SectionHeader<Accessory: View>: View {
     let title: String
     var count: Int?
     var isCollapsible = false
     var isExpanded = true
     var toggle: () -> Void = {}
+    /// A control right after the count, such as Attention's history button (F28).
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         HStack(spacing: DesignTokens.space4) {
@@ -348,6 +350,7 @@ struct SectionHeader: View {
                     .monospacedDigit()
                     .foregroundStyle(DesignTokens.textSecondary)
             }
+            accessory
         }
         .font(DesignTokens.secondaryStrongFont)
         .foregroundStyle(DesignTokens.textMuted)
@@ -357,8 +360,19 @@ struct SectionHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { if isCollapsible { toggle() } }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
         .accessibilityAddTraits(isCollapsible ? .isButton : .isHeader)
+    }
+}
+
+extension SectionHeader where Accessory == EmptyView {
+    init(
+        title: String, count: Int? = nil, isCollapsible: Bool = false, isExpanded: Bool = true,
+        toggle: @escaping () -> Void = {}
+    ) {
+        self.init(
+            title: title, count: count, isCollapsible: isCollapsible, isExpanded: isExpanded, toggle: toggle,
+            accessory: { EmptyView() })
     }
 }
 
@@ -791,8 +805,11 @@ struct AttentionIsland: View {
     var body: some View {
         let items = model.attention.items
         VStack(spacing: 0) {
-            SectionHeader(title: "Attention", count: items.count)
-                .padding(.bottom, DesignTokens.space2)
+            // The count only while something needs you; the history button always (F28).
+            SectionHeader(title: "Attention", count: items.isEmpty ? nil : items.count) {
+                NotificationHistoryButton(model: model)
+            }
+            .padding(.bottom, DesignTokens.space2)
             if items.isEmpty {
                 Text("No session needs you")
                     .font(DesignTokens.secondaryFont)

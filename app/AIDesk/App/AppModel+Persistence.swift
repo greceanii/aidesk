@@ -66,6 +66,7 @@ extension AppModel {
         for item in sessions where fullAccess.contains(item.id) && item.provider == .codex { item.fullAccess = true }
         restoreViews(saved)
         restoreAttention(saved.attention)
+        notificationHistory = NotificationHistory(saved.notices)
         for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }
         sidebarVisibility.restore(hiddenUntil: saved.hiddenUntil)
         foldedTrees = Set(saved.foldedTrees)

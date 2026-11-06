@@ -193,6 +193,9 @@ struct AttentionTests {
         #expect(notice.title == "Claude Code is waiting for permission")
         #expect(notice.body == "Waiting · b")
         #expect(bench.notifier.badge == 1)
+        // The history keeps what the notification showed (F28).
+        #expect(bench.model.notificationHistory.notices.map(\.title) == [notice.title])
+        #expect(bench.model.notificationHistory.notices.first?.body == notice.body)
 
         bench.model.showNextAttention()
         #expect(bench.model.selectedProjectID == bench.projectB)

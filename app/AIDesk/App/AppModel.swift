@@ -117,6 +117,8 @@ final class AppModel {
     @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
     /// Sessions with a posted notice: an escalation does not post again.
     @ObservationIgnored var postedNotices: Set<SessionID> = []
+    /// The last notifications posted, newest first (phase 21, F28).
+    var notificationHistory = NotificationHistory()
     /// Sessions the user marked unread while looking at them (`markUnread`).
     @ObservationIgnored var markedWhileShown: Set<SessionID> = []
     /// Opens the main window again; set by `AppCommands` from SwiftUI's
