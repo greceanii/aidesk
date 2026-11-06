@@ -41,6 +41,7 @@ struct NotificationHistoryPopup: View {
                 .foregroundStyle(DesignTokens.textPrimary)
                 .padding(.horizontal, DesignTokens.space12)
                 .padding(.vertical, DesignTokens.space8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .separatorBelow()
             if notices.isEmpty {
                 Text("No notifications yet")

@@ -55,6 +55,10 @@ Phase 04 keeps each run's agent events in memory (the newest 200 per session), w
 
 The tab order (`tabOrder`) and the hidden-until moments (`hiddenUntil`) are JSON rows of the `setting` table, like `attentionQueue`; the project order is the existing `Project.sortOrder`, the Usage island's height and fold are in `WindowLayout` (read with defaults when absent). No schema migration, so nothing needs copying before the first launch (Q38). A rollback to an earlier build ignores these rows. Usage reports are not stored at all.
 
+## Settings rows of phase 21
+
+Four more JSON rows of the `setting` table, read with defaults when absent: `tabGroups` (each project's groups: id, name, colour, whether collapsed, the sessions in order; closed tabs stay in their group, a deleted session leaves it), `notificationHistory` (the last 20 notifications: what the notification showed — its title, which names the reason, and the session's and the project's names —, its time and its session; nothing of the agent's output), `markdownModes` (Code / Split / Preview per opened `.md` path) and `fullAccessSessions` (the Codex sessions started as "Codex — Full Access"). No schema migration (Q38): build 8 opens the same database and ignores the rows; the user still copies the data folder before the first launch, as before every build. Find in Files keeps nothing.
+
 ## Before SQLite
 
 Phase 03 kept only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009). Phase 05 imports it once into the `project` table with the same IDs and renames the file to `projects.imported-<UTC time>.json` (step 05.12, `ProjectListImport`).

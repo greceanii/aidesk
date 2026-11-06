@@ -239,5 +239,11 @@ struct FindAppTests {
         #expect(reveal.focuses)
         #expect(reveal.range.location == lineStart + (match.ranges.first?.location ?? -1))
         #expect((document.storage.string as NSString).substring(with: reveal.range) == "Money")
+
+        // A match far into a long line stays in the row: it starts with "…" shortly before it.
+        let long = String(repeating: "x", count: 60) + " Money"
+        let row = String(
+            FindMarks.marked(long, ranges: [NSRange(location: 61, length: 5)], trimsIndent: true).characters)
+        #expect(row == "…" + String(repeating: "x", count: 15) + " Money")
     }
 }

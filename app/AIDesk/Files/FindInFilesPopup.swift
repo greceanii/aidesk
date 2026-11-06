@@ -44,6 +44,7 @@ struct FindInFilesPopup: View {
             .font(DesignTokens.secondaryFont)
             .padding(.horizontal, DesignTokens.space12)
             .padding(.vertical, DesignTokens.space6)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .separatorBelow()
             HStack(spacing: 0) {
                 FindResultList(
@@ -293,6 +294,11 @@ private struct FindResultPreview: View {
 
 /// A line with its matches on the search colour.
 enum FindMarks {
+    /// Characters a row shows before its first match at most, and how many
+    /// it keeps when it starts later.
+    static let leadLimit = 40
+    static let leadContext = 16
+
     static func marked(_ text: String, query: TextQuery) -> AttributedString {
         marked(text, ranges: (try? TextFind.ranges(in: text, query: query, limit: 50)) ?? [], trimsIndent: false)
     }
@@ -306,7 +312,14 @@ enum FindMarks {
             }
         }
         var result = AttributedString()
-        for range in ranges.sorted(by: { $0.location < $1.location }) where NSMaxRange(range) > cursor {
+        // A match far into a long line: the row starts shortly before it,
+        // so the match is never cut off at the row's end.
+        let sorted = ranges.sorted(by: { $0.location < $1.location })
+        if trimsIndent, let first = sorted.first, first.location - cursor > leadLimit {
+            cursor = first.location - leadContext
+            result += AttributedString("…")
+        }
+        for range in sorted where NSMaxRange(range) > cursor {
             let start = max(range.location, cursor)
             guard NSMaxRange(range) <= string.length else { break }
             if start > cursor {

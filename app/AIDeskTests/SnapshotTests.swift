@@ -740,6 +740,116 @@ struct SnapshotTests {
             model: model, size: NSSize(width: 560, height: 860), dark: dark, name: "settings-\(theme)")
     }
 
+    /// Phase 21 (the first week's features): tab groups (one collapsed),
+    /// a README in Split with the find bar, and the popups of Find in Files,
+    /// Go to File and the notification history.
+    @Test(arguments: [false, true])
+    func weekOneFeatures(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        let folder = try FileFixtures.project(named: "lumen-shop")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "src/Cart"), withIntermediateDirectories: true)
+        try Data(
+            """
+            <?php
+            final class Totals
+            {
+                // keep the rounding of the currency, not two decimals
+                public function total(): Money { return Money::round($this->sum, $this->currency); }
+            }
+
+            """.utf8
+        ).write(to: folder.appending(path: "src/Cart/Totals.php"))
+        try Data(
+            """
+            # Lumen Shop
+
+            Checkout and cart for the [Lumen](https://lumen.example) stores. The checkout keeps the currency's rounding.
+
+            ## Setup
+
+            - PHP 8.3 and Composer
+            - `composer install`
+            - [x] the checkout tests
+
+            | Command | What |
+            |---|---|
+            | `make test` | The unit tests |
+            | `make checkout` | The checkout flow |
+
+            ```php
+            Money::round($sum, $currency);
+            ```
+
+            > The checkout never stores card numbers.
+
+            """.utf8
+        ).write(to: folder.appending(path: "README.md"))
+        let project = model.addProject(directory: folder.path).id
+        model.projects.rename(project, to: "lumen-shop")
+        var runs: [SessionItem] = []
+        for title in ["Billing", "API review", "Checkout", "Coupons", "Docs"] {
+            runs.append(
+                try model.addResolvedSession(title: title, in: project) {
+                    FixtureLaunch.zsh("ansi-colors.sh", in: folder.path, run: $0)
+                })
+        }
+        model.activate(runs[0])
+        let api = model.addTabToNewGroup(runs[0])
+        model.addTab(runs[1], to: api)
+        model.renameTabGroup(api, in: project, to: "API")
+        model.recolorTabGroup(api, in: project, to: .blue)
+        let cart = model.addTabToNewGroup(runs[2])
+        model.addTab(runs[3], to: cart)
+        model.renameTabGroup(cart, in: project, to: "Cart")
+        model.recolorTabGroup(cart, in: project, to: .orange)
+        model.toggleTabGroup(cart, in: project)
+        model.shell.editingTabGroup = nil
+        model.activate(runs[0])
+        let readme = try #require(model.openFile(folder.appending(path: "README.md").path))
+        #expect(await eventually { readme.content == .text })
+        model.setMarkdownMode(.split, of: readme)
+        readme.find.show(selection: nil)
+        readme.find.text = "checkout"
+        if let first = await readme.find.refresh(in: readme.storage.string) { readme.reveal(first) }
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "week-one-main-\(theme)")
+
+        let root = try #require(model.files?.root)
+        model.findInFiles.text = "round"
+        await model.findInFiles.search(root: root, debounce: .zero)
+        try await render(
+            IslandPopupChrome { FindInFilesPopup(model: model) }, model: model,
+            size: NSSize(width: FindInFilesPopup.width, height: FindInFilesPopup.height), dark: dark,
+            name: "find-in-files-\(theme)", chrome: false)
+        let search = try #require(model.fileSearch)
+        search.query = "bill"
+        #expect(await eventually { !search.results.isEmpty })
+        try await render(
+            IslandPopupChrome { GoToFilePopup(model: model, search: search) }, model: model,
+            size: NSSize(width: GoToFilePopup.width, height: 420), dark: dark, name: "go-to-file-\(theme)",
+            chrome: false)
+        let now = Date.now
+        for (index, title) in ["Claude Code needs permission", "Codex finished", "Claude Code is waiting for a reply"]
+            .enumerated()
+        {
+            model.remember(
+                SavedNotice(
+                    session: runs[index].id, title: title, sessionTitle: runs[index].session.title,
+                    project: "lumen-shop", date: now.addingTimeInterval(Double(-600 * (2 - index)))))
+        }
+        try await render(
+            IslandPopupChrome { NotificationHistoryPopup(model: model) }, model: model,
+            size: NSSize(width: 290, height: 300), dark: dark, name: "notification-history-\(theme)",
+            chrome: false)
+        await stop(model)
+    }
+
     /// Phase 15 (15.12): the system's small components in every state, next
     /// to their cards in the design system.
     @Test(arguments: [false, true])
