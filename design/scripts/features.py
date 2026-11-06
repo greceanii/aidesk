@@ -15,7 +15,7 @@ Groups (the user's list of 2026-11-05):
 Every board shows its parts in the light theme above and the dark theme below,
 drawn with the system's components (`x-import`) and its tokens; what the system
 does not have yet is drawn in the board's helmet (`ft-`). Where the user
-chooses, the variants are lettered (A, B, C) and the recommended one says so.
+chooses, the variants are lettered (A, B, C); the user's choices of 2026-11-06 say "chosen".
 The data are invented fixtures. Fixture "now": Friday 6 November 2026, 14:21.
 
 Usage: python3 design/scripts/features.py   (Python 3.9, standard library only)
@@ -159,6 +159,7 @@ ICONS = {
     "rectangle.split.2x1": ["M2 3h12v10H2z", "M8 3v10"],
     "chevron.left.forwardslash.chevron.right": ["M5.5 4.5L2 8l3.5 3.5", "M10.5 4.5L14 8l-3.5 3.5", "M9 3l-2 10"],
     "photo": ["M2.5 3.5h11v9h-11z", "M2.5 10.5l3-3 2.5 2.5 2-2 3.5 3.5", "M10.5 6.2h.01"],
+    "clock.arrow.circlepath": ["M2.6 8a5.4 5.4 0 1 0 1.6-3.8", "M4.2 1.9v2.4h2.4", "M8 5.2V8l2 1.3"],
 }
 
 
@@ -259,7 +260,7 @@ def board(file, title, group, note, w, h):
 ICON_SIZES = [
     ("Now · mark 11 pt (for comparison)", 11, False),
     ("A · mark 17 pt", 17, False),
-    ("B · colour logos 14 pt (as in the Usage island); the shell keeps $ at 15 pt", 14, True),
+    ("B · colour logos 14 pt (as in the Usage island); the shell keeps $ at 15 pt (chosen)", 14, True),
     ("C · colour logos 18 pt; the shell's $ at 17 pt", 18, True),
 ]
 
@@ -329,7 +330,7 @@ def _full_access(b):
                     + pane_header(b, "Codex · Release notes", "waiting", "waiting",
                                   extra='<span class="ft-chip k-warning">Full Access · no sandbox, no approvals</span>')
                     + '<div style="height: 120px"></div>', 560, 240)
-        return (card('"+ Session"', session_menu(b), 250) + card("A · a shield after the mark <em>(recommended)</em>", a)
+        return (card('"+ Session"', session_menu(b), 250) + card("A · a shield after the mark <em>(chosen)</em>", a)
                 + card("B · a chip in the tab", bb))
     return themes(b, cards, 330, 1500)
 
@@ -378,7 +379,7 @@ def _run_command(b):
                '<span class="ft-sub">Typed as one line and run with Return, only when you click. The agent waits for your input.</span></div>')
         off_tip = ('<div class="ft-tip" style="left: 30px; top: 170px"><b>Not now</b>\n<span class="ft-sub">Claude Code is working. The command\ncan run when it waits for your input.</span></div>')
         perm_tip = ('<div class="ft-tip" style="left: 30px; top: 170px"><b>Not now</b>\n<span class="ft-sub">Claude Code waits for a permission.\nAnswer it first.</span></div>')
-        return (run_card(b, "A · waiting for input: the button on, hover shows the command <em>(recommended)</em>", "on", PROMPT, pop, hover=True, width=560)
+        return (run_card(b, "A · waiting for input: the button on, hover shows the command <em>(chosen)</em>", "on", PROMPT, pop, hover=True, width=560)
                 + run_card(b, "A · working: off, with the reason", "off", WORKING, off_tip, width=360)
                 + run_card(b, "A · waiting for a permission: off", "off", PERMISSION, perm_tip, width=360)
                 + run_card(b, "B · the button after the command", "on", PROMPT, end=True, width=360))
@@ -411,32 +412,42 @@ def attention_rows(b):
             + b.xi("ListRow", title="Docs search", detail="orbit-docs · task finished", end="14:02", dot="finished"))
 
 
-@board("Feature-Notification-History.dc.html", "F28 The last 20 notifications in the Attention island", "notices",
+@board("Feature-Notification-History.dc.html", "F28 The last 20 notifications: a history button after Attention", "notices",
        "F28 The notification history (the plan's defaults: the last 20, kept across restarts, a click opens the session, Clear)\n\n"
+       "The user's choice of 2026-11-06: a history button right after \"Attention\" and its count; a click opens the list as a popup "
+       "(A, a switch in the header; B, a bell at the header's end; C, a folded section, were offered and not taken).\n\n"
+       "• The button is always there, also when nothing needs you; its tooltip says \"Notification History\". Esc or a click outside closes the popup.\n"
+       "• The popup lists the last 20, newest first; a click on a row opens the session and closes the popup; Clear History at the bottom asks nothing and removes only the list.\n"
        "• It keeps only what the macOS notification itself showed: the agent and why (its title), \"<session> · <project>\" (its body), its time and its session. No agent output. A row shows the session first, then the project and why.\n"
-       "• A: the island's header becomes a two-part switch, Needs You / Recent; Recent lists the last 20, newest first, with Clear History at the bottom.\n"
-       "• B: a bell button in the island's header (with the count since you last looked) opens the list as a popup over the column.\n"
-       "• C: a folded section \"Recent notifications\" under the sessions that need you, in the same island.\n"
-       "• A row of a session that was closed or deleted since says \"closed\"; its click opens the session's history. Clear History asks nothing and removes only the list.",
+       "• A row of a session that was closed or deleted since says \"closed\"; its click opens the session's history.\n"
+       "• Empty: \"No notifications yet\".",
        w=1180, h=2 * 360)
 def _notification_history(b):
+    def header(on=False, count="2"):
+        cls = "ft-iconbtn" + (" is-on" if on else "")
+        return (f'<div class="ft-sect">Attention<span class="ft-count">{count}</span>'
+                f'<span class="{cls}" style="margin-left: 2px">{ico(b, "clock.arrow.circlepath", 13)}</span></div>')
+
+    def popup(rows, left, top, foot=True):
+        tail = ('<div class="ft-popfoot">Last 20 notifications<span class="ft-link" style="margin-left: auto">Clear History</span></div>'
+                if foot else "")
+        return (f'<div class="ft-pop" style="left: {left}px; top: {top}px; width: 290px">'
+                f'<div class="ft-pophead"><b>Notification History</b></div>{rows}{tail}</div>')
+
     def cards(b):
-        seg = b.xi("SegmentedControl", label="Attention", options=["Needs You 2", "Recent 5"], value=1, style={"width": 216, "whiteSpace": "nowrap"})
-        a = island(f'<div class="ft-sect" style="padding-top: 6px">{seg}</div>'
-                   f'<div class="ft-list">{notice_rows(b)}</div>'
-                   '<div class="ft-foot">Last 20 notifications<span class="ft-link" style="margin-left: auto">Clear History</span></div>', 240, 290)
-        bell = f'<span class="ft-iconbtn is-on">{ico(b, "bell", 13)}<span class="ft-num">3</span></span>'
-        popup = (f'<div class="ft-pop" style="left: 214px; top: 32px; width: 290px"><div class="ft-sect">Recent notifications<span class="ft-right">'
-                 f'<span class="ft-link">Clear</span></span></div><div class="ft-list">{notice_rows(b, hover=1)}</div></div>')
-        bb = (f'<div style="position: relative; width: 510px; height: 290px">'
-              + island(f'<div class="ft-sect">Attention<span class="ft-count">2</span><span class="ft-right">{bell}</span></div>'
-                       f'<div class="ft-list">{attention_rows(b)}</div>', 240, 290) + popup + "</div>")
-        c = island(f'<div class="ft-sect">Attention<span class="ft-count">2</span></div><div class="ft-list">{attention_rows(b)}</div>'
-                   f'<div class="ft-sect" style="border-top: 1px solid var(--separator)">{ico(b, "chevron.down", 10)}Recent notifications'
-                   f'<span class="ft-right"><span class="ft-link">Clear</span></span></div>'
-                   f'<div class="ft-list">{notice_rows(b, hover=-1, limit=3)}</div>', 240, 290)
-        return (card("A · Needs You / Recent in the header <em>(recommended)</em>", a, 240) + card("B · a bell opens a popup", bb, 510)
-                + card("C · a folded section under the list", c, 240))
+        tip = '<div class="ft-tip" style="left: 70px; top: 60px">Notification History</div>'
+        closed = (f'<div style="position: relative; width: 240px; height: 290px">'
+                  + island(header() + f'<div class="ft-list">{attention_rows(b)}</div>', 240, 290) + tip + "</div>")
+        opened = (f'<div style="position: relative; width: 510px; height: 290px">'
+                  + island(header(on=True) + f'<div class="ft-list">{attention_rows(b)}</div>', 240, 290)
+                  + popup(f'<div class="ft-list">{notice_rows(b, hover=1)}</div>', 84, 30) + "</div>")
+        empty_rows = '<div style="padding: 18px 12px; color: var(--text-secondary); text-align: center">No notifications yet</div>'
+        empty = (f'<div style="position: relative; width: 300px; height: 290px">'
+                 + island(header(on=True, count="") + '<div style="padding: 10px 12px; color: var(--text-secondary)">Nothing needs you</div>', 240, 290)
+                 + popup(empty_rows, 8, 30, foot=False) + "</div>")
+        return (card("Closed: the button after Attention, its tooltip", closed, 240)
+                + card("Open: the last 20, a click opens the session", opened, 510)
+                + card("Empty", empty, 300))
     return themes(b, cards, 360, 1180)
 
 
@@ -489,7 +500,7 @@ def _tab_groups(b):
     def cards(b):
         tip = ('<div class="ft-tip" style="left: 360px; top: 40px"><b>Docs · 3 tabs</b>\n'
                '<span class="ft-sub">Release notes — waiting for your answer\nREADME pass — finished\nChangelog — idle</span></div>')
-        return (card("A · a square in the chip, a line under the tabs <em>(recommended)</em>", island(strip_a(b) + tip + '<div style="height: 150px"></div>', 700, 190))
+        return (card("A · a square in the chip, a line under the tabs <em>(chosen)</em>", island(strip_a(b) + tip + '<div style="height: 150px"></div>', 700, 190))
                 + card("B · a frame around the group", island(strip_b(b) + '<div style="height: 150px"></div>', 700, 190)))
     return themes(b, cards, 270, 1460)
 
@@ -591,7 +602,7 @@ def md_editor(b, mode, width, height, variant="A"):
 def _markdown(b):
     def cards(b):
         return (card("A · Code", md_editor(b, 0, 420, 450), 420)
-                + card("A · Split <em>(recommended: the switch in the path bar)</em>", md_editor(b, 1, 760, 450), 760)
+                + card("A · Split <em>(chosen: the switch in the path bar)</em>", md_editor(b, 1, 760, 450), 760)
                 + card("A · Preview", md_editor(b, 2, 520, 450), 520))
     return themes(b, cards, 510, 1780)
 
@@ -683,7 +694,7 @@ def find_in_files(b, width=760, height=520):
        "• Cmd+F in the editor: a find bar under the path bar — the field, Match Case / Words / Regex, \"2 of 3\", previous / next (⇧↩ / ↩, ⌘G / ⇧⌘G), Done or Esc. Every match is marked; the current one stronger. The same bar over the terminal when the terminal has focus (its output and scrollback).\n"
        "• Shift+Cmd+F: Find in Files over the shown workspace (the shared folder or the worktree): the same three options, results grouped by file with their lines, a preview of the chosen line under them. Return opens the file at that line and closes the popup; Cmd+Return opens it and keeps the popup.\n"
        "• It searches off the main thread, starts 250 ms after typing stops, stops at a new query or Esc, skips generated and Git-ignored folders and files above 10 MB or binary; at 2000 matches it stops and says so.\n"
-       "• Proposed tokens: search-match (every match) and search-match-current (the current one, with a border), in both themes; their contrast with the editor's text is checked by contrast.py when they become tokens.",
+       "• Tokens search-match (every match), search-match-current and search-match-border (the current one), in both themes; contrast.py checks them with the editor's text.",
        w=1480, h=2 * 600)
 def _find(b):
     def cards(b):
@@ -691,12 +702,12 @@ def _find(b):
                                 + '<span class="ad-tab-title">Totals.php</span></span>', end=False)
                         + '<div class="ad-editorbar"><span class="ad-secondary ad-muted">src/Cart/Totals.php</span></div>'
                         + find_bar(b) + code_html(FIND_LINES, caret=18), 600, 330)
-        return (card("Cmd+F · find in the file", editor, 600) + card("Shift+Cmd+F · Find in Files (a popup over the window)", find_in_files(b), 760))
+        return (card("Cmd+F · find in the file", editor, 600) + card("Shift+Cmd+F · Find in Files (a popup over the window) <em>(chosen)</em>", find_in_files(b), 760))
     return themes(b, cards, 600, 1480)
 
 
 @board("Feature-Find-Panel.dc.html", "F33.2 Find in Files · B: in the side panel · Go to File", "search",
-       "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, recommended: it does not take the side panel's room and closes after the jump); "
+       "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, chosen on 2026-11-06: it does not take the side panel's room and closes after the jump); "
        "B a Search tab in the side panel, its results staying while you work through them.\n\n"
        "Shift+Cmd+O Go to File is Find File (Cmd+P) under its PhpStorm shortcut: one popup, both shortcuts, the names of the shown workspace.",
        w=1120, h=2 * 560)

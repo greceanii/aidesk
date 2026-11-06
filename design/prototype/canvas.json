@@ -669,7 +669,7 @@
       "y": 5240,
       "w": 1180,
       "h": 720,
-      "title": "F28 The last 20 notifications in the Attention island",
+      "title": "F28 The last 20 notifications: a history button after Attention",
       "page": "features"
     },
     "Feature-Tab-Groups.dc.html": {
@@ -1411,7 +1411,7 @@
       "y": 6000,
       "w": 900,
       "maxH": 640,
-      "text": "F28 The notification history (the plan's defaults: the last 20, kept across restarts, a click opens the session, Clear)\n\n• It keeps only what the macOS notification itself showed: the agent and why (its title), \"<session> · <project>\" (its body), its time and its session. No agent output. A row shows the session first, then the project and why.\n• A: the island's header becomes a two-part switch, Needs You / Recent; Recent lists the last 20, newest first, with Clear History at the bottom.\n• B: a bell button in the island's header (with the count since you last looked) opens the list as a popup over the column.\n• C: a folded section \"Recent notifications\" under the sessions that need you, in the same island.\n• A row of a session that was closed or deleted since says \"closed\"; its click opens the session's history. Clear History asks nothing and removes only the list.",
+      "text": "F28 The notification history (the plan's defaults: the last 20, kept across restarts, a click opens the session, Clear)\n\nThe user's choice of 2026-11-06: a history button right after \"Attention\" and its count; a click opens the list as a popup (A, a switch in the header; B, a bell at the header's end; C, a folded section, were offered and not taken).\n\n• The button is always there, also when nothing needs you; its tooltip says \"Notification History\". Esc or a click outside closes the popup.\n• The popup lists the last 20, newest first; a click on a row opens the session and closes the popup; Clear History at the bottom asks nothing and removes only the list.\n• It keeps only what the macOS notification itself showed: the agent and why (its title), \"<session> · <project>\" (its body), its time and its session. No agent output. A row shows the session first, then the project and why.\n• A row of a session that was closed or deleted since says \"closed\"; its click opens the session's history.\n• Empty: \"No notifications yet\".",
       "size": "m",
       "fill": "gray",
       "page": "features"
@@ -1485,7 +1485,7 @@
       "y": 12120,
       "w": 900,
       "maxH": 640,
-      "text": "F33 Search as in PhpStorm (the plan's defaults; no replace in this phase)\n\n• Cmd+F in the editor: a find bar under the path bar — the field, Match Case / Words / Regex, \"2 of 3\", previous / next (⇧↩ / ↩, ⌘G / ⇧⌘G), Done or Esc. Every match is marked; the current one stronger. The same bar over the terminal when the terminal has focus (its output and scrollback).\n• Shift+Cmd+F: Find in Files over the shown workspace (the shared folder or the worktree): the same three options, results grouped by file with their lines, a preview of the chosen line under them. Return opens the file at that line and closes the popup; Cmd+Return opens it and keeps the popup.\n• It searches off the main thread, starts 250 ms after typing stops, stops at a new query or Esc, skips generated and Git-ignored folders and files above 10 MB or binary; at 2000 matches it stops and says so.\n• Proposed tokens: search-match (every match) and search-match-current (the current one, with a border), in both themes; their contrast with the editor's text is checked by contrast.py when they become tokens.",
+      "text": "F33 Search as in PhpStorm (the plan's defaults; no replace in this phase)\n\n• Cmd+F in the editor: a find bar under the path bar — the field, Match Case / Words / Regex, \"2 of 3\", previous / next (⇧↩ / ↩, ⌘G / ⇧⌘G), Done or Esc. Every match is marked; the current one stronger. The same bar over the terminal when the terminal has focus (its output and scrollback).\n• Shift+Cmd+F: Find in Files over the shown workspace (the shared folder or the worktree): the same three options, results grouped by file with their lines, a preview of the chosen line under them. Return opens the file at that line and closes the popup; Cmd+Return opens it and keeps the popup.\n• It searches off the main thread, starts 250 ms after typing stops, stops at a new query or Esc, skips generated and Git-ignored folders and files above 10 MB or binary; at 2000 matches it stops and says so.\n• Tokens search-match (every match), search-match-current and search-match-border (the current one), in both themes; contrast.py checks them with the editor's text.",
       "size": "m",
       "fill": "gray",
       "page": "features"
@@ -1495,7 +1495,7 @@
       "y": 12040,
       "w": 900,
       "maxH": 640,
-      "text": "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, recommended: it does not take the side panel's room and closes after the jump); B a Search tab in the side panel, its results staying while you work through them.\n\nShift+Cmd+O Go to File is Find File (Cmd+P) under its PhpStorm shortcut: one popup, both shortcuts, the names of the shown workspace.",
+      "text": "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, chosen on 2026-11-06: it does not take the side panel's room and closes after the jump); B a Search tab in the side panel, its results staying while you work through them.\n\nShift+Cmd+O Go to File is Find File (Cmd+P) under its PhpStorm shortcut: one popup, both shortcuts, the names of the shown workspace.",
       "size": "m",
       "fill": "gray",
       "page": "features"

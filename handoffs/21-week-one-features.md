@@ -14,7 +14,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 21.0 Start: environment, phase 20's open items | DONE | `TimelineTests.theSameMomentInTwoZones` green (core `--filter TimelineTests`, 17 of 17) | macOS 27.2's ICU says "GMT+0" for a zero offset; the test accepts the system's words. Q49: nothing new until a crash comes back. Q50: needs the user's UI run (Automation Mode) |
-| 21.1 Prototypes of the seven features, both artifacts republished | IN_PROGRESS | 9acae04 (boards, `features.py`, `render.py`), 559dc06 (search tokens); prototype 1793947311-d952, system 1793947293-16c2, every sent file equal to `design/` by SHA-256 | Both artifacts equal to `design/` before the change, no page edits to take in. Boards drawn locally in both themes (`render.py`). Waiting for the user's choice |
+| 21.1 Prototypes of the seven features, both artifacts republished | DONE | 9acae04 (boards, `features.py`, `render.py`), 559dc06 (search tokens), this step's commit (the choices); prototype 1793947874-35f5, system 1793947293-16c2, every sent file equal to `design/` by SHA-256 | Both artifacts equal to `design/` before the change, no page edits to take in. The user chose on 2026-11-06 (see Decisions); F28 is the user's own variant, drawn on its board |
 | 21.2 F36 agent icons, F31 Codex Full Access | TODO | | |
 | 21.3 F26 run a suggested command | TODO | | |
 | 21.4 F28 notification history | TODO | | Model and store may start before the choice |
@@ -48,6 +48,14 @@ The user's decisions of 2026-11-05 (the phase file and the start message of 2026
 - F28 (the plan's defaults): the last 20 notifications, kept across restarts; a click opens the session; a clear action; only what the notification itself showed.
 - F26 (the plan's defaults): the button acts only on the user's click and only while the agent waits for input; the command joined into one line, control characters dropped, shown in full before the click.
 - F33 (the plan's defaults): Cmd+F in the open file; Shift+Cmd+F in all files, a click opens the file at the line; Shift+Cmd+O goes to a file by name (Cmd+P stays). No replace.
+- The user's choices from the boards (2026-11-06):
+  - F36: B, the colour logos at 14 pt; the shell keeps `$` at 15 pt.
+  - F31: A, an amber `exclamationmark.shield` after the agent's mark, with a tooltip; the pane header's "Full Access · no sandbox, no approvals".
+  - F26: A, a ▶ button left of the suggested command's line; its hover shows the joined command; off while the agent works or waits for a permission, the tooltip says why.
+  - F28: the user's own variant (not A, B or C): a history button (`clock.arrow.circlepath`) right after "Attention" and its count; a click opens the last 20 as a popup with Clear History; Esc or a click outside closes it.
+  - F29: A, a chip with a colour square and the name, a 2 pt line of the group's colour under its tabs.
+  - F32: A, Code / Split / Preview as a switch in the editor's path bar; Split on a file's first open; the mode kept per file.
+  - F33: A, Find in Files as a popup over the window; Cmd+F in the file and Shift+Cmd+O go to file as drawn.
 - 21.1: prototypes of all seven features in both themes on the phase 15 design system; F36 with two or three icon sizes; both artifacts republished (ADR-012: compared with `design/`, the user's page edits taken in their own commit, never force); links given and the session stops until the user chooses; what does not depend on the choice (the group model, the notification store, the background search) may go on meanwhile.
 - A schema change: before the user's first launch, say what to copy (Q38). Tests never touch the user's data.
 - Real CLIs for F26 and F31 are paid: at most one short request per provider, in a fixture folder, announced first; SHA-256 of the global CLI configs before and after.
@@ -64,9 +72,9 @@ Filled when the build is ready.
 
 ## Next actions
 
-21.1: the user chooses on the page "Features · phase 21": F36 Now / A / B / C; F31 A / B; F26 A / B; F28 A / B / C; F29 A / B; F32 A / B; F33 A (popup) / B (side panel).
+21.2: F36 the colour logos at 14 pt in the tab strip (and wherever the tab's mark is shown), F31 "Codex — Full Access" in "+ Session" with `--sandbox danger-full-access --ask-for-approval never` for that tab only, the shield mark and the pane header chip.
 
-Meanwhile (does not depend on the choice): the group model `TabGroups.swift` with its tests and its setting row; the notification history store (the last 20, a setting row); the `.md` view mode per file; the background Find in Files engine in `AIDeskCore`.
+Before it, choice-independent parts may go first: the group model `TabGroups.swift` (written, untested, uncommitted) with its tests and its setting row; the notification history store; the background Find in Files engine.
 
 Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48); the full `check.sh` again on a quiet Mac in 21.8.
 
