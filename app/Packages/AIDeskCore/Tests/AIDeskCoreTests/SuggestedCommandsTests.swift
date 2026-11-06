@@ -33,6 +33,28 @@ struct SuggestedCommandsTests {
         #expect(found.map(\.text) == ["!ls -la"])
     }
 
+    /// Words in a colour with the spaces between them never written, as
+    /// Claude Code draws its recap: each word is a run of its own.
+    private func prose(_ words: [String], _ colour: String, width: Int = 60) -> [Cell] {
+        row(words.flatMap { [($0, colour), (" ", nil)] }, width: width)
+    }
+
+    @Test func aBangWordInColouredProseIsNotACommand() {
+        // The user's screen (2026-11-06): a recap naming merge requests !221 and !222.
+        let recap = [
+            prose(["recap:", "MR", "!221", "(ранний", "перенос)"], "dim"),
+            prose(["шаг:", "ваше", "«мержди»", "для", "!222."], "dim"),
+            prose(["!223", "starts", "this", "line"], "dim"),
+        ]
+        #expect(SuggestedCommands.find(in: recap).isEmpty)
+        // Inline code between plain words, twice on one line, still counts.
+        let two = [row([("Run ", nil), ("! ls", "c"), (" or ", nil), ("! pwd", "c"), (".", nil)])]
+        #expect(SuggestedCommands.find(in: two).map(\.text) == ["! ls", "! pwd"])
+        // A number after the `!` is a reference, not a command.
+        #expect(SuggestedCommands.find(in: [row([("see ", nil), ("!222", "c")])]).isEmpty)
+        #expect(SuggestedCommands.cleaned(["! 222 and more"]) == nil)
+    }
+
     @Test func theAgentsOwnWrapIsJoinedIntoOneLine() {
         let width = 20
         // Cut inside a word at the last column: joined without a space.
@@ -93,6 +115,36 @@ struct SuggestedCommandsTests {
         #expect(SuggestedCommands.reasonNotNow(agent: agent, status: try status(.working, .background)) != nil)
         #expect(SuggestedCommands.reasonNotNow(agent: agent, status: try status(.idle, .ended)) != nil)
         #expect(SuggestedCommands.reasonNotNow(agent: agent, status: .unknown) != nil)
+    }
+
+    @Test func theShellModeIsSeenOnTheInputRowWhenTheHintIsHidden() {
+        typealias Screen = SuggestedCommands.PromptScreen
+        let rule = String(repeating: "─", count: 20)
+        // Claude Code 2.1.319, a path in the command: the completion list
+        // takes the place of "! for shell mode" (the user's screen, 2026-11-06).
+        let claude = Screen(
+            rows: [rule, "!\u{A0} bash /private/tmp/x/lite-today3.sh", rule, "  ❯ /private/tmp/x/lite-today3.sh"],
+            cursorRow: 1)
+        #expect(SuggestedCommands.showsShellMode(claude))
+        #expect(SuggestedCommands.inputHolds("! bash /private/tmp/x/lite-today3.sh", inShellMode: claude))
+        #expect(!SuggestedCommands.inputHolds("! ls", inShellMode: claude))
+        #expect(!SuggestedCommands.inputHolds("! bash /private/tmp/x/lite", inShellMode: claude))
+        // Codex 0.166.0: its `!` in the prompt's column.
+        let codex = Screen(rows: ["", "! ls -la", "", "  ? for shortcuts"], cursorRow: 1)
+        #expect(SuggestedCommands.inputHolds("!ls -la", inShellMode: codex))
+        // Not switched: the typed `!` after the prompt's own mark.
+        let normal = Screen(rows: [rule, "❯ ! bash /x.sh", rule, "  ? for shortcuts"], cursorRow: 1)
+        #expect(!SuggestedCommands.showsShellMode(normal))
+        #expect(!SuggestedCommands.inputHolds("! bash /x.sh", inShellMode: normal))
+        // An earlier run's echo above the prompt is not the input.
+        let echo = Screen(rows: ["!  bash /x.sh", "  ⎿  (No content)", rule, "❯ ", rule], cursorRow: 3)
+        #expect(!SuggestedCommands.showsShellMode(echo))
+        #expect(!SuggestedCommands.inputHolds("! bash /x.sh", inShellMode: echo))
+        // A long command wrapped in the input; the hint still counts alone.
+        let wrapped = Screen(
+            rows: [rule, "!\u{A0} bash /private/tmp/very/long/", "  path/lite-today3.sh", rule], cursorRow: 2)
+        #expect(SuggestedCommands.inputHolds("! bash /private/tmp/very/long/path/lite-today3.sh", inShellMode: wrapped))
+        #expect(SuggestedCommands.showsShellMode(Screen(rows: ["> ", "  ! for shell mode"], cursorRow: 0)))
     }
 
     @Test func theShellModeIsSeenInBothCLIs() {

@@ -57,6 +57,24 @@ struct SuggestedCommandTests {
         #expect(scanner.placed.isEmpty)
     }
 
+    /// Claude Code's recap (the user's screen, 2026-11-06): grey words
+    /// placed with cursor moves, the spaces never written; `!221` and
+    /// `!222` name merge requests.
+    @Test func aRecapNamingMergeRequestsHasNoButton() {
+        let view = TerminalView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 600), font: DesignTokens.terminalFont(size: 13))
+        let scanner = SuggestedCommandScanner(view: view)
+        let grey = "\u{1B}[3m\u{1B}[38;2;153;153;153m"
+        let bytes = Array(
+            ("\(grey)recap:\u{1B}[8GMR\u{1B}[11G!221\u{1B}[16Gis\u{1B}[19Gmerged\u{1B}[39m\u{1B}[23m\r\n"
+                + "\(grey)шаг:\u{1B}[6Gваше\u{1B}[11G«мержди»\u{1B}[20Gдля\u{1B}[24G!222.\u{1B}[39m\u{1B}[23m\r\n"
+                + "Run \u{1B}[38;2;87;105;247m! ls -la\u{1B}[39m here.\r\n").utf8)
+        view.feed(byteArray: bytes[...])
+        scanner.screen.feed(bytes[...])
+        scanner.scan()
+        #expect(scanner.placed.map(\.command.text) == ["! ls -la"])
+    }
+
     @Test func theAgentsInputLineIsNotASuggestion() {
         let view = TerminalView(
             frame: NSRect(x: 0, y: 0, width: 800, height: 600), font: DesignTokens.terminalFont(size: 13))
@@ -71,22 +89,58 @@ struct SuggestedCommandTests {
 
     // MARK: The click
 
-    /// A prompt that enters the shell mode on a typed `!` at its start, as both CLIs do.
+    /// A prompt that enters the shell mode on a typed `!` at its start, as
+    /// both CLIs do, and draws it as Claude Code 2.1.319 does: `!` in the
+    /// prompt's column, the hint "! for shell mode" below; with
+    /// `completesPaths` a completion list in the hint's place.
     private final class FakePrompt {
         var typed: [UInt8] = []
         var draft: String
         var entersShellMode: Bool
         var shellModeBefore = false
+        var completesPaths = false
+        /// Return closes the completion list first; the next one runs.
+        var firstReturnClosesCompletion = false
+        private(set) var ran: [String] = []
 
         init(draft: String = "", entersShellMode: Bool = true) {
             self.draft = draft
             self.entersShellMode = entersShellMode
         }
 
-        var rows: [String] {
-            let text = draft + String(decoding: typed, as: UTF8.self)
-            let inShellMode = shellModeBefore || (entersShellMode && draft.isEmpty && text.hasPrefix("!"))
-            return ["> " + text, inShellMode ? "! for shell mode" : "? for shortcuts"]
+        /// What was typed since the last run.
+        private var pending: [UInt8] = []
+
+        func write(_ bytes: [UInt8]) {
+            typed += bytes
+            for byte in bytes {
+                if byte == 0x0D, inShellMode {
+                    if firstReturnClosesCompletion, completesPaths {
+                        firstReturnClosesCompletion = false
+                        completesPaths = false
+                        continue
+                    }
+                    ran.append(String(decoding: pending, as: UTF8.self))
+                    pending = []
+                } else if byte == 0x7F {
+                    if !pending.isEmpty { pending.removeLast() }
+                } else {
+                    pending.append(byte)
+                }
+            }
+        }
+
+        private var text: String { draft + String(decoding: pending, as: UTF8.self) }
+        private var inShellMode: Bool {
+            shellModeBefore || (entersShellMode && draft.isEmpty && text.hasPrefix("!"))
+        }
+
+        var screen: SuggestedCommands.PromptScreen {
+            let rule = String(repeating: "─", count: 20)
+            let input = inShellMode ? "!\u{A0}" + text.dropFirst() : "❯ " + text
+            let hint =
+                inShellMode ? (completesPaths ? "  ❯ /private/tmp/x.sh" : "  ! for shell mode") : "  ? for shortcuts"
+            return SuggestedCommands.PromptScreen(rows: [rule, input, rule, hint], cursorRow: 1)
         }
     }
 
@@ -94,7 +148,7 @@ struct SuggestedCommandTests {
         -> SuggestedCommandRun.Outcome
     {
         await SuggestedCommandRun.run(
-            text, write: { prompt.typed += $0 }, promptRows: { prompt.rows }, keyFlags: { flags }, wait: { _ in })
+            text, write: { prompt.write($0) }, prompt: { prompt.screen }, keyFlags: { flags }, wait: { _ in })
     }
 
     @Test func theClickTypesTheCommandAndPressesReturnInShellMode() async {
@@ -116,6 +170,24 @@ struct SuggestedCommandTests {
         let none = FakePrompt(entersShellMode: false)
         #expect(await click(none, "!ls") == .noShellMode)
         #expect(!none.typed.contains(0x0D))
+    }
+
+    /// The user's screen (2026-11-06): a command with a path; Claude Code
+    /// shows its completion list where the hint was. The `!` in the input's
+    /// column still shows the shell mode.
+    @Test func aCommandWithAPathRunsThoughTheCompletionHidesTheHint() async {
+        let prompt = FakePrompt()
+        prompt.completesPaths = true
+        #expect(await click(prompt, "! bash /private/tmp/x.sh") == .ran)
+        #expect(prompt.ran == ["! bash /private/tmp/x.sh"])
+        #expect(!prompt.typed.contains(0x7F))
+        // A Return that only closes the completion list: one more runs it.
+        let closing = FakePrompt()
+        closing.completesPaths = true
+        closing.firstReturnClosesCompletion = true
+        #expect(await click(closing, "! bash /private/tmp/x.sh") == .ran)
+        #expect(closing.typed == Array("! bash /private/tmp/x.sh\r\r".utf8))
+        #expect(closing.ran == ["! bash /private/tmp/x.sh"])
     }
 
     @Test func aPromptAlreadyInShellModeGetsNothing() async {

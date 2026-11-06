@@ -35,7 +35,7 @@ extension AppModel {
             let outcome = await SuggestedCommandRun.run(
                 command.text,
                 write: { bytes in self?.runtime.write(bytes, to: run) },
-                promptRows: { SuggestedCommandRun.promptRows(of: view) },
+                prompt: { SuggestedCommandRun.promptScreen(of: view) },
                 keyFlags: { view.keyboardEnhancementFlags },
                 wait: { try? await Task.sleep(for: $0) })
             switch outcome {
@@ -52,6 +52,11 @@ extension AppModel {
                     command.text,
                     "\(agent) did not switch to its shell mode, so nothing ran; the typed text was taken back."
                 )
+            case .stillInPrompt:
+                scanner.outcome = (
+                    command.text, "The command is in \(agent)'s prompt but did not run: press Return there to run it."
+                )
+                self?.shell.terminalFocusRequest += 1
             }
         }
     }
@@ -67,33 +72,59 @@ enum SuggestedCommandRun {
         case alreadyInShellMode
         /// The shell mode did not show: what was typed was deleted again.
         case noShellMode
+        /// Typed in the shell mode, but two Returns left it in the prompt.
+        case stillInPrompt
     }
 
     /// How long the click waits for the shell mode: `attempts` looks, `step` apart.
     static let attempts = 15
     static let step = Duration.milliseconds(100)
+    /// Looks after Return that must all still find the command in the input
+    /// before Return is pressed once more (a completion list took the first).
+    static let settleLooks = 5
 
     /// Never presses Return on text that is not in the shell mode: there it
     /// would be a prompt to the agent, a paid request the user did not ask for.
     static func run(
-        _ text: String, write: ([UInt8]) -> Void, promptRows: () -> [String], keyFlags: () -> KittyKeyboardFlags,
-        wait: (Duration) async -> Void
+        _ text: String, write: ([UInt8]) -> Void, prompt: () -> SuggestedCommands.PromptScreen,
+        keyFlags: () -> KittyKeyboardFlags, wait: (Duration) async -> Void
     ) async -> Outcome {
-        if SuggestedCommands.showsShellMode(promptRows()) { return .alreadyInShellMode }
+        if SuggestedCommands.showsShellMode(prompt()) { return .alreadyInShellMode }
         // Typed, not pasted: both CLIs enter the shell mode only on a typed
         // `!` at the start of an empty prompt.
         write(Array(text.utf8))
         for _ in 0..<attempts {
             await wait(step)
-            if SuggestedCommands.showsShellMode(promptRows()) {
-                write(key(13, legacy: 0x0D, flags: keyFlags()))
-                return .ran
+            let screen = prompt()
+            // The hint, or the typed command after the shell mode's `!` in
+            // the input: Claude Code hides the hint behind its completion
+            // list when the command holds a path.
+            if SuggestedCommands.inputHolds(text, inShellMode: screen) || SuggestedCommands.showsShellMode(screen.rows)
+            {
+                return await pressReturn(text, write: write, prompt: prompt, keyFlags: keyFlags, wait: wait)
             }
         }
         // A draft the user had in the prompt stays as it was.
         let backspace = key(127, legacy: 0x7F, flags: keyFlags())
         write(Array(repeating: backspace, count: text.count).flatMap { $0 })
         return .noShellMode
+    }
+
+    /// Return; once more only when the input still holds exactly the
+    /// command in the shell mode at every look for a while after it: a
+    /// completion list took the first Return. Never a third.
+    private static func pressReturn(
+        _ text: String, write: ([UInt8]) -> Void, prompt: () -> SuggestedCommands.PromptScreen,
+        keyFlags: () -> KittyKeyboardFlags, wait: (Duration) async -> Void
+    ) async -> Outcome {
+        for _ in 0..<2 {
+            write(key(13, legacy: 0x0D, flags: keyFlags()))
+            for _ in 0..<settleLooks {
+                await wait(step)
+                guard SuggestedCommands.inputHolds(text, inShellMode: prompt()) else { return .ran }
+            }
+        }
+        return .stillInPrompt
     }
 
     /// Return or Backspace as the terminal would send the key: the kitty
@@ -108,10 +139,11 @@ enum SuggestedCommandRun {
     /// The rows around the agent's prompt: from a few rows above the cursor
     /// to the bottom, where both CLIs show their shell mode. The agent's
     /// reply above, which may well name the shell mode, is not read.
-    static func promptRows(of view: TerminalView) -> [String] {
+    static func promptScreen(of view: TerminalView) -> SuggestedCommands.PromptScreen {
         let snapshot = view.terminalStateSnapshot()
         let rows = snapshot.dimensions.rows
         let cursor = min(max(snapshot.cursor.row, 0), max(rows - 1, 0))
-        return view.visibleRowsText(max(0, cursor - 4)..<rows)
+        let first = max(0, cursor - 4)
+        return SuggestedCommands.PromptScreen(rows: view.visibleRowsText(first..<rows), cursorRow: cursor - first)
     }
 }

@@ -50,7 +50,7 @@ public enum SuggestedCommands {
         var row = 0
         while row < lines.count {
             var consumedTo = row
-            for run in runs(in: lines[row]) where run.characters.first == "!" {
+            for run in runs(in: lines[row]) where run.characters.first == "!" && !isInProse(run, lines[row]) {
                 var pieces = [Piece(text: String(run.characters), joinsTight: false)]
                 var last = row
                 var previous = run
@@ -113,8 +113,18 @@ public enum SuggestedCommands {
         let text = String(String.UnicodeScalarView(visible)).trimmingCharacters(in: .whitespaces)
         guard text.hasPrefix("!"), text.count <= maximumLength else { return nil }
         let command = text.dropFirst().trimmingCharacters(in: .whitespaces)
-        guard !command.isEmpty, !command.hasPrefix("!") else { return nil }
+        // `!222` names a merge request or a history entry, not a command.
+        guard !command.isEmpty, !command.hasPrefix("!"), command.first?.isNumber == false else { return nil }
         return text
+    }
+
+    /// The run is a word of text drawn in its colour, not inline code: the
+    /// nearest character before or after it on the line has its colour, with
+    /// only unwritten cells between (Claude Code's recap draws each word so).
+    private static func isInProse(_ run: Run, _ line: [Cell]) -> Bool {
+        let before = line[..<run.start].last { !$0.character.isWhitespace }
+        let after = line[min(run.end, line.count)...].first { !$0.character.isWhitespace }
+        return before?.colour == run.colour || after?.colour == run.colour
     }
 
     private struct Run {
@@ -181,14 +191,63 @@ public enum SuggestedCommands {
         }
     }
 
-    /// The agent CLI is in its shell mode: Claude Code's hint "! for shell
+    /// The agent CLI's hint of its shell mode: Claude Code's "! for shell
     /// mode" (2.1.319; "bash mode" before), Codex's "Shell mode" (0.166.0).
-    /// The click presses Return only when this appeared after the command
-    /// was typed: otherwise the typed text could be a prompt.
+    /// Claude Code shows its completion list in the hint's place when the
+    /// command holds a path, so the hint alone is not enough.
     public static func showsShellMode(_ screen: [String]) -> Bool {
         screen.contains { line in
             line.range(of: "shell mode", options: .caseInsensitive) != nil
                 || line.range(of: "bash mode", options: .caseInsensitive) != nil
         }
+    }
+
+    /// The rows around the agent's prompt as the screen shows them, and
+    /// which of them holds the cursor (the end of what is typed).
+    public struct PromptScreen: Equatable, Sendable {
+        public let rows: [String]
+        public let cursorRow: Int
+
+        public init(rows: [String], cursorRow: Int) {
+            self.rows = rows
+            self.cursorRow = cursorRow
+        }
+    }
+
+    /// The agent CLI is in its shell mode: its hint shows, or its input
+    /// starts with the shell mode's `!` in the prompt's own column, where
+    /// the prompt otherwise draws its mark (Claude Code `❯`, Codex `›`).
+    public static func showsShellMode(_ screen: PromptScreen) -> Bool {
+        showsShellMode(screen.rows) || shellModeInput(screen) != nil
+    }
+
+    /// The input is in the shell mode and holds exactly `command` (a
+    /// suggestion starting with `!`): the click typed it and the CLI took
+    /// the `!` as its switch. Spaces are not compared: the input wraps them
+    /// away. A completion that changed the text does not count.
+    public static func inputHolds(_ command: String, inShellMode screen: PromptScreen) -> Bool {
+        guard command.hasPrefix("!"), let input = shellModeInput(screen) else { return false }
+        let wanted = withoutSpaces(command.dropFirst())
+        return !wanted.isEmpty && withoutSpaces(input) == wanted
+    }
+
+    /// What follows the shell mode's `!` in the input: from the cursor's row
+    /// up through the input's wrapped rows (indented by the prompt's width)
+    /// to its first row, which must start with `!` in the first column.
+    private static func shellModeInput(_ screen: PromptScreen) -> String? {
+        guard screen.rows.indices.contains(screen.cursorRow) else { return nil }
+        var first = screen.cursorRow
+        while first > 0, first > screen.cursorRow - 10, isWrappedInput(screen.rows[first]) { first -= 1 }
+        let head = screen.rows[first]
+        guard head.first == "!" else { return nil }
+        return String(head.dropFirst()) + screen.rows[(first + 1)..<(screen.cursorRow + 1)].joined()
+    }
+
+    private static func isWrappedInput(_ row: String) -> Bool {
+        row.hasPrefix("  ") && row.contains { !$0.isWhitespace && $0 != "\0" }
+    }
+
+    private static func withoutSpaces<S: StringProtocol>(_ text: S) -> String {
+        String(text.filter { !$0.isWhitespace && $0 != "\0" })
     }
 }
