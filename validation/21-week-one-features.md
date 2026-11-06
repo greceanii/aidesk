@@ -1,0 +1,63 @@
+# Phase 21 — the first week's features: validation
+
+Date: 2026-11-06. macOS 27.2 (26B123), Apple M2 Pro (Mac14,10), 32 GB; screens: the built-in Retina display (main) and two 1920 × 1080 displays at 1x. Branch `phase-21` from `origin/main` c80a020; build `1.1.0 (9)`. Claude Code 2.1.319, Codex CLI 0.166.0, SwiftTerm 1.99.0. The handoff: [`handoffs/21-week-one-features.md`](../handoffs/21-week-one-features.md). Raw files stay local in `validation/21-week-one-features/raw/` (ignored by Git, as every `raw/`).
+
+## The features and their proof
+
+The user's choices on the boards (2026-11-06) are in the handoff's "Decisions". Each feature has tests through the core and the app; the look is the user's (below).
+
+| Feature | Built | Tests |
+|---|---|---|
+| F36 agent logos (B) | The Claude Code and Codex logos at `agent-logo-size` 14 pt in tabs and the sessions popup; the shell's `$` at `shellMark` 15 pt | `DesignTokensTests` (the tokens), snapshots |
+| F31 Codex — Full Access (A) | A separate "+ Session" item per environment; `--sandbox danger-full-access --ask-for-approval never` for that tab's runs only (the flags from the installed Codex's `--help`; never `--dangerously-bypass-hook-trust`); the amber shield and the pane header's chip; setting row `fullAccessSessions` | `FullAccessTests`, `LaunchProfileResolverTests.fullAccessIsCodexsPresetForThatLaunchOnly`, the store's restart test |
+| F26 ▶ for a suggested command (A) | A second, unseen SwiftTerm `Terminal` reads the agent's output (SwiftTerm 1.99.0 exposes no cell colours); a `!` command in one colour is found, joined into one line, controls dropped, and gets a ▶; the click types it and presses Return only when the CLI shows its shell mode, else deletes what it typed; nothing while the agent works or asks for a permission | `SuggestedCommandsTests` (core, 7), `SuggestedCommandTests` (app, 7) on recordings of the real CLIs (`app/Fixtures/suggested-commands/`) |
+| F28 notification history (the user's variant) | A history button after "Attention"; a popup with the last 20 (title, session, project, time), a click opens the session, Clear History; setting row `notificationHistory` | `NotificationHistoryTests` (core), `NotificationHistoryAppTests` (2), `AttentionTests.aWaitingSessionElsewhereIsBadgedNotifiedAndJumpedTo` |
+| F29 tab groups (A) | Chrome's groups without "move to a new window": chip and 2 pt line, nine colours, collapse (a waiting agent's dot on a collapsed chip), the group panel, the tab's menu, drag in and out, Close Group with the usual question; ⌥⇧⌘G / ⌥⌘G; setting row `tabGroups` | `TabGroupsTests` (core, 12), `TabGroupAppTests` (3) |
+| F32 Markdown (A) | Code / Split / Preview in the path bar per file (`markdownModes`); the preview parsed off the main thread; links and images as SECURITY.md allows | `MarkdownTests` (core, 5), `MarkdownAppTests` (2) |
+| F33 search (A) | Edit → Find routes Find / Next / Previous / Use Selection to the focused view: the editor's own find bar (Aa / W / .*, "2 of 4") or a terminal's SwiftTerm bar; Find in Files (⇧⌘F) as a popup with a cancellable background search; Go to File (⇧⌘O) as a popup; no replace | `TextFindTests` (core, 3), `FindAppTests` (app, 3, including "no shortcut on two menu items") |
+
+The app's Edit menu had no Find items before this phase (a hosted test's dump of `NSApp.mainMenu`): Cmd+F did nothing in the editor or a terminal. SwiftUI's default Edit menu on this macOS has none.
+
+## Find in Files on a large project
+
+`Scripts/perf-files.sh` (Release, started like Finder on a data folder of its own; the measurement added in this phase): a generated project of 58 005 files — `vendor` (25 000), `node_modules` (30 000), 3000 sources, a 1 MB PHP file, a large JSON file and a 12 MB SQL dump. Load 34–40 (a virtual machine running).
+
+| Query | Time to the result | Found |
+|---|---|---|
+| `zz9qq` (nothing: the whole walk, the first search, cold cache) | 383.1 ms | 0 |
+| `payment` | 5.0 ms | 2000 (the limit) in 1 file |
+| `paginate`, whole words | 13.8 ms | 2000 (the limit) in 1 file |
+| `class \w+Job\d+`, regex, match case | 110.8 ms | 300 in 300 files |
+| `BillingReportController`, match case | 116.4 ms | 2 in 2 files |
+
+3004 files searched, `vendor` and `node_modules` skipped, the 12 MB dump skipped as over 10 MB. The main thread's longest stall during the five searches **8.6 ms** (a 10 ms timer's lateness); a search cancelled 30 ms in returned in 0.1 ms. Find File on the same project for comparison: first result 89.9 ms, p50 76.2 ms. JSON in `app/build/perf-files/20261106-102936/`.
+
+## Perf-smoke
+
+`Scripts/perf-smoke.sh`'s profile v2 (the same main screen as phase 20's last row: the built-in Retina display, 1280 × 760, 30 fixture PTYs, 1000 saved sessions), run as an interleaved A/B because the Mac was in the user's use (a VM, load 3–17): A = `origin/main` c80a020 (the code before phase 21, a `git archive` copy built apart in the scratchpad), B = 8394da6 (this phase's code; built before the version became 1.1.0 (9), so it reports build 8). Eight rounds a side, 10:34–12:02. A run counts only with the window visible at the sample's start and end; ten were dropped (the window covered). The JSON of all sixteen: `raw/perf-smoke-ab/`.
+
+| Run | Footprint MB | Idle CPU % | Switch p50 / p95 ms | 5 busy agents during % | Load |
+|---|---|---|---|---|---|
+| A1 | 116.5 | 10.51 | 17.5 / 23.3 | 10.7 | 3.45 |
+| B2 | 122.2 | 11.05 | 17.9 / 20.5 | 6.2 | 2.61 |
+| B4 | 136.8 | 8.28 | 35.8 / 37.9 | 5.1 | 5.67 |
+| A6 | 132.2 | 7.88 | 11.7 / 15.5 | 5.2 | 5.21 |
+| B7 | 121.9 | 10.03 | 16.2 / 18.5 | 6.3 | 3.25 |
+| B8 (the row) | 121.5 | 8.59 | 12.0 / 15.7 | 4.4 | 2.99 |
+
+- The adjacent pair A1 / B2: footprint +5.7 MB (+5%, the seven features' code and views), idle CPU +0.54 points (+5%), switch p95 −2.8 ms. B4 / A6 (30 min apart) both in the heavier state of about 133 MB phases 16–20 saw: footprint +4.6 MB, CPU +0.40 points.
+- B4's 37.9 ms p95 is the Mac's state, not the code: B7 and B8, the same app later, gave 18.5 and 15.7 ms.
+- Against the phase 20 row 085ece0: footprint 121.5 against 137.9 MB, idle CPU 8.59 against 11.69%, p95 15.7 against 49.0 ms. **No regression; no new constant idle CPU** (+0.54 points in the adjacent pair, inside the 7.9–11.1% both codes spread over). The row is recorded in `validation/perf-smoke.md` (B8).
+- Large output (1 000 000 lines, a hidden run): B 3.96–6.04 s recorded, A 5.54–5.85 s; lost 0 bytes in every run.
+
+## The build
+
+BUILD-PLACEHOLDER
+
+## Checks
+
+CHECKS-PLACEHOLDER
+
+## The user's look at build 9
+
+LOOK-PLACEHOLDER
