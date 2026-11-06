@@ -13,8 +13,8 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 21.0 Start: environment, phase 20's open items | IN_PROGRESS | `TimelineTests.theSameMomentInTwoZones` green (core `--filter TimelineTests`, 17 of 17) | macOS 27.2's ICU says "GMT+0" for a zero offset; the test accepts the system's words. Q49: nothing new until a crash comes back. Q50: needs the user's UI run (Automation Mode) |
-| 21.1 Prototypes of the seven features, both artifacts republished | TODO | | Stops for the user's choice |
+| 21.0 Start: environment, phase 20's open items | DONE | `TimelineTests.theSameMomentInTwoZones` green (core `--filter TimelineTests`, 17 of 17) | macOS 27.2's ICU says "GMT+0" for a zero offset; the test accepts the system's words. Q49: nothing new until a crash comes back. Q50: needs the user's UI run (Automation Mode) |
+| 21.1 Prototypes of the seven features, both artifacts republished | IN_PROGRESS | 9acae04 (boards, `features.py`, `render.py`), 559dc06 (search tokens); prototype 1793947311-d952, system 1793947293-16c2, every sent file equal to `design/` by SHA-256 | Both artifacts equal to `design/` before the change, no page edits to take in. Boards drawn locally in both themes (`render.py`). Waiting for the user's choice |
 | 21.2 F36 agent icons, F31 Codex Full Access | TODO | | |
 | 21.3 F26 run a suggested command | TODO | | |
 | 21.4 F28 notification history | TODO | | Model and store may start before the choice |
@@ -64,7 +64,11 @@ Filled when the build is ready.
 
 ## Next actions
 
-21.1: the prototype boards of F26, F28, F29, F31, F32, F33, F36 in both themes; compare both artifacts with `design/` before changing it.
+21.1: the user chooses on the page "Features · phase 21": F36 Now / A / B / C; F31 A / B; F26 A / B; F28 A / B / C; F29 A / B; F32 A / B; F33 A (popup) / B (side panel).
+
+Meanwhile (does not depend on the choice): the group model `TabGroups.swift` with its tests and its setting row; the notification history store (the last 20, a setting row); the `.md` view mode per file; the background Find in Files engine in `AIDeskCore`.
+
+Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48); the full `check.sh` again on a quiet Mac in 21.8.
 
 ## Completion criteria
 
