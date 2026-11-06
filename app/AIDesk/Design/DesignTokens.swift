@@ -291,6 +291,13 @@ enum DesignTokens {
     /// The shell's "$" beside the agents' logos (phase 21, F36).
     static let shellMarkFontSize: CGFloat = 15
     static let shellMarkFont = Font.system(size: shellMarkFontSize, design: .monospaced)
+    /// The Markdown preview's headings (phase 21, F32); levels 4 to 6 are `bodyStrongFont`.
+    static let markdownH1FontSize: CGFloat = 22
+    static let markdownH1Font = Font.system(size: markdownH1FontSize, weight: .semibold)
+    static let markdownH2FontSize: CGFloat = 17
+    static let markdownH2Font = Font.system(size: markdownH2FontSize, weight: .semibold)
+    static let markdownH3FontSize: CGFloat = 14
+    static let markdownH3Font = Font.system(size: markdownH3FontSize, weight: .semibold)
     /// The symbol of an empty window, at `emptyStateIcon`.
     static let emptyStateIconFont = Font.system(size: emptyStateIcon)
 
@@ -302,6 +309,8 @@ enum DesignTokens {
         "terminal": (terminalFontSize, false), "editor": (editorFontSize, false),
         "lineNumber": (lineNumberFontSize, false), "fact": (factFontSize, false), "mark": (markFontSize, false),
         "shellMark": (shellMarkFontSize, false), "usageFigure": (usageFigureFontSize, true),
+        "markdownH1": (markdownH1FontSize, true), "markdownH2": (markdownH2FontSize, true),
+        "markdownH3": (markdownH3FontSize, true),
     ]
 
     // MARK: Spacing

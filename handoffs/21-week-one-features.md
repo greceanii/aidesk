@@ -19,7 +19,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 21.3 F26 run a suggested command | DONE | this step's commit; `SuggestedCommandsTests` (core, 7), `SuggestedCommandTests` (app, 7, on the real output of both CLIs) | One short paid request each to Claude Code 2.1.319 and Codex 0.166.0 in `/private/tmp/aidesk-fixtures/phase-00/proj-a` (approved), plus local `!ls -la` runs without a request; the global CLI configs' SHA-256 equal before and after (`validation/21-week-one-features/raw/config-checksums-*.txt`, not in Git). SECURITY.md row. The click on a real CLI: in the user's look in 21.8 |
 | 21.4 F28 notification history | DONE | this step's commit; `NotificationHistoryAppTests` (2), `AttentionTests.aWaitingSessionElsewhereIsBadgedNotifiedAndJumpedTo` (the real hook path records what was posted), `NotificationHistoryTests` (core) | The popup's look: in the user's look in 21.8 |
 | 21.5 F29 tab groups | DONE | this step's commit; `TabGroupAppTests` (3), `TabGroupsTests` (core, 12) | ⌥⇧⌘G instead of the board's ⇧⌘G (see Decisions). The look and the drag with the mouse: in the user's look in 21.8 |
-| 21.6 F32 Markdown preview | TODO | | The mode store done in 21.2 |
+| 21.6 F32 Markdown preview | DONE | this step's commit; `MarkdownTests` (core, 5), `MarkdownAppTests` (2), `DesignTokensTests` (the new type styles) | Type styles `markdown-h1/h2/h3` added to `tokens.json` (to republish in 21.8). Not done: the preview following the editor's scroll in Split (see Not implemented). The look: in the user's look in 21.8 |
 | 21.7 F33 search | TODO | | The background search may start before the choice |
 | 21.8 Tests, perf-smoke, documents, zip, report | TODO | | |
 
@@ -41,9 +41,13 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - F29: `AppModel.tabGroupsByProject` over `TabGrouping`; `tabs(of:)` keeps a group's tabs together, so Cmd+1…9, Show Next Tab and Move Tab follow the strip. The strip draws each group's chip (a square of its colour, the name; collapsed, the count and the dot of the most urgent session in the Attention queue, the tooltip listing the tabs) and a 2 pt line of its colour under the chip and its tabs. A click on the chip collapses or expands it; collapsing the group of the active tab shows the nearest tab outside it; choosing a tab of a collapsed group expands it. A right click opens the panel: the name (focused, Return keeps it), the nine colours, New Session in ▸ Shell / Claude Code / Codex, Collapse Group (⌥⌘G), Ungroup, Close Group…. The tab's menu: Add Tab to Group ▸ New Group (⌥⇧⌘G, "Group N" in the next colour, its panel open) / the project's groups, Remove from Group. Dragging: phase 16's drag through `TabGrouping.drop` (inside a group joins it, outside leaves it), a drop onto a collapsed chip joins at its end. Close Group…: ended sessions go to History at once; with some running, "Close the group “API”?" with "2 sessions in API run. Closing stops them and moves them to History." Session menu: Add Tab to New Group, Collapse / Expand Group. Saved in the `tabGroups` row with closed tabs kept in their group; a deleted session leaves it.
 
+- F32: a Code / Split / Preview segmented control in the editor's path bar for `.md`, `.markdown`, `.mdown`, `.mkd`; Split on a file's first open; the mode per file (`markdownModes` row). The preview (`MarkdownPreview`) draws headings (type styles `markdown-h1/h2/h3`), paragraphs with emphasis, code and links, bulleted, numbered and task lists with nesting, quotes, fenced code, tables, rules and images on a line of their own; parsed off the main thread 250 ms after the last edit. Links: http(s) to the browser on a click, project files to the editor, the rest refused with the reason in a chip. Images: project bitmaps only; a remote one is a box naming the host, never fetched.
+
 ## Not implemented
 
 See the step table.
+
+- F32: in Split the preview does not follow the editor's scroll yet (the board's note); each pane scrolls on its own. The blocks keep their source line (`MarkdownBlockAt.line`) for it.
 
 ## Decisions
 
@@ -80,9 +84,9 @@ Filled when the build is ready.
 
 ## Next actions
 
-21.6: F32 Markdown: Code / Split / Preview as a segmented control in the editor's path bar for `.md` files, Split on a file's first open, the mode per file (`MarkdownModes`, the `markdownModes` row); the preview of headings, lists, tables, code, links and project images, no remote load; SECURITY.md row.
+21.7: F33 search: Cmd+F find bar in the open file (Aa / W / .*, "2 of 3", ↩ / ⇧↩, ⌘G / ⇧⌘G, Esc), Shift+Cmd+F Find in Files as a popup with a background engine in AIDeskCore (off the main thread, cancellable, 250 ms debounce, skips generated and ignored folders, files over 10 MB and binaries, at most 2000 matches; a click opens the file at the line), Shift+Cmd+O go to file (Cmd+P stays).
 
-Then 21.7 (F33), 21.8.
+Then 21.8.
 
 Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48). In 21.3's full run `PopupSizingTests.thePopupsSearchFieldHasTheFocus` and `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed once and passed on a rerun of both suites (22 of 22); the full `check.sh` again on a quiet Mac in 21.8.
 

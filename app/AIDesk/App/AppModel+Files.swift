@@ -213,6 +213,34 @@ extension AppModel {
         return document
     }
 
+    // MARK: Markdown (phase 21, F32)
+
+    /// Code, Split or Preview for a Markdown file; Split the first time.
+    func markdownMode(of document: TextDocument) -> MarkdownViewMode {
+        markdownModes.mode(for: document.openedPath)
+    }
+
+    func setMarkdownMode(_ mode: MarkdownViewMode, of document: TextDocument) {
+        if markdownModes.set(mode, for: document.openedPath) { persistence.save(markdownModes.saved) }
+    }
+
+    /// A link clicked in the preview: a web page opens in the browser, a
+    /// file of the project in the editor; anything else is refused, with why.
+    func openMarkdownLink(_ link: String, from document: TextDocument) -> String? {
+        switch MarkdownTarget.resolve(link, from: document.openedPath, root: document.root) {
+        case .web(let url):
+            NSWorkspace.shared.open(url)
+            return nil
+        case .projectFile(let path):
+            guard FileManager.default.fileExists(atPath: path), !FileManager.default.directoryExists(atPath: path)
+            else { return "\((path as NSString).lastPathComponent) is not a file of the project." }
+            guard openFile(path) != nil else { return "The file could not be opened." }
+            return nil
+        case .refused(let reason):
+            return reason
+        }
+    }
+
     /// A link clicked in a session's terminal (F1): a web or mail address
     /// opens in its app; a file of the shown workspace opens in the editor,
     /// any other file or folder is shown in Finder. Nothing is run.

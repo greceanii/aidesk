@@ -67,6 +67,7 @@ extension AppModel {
         restoreViews(saved)
         restoreAttention(saved.attention)
         notificationHistory = NotificationHistory(saved.notices)
+        markdownModes = MarkdownModes(saved.markdownModes)
         for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }
         for (project, groups) in Dictionary(grouping: saved.tabGroups, by: \.project) {
             tabGroupsByProject[project] = TabGrouping(saved: groups)

@@ -173,6 +173,8 @@ final class AppModel {
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
     /// Each project's tab groups (phase 21, F29).
     var tabGroupsByProject: [ProjectID: TabGrouping] = [:]
+    /// The view of each Markdown file the user chose (phase 21, F32).
+    var markdownModes = MarkdownModes()
     /// The folded trees of the projects island, kept in the store (phase 20, F25).
     var foldedTrees: Set<SavedFoldedTree> = []
     /// The last tab moved by Move Tab Left / Right: the row keeps it in view.

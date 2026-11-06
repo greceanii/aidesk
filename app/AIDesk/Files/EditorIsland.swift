@@ -164,6 +164,24 @@ private struct EditorToolbar: View {
                     .accessibilityIdentifier("editor-mode")
             }
             Spacer(minLength: 4)
+            if MarkdownViewMode.isMarkdown(document.openedPath), case .text = document.content {
+                // Code / Split / Preview (phase 21, F32; the user's choice A).
+                Picker(
+                    "Markdown view",
+                    selection: Binding(
+                        get: { model.markdownMode(of: document) },
+                        set: { model.setMarkdownMode($0, of: document) })
+                ) {
+                    Text("Code").tag(MarkdownViewMode.code)
+                    Text("Split").tag(MarkdownViewMode.split)
+                    Text("Preview").tag(MarkdownViewMode.preview)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help("Show the text, the text and its preview, or the preview")
+                .accessibilityIdentifier("markdown-mode")
+            }
             if !model.editorSettings.autosave && document.isEditable {
                 // Save as you type is off (Settings → Editor): saving is the user's.
                 Button("Save") { Task { await document.save() } }
@@ -384,14 +402,31 @@ private struct EditorContent: View {
         case .failed(let reason):
             message("\(reason) Nothing was changed on disk.", symbol: "exclamationmark.triangle")
         case .text:
-            CodeTextView(
-                document: document, isEditable: document.isEditable, highlightRevision: document.highlightRevision,
-                highlight: document.highlight,
-                onFocusChange: { focused in model.editorFocusChanged(focused, document: document) }
-            )
-            .clipped()
-            .id(document.key)
+            if MarkdownViewMode.isMarkdown(document.openedPath) {
+                switch model.markdownMode(of: document) {
+                case .code: code
+                case .split:
+                    HStack(spacing: 0) {
+                        code
+                        Rectangle().fill(DesignTokens.separator).frame(width: 1)
+                        MarkdownPreview(model: model, document: document)
+                    }
+                case .preview: MarkdownPreview(model: model, document: document)
+                }
+            } else {
+                code
+            }
         }
+    }
+
+    private var code: some View {
+        CodeTextView(
+            document: document, isEditable: document.isEditable, highlightRevision: document.highlightRevision,
+            highlight: document.highlight,
+            onFocusChange: { focused in model.editorFocusChanged(focused, document: document) }
+        )
+        .clipped()
+        .id(document.key)
     }
 
     private func message(_ text: String, symbol: String) -> some View {
