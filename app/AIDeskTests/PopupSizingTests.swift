@@ -65,8 +65,8 @@ struct PopupSizingTests {
     }
     /// With the hosting view inside a container (F34) the popup's search
     /// field still takes the focus once the panel is shown, so typing reaches
-    /// it (checked after the user's UI run of 2026-11-05, whose typing misses
-    /// came from a window across two screens, not from the panel).
+    /// it (checked after the user's UI runs of 2026-11-05, whose typing
+    /// misses `origin/main`'s code had too: RISKS Q50).
     @Test func thePopupsSearchFieldHasTheFocus() async throws {
         let screen = try #require(NSScreen.main)
         let visible = screen.visibleFrame
