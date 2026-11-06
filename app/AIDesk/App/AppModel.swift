@@ -171,6 +171,8 @@ final class AppModel {
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
     /// The order of the tabs where the user changed it (phase 16, F17).
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
+    /// Each project's tab groups (phase 21, F29).
+    var tabGroupsByProject: [ProjectID: TabGrouping] = [:]
     /// The folded trees of the projects island, kept in the store (phase 20, F25).
     var foldedTrees: Set<SavedFoldedTree> = []
     /// The last tab moved by Move Tab Left / Right: the row keeps it in view.
@@ -511,6 +513,7 @@ final class AppModel {
         sessions.removeAll { $0 === item }
         sessionIndex.remove(item)
         if item.fullAccess { persistFullAccess() }
+        if tabGroupsByProject[item.projectID]?.group(of: item.id) != nil { persistTabGroups() }
     }
 
     /// The Full Access tabs (phase 21, F31), saved with the next batch.

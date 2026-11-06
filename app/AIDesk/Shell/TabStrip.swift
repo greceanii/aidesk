@@ -24,13 +24,16 @@ struct TabStrip: View {
     /// begins: while lifted, that tab is laid out with no width.
     @State private var gapWidth: CGFloat = 150
     @State private var rows = ReorderRows<SessionID>()
+    /// The collapsed chips on screen, for a drop onto one (F29).
+    @State private var chipFrames: [TabGroup.ID: ClosedRange<CGFloat>] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated private static let space = "tab-row"
 
-    /// `before` nil is after the last tab.
+    /// `before` nil is after the last tab; `into` a collapsed group's chip.
     private struct DropSlot: Equatable {
         var before: SessionID?
+        var into: TabGroup.ID?
     }
 
     struct ScrollEdges: Equatable {
@@ -42,8 +45,14 @@ struct TabStrip: View {
     }
 
     var body: some View {
-        let tabs = model.tabs(of: project.id)
+        // Chips and the tabs of expanded groups (F29); a collapsed group's tabs are not laid out.
+        let strip = model.tabStrip(of: project.id)
+        let shown = strip.compactMap { entry -> SessionID? in
+            if case .tab(let id, _) = entry { return id }
+            return nil
+        }
         let active = model.activeSession(of: project.id)?.id
+        let grouping = model.tabGrouping(of: project.id)
         HStack(spacing: 2) {
             ScrollArrow(symbol: "chevron.left", label: "Scroll Tabs Left", enabled: edges.canGoBack) {
                 position.scrollTo(x: max(0, edges.offset - edges.visibleWidth * 0.8))
@@ -51,29 +60,29 @@ struct TabStrip: View {
             .accessibilityIdentifier("tabs-scroll-left")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
-                    ForEach(tabs) { item in
-                        // In a drag the tab leaves its place and the others open a gap.
-                        let isLifted = slot != nil && item.id == dragged
-                        TabButton(
-                            model: model, item: item, isActive: item.id == active,
-                            isInSecondPane: item.id == model.secondarySession?.id
-                        )
-                        .frame(width: isLifted ? 0 : nil)
-                        .opacity(isLifted ? 0 : 1)
-                        .clipped()
-                        .padding(.leading, slot?.before == item.id ? gapWidth : 0)
-                        .padding(.trailing, slot == DropSlot(before: nil) && item.id == tabs.last?.id ? gapWidth : 0)
-                        .onDrag {
-                            dragged = item.id
-                            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
-                            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
+                    ForEach(strip, id: \.stripID) { entry in
+                        switch entry {
+                        case .chip(let group, let members):
+                            TabGroupChip(
+                                model: model, project: project.id, group: group, members: members,
+                                isDropTarget: slot?.into == group.id
+                            )
+                            .overlay(alignment: .bottom) {
+                                if !group.isCollapsed { TabGroupLine(color: group.color) }
+                            }
+                            .onGeometryChange(for: CGRect.self) {
+                                $0.frame(in: .named(Self.space))
+                            } action: { frame in
+                                chipFrames[group.id] = group.isCollapsed ? frame.minX...frame.maxX : nil
+                            }
+                            .onDisappear { chipFrames[group.id] = nil }
+                        case .tab(let id, let groupID):
+                            if let item = model.session(id) {
+                                tabButton(
+                                    item, active: active, last: shown.last,
+                                    line: groupID.flatMap { grouping.groups[$0]?.color })
+                            }
                         }
-                        .onGeometryChange(for: CGRect.self) {
-                            $0.frame(in: .named(Self.space))
-                        } action: { frame in
-                            rows.set(item.id, frame.minX, frame.maxX)
-                        }
-                        .onDisappear { rows.spans[item.id] = nil }
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: slot)
@@ -96,9 +105,14 @@ struct TabStrip: View {
                     isDragging: { dragged != nil },
                     update: { point in
                         guard let dragged else { return false }
-                        slot = DropSlot(
-                            before: Reorder.target(
-                                at: Double(point.x), rows: tabs.map(\.id), spans: rows.spans, moving: dragged))
+                        if let chip = chipFrames.first(where: { $0.value.contains(point.x) })?.key {
+                            // Onto a collapsed chip: the tab joins that group at its end.
+                            slot = DropSlot(before: nil, into: chip)
+                        } else {
+                            slot = DropSlot(
+                                before: Reorder.target(
+                                    at: Double(point.x), rows: shown, spans: rows.spans, moving: dragged))
+                        }
                         scrollAtEdges(point.x)
                         return true
                     },
@@ -109,7 +123,11 @@ struct TabStrip: View {
                             dragged = nil
                         }
                         guard let dragged, let slot, let item = model.session(dragged) else { return false }
-                        model.moveTab(item, before: slot.before)
+                        if let group = slot.into {
+                            model.dropTab(item, into: group)
+                        } else {
+                            model.moveTab(item, before: slot.before)
+                        }
                         return true
                     })
             )
@@ -139,6 +157,37 @@ struct TabStrip: View {
         }
     }
 
+    /// One tab, lifted out of the row while it is dragged, with its group's line.
+    private func tabButton(_ item: SessionItem, active: SessionID?, last: SessionID?, line: TabGroupColor?)
+        -> some View
+    {
+        // In a drag the tab leaves its place and the others open a gap.
+        let isLifted = slot != nil && item.id == dragged
+        return TabButton(
+            model: model, item: item, isActive: item.id == active,
+            isInSecondPane: item.id == model.secondarySession?.id
+        )
+        .overlay(alignment: .bottom) {
+            if let line { TabGroupLine(color: line) }
+        }
+        .frame(width: isLifted ? 0 : nil)
+        .opacity(isLifted ? 0 : 1)
+        .clipped()
+        .padding(.leading, slot?.before == item.id && slot?.into == nil ? gapWidth : 0)
+        .padding(.trailing, slot == DropSlot(before: nil) && item.id == last ? gapWidth : 0)
+        .onDrag {
+            dragged = item.id
+            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
+            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: { frame in
+            rows.set(item.id, frame.minX, frame.maxX)
+        }
+        .onDisappear { rows.spans[item.id] = nil }
+    }
+
     private func scrollAtEdges(_ x: CGFloat) {
         if x < ReorderDrag.edge, edges.canGoBack {
             position.scrollTo(x: max(0, edges.offset - ReorderDrag.scrollStep))
@@ -146,6 +195,45 @@ struct TabStrip: View {
             position.scrollTo(x: min(edges.contentWidth - edges.visibleWidth, edges.offset + ReorderDrag.scrollStep))
         }
     }
+}
+
+extension TabGrouping.StripItem {
+    /// A stable identity in the strip: a chip by its group, a tab by its session.
+    var stripID: String {
+        switch self {
+        case .chip(let group, _): "group-\(group.id)"
+        case .tab(let id, _): "tab-\(id)"
+        }
+    }
+}
+
+/// A tab's group entries (F29): Add Tab to Group ▸ New Group / the
+/// project's groups, and Remove from Group.
+@MainActor
+enum TabGroupMenu {
+    @MenuBuilder
+    static func entries(model: AppModel, item: SessionItem) -> [MenuEntry] {
+        let own = model.tabGrouping(of: item.projectID).group(of: item.id)
+        let others = model.tabGroups(of: item.projectID).filter { $0.id != own?.id }
+        MenuEntry.submenu("Add Tab to Group") {
+            MenuEntry.button("New Group", shortcut: TabGroupMenu.newGroupShortcut, identifier: "tab-new-group") {
+                model.addTabToNewGroup(item)
+            }
+            if !others.isEmpty { MenuEntry.divider }
+            for group in others {
+                MenuEntry.button(group.name.isEmpty ? "\(group.color.displayName) group" : group.name) {
+                    model.addTab(item, to: group.id)
+                }
+            }
+        }
+        MenuEntry.button("Remove from Group", isEnabled: own != nil, identifier: "tab-remove-from-group") {
+            model.removeFromGroup(item)
+        }
+    }
+
+    /// ⌥⇧⌘G: ⇧⌘G stays Find Previous (F33), as in every Mac editor.
+    nonisolated static let newGroupShortcut = KeyboardShortcut("g", modifiers: [.option, .shift, .command])
+    nonisolated static let collapseShortcut = KeyboardShortcut("g", modifiers: [.option, .command])
 }
 
 struct ScrollArrow: View {
@@ -239,6 +327,8 @@ struct TabButton: View {
             SessionActions.entries(model: model, item: item)
             MenuEntry.divider
             MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
+            MenuEntry.divider
+            TabGroupMenu.entries(model: model, item: item)
             MenuEntry.divider
             MenuEntry.button(
                 "Move Tab Left", shortcut: KeyboardShortcut("[", modifiers: [.shift, .option, .command]),

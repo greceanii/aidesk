@@ -58,6 +58,16 @@ struct SessionDialogs: ViewModifier {
             } message: { item in
                 Text(Self.closeMessage(item))
             }
+            .alert(
+                "Close the group “\(model.shell.closingTabGroup?.name ?? "")”?",
+                isPresented: isPresent(\.closingTabGroup), presenting: model.shell.closingTabGroup
+            ) { request in
+                Button("Close Group", role: .destructive) { model.closeTabGroupNow(request.group, in: request.project) }
+                    .keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
+            } message: { request in
+                Text(Self.closeGroupMessage(request))
+            }
             .alert(deleteTitle, isPresented: isPresent(\.deleting), presenting: model.shell.deleting) { item in
                 Button("Delete", role: .destructive) { model.delete(item) }
                 Button("Cancel", role: .cancel) {}
@@ -90,6 +100,13 @@ struct SessionDialogs: ViewModifier {
             : "The session moves to History, where Resume continues the conversation."
         return "\(program) is asked to exit; if it is still running after 4 seconds, it and everything it "
             + "started are ended. \(after)"
+    }
+
+    /// As closing a live session says (F6), for the group's running ones (F29).
+    static func closeGroupMessage(_ request: ShellState.ClosingTabGroup) -> String {
+        let name = request.name.isEmpty ? "the group" : request.name
+        let sessions = request.running == 1 ? "1 session in \(name) runs" : "\(request.running) sessions in \(name) run"
+        return "\(sessions). Closing stops them and moves them to History."
     }
 
     private var deleteTitle: String {

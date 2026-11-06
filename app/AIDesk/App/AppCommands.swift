@@ -92,6 +92,14 @@ struct AppCommands: Commands {
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                     .disabled(model.attention.items.isEmpty)
                 Divider()
+                // Tab groups (phase 21, F29).
+                Button("Add Tab to New Group") { if let item = model.currentSession { model.addTabToNewGroup(item) } }
+                    .keyboardShortcut(TabGroupMenu.newGroupShortcut)
+                    .disabled(model.currentSession?.hasTab != true)
+                Button(activeGroupIsCollapsed ? "Expand Group" : "Collapse Group") { model.toggleActiveTabGroup() }
+                    .keyboardShortcut(TabGroupMenu.collapseShortcut)
+                    .disabled(activeGroup == nil)
+                Divider()
                 SessionActions(model: model, item: model.currentSession, includesStops: true)
             }
             .disabled(!windowIsOpen)
@@ -197,6 +205,14 @@ struct AppCommands: Commands {
     /// With no tab to close, Cmd+W closes the window, as in other terminals;
     /// the app and its runs keep going (ADR-002). With the main window
     /// closed it closes the window in front, never a tab nobody sees.
+    /// The group of the tab in the main pane, for ⌥⌘G.
+    private var activeGroup: TabGroup? {
+        guard let project = model.currentProjectID, let active = model.activeSession(of: project) else { return nil }
+        return model.tabGrouping(of: project).group(of: active.id)
+    }
+
+    private var activeGroupIsCollapsed: Bool { activeGroup?.isCollapsed == true }
+
     private func closeSessionOrWindow() {
         if windowIsOpen, let item = model.currentSession {
             model.closeSession(item)

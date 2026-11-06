@@ -68,6 +68,9 @@ extension AppModel {
         restoreAttention(saved.attention)
         notificationHistory = NotificationHistory(saved.notices)
         for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }
+        for (project, groups) in Dictionary(grouping: saved.tabGroups, by: \.project) {
+            tabGroupsByProject[project] = TabGrouping(saved: groups)
+        }
         sidebarVisibility.restore(hiddenUntil: saved.hiddenUntil)
         foldedTrees = Set(saved.foldedTrees)
         checkHiddenUntil()

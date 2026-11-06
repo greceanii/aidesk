@@ -169,12 +169,23 @@ final class ShellState {
     var stopping: StopRequest?
     /// A live session whose close button or Cmd+W asks before it is stopped (F6).
     var closingLive: SessionItem?
+    /// A tab group whose Close Group… asks first: some of its sessions run (F29).
+    var closingTabGroup: ClosingTabGroup?
+    /// The tab group whose panel is open by its chip (F29).
+    var editingTabGroup: TabGroup.ID?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
     var groupingProject: ProjectID?
     /// The project of the Custom… sheet of Hide Until (phase 16, F10).
     var hidingUntilProject: ProjectID?
     var removingProject: ProjectID?
+
+    struct ClosingTabGroup: Equatable {
+        let project: ProjectID
+        let group: TabGroup.ID
+        let name: String
+        let running: Int
+    }
 
     struct StopRequest {
         let item: SessionItem
