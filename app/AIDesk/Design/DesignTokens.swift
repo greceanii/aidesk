@@ -164,9 +164,14 @@ enum DesignTokens {
     static let editorLineNumber = ThemeColor("editorLineNumber", light: "#AEB3C2", dark: "#4B5059")
     static let editorLineNumberCurrent = ThemeColor("editorLineNumberCurrent", light: "#767A8A", dark: "#A1A3AB")
 
+    // Search (phase 21, F33): every match, the current one and its border.
+    static let searchMatch = ThemeColor("searchMatch", light: "#FCEBA4", dark: "#2B4430")
+    static let searchMatchCurrent = ThemeColor("searchMatchCurrent", light: "#F9D669", dark: "#33553A")
+    static let searchMatchBorder = ThemeColor("searchMatchBorder", light: "#9C7400", dark: "#7FBF86")
+
     static let editorColors: [ThemeColor] = [
         editorBackground, editorForeground, editorCaret, editorCaretRow, editorSelection, editorLineNumber,
-        editorLineNumberCurrent,
+        editorLineNumberCurrent, searchMatch, searchMatchCurrent, searchMatchBorder,
     ]
 
     static let syntaxKeyword = ThemeColor("syntaxKeyword", light: "#0033B3", dark: "#CF8E6D")

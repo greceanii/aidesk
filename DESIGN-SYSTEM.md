@@ -87,6 +87,7 @@ Each kind of row has an SF Symbol and a colour token (`TimelineStyle.swift`; `Ti
 
 - A `SyntaxToken` kind takes the `syntax-*` token of its name (`.docComment` → `syntaxDocComment`); calls, class references, variables and parameters are `editorForeground`. Colours only: the highlighting never changes the font, so a long line keeps its layout. The colours are dynamic: a theme switch redraws an open document without touching its text, undo history or the highlighting already done.
 - The unified diff paints removed lines `diffDeletedBackground`, added lines `diffInsertedBackground` (also inside a change that does both), marks such a block in the line-number gutter with `diffModifiedBackground`, and the `@@` row `diffSeparatorBackground`; context lines have no background. The numbers of added and removed rows use `editorLineNumberCurrent`, the others `editorLineNumber`.
+- Search (phase 21, F33): every match is `searchMatch`, the current one `searchMatchCurrent` with a 1 pt `searchMatchBorder`, in the editor (Cmd+F), the terminal's find and the Find in Files results; the text keeps its colours, as on a selection.
 - A file status takes its token: added and copied `fileStatusAdded`, modified and type change `fileStatusModified`, deleted `fileStatusDeleted`, renamed `fileStatusRenamed`, untracked `fileStatusUntracked`, conflicted `fileStatusConflict`. The letter and the accessible value say the status in words too.
 
 ## Mark colours

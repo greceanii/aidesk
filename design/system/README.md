@@ -29,6 +29,7 @@ AIDesk is a native macOS workspace for terminal agents: Claude Code, Codex and s
 - **Agent states.** `status-brand` (working), `status-warning` (waiting), `status-success` (finished), `status-error` (failed), `status-neutral` (idle or unknown). Each keeps ≥ 3:1 on islands, the frame, popups, the selected tab and a selected row.
 - **Marks (phase 11).** `mark-1` … `mark-8` (red, orange, yellow, green, teal, blue, purple, pink) colour only small marks, never surfaces: a project's folder symbol (its colour, automatic or chosen in the project's menu), its repositories' squares (starting from the project's colour), file symbols by type (PHP purple, TypeScript and Markdown blue, JSON orange, scripts teal), the agents' marks in tabs (✳ orange, › teal, $ green). Each keeps ≥ 3:1 on islands, popups, both selections and the selected tab; the name beside it says the meaning.
 - **Terminal, editor, diff.** The terminal and the editor take the IDE's colours (the Reworked terminal's ANSI 0–15, the Light / Islands Dark editor schemes, the IDE's diff and file status colours), so code looks as it does in the IDE next to AIDesk. Their grounds equal the island.
+- **Search (phase 21).** Every match of a search is `search-match`, the current one `search-match-current` with a 1 pt `search-match-border`; the text keeps its colours, as on a selection. The same three in the editor's find, the terminal's find and Find in Files.
 
 ## Type
 
