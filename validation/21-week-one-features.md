@@ -52,12 +52,20 @@ The app's Edit menu had no Find items before this phase (a hosted test's dump of
 
 ## The build
 
-BUILD-PLACEHOLDER
+`app/build/AIDesk-beta-49e7674.zip`, build **1.1.0 (9)** (the version raised from 1.0.0 at the user's request), 9 107 247 bytes, SHA-256 `e965875d4dbfdf1d4f7998c04657e432ef2f188b709030a8ff75cd23148d9efb`; the Release app of `check.sh` on the tree committed as 49e7674; `ditto -c -k --norsrc --noextattr --keepParent`; `codesign --verify --deep --strict` passes on the app and on a copy unpacked with `ditto -x -k`, whose `Info.plist` says 1.1.0 / 9 (ad-hoc signature, as the earlier beta zips). The database: build 9 adds four settings rows (`tabGroups`, `notificationHistory`, `markdownModes`, `fullAccessSessions`) to the existing settings table — no new table, no migration, no new schema version, so build 8 still opens it; copying the data folder before the first launch is still advised (`USER-GUIDE.md`, "Before a new build").
 
 ## Checks
 
-CHECKS-PLACEHOLDER
+| Check | Result |
+|---|---|
+| `Scripts/check.sh` (12:03–12:07, load 3.6) | PASS: lint no findings, layering and design tokens clean; core 425 tests (7 + 14 + 28 + 376); unit **391 tests in 71 suites passed**; Debug and Release built, no compiler warnings (Release: only `appintentsmetadataprocessor`'s "no AppIntents.framework dependency"). Log: `raw/check-21.8.log`. `TimelineTests.theSameMomentInTwoZones` passes since 21.0 |
+| UI tests (`Scripts/test.sh ui`) | Needs the user's Automation Mode approval: see "The user's look at build 9" |
+| Snapshots of the new views | `SnapshotTests.weekOneFeatures(dark:)` in both themes, looked at: the main screen of the week-one features; Find in Files; Go to File; the notification history (`raw/snapshots/`) |
+| Real CLIs | One short request each to Claude Code 2.1.319 and Codex 0.166.0 for F26's recordings (21.3, approved); none since |
+| Global configuration | SHA-256 before the phase and now: `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gitconfig` the same. `~/.codex/config.toml` changed once at 09:47:16, after F26's run (09:14, equal then) and 74 s after the user's ChatGPT / Codex app started (09:46:02); no test of the phase runs Codex since: Codex's own write, not this phase. Equal to that value at the end (`raw/config-checksums-21.8.txt`). `~/.claude.json` is Claude Code's own file, this session runs in it |
+| The user's data | Not read or written by any test: the tests use temporary data folders and in-memory or temporary SQLite stores |
+| Artifacts (ADR-012) | Both republished in 21.8 with the search colours and the Markdown type styles: system 1793953107-1595, prototype 1793953118-7f61; before, the served files equal to `design/` (no page edits); after, the server's SHA-256 equal to the files sent |
 
 ## The user's look at build 9
 
-LOOK-PLACEHOLDER
+Waiting for the user (2026-11-06): (1) the UI run `cd app && Scripts/test.sh ui` with Automation Mode approved; (2) the zip of build 1.1.0 (9) unpacked with a double-click and launched from Finder, after copying the data folder; (3) the eight items of `app/docs/USER-GUIDE.md`, "The check of build 9". Not marked done until the user says so.

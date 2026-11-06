@@ -21,7 +21,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 21.5 F29 tab groups | DONE | this step's commit; `TabGroupAppTests` (3), `TabGroupsTests` (core, 12) | ⌥⇧⌘G instead of the board's ⇧⌘G (see Decisions). The look and the drag with the mouse: in the user's look in 21.8 |
 | 21.6 F32 Markdown preview | DONE | this step's commit; `MarkdownTests` (core, 5), `MarkdownAppTests` (2), `DesignTokensTests` (the new type styles) | Type styles `markdown-h1/h2/h3` added to `tokens.json` (to republish in 21.8). Not done: the preview following the editor's scroll in Split (see Not implemented). The look: in the user's look in 21.8 |
 | 21.7 F33 search | DONE | this step's commit; `TextFindTests` (core, 3), `FindAppTests` (app, 3: the find bar and the Edit menu's items on a hosted text view, the menus without a shortcut on two items, Find in Files' skips, cancel and open at the line, the two popups one at a time); `FilesTests`, `AutosaveTests`, `MarkdownAppTests`, `FileMenuTests`, `PopupSizingTests` green | The app's Edit menu had no Find items at all (a hosted test's dump of `NSApp.mainMenu`): Cmd+F did nothing in the editor or a terminal before. Find in Files on a large fixture: measured in 21.8. The look: in the user's look in 21.8 |
-| 21.8 Tests, perf-smoke, documents, zip, report | TODO | | |
+| 21.8 Tests, perf-smoke, documents, zip, report | IN_PROGRESS: waiting for the user | 081acce (documents, snapshots), 8394da6 (perf-files), 49e7674 (version 1.1.0 (9), perf-smoke row); `check.sh` PASS (core 425, unit 391); perf-smoke A/B against c80a020: no regression (row recorded); Find in Files on 58 005 files; zip `app/build/AIDesk-beta-49e7674.zip`; [report](../validation/21-week-one-features.md) | Left: the user's UI run (Automation Mode), the launch from Finder and the look at build 1.1.0 (9) by USER-GUIDE "The check of build 9" |
 
 ## Environment
 
@@ -81,20 +81,18 @@ The user's decisions of 2026-11-05 (the phase file and the start message of 2026
 
 ## Checks
 
-Recorded in `validation/21-week-one-features.md` as they run.
+`Scripts/check.sh` PASS at 49e7674's tree (lint, core 425, unit 391, Debug and Release without compiler warnings); perf-smoke interleaved A/B against c80a020, no regression, row recorded; Find in Files on a 58 005-file fixture (main thread's longest stall 8.6 ms); the global configs as recorded (`~/.codex/config.toml` changed once by Codex itself, see the report). Details: `validation/21-week-one-features.md`.
 
 ## Running and manual checks
 
-Filled when the build is ready.
+The zip: `app/build/AIDesk-beta-49e7674.zip`, 1.1.0 (9), SHA-256 `e965875d…9efb`. Waiting for the user: the UI run (`cd app && Scripts/test.sh ui`, Automation Mode approved at the Mac), the launch from Finder after copying the data folder, and the eight items of USER-GUIDE "The check of build 9" (⌥⇧⌘G for New Group; ⌘P stays the side panel's Find File, ⇧⌘O is the Go to File popup).
 
 ## Next actions
 
-21.8: republish `tokens.json` (search colours, Markdown type styles) to both artifacts; snapshots of the new views in both themes; UX.md (hotkeys: ⌘F, ⇧⌘F, ⌘G, ⇧⌘G, ⇧⌘O, ⌥⇧⌘G, ⌥⌘G), USER-GUIDE, DATA-MODEL (the setting rows), DESIGN-SYSTEM; perf-smoke (the same main screen as phase 20's last row, Find in Files on a large fixture, idle CPU); `check.sh` on a quiet Mac; the report; the zip; the user's UI run and look.
-
-Unit run notes: under a load of 9–11 (a VM running) five timing tests and once `findFileFocusesTheSearchFieldItShows` failed and passed on a rerun (RISKS Q48). In 21.3's full run `PopupSizingTests.thePopupsSearchFieldHasTheFocus` and `GitWorkspaceTests.aProjectInsideALargerRepositoryFollowsTheWholeRepository` failed once and passed on a rerun of both suites (22 of 22); the full `check.sh` again on a quiet Mac in 21.8.
+After the user's UI run and look: record their results in the report ("The user's look at build 9") and here, fix what they find, then mark 21.8 and the phase DONE in `STATUS.md` and commit. If the UI run fails, compare the failed classes with `origin/main` as in phase 20 (RISKS Q50).
 
 ## Completion criteria
 
 - The user's choices from the prototypes built and looked at by the user: not met yet.
-- SECURITY.md covers F26, F31 and F32; no regression in perf-smoke: not met yet.
+- SECURITY.md covers F26, F31 and F32 (and F33); no regression in perf-smoke: met (49e7674; the A/B in the report).
 - The user's checks marked done only with the user's confirmation: not met yet.
