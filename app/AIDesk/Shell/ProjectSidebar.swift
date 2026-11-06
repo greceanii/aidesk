@@ -39,8 +39,7 @@ struct ProjectSidebar: View {
     private var lines: [SidebarLine] {
         SidebarLine.lines(
             sections: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects,
-            collapsedGroups: collapsedGroups, showsHidden: showsHiddenProjects,
-            hiddenProjects: ProjectSection.sidebarOrder(of: model.projects.projects).compactMap(model.projects.project))
+            showsHidden: showsHiddenProjects, isExpanded: isExpanded)
     }
 
     var body: some View {
@@ -300,21 +299,22 @@ enum SidebarLine: Identifiable {
         }
     }
 
-    /// `hiddenProjects` in the sidebar's order; only the hidden ones are listed
-    /// under "Hidden". A collapsed group shows its header only.
+    /// The hidden projects are listed under "Hidden", in the sidebar's order
+    /// (the sections' own). A section that is not expanded (`isExpanded`, the
+    /// same rule its header's chevron shows) lists its header only.
     static func lines(
-        sections: [ProjectSection], hidden: Set<ProjectID>, collapsedGroups: Set<String>, showsHidden: Bool,
-        hiddenProjects: [Project]
+        sections: [ProjectSection], hidden: Set<ProjectID>, showsHidden: Bool,
+        isExpanded: (ProjectSection) -> Bool
     ) -> [SidebarLine] {
         var lines: [SidebarLine] = []
         for section in sections {
             let shown = section.projects.filter { !hidden.contains($0.id) }
             guard let last = shown.last else { continue }
             lines.append(.header(section, count: shown.count))
-            if case .group(let name) = section.kind, collapsedGroups.contains(name) { continue }
+            guard isExpanded(section) else { continue }
             lines += shown.map { .project($0, section: section, isLast: $0.id == last.id) }
         }
-        let hiddenOnes = hiddenProjects.filter { hidden.contains($0.id) }
+        let hiddenOnes = sections.flatMap(\.projects).filter { hidden.contains($0.id) }
         if !hiddenOnes.isEmpty {
             lines.append(.hiddenHeader(count: hiddenOnes.count))
             if showsHidden { lines += hiddenOnes.map(SidebarLine.hiddenProject) }

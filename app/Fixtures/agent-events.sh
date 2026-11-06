@@ -5,7 +5,7 @@
 # line says:
 #   hook <Event>     runs "$AIDESK_HOOK" <provider> <Event> with a minimal hook
 #                    JSON on stdin, as the CLI would (provider: claude by default)
-#   hookjson <Event> <fields>  the same with more JSON fields, e.g.
+#   hookjson <Event> [fields]  the same with more JSON fields, e.g.
 #                    "background_tasks":[{"type":"shell"}] (phase 20, F30)
 #   spawn <seconds>  starts `sleep <seconds>` as a child in the background, as
 #                    an agent starts a background command or a helper server
@@ -31,7 +31,9 @@ while true; do
       hookjson\ *)
         rest=${line#hookjson }
         event=${rest%% *}
-        print -r -- "{\"hook_event_name\":\"$event\",\"session_id\":\"fixture-session\",${rest#* }}" \
+        # The fields after the event, if any: `hookjson Stop` alone has none.
+        fields=${${rest#"$event"}# }
+        print -r -- "{\"hook_event_name\":\"$event\",\"session_id\":\"fixture-session\"${fields:+,$fields}}" \
           | "$AIDESK_HOOK" "$provider" "$event"
         ;;
       spawn\ *) sleep "${line#spawn }" & ;;

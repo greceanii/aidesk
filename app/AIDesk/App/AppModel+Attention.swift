@@ -139,11 +139,13 @@ extension AppModel {
     /// What runs in the run's tree with no background work (F30): at the
     /// start of its first task, and whenever a task finished with nothing
     /// left in the background. Only an agent with hooks reports either.
+    /// Each look replaces the one before: with nothing in the background the
+    /// whole tree is helpers, and helpers that ended are not kept.
     private func learnHelpers(of item: SessionItem, from observation: AgentObservation) {
         let isFirstTask = observation.kind == .taskStarted && item.helperProcesses == nil
         let finished = observation.state == .taskCompleted && item.helperProcesses != nil
         guard observation.source == .providerHook, isFirstTask || finished else { return }
-        lookAtTree(of: item) { item, tree in item.helperProcesses = (item.helperProcesses ?? []).union(tree) }
+        lookAtTree(of: item) { item, tree in item.helperProcesses = Set(tree) }
     }
 
     /// Reads the run's tree off the main thread (one scan of the process
@@ -157,7 +159,8 @@ extension AppModel {
             let tree = await Task.detached(priority: .utility) {
                 (try? DarwinProcessTreeController().snapshot(leader: leader))?.descendants
             }.value
-            guard let item, let tree else { return }
+            // A new run of the item cancels the look at the old run's tree.
+            guard let item, let tree, !Task.isCancelled else { return }
             use(item, tree)
         }
     }

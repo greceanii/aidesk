@@ -268,7 +268,10 @@ final class AppModel {
             }
         }
         hub.onMessage = { [weak self] message in self?.receiveHook(message) }
-        projectRepositories.onListRead = { [weak self] project in self?.dropMissingChangesRepositories(of: project) }
+        projectRepositories.onListRead = { [weak self] project in
+            self?.dropMissingChangesRepositories(of: project)
+            self?.dropMissingFoldedRepositories(of: project)
+        }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
         recordingSettings.onChange = { [weak self] in

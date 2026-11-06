@@ -211,6 +211,14 @@ final class SessionItem: Identifiable {
         isFromEarlierLaunch = false
         wasLostAtRestart = false
         agentMachine = AgentStatusMachine(run: next)
+        // The previous run's tree is gone: its helpers, its background work
+        // and a look at it still under way say nothing of this run's (F30).
+        backgroundSilence?.cancel()
+        backgroundSilence = nil
+        treeLook?.cancel()
+        treeLook = nil
+        helperProcesses = nil
+        backgroundProcesses = []
         agentEvents = []
         lastAgentEvent = nil
         task = TaskTracker()

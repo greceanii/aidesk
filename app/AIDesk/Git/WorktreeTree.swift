@@ -63,7 +63,14 @@ final class WorktreeLists {
     /// is the same, so it runs with every navigation.
     func follow(_ projects: [Project], git: (any GitService)?) {
         let wanted = Dictionary(projects.map { ($0.id, $0.rootPath) }, uniquingKeysWith: { first, _ in first })
-        guard wanted != folders, let git else { return }
+        guard let git else { return }
+        guard wanted != folders else {
+            // A folder with no repository has no records to watch: a `git
+            // init` or a clone there is found at the next navigation (a few
+            // file lookups off the main thread; Git runs only for worktrees).
+            survey(folders.keys.filter { records[$0] == nil && $0 != watchedProject })
+            return
+        }
         surveyGit = git
         for project in folders.keys where wanted[project] == nil {
             records[project] = nil
@@ -104,8 +111,10 @@ final class WorktreeLists {
     /// have one; without, it has no tree and nothing runs.
     private func surveyRead(_ project: ProjectID, folder: String, records look: GitRecords?) async {
         guard folders[project] == folder, project != watchedProject, let git = surveyGit else { return }
+        // No linked worktree: read as Git would list it, no tree. Not nil,
+        // which means "not read yet" (the attached worktrees stand in then).
         guard look?.hasLinkedWorktrees == true else {
-            lists[project] = nil
+            if lists[project] != [] { lists[project] = [] }
             return
         }
         var list: [GitWorktree]?
@@ -417,6 +426,20 @@ extension AppModel {
     func toggleFolded(_ project: ProjectID, repository: String? = nil) {
         let tree = SavedFoldedTree(project: project, repository: repository)
         if foldedTrees.remove(tree) == nil { foldedTrees.insert(tree) }
+        foldedTreesChanged()
+    }
+
+    /// A list of the project's repositories was read: the folds of the
+    /// repositories that left it and are gone from the disk are dropped, so
+    /// a repository made there again later is not folded unasked.
+    func dropMissingFoldedRepositories(of project: ProjectID) {
+        let gone = foldedTrees.filter { tree in
+            guard tree.project == project, let folder = tree.repository else { return false }
+            return projectRepositories.repository(at: folder, in: project) == nil
+                && !FileManager.default.fileExists(atPath: LocalFileWorkspace.join(folder, ".git"))
+        }
+        guard !gone.isEmpty else { return }
+        foldedTrees.subtract(gone)
         foldedTreesChanged()
     }
 

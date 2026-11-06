@@ -128,6 +128,9 @@ final class IslandPopupPresenter {
     private var contentSize = CGSize.zero
     /// Owns the panel's content view while it is shown.
     private var hostController: NSViewController?
+    /// Where the shown content reports its size; cut off at `close()`, so a
+    /// report the closed content queued never resizes the next popup.
+    private var sizeChanged: IslandPopupSizeChange?
 
     /// The space between the anchor and the popup.
     private static let offset: CGFloat = 4
@@ -160,6 +163,7 @@ final class IslandPopupPresenter {
             self?.contentSize = size
             self?.fitToContent()
         }
+        self.sizeChanged = sizeChanged
         let panel = IslandPopupPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
         panel.isReleasedWhenClosed = false
@@ -253,6 +257,8 @@ final class IslandPopupPresenter {
         self.panel = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        sizeChanged?.action = nil
+        sizeChanged = nil
         hostController = nil
         let parent = panel.parent
         let wasKey = panel.isKeyWindow
