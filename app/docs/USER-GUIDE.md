@@ -136,9 +136,9 @@ About 15 minutes on the zip of build `1.0.0 (8)`; each line is one fix (`handoff
 5. **The highlight (F35)** — add two projects and sort them by dragging; choose another project: only the chosen row is filled blue.
 6. **The crash (F34)** — popups (menus, the branch popup) on the external 1x screens, opened and grown (a submenu): no crash.
 
-## The check of build 9 (phase 21, the first week's features)
+## The check of build 10 (phase 21, the first week's features)
 
-About 20 minutes on the zip of build `1.1.0 (9)`; each line is one feature (`handoffs/21-week-one-features.md`, `UX.md`, "The first week's features"). Quit AIDesk and copy the data folder first (see "Before a new build"): build 9 adds four settings to the database (tab groups, the notification history, the Markdown views, the Full Access tabs), no migration, and build 8 still opens it.
+About 20 minutes on the zip of build `1.1.0 (10)` (9 was the same features before the fixes of F26); each line is one feature (`handoffs/21-week-one-features.md`, `UX.md`, "The first week's features"). Quit AIDesk and copy the data folder first (see "Before a new build"): builds 9 and 10 add four settings to the database (tab groups, the notification history, the Markdown views, the Full Access tabs), no migration, and build 8 still opens it.
 
 1. **Logos (F36)** — the tabs and the sessions popup (⌘E) show the Claude Code and Codex logos; a shell tab keeps `$`.
 2. **Codex — Full Access (F31)** — "+ Session" → Codex — Full Access: the tab has the amber shield, the pane header says "Full Access · no sandbox, no approvals"; an ordinary Codex tab beside it has neither. Quit and open: the shield is still there.
@@ -147,4 +147,4 @@ About 20 minutes on the zip of build `1.1.0 (9)`; each line is one feature (`han
 5. **Tab groups (F29)** — a tab's menu → Add Tab to Group → New Group (or ⌥⇧⌘G); name it, pick a colour; drag another tab into it and one out; click the chip to collapse it (⌥⌘G); let an agent in it wait: the chip shows its dot. Quit and open: the groups are back.
 6. **Markdown (F32)** — open a project's `README.md`: Split; switch to Preview and back; a link to another `.md` of the project opens it, a web link opens the browser. Quit and open: each file keeps its view.
 7. **Search (F33)** — in an open file ⌘F, type a word, ↩ / ⇧↩ and ⌘G / ⇧⌘G walk the matches, Aa / W / .* narrow them, Esc closes. In a terminal ⌘F opens the terminal's find bar. ⇧⌘F: a word from the project — results by file, the line's neighbours on the right; ↩ opens the file at the line; nothing from `vendor` or `node_modules`. ⇧⌘O: a file name, ↩ opens it; ⌘P still focuses the side panel's search.
-8. **Version** — AIDesk → About AIDesk: version 1.1.0 (9).
+8. **Version** — AIDesk → About AIDesk: version 1.1.0 (10).
