@@ -248,9 +248,10 @@ def pane_header(b, title, state, state_text, extra=""):
 BOARDS = []
 
 
-def board(file, title, group, note, w, h):
+def board(file, title, group, note, w, h, css=""):
+    """`css`: the board's own helmet styles, added to this board only."""
     def wrap(fn):
-        BOARDS.append(dict(file=file, title=title, group=group, note=note, w=w, h=h, fn=fn))
+        BOARDS.append(dict(file=file, title=title, group=group, note=note, w=w, h=h, fn=fn, css=css))
         return fn
     return wrap
 
@@ -545,6 +546,107 @@ def _tab_group_menu(b):
     return themes(b, cards, 360, 1760)
 
 
+
+# ---------- F29.3 the selected tab of a group (after build 11) ----------
+
+PINK = "var(--px-c8)"
+SELECTED_CSS = (
+    '.ft-gbox{position:relative;display:inline-flex;align-items:center;height:var(--tab-row-height);flex:none;align-self:stretch}\n'
+    '.ft-gbox .ad-tab{position:relative;z-index:1}\n'
+    '.ft-gsvg{position:absolute;left:0;top:0;pointer-events:none;z-index:2;overflow:visible}\n'
+    '.ft-gl{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:18px;min-width:18px;margin:0 4px;padding:0 6px;border-radius:var(--tab-radius);font-size:11px;line-height:14px;font-weight:600;color:var(--tab-group-chip-text);white-space:nowrap;flex:none}\n'
+)
+ROW_H, TAB_TOP, TAB_BOTTOM, R = 36, 4, 32, 6
+
+
+def gchip(name, colour, width):
+    """Chrome's chip as built in build 11: a label filled with the colour."""
+    return (f'<span class="ft-gl" style="background: {colour}; width: {width}px">{esc(name)}</span>')
+
+
+def selected_group(b, variant, name, colour, chip_w, tabs):
+    """A group drawn with one SVG for its line and the selected tab's outline.
+
+    `tabs` is a list of (agent, title, state, width, selected). Variants:
+    now: build 11 — a closed 2 pt outline and the line just below the tab;
+    A: Chrome — the selected tab reaches the row's bottom, its outline is open
+       there and turns into the line with rounded feet, no separator under it;
+    B: the same open outline on the tab's own height, the line at its bottom;
+    C: no outline, the selected tab tinted with the colour, the line under it."""
+    x = chip_w + 8
+    spans = []
+    html = gchip(name, colour, chip_w)
+    for agent, title, state, width, selected in tabs:
+        left, right = x + 4, x + 4 + width
+        style = ""
+        if selected:
+            if variant == "now":
+                style = f"border: 2px solid {colour};"
+            elif variant == "A":
+                style = (f"background: var(--island-background); border-color: transparent; height: {ROW_H - TAB_TOP}px; "
+                         f"align-self: flex-start; margin-top: {TAB_TOP}px; padding-bottom: {TAB_TOP}px; "
+                         "border-radius: var(--tab-radius) var(--tab-radius) 0 0;")
+            elif variant == "B":
+                style = "background: var(--island-background); border-color: transparent;"
+            elif variant == "C":
+                style = f"background: color-mix(in srgb, {colour} 16%, transparent); border-color: transparent;"
+        html += tab(b, agent, title, state, selected=selected, width=width, style=style)
+        spans.append((left, right, selected))
+        x += width + 8
+    total = x
+    start, end = 4, spans[-1][1]
+    line_y = {"now": TAB_BOTTOM + 1, "A": ROW_H - 1, "B": TAB_BOTTOM - 1, "C": TAB_BOTTOM + 1}[variant]
+    sel = next(((l, r) for l, r, s in spans if s), None)
+    if sel and variant in ("A", "B"):
+        l, r = sel[0] + 1, sel[1] - 1
+        top = TAB_TOP + 1
+        d = (f"M {start + 1} {line_y} L {l - R} {line_y} Q {l} {line_y} {l} {line_y - R} L {l} {top + R} "
+             f"Q {l} {top} {l + R} {top} L {r - R} {top} Q {r} {top} {r} {top + R} L {r} {line_y - R} "
+             f"Q {r} {line_y} {r + R} {line_y} L {end - 1} {line_y}")
+    else:
+        d = f"M {start + 1} {line_y} L {end - 1} {line_y}"
+    mask = ""
+    if sel and variant == "A":
+        mask = (f'<rect x="{sel[0] + 2}" y="{ROW_H - 2}" width="{sel[1] - sel[0] - 4}" height="3" '
+                f'style="fill: var(--island-background)"/>')
+    svg = (f'<svg class="ft-gsvg" width="{total}" height="{ROW_H + 1}" viewBox="0 0 {total} {ROW_H + 1}">{mask}'
+           f'<path d="{d}" style="fill: none; stroke: {colour}; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"/></svg>')
+    return f'<span class="ft-gbox" style="width: {total}px">{html}{svg}</span>'
+
+
+def selected_strip(b, variant):
+    api = selected_group(b, variant, "API", BLUE, 40, [("claude", "Checkout totals", "working", 168, True),
+                                                       ("codex", "Refund webhook", "idle", 150, False)])
+    pink = selected_group(b, variant, "", PINK, 18, [("claude", "Проверка main на iPhone", "idle", 170, False),
+                                                     ("claude", "Claude Code", "finished", 130, False)])
+    row = tab_row(b, api + pink + tab(b, "shell", "Dev server", "running", width=118))
+    return island(row + pane_header(b, "Claude Code · Checkout totals", "working", "working · 3m 12s")
+                  + '<div style="height: 34px"></div>', 1060)
+
+
+SELECTED_VARIANTS = [
+    ("now", "Now · build 11: a closed 2 pt outline in the colour, the line just below the tab"),
+    ("A", "A · as Chrome: the tab reaches the row's bottom, its outline opens into the line with rounded feet, the tab joins the pane below"),
+    ("B", "B · Chrome's open outline on the tab's own height: the line runs along the tabs' bottom and goes round the selected one"),
+    ("C", "C · no outline: the selected tab is tinted with the group's colour and sits on the line"),
+]
+
+
+@board("Feature-Tab-Group-Selected.dc.html", "F29.3 The selected tab of a group · after the look at build 11", "groups",
+       "F29 The selected tab of a group — choose its look (the user's request of 2026-11-07: \"мне нравится, но не до конца нравится как выглядит выбранная вкладка в группе\")\n\n"
+       "• Now (build 11): the chip filled with the colour, one 2 pt line under the group, the selected tab closed in a 2 pt outline of the colour; the outline's bottom and the line run one under the other.\n"
+       "• A: Chrome's own shape. The selected tab is 4 pt taller, down to the row's bottom; its outline is open at the bottom and bends into the group's line with rounded feet; under it the row's separator is gone, so the tab flows into the pane header. The line runs at the row's bottom for the whole group.\n"
+       "• B: the same open outline with feet, but the tabs keep their 28 pt height: the line runs along the tabs' bottom edge and goes up round the selected one. No change to the row's separator.\n"
+       "• C: no outline at all: the selected tab is filled with the group's colour at 16 % and sits on the line; the closest to how an unselected group looks.\n"
+       "• In every variant the chip, the colours and a group without a selected tab stay as in build 11; an ungrouped selected tab keeps the usual blue pill.",
+       w=1140, h=2 * 640, css=SELECTED_CSS)
+def _tab_group_selected(b):
+    def cards(b):
+        return ('<div style="display: flex; flex-direction: column; gap: 14px">'
+                + "".join(card(caption, selected_strip(b, v)) for v, caption in SELECTED_VARIANTS) + "</div>")
+    return themes(b, cards, 640, 1140)
+
+
 # ---------- F32 Markdown ----------
 
 MD_SOURCE = [
@@ -759,7 +861,7 @@ def main():
             markup = bd["fn"](b)
             vals = {k: v for k, v in b.vals.items() if v is not None}
             text = P.page(bd["title"], markup, vals, bd["w"], bd["h"])
-            text = text.replace("a:hover{color:var(--text-link)}</style>", "a:hover{color:var(--text-link)}" + CSS.replace("\n", "") + "</style>", 1)
+            text = text.replace("a:hover{color:var(--text-link)}</style>", "a:hover{color:var(--text-link)}" + (CSS + bd["css"]).replace("\n", "") + "</style>", 1)
             (ROOT / bd["file"]).write_text(text, encoding="utf-8")
             canvas["boards"][bd["file"]] = {"x": x, "y": y, "w": bd["w"], "h": bd["h"], "title": bd["title"], "page": PAGE}
             canvas["order"].append(bd["file"])

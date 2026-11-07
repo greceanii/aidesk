@@ -17,6 +17,7 @@ Usage:
 """
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -26,6 +27,8 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 DESIGN = HERE.parent
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# AIDESK_RENDER_SCALE=2 draws the boards as a Retina screen shows them.
+SCALE = os.environ.get("AIDESK_RENDER_SCALE", "1")
 
 STAND_IN = r"""
 <script>
@@ -133,7 +136,7 @@ def main():
             src = work / f"{path.stem}-{theme}.html"
             src.write_text(html, encoding="utf-8")
             png = out / f"{path.name.replace('.dc.html', '')}-{theme}.png"
-            subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+            subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--force-device-scale-factor={SCALE}",
                             "--allow-file-access-from-files", f"--window-size={w},{h}", "--virtual-time-budget=3000",
                             f"--screenshot={png}", src.as_uri()], capture_output=True, check=True, timeout=120)
             print(png)

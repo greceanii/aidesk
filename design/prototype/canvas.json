@@ -688,9 +688,17 @@
       "title": "F29.2 A group's menu, the tab's menu, dragging into a group, closing a group",
       "page": "features"
     },
+    "Feature-Tab-Group-Selected.dc.html": {
+      "x": 3380,
+      "y": 7020,
+      "w": 1140,
+      "h": 1280,
+      "title": "F29.3 The selected tab of a group · after the look at build 11",
+      "page": "features"
+    },
     "Feature-Markdown.dc.html": {
       "x": 0,
-      "y": 8800,
+      "y": 9360,
       "w": 1780,
       "h": 1020,
       "title": "F32 Markdown · Code / Split / Preview",
@@ -698,7 +706,7 @@
     },
     "Feature-Markdown-B.dc.html": {
       "x": 1860,
-      "y": 8800,
+      "y": 9360,
       "w": 820,
       "h": 1020,
       "title": "F32 Markdown · B: the view icons over the text",
@@ -706,7 +714,7 @@
     },
     "Feature-Find.dc.html": {
       "x": 0,
-      "y": 10880,
+      "y": 11440,
       "w": 1480,
       "h": 1200,
       "title": "F33.1 Cmd+F in the file · Shift+Cmd+F in all files",
@@ -714,7 +722,7 @@
     },
     "Feature-Find-Panel.dc.html": {
       "x": 1560,
-      "y": 10880,
+      "y": 11440,
       "w": 1120,
       "h": 1120,
       "title": "F33.2 Find in Files · B: in the side panel · Go to File",
@@ -804,6 +812,7 @@
     "Feature-Notification-History.dc.html",
     "Feature-Tab-Groups.dc.html",
     "Feature-Tab-Group-Menu.dc.html",
+    "Feature-Tab-Group-Selected.dc.html",
     "Feature-Markdown.dc.html",
     "Feature-Markdown-B.dc.html",
     "Feature-Find.dc.html",
@@ -1421,7 +1430,7 @@
       "y": 6760,
       "text": "F29 · Tab groups — choose the look",
       "kind": "title1",
-      "maxW": 3300,
+      "maxW": 4520,
       "page": "features"
     },
     "f-note-Feature-Tab-Groups": {
@@ -1444,9 +1453,19 @@
       "fill": "gray",
       "page": "features"
     },
+    "f-note-Feature-Tab-Group-Selected": {
+      "x": 3380,
+      "y": 8340,
+      "w": 900,
+      "maxH": 640,
+      "text": "F29 The selected tab of a group — choose its look (the user's request of 2026-11-07: \"мне нравится, но не до конца нравится как выглядит выбранная вкладка в группе\")\n\n• Now (build 11): the chip filled with the colour, one 2 pt line under the group, the selected tab closed in a 2 pt outline of the colour; the outline's bottom and the line run one under the other.\n• A: Chrome's own shape. The selected tab is 4 pt taller, down to the row's bottom; its outline is open at the bottom and bends into the group's line with rounded feet; under it the row's separator is gone, so the tab flows into the pane header. The line runs at the row's bottom for the whole group.\n• B: the same open outline with feet, but the tabs keep their 28 pt height: the line runs along the tabs' bottom edge and goes up round the selected one. No change to the row's separator.\n• C: no outline at all: the selected tab is filled with the group's colour at 16 % and sits on the line; the closest to how an unselected group looks.\n• In every variant the chip, the colours and a group without a selected tab stay as in build 11; an ungrouped selected tab keeps the usual blue pill.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
     "f-group-markdown": {
       "x": 0,
-      "y": 8540,
+      "y": 9100,
       "text": "F32 · Markdown — choose where the switch sits",
       "kind": "title1",
       "maxW": 2680,
@@ -1454,7 +1473,7 @@
     },
     "f-note-Feature-Markdown": {
       "x": 0,
-      "y": 9860,
+      "y": 10420,
       "w": 900,
       "maxH": 640,
       "text": "F32 Viewing .md files as in PhpStorm (the user's decision of 2026-11-05)\n\n• A .md file has three views: Code (the editor as now), Split (the editor and the preview side by side, the preview following the editor's scroll), Preview. Choose where the switch sits: A a native segmented control in the editor's path bar; B three icons over the text's top right corner, as PhpStorm.\n• Split is the default for a file opened the first time; the view is kept per file across restarts.\n• The preview shows headings, lists, tables, code blocks, links and images from the project. It never loads anything from the internet on its own: a remote image is a box naming its host. A link to a web page opens in the browser on a click; a link to a project file opens it in the editor; anything else is refused with the reason (SECURITY.md).\n• The preview is read-only and redrawn after an edit is saved as you type; nothing runs in it (no scripts, no HTML from the file).",
@@ -1464,7 +1483,7 @@
     },
     "f-note-Feature-Markdown-B": {
       "x": 1860,
-      "y": 9860,
+      "y": 10420,
       "w": 900,
       "maxH": 640,
       "text": "F32 Variant B: the three view icons float over the text's top right corner, as in PhpStorm; the path bar stays as it is. Quieter, but the icons cover the end of a long line and are smaller targets.",
@@ -1474,7 +1493,7 @@
     },
     "f-group-search": {
       "x": 0,
-      "y": 10620,
+      "y": 11180,
       "text": "F33 · Search — choose where Find in Files lives",
       "kind": "title1",
       "maxW": 2680,
@@ -1482,7 +1501,7 @@
     },
     "f-note-Feature-Find": {
       "x": 0,
-      "y": 12120,
+      "y": 12680,
       "w": 900,
       "maxH": 640,
       "text": "F33 Search as in PhpStorm (the plan's defaults; no replace in this phase)\n\n• Cmd+F in the editor: a find bar under the path bar — the field, Match Case / Words / Regex, \"2 of 3\", previous / next (⇧↩ / ↩, ⌘G / ⇧⌘G), Done or Esc. Every match is marked; the current one stronger. The same bar over the terminal when the terminal has focus (its output and scrollback).\n• Shift+Cmd+F: Find in Files over the shown workspace (the shared folder or the worktree): the same three options, results grouped by file with their lines, a preview of the chosen line under them. Return opens the file at that line and closes the popup; Cmd+Return opens it and keeps the popup.\n• It searches off the main thread, starts 250 ms after typing stops, stops at a new query or Esc, skips generated and Git-ignored folders and files above 10 MB or binary; at 2000 matches it stops and says so.\n• Tokens search-match (every match), search-match-current and search-match-border (the current one), in both themes; contrast.py checks them with the editor's text.",
@@ -1492,7 +1511,7 @@
     },
     "f-note-Feature-Find-Panel": {
       "x": 1560,
-      "y": 12040,
+      "y": 12600,
       "w": 900,
       "maxH": 640,
       "text": "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, chosen on 2026-11-06: it does not take the side panel's room and closes after the jump); B a Search tab in the side panel, its results staying while you work through them.\n\nShift+Cmd+O Go to File is Find File (Cmd+P) under its PhpStorm shortcut: one popup, both shortcuts, the names of the shown workspace.",
