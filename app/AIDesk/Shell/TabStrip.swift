@@ -177,12 +177,14 @@ struct TabStrip: View {
     ) -> some View {
         // In a drag the tab leaves its place and the others open a gap.
         let isLifted = slot != nil && item.id == dragged
+        let isActive = item.id == active
         return TabButton(
-            model: model, item: item, isActive: item.id == active,
+            model: model, item: item, isActive: isActive,
             isInSecondPane: item.id == model.secondarySession?.id, groupColor: line
         )
         .overlay(alignment: .bottom) {
-            if let line { TabGroupLine(color: line, endsGroup: endsGroup) }
+            // The selected tab's open outline goes round it in place of the line.
+            if let line, !isActive { TabGroupLine(color: line, endsGroup: endsGroup) }
         }
         .frame(width: isLifted ? 0 : nil)
         .opacity(isLifted ? 0 : 1)
@@ -278,8 +280,9 @@ struct ScrollArrow: View {
 /// An Islands tab (`DESIGN-SYSTEM.md`, "Tabs"): the selected tab is a pill
 /// with a 1 pt border, in its inactive colours while the window is not key;
 /// an unselected tab has no fill until the pointer is over it, and its title
-/// is dimmed (`EditorTabs.unselectedAlpha`). The selected tab of a group is
-/// outlined in the group's colour, as in Chrome.
+/// is dimmed (`EditorTabs.unselectedAlpha`). The selected tab of a group has
+/// no pill: its outline in the group's colour is open at the bottom and bends
+/// into the group's line, as in Chrome (F29.3, the user's choice B).
 struct TabButton: View {
     let model: AppModel
     let item: SessionItem
@@ -314,9 +317,16 @@ struct TabButton: View {
             .padding(.trailing, TabCloseButton.width + 4)
             .frame(minWidth: 96, maxWidth: 190, minHeight: DesignTokens.tabHeight, alignment: .leading)
             .background {
-                TabShape(
-                    fill: fill, border: border,
-                    lineWidth: isActive && groupColor != nil ? DesignTokens.strokeFocus : DesignTokens.strokeHairline)
+                if isActive, let groupColor {
+                    GroupTabOutline()
+                        .stroke(
+                            groupColor.token,
+                            style: StrokeStyle(lineWidth: DesignTokens.strokeFocus, lineCap: .round, lineJoin: .round)
+                        )
+                        .frame(height: DesignTokens.tabHeight)
+                } else {
+                    TabShape(fill: fill, border: border)
+                }
             }
             .contentShape(Rectangle())
         }
@@ -374,8 +384,32 @@ struct TabButton: View {
 
     private var border: AnyShapeStyle? {
         guard isActive else { return nil }
-        if let groupColor { return AnyShapeStyle(groupColor.token) }
         return AnyShapeStyle(windowIsKey ? DesignTokens.tabSelectedBorder : DesignTokens.tabSelectedInactiveBorder)
+    }
+}
+
+/// The selected tab of a group (F29.3, B): its sides and rounded top, open
+/// at the bottom, where rounded feet of `tabRadius` turn outwards into the
+/// group's line. Stroked with `strokeFocus`; the feet reach past the tab's
+/// pill into the spacing around it, where the line runs.
+struct GroupTabOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let inset = DesignTokens.strokeFocus / 2
+        let radius = DesignTokens.tabRadius
+        let left = rect.minX + inset
+        let right = rect.maxX - inset
+        let top = rect.minY + inset
+        let bottom = rect.maxY - inset
+        var path = Path()
+        path.move(to: CGPoint(x: left - radius, y: bottom))
+        path.addQuadCurve(to: CGPoint(x: left, y: bottom - radius), control: CGPoint(x: left, y: bottom))
+        path.addLine(to: CGPoint(x: left, y: top + radius))
+        path.addQuadCurve(to: CGPoint(x: left + radius, y: top), control: CGPoint(x: left, y: top))
+        path.addLine(to: CGPoint(x: right - radius, y: top))
+        path.addQuadCurve(to: CGPoint(x: right, y: top + radius), control: CGPoint(x: right, y: top))
+        path.addLine(to: CGPoint(x: right, y: bottom - radius))
+        path.addQuadCurve(to: CGPoint(x: right + radius, y: bottom), control: CGPoint(x: right, y: bottom))
+        return path
     }
 }
 
@@ -407,18 +441,16 @@ struct TabCloseButton: View {
     }
 }
 
-/// The pill of a tab: `tabHeight` high, `tabRadius` round, a 1 pt border
-/// (2 pt in a group's colour).
+/// The pill of a tab: `tabHeight` high, `tabRadius` round, a 1 pt border.
 struct TabShape: View {
     let fill: AnyShapeStyle?
     let border: AnyShapeStyle?
-    var lineWidth = DesignTokens.strokeHairline
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.tabRadius, style: .continuous)
         ZStack {
             if let fill { shape.fill(fill) }
-            if let border { shape.strokeBorder(border, lineWidth: lineWidth) }
+            if let border { shape.strokeBorder(border, lineWidth: DesignTokens.strokeHairline) }
         }
         .frame(height: DesignTokens.tabHeight)
     }

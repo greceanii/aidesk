@@ -256,8 +256,9 @@ private struct MenuLikeRow: View {
 }
 
 /// The 2 pt line of the group's colour under its chip and its tabs, as
-/// Chrome's: one line from the chip's label to the end of the last tab; the
-/// selected tab of the group is outlined in the colour on top of it.
+/// Chrome's: one line from the chip's label to the end of the last tab, along
+/// the tabs' bottom; at the group's selected tab it goes up round the tab
+/// (`GroupTabOutline`).
 struct TabGroupLine: View {
     let color: TabGroupColor
     var startsGroup = false

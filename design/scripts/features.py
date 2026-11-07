@@ -627,7 +627,7 @@ def selected_strip(b, variant):
 SELECTED_VARIANTS = [
     ("now", "Now · build 11: a closed 2 pt outline in the colour, the line just below the tab"),
     ("A", "A · as Chrome: the tab reaches the row's bottom, its outline opens into the line with rounded feet, the tab joins the pane below"),
-    ("B", "B · Chrome's open outline on the tab's own height: the line runs along the tabs' bottom and goes round the selected one"),
+    ("B", "B · Chrome's open outline on the tab's own height: the line runs along the tabs' bottom and goes round the selected one <em>(chosen, build 12)</em>"),
     ("C", "C · no outline: the selected tab is tinted with the group's colour and sits on the line"),
 ]
 
