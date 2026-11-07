@@ -2,7 +2,8 @@ import AIDeskCore
 import SwiftUI
 
 /// The nine colours of a group: the neutral grey and the eight marks
-/// (`DESIGN-SYSTEM.md`), the same in the chip, the line and the panel.
+/// (`DESIGN-SYSTEM.md`), the same in the chip, the line, the selected tab's
+/// outline and the panel.
 extension TabGroupColor {
     var token: ThemeColor {
         switch self {
@@ -21,11 +22,12 @@ extension TabGroupColor {
     var displayName: String { rawValue.capitalized }
 }
 
-/// A group's chip before its tabs (phase 21, F29; the user's choice A): a
-/// square of its colour and its name. A click collapses or expands it;
-/// collapsed, it counts its tabs and keeps the dot of a session that needs
-/// the user, so a collapsed group never hides a waiting agent. A right click
-/// opens its panel.
+/// A group's chip before its tabs (phase 21, F29), drawn as Chrome's: a
+/// rounded label filled with the group's colour holding its name, a small
+/// square of the colour without one. A click collapses or expands it;
+/// collapsed, the count of its tabs and the dot of a session that needs the
+/// user follow the label, so a collapsed group never hides a waiting agent.
+/// A right click opens its panel.
 struct TabGroupChip: View {
     let model: AppModel
     let project: ProjectID
@@ -41,16 +43,7 @@ struct TabGroupChip: View {
             model.toggleTabGroup(group.id, in: project)
         } label: {
             HStack(spacing: DesignTokens.space6) {
-                RoundedRectangle(cornerRadius: DesignTokens.space2, style: .continuous)
-                    .fill(group.color.token)
-                    .frame(
-                        width: DesignTokens.space8 + DesignTokens.space2,
-                        height: DesignTokens.space8 + DesignTokens.space2)
-                if !group.name.isEmpty {
-                    Text(group.name)
-                        .lineLimit(1)
-                        .foregroundStyle(DesignTokens.textPrimary)
-                }
+                Self.label(name: group.name, color: group.color)
                 if group.isCollapsed {
                     Text(verbatim: "\(items.count)")
                         .font(DesignTokens.secondaryFont)
@@ -59,7 +52,7 @@ struct TabGroupChip: View {
                     if let urgent { StatusDot(indicator: urgent.indicator, isUnread: true) }
                 }
             }
-            .padding(.horizontal, DesignTokens.space8)
+            .padding(.horizontal, DesignTokens.space4)
             .frame(minHeight: DesignTokens.tabHeight)
             .frame(maxWidth: 190)
             .background {
@@ -77,7 +70,7 @@ struct TabGroupChip: View {
         .islandPopup(
             isPresented: model.shell.editingTabGroup == group.id, edge: .bottom, alignsLeading: true,
             onClose: { if model.shell.editingTabGroup == group.id { model.shell.editingTabGroup = nil } },
-            content: { TabGroupPanel(model: model, project: project, group: group) }
+            content: { TabGroupPanel(model: model, project: project, groupID: group.id) }
         )
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
@@ -91,6 +84,27 @@ struct TabGroupChip: View {
             model.toggleTabGroup(group.id, in: project)
         }
         .accessibilityAction(named: "Edit Group") { model.shell.editingTabGroup = group.id }
+    }
+
+    /// The label's height; without a name it is a square of this side.
+    static let labelHeight = DesignTokens.space16 + DesignTokens.space2
+
+    /// The coloured label: the name in `tabGroupChipText` on the colour.
+    static func label(name: String, color: TabGroupColor) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.tabRadius, style: .continuous)
+        return Group {
+            if name.isEmpty {
+                shape.fill(color.token).frame(width: labelHeight, height: labelHeight)
+            } else {
+                Text(name)
+                    .font(DesignTokens.secondaryStrongFont)
+                    .lineLimit(1)
+                    .foregroundStyle(DesignTokens.tabGroupChipText)
+                    .padding(.horizontal, DesignTokens.space6)
+                    .frame(height: labelHeight)
+                    .background(shape.fill(color.token))
+            }
+        }
     }
 
     /// The session most in need of the user: the Attention queue's most urgent.
@@ -110,14 +124,25 @@ struct TabGroupChip: View {
 
 /// The chip's panel: the name (focused, Return keeps it), the nine colours,
 /// then New Session in Group, Collapse Group, Ungroup and Close Group….
+///
+/// It reads its group from the model by ID: an Islands popup keeps the view
+/// it was shown with, so a copy of the group taken then would keep the ring
+/// on the first colour while the chip takes the new one.
 struct TabGroupPanel: View {
     let model: AppModel
     let project: ProjectID
-    let group: TabGroup
+    let groupID: TabGroup.ID
     @State private var name = ""
     @FocusState private var nameFocused: Bool
 
+    /// The group as the model holds it now; nil once it is gone.
+    var group: TabGroup? { model.tabGrouping(of: project).groups[groupID] }
+
     var body: some View {
+        if let group { content(group) }
+    }
+
+    private func content(_ group: TabGroup) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.space8) {
             TextField("Group name", text: $name)
                 .textFieldStyle(.roundedBorder)
@@ -183,7 +208,7 @@ struct TabGroupPanel: View {
         }
         .onDisappear {
             // The name typed is kept also when the panel closes another way.
-            if TabGroup.cleaned(name) != group.name, model.tabGrouping(of: project).groups[group.id] != nil {
+            if let group = self.group, TabGroup.cleaned(name) != group.name {
                 model.renameTabGroup(group.id, in: project, to: name)
             }
         }
@@ -230,15 +255,26 @@ private struct MenuLikeRow: View {
     }
 }
 
-/// The 2 pt line of the group's colour under its chip and its tabs.
+/// The 2 pt line of the group's colour under its chip and its tabs, as
+/// Chrome's: one line from the chip's label to the end of the last tab; the
+/// selected tab of the group is outlined in the colour on top of it.
 struct TabGroupLine: View {
     let color: TabGroupColor
+    var startsGroup = false
+    var endsGroup = false
 
     var body: some View {
-        Rectangle()
-            .fill(color.token)
-            .frame(height: 2)
-            .padding(.horizontal, DesignTokens.space4)
-            .accessibilityHidden(true)
+        // Round only at the group's two ends: the pieces under the chip and
+        // each tab meet without a notch.
+        let end = DesignTokens.strokeFocus / 2
+        UnevenRoundedRectangle(
+            topLeadingRadius: startsGroup ? end : 0, bottomLeadingRadius: startsGroup ? end : 0,
+            bottomTrailingRadius: endsGroup ? end : 0, topTrailingRadius: endsGroup ? end : 0
+        )
+        .fill(color.token)
+        .frame(height: DesignTokens.strokeFocus)
+        .padding(.leading, startsGroup ? DesignTokens.tabSpacing + DesignTokens.space4 : 0)
+        .padding(.trailing, endsGroup ? DesignTokens.tabSpacing : 0)
+        .accessibilityHidden(true)
     }
 }

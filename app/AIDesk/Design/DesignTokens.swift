@@ -55,6 +55,7 @@ enum DesignTokens {
         "tabSelectedInactiveBackground", light: "#EDEEF1", dark: "#25272B")
     static let tabSelectedInactiveBorder = ThemeColor("tabSelectedInactiveBorder", light: "#D3D6DC", dark: "#3D4047")
     static let tabHoverBackground = ThemeColor("tabHoverBackground", light: "#00000012", dark: "#FFFFFF17")
+    static let tabGroupChipText = ThemeColor("tabGroupChipText", light: "#FFFFFF", dark: "#18191C")
     /// An unselected tab's title is `textPrimary` at this opacity (`EditorTabs.unselectedAlpha`).
     static let tabUnselectedTitleOpacity = 0.75
 
@@ -83,7 +84,7 @@ enum DesignTokens {
         accent, selectionActive, selectionActiveMuted, selectionInactive, rowHover, hoverBackground,
         pressedBackground,
         tabSelectedBackground, tabSelectedBorder, tabSelectedInactiveBackground, tabSelectedInactiveBorder,
-        tabHoverBackground,
+        tabHoverBackground, tabGroupChipText,
         infoBackground, infoBorder, warningBackground, warningBorder, errorBackground, errorBorder,
         successBackground, successBorder, statusBrand, statusWarning, statusError, statusSuccess, statusNeutral,
     ]

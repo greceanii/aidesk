@@ -79,7 +79,12 @@ final class TabGroupAppTests {
         // A tab dragged out of the group's edge leaves it.
         first.moveTab(b, before: nil)
         #expect(titles(first, project) == ["[API 2]", "c", "a", "d", "b"])
+        // The chip's panel stays shown while a colour is picked: it follows
+        // the model, so its ring moves to the new colour with the chip.
+        let panel = TabGroupPanel(model: first, project: project, groupID: group)
+        #expect(panel.group?.color == .grey)
         first.recolorTabGroup(group, in: project, to: .teal)
+        #expect(panel.group?.color == .teal)
         first.toggleTabGroup(group, in: project)  // collapses: the active c moves to d
         await first.projects.flush()
         await first.persistence.flush()

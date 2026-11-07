@@ -27,7 +27,7 @@ struct DesignTokensTests {
 
     @Test func everyColourTokenMatchesTheFile() {
         let file = Self.tokens.colours
-        #expect(file.count == 105, "colour tokens in tokens.json: \(file.count)")
+        #expect(file.count == 106, "colour tokens in tokens.json: \(file.count)")
         let code = DesignTokens.allColors
         #expect(Set(code.map(\.name)).count == code.count, "a colour is listed twice in DesignTokens")
         #expect(Set(file.map(\.name)) == Set(code.map(\.name)), "colour names differ between tokens.json and the code")
@@ -131,7 +131,7 @@ struct DesignTokensTests {
     @Test(arguments: [false, true])
     func everyNamedPairMeetsItsThreshold(dark: Bool) throws {
         let pairs = Self.tokens.contrastPairs
-        #expect(pairs.count == 165, "pairs named by the notes: \(pairs.count)")
+        #expect(pairs.count == 174, "pairs named by the notes: \(pairs.count)")
         let byName = Dictionary(uniqueKeysWithValues: DesignTokens.allColors.map { ($0.name, $0) })
         for pair in pairs {
             let foreground = try #require(byName[pair.foreground], "\(pair.foreground)")

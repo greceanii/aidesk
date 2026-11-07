@@ -53,6 +53,7 @@ struct TabStrip: View {
         }
         let active = model.activeSession(of: project.id)?.id
         let grouping = model.tabGrouping(of: project.id)
+        let groupEnds = Self.groupEnds(strip)
         HStack(spacing: 2) {
             ScrollArrow(symbol: "chevron.left", label: "Scroll Tabs Left", enabled: edges.canGoBack) {
                 position.scrollTo(x: max(0, edges.offset - edges.visibleWidth * 0.8))
@@ -68,7 +69,7 @@ struct TabStrip: View {
                                 isDropTarget: slot?.into == group.id
                             )
                             .overlay(alignment: .bottom) {
-                                if !group.isCollapsed { TabGroupLine(color: group.color) }
+                                if !group.isCollapsed { TabGroupLine(color: group.color, startsGroup: true) }
                             }
                             .onGeometryChange(for: CGRect.self) {
                                 $0.frame(in: .named(Self.space))
@@ -80,7 +81,8 @@ struct TabStrip: View {
                             if let item = model.session(id) {
                                 tabButton(
                                     item, active: active, last: shown.last,
-                                    line: groupID.flatMap { grouping.groups[$0]?.color })
+                                    line: groupID.flatMap { grouping.groups[$0]?.color },
+                                    endsGroup: groupEnds.contains(id))
                             }
                         }
                     }
@@ -157,18 +159,30 @@ struct TabStrip: View {
         }
     }
 
+    /// The last tab of each expanded group: its line ends there.
+    static func groupEnds(_ strip: [TabGrouping.StripItem]) -> Set<SessionID> {
+        var ends: Set<SessionID> = []
+        for (index, entry) in strip.enumerated() {
+            guard case .tab(let id, let group?) = entry else { continue }
+            let next = strip.indices.contains(index + 1) ? strip[index + 1] : nil
+            if case .tab(_, let nextGroup)? = next, nextGroup == group { continue }
+            ends.insert(id)
+        }
+        return ends
+    }
+
     /// One tab, lifted out of the row while it is dragged, with its group's line.
-    private func tabButton(_ item: SessionItem, active: SessionID?, last: SessionID?, line: TabGroupColor?)
-        -> some View
-    {
+    private func tabButton(
+        _ item: SessionItem, active: SessionID?, last: SessionID?, line: TabGroupColor?, endsGroup: Bool
+    ) -> some View {
         // In a drag the tab leaves its place and the others open a gap.
         let isLifted = slot != nil && item.id == dragged
         return TabButton(
             model: model, item: item, isActive: item.id == active,
-            isInSecondPane: item.id == model.secondarySession?.id
+            isInSecondPane: item.id == model.secondarySession?.id, groupColor: line
         )
         .overlay(alignment: .bottom) {
-            if let line { TabGroupLine(color: line) }
+            if let line { TabGroupLine(color: line, endsGroup: endsGroup) }
         }
         .frame(width: isLifted ? 0 : nil)
         .opacity(isLifted ? 0 : 1)
@@ -264,12 +278,14 @@ struct ScrollArrow: View {
 /// An Islands tab (`DESIGN-SYSTEM.md`, "Tabs"): the selected tab is a pill
 /// with a 1 pt border, in its inactive colours while the window is not key;
 /// an unselected tab has no fill until the pointer is over it, and its title
-/// is dimmed (`EditorTabs.unselectedAlpha`).
+/// is dimmed (`EditorTabs.unselectedAlpha`). The selected tab of a group is
+/// outlined in the group's colour, as in Chrome.
 struct TabButton: View {
     let model: AppModel
     let item: SessionItem
     let isActive: Bool
     let isInSecondPane: Bool
+    var groupColor: TabGroupColor?
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
@@ -297,7 +313,11 @@ struct TabButton: View {
             .padding(.leading, 10)
             .padding(.trailing, TabCloseButton.width + 4)
             .frame(minWidth: 96, maxWidth: 190, minHeight: DesignTokens.tabHeight, alignment: .leading)
-            .background { TabShape(fill: fill, border: border) }
+            .background {
+                TabShape(
+                    fill: fill, border: border,
+                    lineWidth: isActive && groupColor != nil ? DesignTokens.strokeFocus : DesignTokens.strokeHairline)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(ReorderRowButtonStyle())
@@ -354,6 +374,7 @@ struct TabButton: View {
 
     private var border: AnyShapeStyle? {
         guard isActive else { return nil }
+        if let groupColor { return AnyShapeStyle(groupColor.token) }
         return AnyShapeStyle(windowIsKey ? DesignTokens.tabSelectedBorder : DesignTokens.tabSelectedInactiveBorder)
     }
 }
@@ -386,16 +407,18 @@ struct TabCloseButton: View {
     }
 }
 
-/// The pill of a tab: `tabHeight` high, `tabRadius` round, a 1 pt border.
+/// The pill of a tab: `tabHeight` high, `tabRadius` round, a 1 pt border
+/// (2 pt in a group's colour).
 struct TabShape: View {
     let fill: AnyShapeStyle?
     let border: AnyShapeStyle?
+    var lineWidth = DesignTokens.strokeHairline
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.tabRadius, style: .continuous)
         ZStack {
             if let fill { shape.fill(fill) }
-            if let border { shape.strokeBorder(border, lineWidth: 1) }
+            if let border { shape.strokeBorder(border, lineWidth: lineWidth) }
         }
         .frame(height: DesignTokens.tabHeight)
     }
