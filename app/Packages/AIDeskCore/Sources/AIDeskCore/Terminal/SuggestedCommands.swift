@@ -7,8 +7,10 @@ import Foundation
 /// of their own: Claude Code 2.1.319 `! ls -la`, Codex 0.166.0 `!ls -la` (no
 /// backticks; real recordings in `Fixtures/suggested-commands/`). So a command
 /// is a run of cells in one colour that is not the default one, starting with
-/// `!`. A run that ends its line and goes on in the same colour at the start
-/// of the next one is the agent's own wrap; a line ending in `\` goes on too.
+/// `!`. Claude Code often moves the cursor over a space instead of writing
+/// it, so blank cells inside the run do not end it. A run that ends its line
+/// and goes on in the same colour at the start of the next one is the agent's
+/// own wrap; a line ending in `\` goes on too.
 public struct SuggestedCommand: Hashable, Sendable {
     /// What a click types, exactly as shown: one line, no control characters.
     public let text: String
@@ -16,15 +18,19 @@ public struct SuggestedCommand: Hashable, Sendable {
     public let row: Int
     /// The rows it covers.
     public let rows: ClosedRange<Int>
-    /// The whole text of its first row, without the spaces at the end: the
-    /// app finds the row on the shown screen by it.
-    public let firstRowText: String
+    /// The whole text of each of its rows, without the spaces at the end:
+    /// the app finds the command on the shown screen by them. Two commands
+    /// may share the first row and differ after the wrap.
+    public let rowTexts: [String]
 
-    public init(text: String, row: Int, rows: ClosedRange<Int>, firstRowText: String = "") {
+    /// The whole text of its first row, without the spaces at the end.
+    public var firstRowText: String { rowTexts.first ?? "" }
+
+    public init(text: String, row: Int, rows: ClosedRange<Int>, rowTexts: [String] = []) {
         self.text = text
         self.row = row
         self.rows = rows
-        self.firstRowText = firstRowText
+        self.rowTexts = rowTexts
     }
 }
 
@@ -50,7 +56,7 @@ public enum SuggestedCommands {
         var row = 0
         while row < lines.count {
             var consumedTo = row
-            for run in runs(in: lines[row]) where run.characters.first == "!" && !isInProse(run, lines[row]) {
+            for run in runs(in: lines[row]) where run.characters.first == "!" {
                 var pieces = [Piece(text: String(run.characters), joinsTight: false)]
                 var last = row
                 var previous = run
@@ -69,7 +75,8 @@ public enum SuggestedCommands {
                 if let command = joined(pieces) {
                     found.append(
                         SuggestedCommand(
-                            text: command, row: row, rows: row...last, firstRowText: rowText(lines[row])))
+                            text: command, row: row, rows: row...last,
+                            rowTexts: lines[row...last].map(rowText)))
                     consumedTo = max(consumedTo, last)
                 }
             }
@@ -118,15 +125,6 @@ public enum SuggestedCommands {
         return text
     }
 
-    /// The run is a word of text drawn in its colour, not inline code: the
-    /// nearest character before or after it on the line has its colour, with
-    /// only unwritten cells between (Claude Code's recap draws each word so).
-    private static func isInProse(_ run: Run, _ line: [Cell]) -> Bool {
-        let before = line[..<run.start].last { !$0.character.isWhitespace }
-        let after = line[min(run.end, line.count)...].first { !$0.character.isWhitespace }
-        return before?.colour == run.colour || after?.colour == run.colour
-    }
-
     private struct Run {
         let start: Int
         let end: Int
@@ -134,8 +132,12 @@ public enum SuggestedCommands {
         let characters: [Character]
     }
 
-    /// Runs of cells in one colour that is not the default; a blank cell in
-    /// the default colour ends a run, a blank in the run's colour does not.
+    /// Runs of cells in one colour that is not the default, from a character
+    /// to a character. Blank cells between two characters of the run's colour
+    /// belong to it: Claude Code moves the cursor over a space as often as it
+    /// writes one, in code and in its grey recap alike. So a word of prose
+    /// drawn in a colour joins the words around it (`recap: MR !221 is`)
+    /// and never starts a run with its `!`.
     private static func runs(in line: [Cell]) -> [Run] {
         var result: [Run] = []
         var index = 0
@@ -145,12 +147,19 @@ public enum SuggestedCommands {
                 continue
             }
             let start = index
-            var characters: [Character] = []
-            while index < line.count, line[index].colour == colour {
-                characters.append(line[index].character)
+            var end = index
+            while index < line.count {
+                let cell = line[index]
+                if cell.colour == colour, !cell.character.isWhitespace {
+                    end = index + 1
+                } else if !cell.character.isWhitespace {
+                    break
+                }
                 index += 1
             }
-            result.append(Run(start: start, end: index, colour: colour, characters: characters))
+            index = end
+            let characters = line[start..<end].map { $0.colour == colour ? $0.character : " " }
+            result.append(Run(start: start, end: end, colour: colour, characters: characters))
         }
         return result
     }

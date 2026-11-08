@@ -25,7 +25,7 @@ struct SuggestedCommandsTests {
         #expect(found.map(\.text) == ["! ls -la"])
         #expect(found.first?.row == 1)
         #expect(found.first?.rows == 1...1)
-        #expect(found.first?.firstRowText == "  ! ls -la in this prompt.")
+        #expect(found.first?.rowTexts == ["  ! ls -la in this prompt."])
     }
 
     @Test func codexWritesNoSpaceAfterTheBang() {

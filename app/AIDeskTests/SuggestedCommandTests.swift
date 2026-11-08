@@ -40,6 +40,65 @@ struct SuggestedCommandTests {
         #expect(scanner.rowHeight > 0)
     }
 
+    /// Claude Code 2.1.319 drawing fenced code blocks (the user's screen,
+    /// 2026-11-07): a short command, and a long one it wraps before a path.
+    @Test func commandsInFencedBlocksAreFoundAlsoWhenWrapped() throws {
+        let (_, scanner) = try shown("claude-2.1.319-fenced.ans", columns: 120, rows: 40)
+        #expect(
+            scanner.placed.map(\.command.text) == [
+                "! ls -la /tmp",
+                "! ssh root@example.invalid 'php' < /private/tmp/aidesk-fixtures/phase-00/proj-a/a/rather/long/folder/for/the/wrap/0-precheck.php",
+            ])
+    }
+
+    /// Claude Code 2.1.319 at 146 columns, three steps whose commands differ
+    /// only after the wrap (the user's session, 2026-11-07): each ▶ runs the
+    /// command of its own row, not the first one with the same first row.
+    @Test func commandsWithTheSameFirstRowKeepTheirOwnButtons() throws {
+        let (view, scanner) = try shown("claude-2.1.319-steps.ans", columns: 146, rows: 40)
+        let launch =
+            "/private/tmp/claude-502/-private-tmp-aidesk-fixtures-phase-00-proj-ab/"
+            + "00000000-0000-4000-8000-000000000021/scratchpad/launch/"
+        // The prompt echoed above the reply shows steps 1, 2 and the rollback.
+        #expect(
+            scanner.placed.map { $0.command.text.split(separator: "/").last ?? "" } == [
+                "1-app-on.sh", "2-landings-on.sh", "9.sh",
+                "0-precheck.php", "1-app-on.sh", "2-landings-on.sh", "9.sh",
+            ])
+        let reply = scanner.placed.suffix(4)
+        #expect(
+            reply.map(\.command.text) == [
+                "! ssh root@host.inv 'php' < \(launch)0-precheck.php",
+                "! ssh root@host.inv 'bash -s' < \(launch)1-app-on.sh",
+                "! ssh root@host.inv 'bash -s' < \(launch)2-landings-on.sh",
+                "! ssh root@host.inv 'bash -s' < ~/pl/9.sh",
+            ])
+        for placed in scanner.placed {
+            let shown = view.visibleRowsText(placed.row..<(placed.row + placed.command.rows.count)).joined()
+            #expect(shown.contains(placed.command.text.split(separator: "/").last ?? ""))
+        }
+    }
+
+    /// Claude Code 2.1.319 in a long session (the user's screen, 2026-11-08):
+    /// the spaces of a code block and of inline code are cursor moves, never
+    /// written, so each word of the command is a run of its own.
+    @Test func aCommandWhoseSpacesAreCursorMovesIsFound() {
+        let view = TerminalView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 600), font: DesignTokens.terminalFont(size: 13))
+        let scanner = SuggestedCommandScanner(view: view)
+        let blue = "\u{1B}[38;2;87;105;247m"
+        let bytes = Array(
+            ("Run it:\r\n\r\n"
+                + "\u{1B}[3G\(blue)!\u{1B}[5Gssh\u{1B}[9Groot@example.invalid\u{1B}[30G'php'\u{1B}[36G<"
+                + "\u{1B}[38G~/pl/check.php\u{1B}[39m\r\n\r\n"
+                + "\u{1B}[3GRollback:\u{1B}[13G\(blue)!\u{1B}[15Gls\u{1B}[18G-la\u{1B}[39m.\r\n> ").utf8)
+        view.feed(byteArray: bytes[...])
+        scanner.screen.feed(bytes[...])
+        scanner.scan()
+        #expect(
+            scanner.placed.map(\.command.text) == ["! ssh root@example.invalid 'php' < ~/pl/check.php", "! ls -la"])
+    }
+
     @Test func aLowTerminalStillPlacesTheCommand() throws {
         // Twelve rows: the reply's cursor moves are clamped to the screen.
         let (_, scanner) = try shown("claude-2.1.319.ans", columns: 100, rows: 12)

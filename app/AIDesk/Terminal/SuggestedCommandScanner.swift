@@ -145,7 +145,12 @@ final class SuggestedCommandScanner {
         var result: [Placed] = []
         for command in found {
             for (row, text) in shown.enumerated() where text == command.firstRowText {
-                result.append(Placed(command: command, row: row))
+                // Its rows below, as far as the screen shows them: a command
+                // that shares its first row with another differs after it.
+                let below = command.rowTexts.dropFirst().prefix(max(0, shown.count - row - 1))
+                if below.elementsEqual(shown[(row + 1)...].prefix(below.count)) {
+                    result.append(Placed(command: command, row: row))
+                }
             }
         }
         // A row shown twice (the same command printed twice) keeps one button per row.
