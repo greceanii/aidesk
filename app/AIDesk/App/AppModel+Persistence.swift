@@ -61,9 +61,17 @@ extension AppModel {
                 }
             }
         }
+        // A Full Access tab stays one (phase 21, F31); only a Codex tab can be.
+        let fullAccess = Set(saved.fullAccess.map(\.session))
+        for item in sessions where fullAccess.contains(item.id) && item.provider == .codex { item.fullAccess = true }
         restoreViews(saved)
         restoreAttention(saved.attention)
+        notificationHistory = NotificationHistory(saved.notices)
+        markdownModes = MarkdownModes(saved.markdownModes)
         for order in saved.tabOrder { tabOrderByProject[order.project] = order.sessions }
+        for (project, groups) in Dictionary(grouping: saved.tabGroups, by: \.project) {
+            tabGroupsByProject[project] = TabGrouping(saved: groups)
+        }
         sidebarVisibility.restore(hiddenUntil: saved.hiddenUntil)
         foldedTrees = Set(saved.foldedTrees)
         checkHiddenUntil()

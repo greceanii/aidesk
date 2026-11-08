@@ -71,6 +71,10 @@ final class SessionItem: Identifiable {
     var endedAt: Date?
     /// Whether the run has the app's hooks (phase 04).
     var hooks: HookAttachment = .none
+    /// A Codex tab started as "Codex — Full Access" (phase 21, F31): each of
+    /// its runs, a resume too, starts without Codex's sandbox and approvals.
+    /// Set when the tab is made or restored, never changed after.
+    var fullAccess = false
     /// The agent event that set the current status. Only a change replaces
     /// it: a busy agent repeats its state several times a second, and every
     /// view that shows this would be redrawn for each repeat.

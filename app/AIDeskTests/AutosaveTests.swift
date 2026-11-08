@@ -94,7 +94,7 @@ struct AutosaveTests {
         window.contentView = NSHostingView(
             rootView: CodeTextView(
                 document: document, isEditable: document.isEditable, highlightRevision: document.highlightRevision,
-                highlight: document.highlight, onFocusChange: { _ in }))
+                highlight: document.highlight, findRevision: 0, reveal: nil, onFocusChange: { _ in }))
         #expect(await eventually { textView(in: window.contentView) != nil })
         let text = try #require(textView(in: window.contentView))
         text.setSelectedRange(NSRange(location: 0, length: 0))

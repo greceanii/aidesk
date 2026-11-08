@@ -91,6 +91,11 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Previous / next project | Cmd+Option+↑ / Cmd+Option+↓ |
 | To the next waiting agent | Cmd+Shift+U |
 | Find file | Cmd+P |
+| Go to file (phase 21, a popup over the window) | Cmd+Shift+O |
+| Find in the open file (the editor's find bar; a focused terminal's own find bar) | Cmd+F |
+| Next / previous match | Cmd+G / Cmd+Shift+G |
+| Find in Files (phase 21, a popup over the window) | Cmd+Shift+F |
+| Add the tab to a new group / collapse or expand the active tab's group (phase 21) | Cmd+Option+Shift+G / Cmd+Option+G |
 | Show / hide tree | Cmd+B |
 | Branches of the shown folder (phase 11) | Cmd+Option+B |
 | Copy the absolute path of the tree's row (phase 11; the other forms are in its menu, Copy Path/Reference ›) | Cmd+Shift+C |
@@ -102,6 +107,18 @@ Policy: shortcuts with Cmd belong to the app; Ctrl, Option, Esc, Tab and Shift+T
 | Stop session | menu / context menu only, with confirmation, no hotkey |
 
 Details of the phase 03 implementation: Cmd+T starts a session of the current tab's agent (a shell when the project has none); "+ Session" chooses the agent. Cmd+W with no tab closes the window (not Quit). Cmd+Shift+W closes the window. Cmd+B shows / hides the right side panel, where the tree is since phase 06. Cmd+Shift+U is bound since phase 04. Since phase 06 Cmd+P is File → Find File… (the side panel's Files tab, its search field focused) and Cmd+S is File → Save, enabled only while the editor's text has the focus and has unsaved changes, so it never acts from a terminal; Cmd+J returns the focus to the terminal from the tree or the editor; Cmd+W still hides the session tab (a file is closed from its tab or the ⋯ menu). The system's own Edit items (dictation, emoji) keep their Globe-key shortcuts.
+
+## The first week's features (phase 21)
+
+The user's list of 2026-11-05, built after the choices on the prototype boards (`design/prototype/Feature-*.dc.html`, 2026-11-06); details in `handoffs/21-week-one-features.md`.
+
+- **Agent logos (F36, B).** A session tab and the sessions popup show the Claude Code and Codex logos at 14 pt; the shell keeps `$`.
+- **Codex — Full Access (F31, A).** "+ Session" has "Codex — Full Access" for the shared folder and each worktree: that tab's runs get `--sandbox danger-full-access --ask-for-approval never`, kept across restarts; an amber shield after the tab's logo and a warning chip in the pane header. Other Codex tabs are unchanged; nothing for Claude; no project setting.
+- **Run a suggested command (F26, A).** When Claude Code or Codex shows a command to run with `!`, a ▶ appears left of its first line; hovering shows the whole command, joined into one line. A click acts only while the agent waits for input: it types `!` and the command, waits for the CLI's shell mode, then presses Return; if shell mode does not show, the typed text is deleted and nothing runs. While the agent works or asks for a permission the button is off and says why.
+- **Notification history (F28, the user's variant).** A history button after "Attention" opens a popup with the last 20 notifications (what the notification showed, its time, its session); a click opens the session, Clear History empties it. Kept across restarts.
+- **Tab groups (F29, A).** As in Chrome, without "move to a new window": a chip filled with the group's colour holding its name (a small square without one) before its tabs, one 2 pt line of its colour from the chip under them, which goes up round the group's selected tab: an outline of the colour open at the bottom, with rounded feet into the line (Chrome's look, the user's requests of 2026-11-07; variant B of board F29.3); nine colours; a click collapses or expands (a collapsed group shows its count and the dot of a waiting agent); the chip's right click names, colours, starts a session in the group, ungroups or closes the group (running sessions asked about first). Tabs join and leave by the tab's menu or by dragging. Kept across restarts.
+- **Markdown (F32, A).** A Code / Split / Preview switch in the editor's path bar for `.md` files, Split the first time, kept per file. The preview draws headings, lists, tables, code, quotes, links and the project's images; nothing in it runs, a remote image is never loaded, a web link opens in the browser only on a click, a link to a project file opens it in the editor, anything else is refused with the reason.
+- **Search (F33, A).** Cmd+F in the editor opens its find bar under the path bar: the field, Aa (match case), W (whole words), .* (regular expression), "2 of 4", the previous / next buttons and Done; ↩ / ⌘G next, ⇧↩ / ⇧⌘G previous, Esc closes and returns to the text. In a focused terminal the same keys use the terminal's own find bar. Cmd+Shift+F opens Find in Files over the window for the shown folder: the same options, the matches by file with the selected line's neighbours, "23 matches in 6 files", generated folders (`vendor`, `node_modules` …), what `.gitignore` ignores, files over 10 MB and binary files skipped, at most 2000 matches; ↩ or a click opens the file at the line, ⌘↩ or ⌘-click keeps the popup. Cmd+Shift+O opens Go to File, the file-name search of Cmd+P in a popup; Cmd+P stays the side panel's field. No replace.
 
 ## Closing, archiving, stopping
 

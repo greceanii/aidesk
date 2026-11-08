@@ -24,13 +24,16 @@ struct TabStrip: View {
     /// begins: while lifted, that tab is laid out with no width.
     @State private var gapWidth: CGFloat = 150
     @State private var rows = ReorderRows<SessionID>()
+    /// The collapsed chips on screen, for a drop onto one (F29).
+    @State private var chipFrames: [TabGroup.ID: ClosedRange<CGFloat>] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated private static let space = "tab-row"
 
-    /// `before` nil is after the last tab.
+    /// `before` nil is after the last tab; `into` a collapsed group's chip.
     private struct DropSlot: Equatable {
         var before: SessionID?
+        var into: TabGroup.ID?
     }
 
     struct ScrollEdges: Equatable {
@@ -42,8 +45,15 @@ struct TabStrip: View {
     }
 
     var body: some View {
-        let tabs = model.tabs(of: project.id)
+        // Chips and the tabs of expanded groups (F29); a collapsed group's tabs are not laid out.
+        let strip = model.tabStrip(of: project.id)
+        let shown = strip.compactMap { entry -> SessionID? in
+            if case .tab(let id, _) = entry { return id }
+            return nil
+        }
         let active = model.activeSession(of: project.id)?.id
+        let grouping = model.tabGrouping(of: project.id)
+        let groupEnds = Self.groupEnds(strip)
         HStack(spacing: 2) {
             ScrollArrow(symbol: "chevron.left", label: "Scroll Tabs Left", enabled: edges.canGoBack) {
                 position.scrollTo(x: max(0, edges.offset - edges.visibleWidth * 0.8))
@@ -51,29 +61,30 @@ struct TabStrip: View {
             .accessibilityIdentifier("tabs-scroll-left")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
-                    ForEach(tabs) { item in
-                        // In a drag the tab leaves its place and the others open a gap.
-                        let isLifted = slot != nil && item.id == dragged
-                        TabButton(
-                            model: model, item: item, isActive: item.id == active,
-                            isInSecondPane: item.id == model.secondarySession?.id
-                        )
-                        .frame(width: isLifted ? 0 : nil)
-                        .opacity(isLifted ? 0 : 1)
-                        .clipped()
-                        .padding(.leading, slot?.before == item.id ? gapWidth : 0)
-                        .padding(.trailing, slot == DropSlot(before: nil) && item.id == tabs.last?.id ? gapWidth : 0)
-                        .onDrag {
-                            dragged = item.id
-                            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
-                            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
+                    ForEach(strip, id: \.stripID) { entry in
+                        switch entry {
+                        case .chip(let group, let members):
+                            TabGroupChip(
+                                model: model, project: project.id, group: group, members: members,
+                                isDropTarget: slot?.into == group.id
+                            )
+                            .overlay(alignment: .bottom) {
+                                if !group.isCollapsed { TabGroupLine(color: group.color, startsGroup: true) }
+                            }
+                            .onGeometryChange(for: CGRect.self) {
+                                $0.frame(in: .named(Self.space))
+                            } action: { frame in
+                                chipFrames[group.id] = group.isCollapsed ? frame.minX...frame.maxX : nil
+                            }
+                            .onDisappear { chipFrames[group.id] = nil }
+                        case .tab(let id, let groupID):
+                            if let item = model.session(id) {
+                                tabButton(
+                                    item, active: active, last: shown.last,
+                                    line: groupID.flatMap { grouping.groups[$0]?.color },
+                                    endsGroup: groupEnds.contains(id))
+                            }
                         }
-                        .onGeometryChange(for: CGRect.self) {
-                            $0.frame(in: .named(Self.space))
-                        } action: { frame in
-                            rows.set(item.id, frame.minX, frame.maxX)
-                        }
-                        .onDisappear { rows.spans[item.id] = nil }
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: slot)
@@ -96,9 +107,14 @@ struct TabStrip: View {
                     isDragging: { dragged != nil },
                     update: { point in
                         guard let dragged else { return false }
-                        slot = DropSlot(
-                            before: Reorder.target(
-                                at: Double(point.x), rows: tabs.map(\.id), spans: rows.spans, moving: dragged))
+                        if let chip = chipFrames.first(where: { $0.value.contains(point.x) })?.key {
+                            // Onto a collapsed chip: the tab joins that group at its end.
+                            slot = DropSlot(before: nil, into: chip)
+                        } else {
+                            slot = DropSlot(
+                                before: Reorder.target(
+                                    at: Double(point.x), rows: shown, spans: rows.spans, moving: dragged))
+                        }
                         scrollAtEdges(point.x)
                         return true
                     },
@@ -109,7 +125,11 @@ struct TabStrip: View {
                             dragged = nil
                         }
                         guard let dragged, let slot, let item = model.session(dragged) else { return false }
-                        model.moveTab(item, before: slot.before)
+                        if let group = slot.into {
+                            model.dropTab(item, into: group)
+                        } else {
+                            model.moveTab(item, before: slot.before)
+                        }
                         return true
                     })
             )
@@ -139,6 +159,51 @@ struct TabStrip: View {
         }
     }
 
+    /// The last tab of each expanded group: its line ends there.
+    static func groupEnds(_ strip: [TabGrouping.StripItem]) -> Set<SessionID> {
+        var ends: Set<SessionID> = []
+        for (index, entry) in strip.enumerated() {
+            guard case .tab(let id, let group?) = entry else { continue }
+            let next = strip.indices.contains(index + 1) ? strip[index + 1] : nil
+            if case .tab(_, let nextGroup)? = next, nextGroup == group { continue }
+            ends.insert(id)
+        }
+        return ends
+    }
+
+    /// One tab, lifted out of the row while it is dragged, with its group's line.
+    private func tabButton(
+        _ item: SessionItem, active: SessionID?, last: SessionID?, line: TabGroupColor?, endsGroup: Bool
+    ) -> some View {
+        // In a drag the tab leaves its place and the others open a gap.
+        let isLifted = slot != nil && item.id == dragged
+        let isActive = item.id == active
+        return TabButton(
+            model: model, item: item, isActive: isActive,
+            isInSecondPane: item.id == model.secondarySession?.id, groupColor: line
+        )
+        .overlay(alignment: .bottom) {
+            // The selected tab's open outline goes round it in place of the line.
+            if let line, !isActive { TabGroupLine(color: line, endsGroup: endsGroup) }
+        }
+        .frame(width: isLifted ? 0 : nil)
+        .opacity(isLifted ? 0 : 1)
+        .clipped()
+        .padding(.leading, slot?.before == item.id && slot?.into == nil ? gapWidth : 0)
+        .padding(.trailing, slot == DropSlot(before: nil) && item.id == last ? gapWidth : 0)
+        .onDrag {
+            dragged = item.id
+            if let span = rows.spans[item.id] { gapWidth = CGFloat(span.upperBound - span.lowerBound) }
+            return ReorderDrag.itemProvider(of: ReorderDrag.tabType)
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: { frame in
+            rows.set(item.id, frame.minX, frame.maxX)
+        }
+        .onDisappear { rows.spans[item.id] = nil }
+    }
+
     private func scrollAtEdges(_ x: CGFloat) {
         if x < ReorderDrag.edge, edges.canGoBack {
             position.scrollTo(x: max(0, edges.offset - ReorderDrag.scrollStep))
@@ -146,6 +211,45 @@ struct TabStrip: View {
             position.scrollTo(x: min(edges.contentWidth - edges.visibleWidth, edges.offset + ReorderDrag.scrollStep))
         }
     }
+}
+
+extension TabGrouping.StripItem {
+    /// A stable identity in the strip: a chip by its group, a tab by its session.
+    var stripID: String {
+        switch self {
+        case .chip(let group, _): "group-\(group.id)"
+        case .tab(let id, _): "tab-\(id)"
+        }
+    }
+}
+
+/// A tab's group entries (F29): Add Tab to Group ▸ New Group / the
+/// project's groups, and Remove from Group.
+@MainActor
+enum TabGroupMenu {
+    @MenuBuilder
+    static func entries(model: AppModel, item: SessionItem) -> [MenuEntry] {
+        let own = model.tabGrouping(of: item.projectID).group(of: item.id)
+        let others = model.tabGroups(of: item.projectID).filter { $0.id != own?.id }
+        MenuEntry.submenu("Add Tab to Group") {
+            MenuEntry.button("New Group", shortcut: TabGroupMenu.newGroupShortcut, identifier: "tab-new-group") {
+                model.addTabToNewGroup(item)
+            }
+            if !others.isEmpty { MenuEntry.divider }
+            for group in others {
+                MenuEntry.button(group.name.isEmpty ? "\(group.color.displayName) group" : group.name) {
+                    model.addTab(item, to: group.id)
+                }
+            }
+        }
+        MenuEntry.button("Remove from Group", isEnabled: own != nil, identifier: "tab-remove-from-group") {
+            model.removeFromGroup(item)
+        }
+    }
+
+    /// ⌥⇧⌘G: ⇧⌘G stays Find Previous (F33), as in every Mac editor.
+    nonisolated static let newGroupShortcut = KeyboardShortcut("g", modifiers: [.option, .shift, .command])
+    nonisolated static let collapseShortcut = KeyboardShortcut("g", modifiers: [.option, .command])
 }
 
 struct ScrollArrow: View {
@@ -176,12 +280,15 @@ struct ScrollArrow: View {
 /// An Islands tab (`DESIGN-SYSTEM.md`, "Tabs"): the selected tab is a pill
 /// with a 1 pt border, in its inactive colours while the window is not key;
 /// an unselected tab has no fill until the pointer is over it, and its title
-/// is dimmed (`EditorTabs.unselectedAlpha`).
+/// is dimmed (`EditorTabs.unselectedAlpha`). The selected tab of a group has
+/// no pill: its outline in the group's colour is open at the bottom and bends
+/// into the group's line, as in Chrome (F29.3, the user's choice B).
 struct TabButton: View {
     let model: AppModel
     let item: SessionItem
     let isActive: Bool
     let isInSecondPane: Bool
+    var groupColor: TabGroupColor?
     @State private var isHovered = false
     @Environment(\.appearsActive) private var windowIsKey
 
@@ -192,9 +299,8 @@ struct TabButton: View {
         } label: {
             HStack(spacing: 6) {
                 StatusDot(indicator: item.indicator, isUnread: needsAttention)
-                Text(item.provider.mark)
-                    .font(DesignTokens.markFont)
-                    .foregroundStyle(item.provider.markColor)
+                AgentMark(provider: item.provider)
+                if item.fullAccess { FullAccessMark() }
                 Text(item.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -210,7 +316,18 @@ struct TabButton: View {
             .padding(.leading, 10)
             .padding(.trailing, TabCloseButton.width + 4)
             .frame(minWidth: 96, maxWidth: 190, minHeight: DesignTokens.tabHeight, alignment: .leading)
-            .background { TabShape(fill: fill, border: border) }
+            .background {
+                if isActive, let groupColor {
+                    GroupTabOutline()
+                        .stroke(
+                            groupColor.token,
+                            style: StrokeStyle(lineWidth: DesignTokens.strokeFocus, lineCap: .round, lineJoin: .round)
+                        )
+                        .frame(height: DesignTokens.tabHeight)
+                } else {
+                    TabShape(fill: fill, border: border)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(ReorderRowButtonStyle())
@@ -221,7 +338,8 @@ struct TabButton: View {
         .accessibilityIdentifier("tab")
         .accessibilityLabel(item.title)
         .accessibilityValue(
-            "\(item.provider.displayName), \(item.statusLine)\(needsAttention ? ", needs attention" : "")"
+            "\(item.provider.displayName)\(item.fullAccess ? ", Full Access" : ""), \(item.statusLine)"
+                + (needsAttention ? ", needs attention" : "")
                 + (isActive ? ", selected" : "")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -231,11 +349,16 @@ struct TabButton: View {
         }
         .padding(.horizontal, DesignTokens.tabSpacing)
         .onHover { isHovered = $0 }
-        .help("\(item.title)\n\(item.provider.displayName) · \(item.statusLine)")
+        .help(
+            "\(item.title)\n\(item.provider.displayName)\(item.fullAccess ? " · Full Access: no sandbox, no approvals" : "")"
+                + " · \(item.statusLine)"
+        )
         .islandContextMenu(model: model) {
             SessionActions.entries(model: model, item: item)
             MenuEntry.divider
             MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
+            MenuEntry.divider
+            TabGroupMenu.entries(model: model, item: item)
             MenuEntry.divider
             MenuEntry.button(
                 "Move Tab Left", shortcut: KeyboardShortcut("[", modifiers: [.shift, .option, .command]),
@@ -262,6 +385,31 @@ struct TabButton: View {
     private var border: AnyShapeStyle? {
         guard isActive else { return nil }
         return AnyShapeStyle(windowIsKey ? DesignTokens.tabSelectedBorder : DesignTokens.tabSelectedInactiveBorder)
+    }
+}
+
+/// The selected tab of a group (F29.3, B): its sides and rounded top, open
+/// at the bottom, where rounded feet of `tabRadius` turn outwards into the
+/// group's line. Stroked with `strokeFocus`; the feet reach past the tab's
+/// pill into the spacing around it, where the line runs.
+struct GroupTabOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let inset = DesignTokens.strokeFocus / 2
+        let radius = DesignTokens.tabRadius
+        let left = rect.minX + inset
+        let right = rect.maxX - inset
+        let top = rect.minY + inset
+        let bottom = rect.maxY - inset
+        var path = Path()
+        path.move(to: CGPoint(x: left - radius, y: bottom))
+        path.addQuadCurve(to: CGPoint(x: left, y: bottom - radius), control: CGPoint(x: left, y: bottom))
+        path.addLine(to: CGPoint(x: left, y: top + radius))
+        path.addQuadCurve(to: CGPoint(x: left + radius, y: top), control: CGPoint(x: left, y: top))
+        path.addLine(to: CGPoint(x: right - radius, y: top))
+        path.addQuadCurve(to: CGPoint(x: right, y: top + radius), control: CGPoint(x: right, y: top))
+        path.addLine(to: CGPoint(x: right, y: bottom - radius))
+        path.addQuadCurve(to: CGPoint(x: right + radius, y: bottom), control: CGPoint(x: right, y: bottom))
+        return path
     }
 }
 
@@ -302,7 +450,7 @@ struct TabShape: View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.tabRadius, style: .continuous)
         ZStack {
             if let fill { shape.fill(fill) }
-            if let border { shape.strokeBorder(border, lineWidth: 1) }
+            if let border { shape.strokeBorder(border, lineWidth: DesignTokens.strokeHairline) }
         }
         .frame(height: DesignTokens.tabHeight)
     }
@@ -338,7 +486,49 @@ struct AllSessionsButton: View {
     }
 }
 
+/// The agent of a tab or a session row (phase 21, F36): the Claude Code and
+/// Codex logos at `agentLogoSize`, the shell's "$" at `shellMarkFont`.
+struct AgentMark: View {
+    let provider: SessionProvider
+
+    var body: some View {
+        Group {
+            if let logo = provider.logo {
+                Image(logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: DesignTokens.agentLogoSize, height: DesignTokens.agentLogoSize)
+            } else {
+                Text(provider.mark)
+                    .font(DesignTokens.shellMarkFont)
+                    .foregroundStyle(provider.markColor)
+                    .frame(minWidth: DesignTokens.agentLogoSize)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The amber shield of a "Codex — Full Access" tab (phase 21, F31).
+struct FullAccessMark: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.shield")
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(DesignTokens.statusWarning)
+            .accessibilityHidden(true)
+    }
+}
+
 extension SessionProvider {
+    /// The asset of the agent's logo; nil for the shell.
+    var logo: String? {
+        switch self {
+        case .shell: nil
+        case .claude: "AgentClaude"
+        case .codex: "AgentCodex"
+        }
+    }
+
     /// A short mark that tells the agents apart in a tab, as in the mockup.
     var mark: String {
         switch self {

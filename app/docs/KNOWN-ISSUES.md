@@ -29,7 +29,7 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 | ⌘V attaches an image only when the clipboard holds just an image, or image files copied in Finder | ⌘V then sends the CLIs' own ⌃V and Claude Code or Codex attaches the image; image files copied in Finder are pasted as their quoted paths, which both CLIs attach (build 8, F27); a clipboard with other text and an image pastes the text | by design (F2, F27) | A03, the first beta day; phase 20 |
 | A plain address is blue only when the whole of it arrives at once | AIDesk draws a web address of plain text (your prompt, a log) as the agents draw their links; one cut between two pieces of output, or typed into Claude's input field letter by letter, stays plain until it is drawn again — a click still opens it | accepted 2026-10-30 | F15, T56 |
 | A history shows 2500 lines at a time | Earlier Output / Later Output page through a long run; a page that starts inside a full-screen program may lack that program's modes; a pane narrower than the recorded one re-wraps lines | accepted (phase 05 design) | ADR-004 |
-| No search inside terminal output | ⌘K searches titles, agents, folders and notes; a terminal or a history has no find bar (select and copy work), and no index of the recordings exists. The editor and the diff have ⌘F | accepted 2026-10-30 | PRODUCT.md, BACKLOG B03 |
+| No search across terminal output | ⌘F finds in the output of the terminal you are in (its own find bar, since 1.1.0 (9), phase 21 F33); ⌘K searches titles, agents, folders and notes, not output, and no index of the recordings exists. The editor and the diff have ⌘F too | accepted 2026-10-30 | PRODUCT.md, BACKLOG B03 |
 
 ## Files and editor
 

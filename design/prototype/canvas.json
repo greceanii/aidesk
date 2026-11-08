@@ -7,7 +7,7 @@
   "title": "AIDesk — prototype",
   "launch": {
     "view": "canvas",
-    "page": "requests"
+    "page": "features"
   },
   "pages": [
     {
@@ -25,6 +25,10 @@
     {
       "id": "requests",
       "name": "Requests · phase 16"
+    },
+    {
+      "id": "features",
+      "name": "Features · phase 21"
     }
   ],
   "boards": {
@@ -635,6 +639,94 @@
       "h": 860,
       "title": "F12 States · \"nothing reported yet\": N1 chosen",
       "page": "requests"
+    },
+    "Feature-Tab-Icons.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 960,
+      "h": 660,
+      "title": "F36 Agent icons in the tabs · three sizes",
+      "page": "features"
+    },
+    "Feature-Full-Access.dc.html": {
+      "x": 0,
+      "y": 1720,
+      "w": 1500,
+      "h": 660,
+      "title": "F31 Codex — Full Access · the menu item and the tab's mark",
+      "page": "features"
+    },
+    "Feature-Run-Command.dc.html": {
+      "x": 0,
+      "y": 3440,
+      "w": 1700,
+      "h": 740,
+      "title": "F26 A suggested command · the play button and its states",
+      "page": "features"
+    },
+    "Feature-Notification-History.dc.html": {
+      "x": 0,
+      "y": 5240,
+      "w": 1180,
+      "h": 720,
+      "title": "F28 The last 20 notifications: a history button after Attention",
+      "page": "features"
+    },
+    "Feature-Tab-Groups.dc.html": {
+      "x": 0,
+      "y": 7020,
+      "w": 1460,
+      "h": 540,
+      "title": "F29.1 Tab groups · the strip, a collapsed group with a waiting agent",
+      "page": "features"
+    },
+    "Feature-Tab-Group-Menu.dc.html": {
+      "x": 1540,
+      "y": 7020,
+      "w": 1760,
+      "h": 720,
+      "title": "F29.2 A group's menu, the tab's menu, dragging into a group, closing a group",
+      "page": "features"
+    },
+    "Feature-Tab-Group-Selected.dc.html": {
+      "x": 3380,
+      "y": 7020,
+      "w": 1140,
+      "h": 1280,
+      "title": "F29.3 The selected tab of a group · after the look at build 11",
+      "page": "features"
+    },
+    "Feature-Markdown.dc.html": {
+      "x": 0,
+      "y": 9360,
+      "w": 1780,
+      "h": 1020,
+      "title": "F32 Markdown · Code / Split / Preview",
+      "page": "features"
+    },
+    "Feature-Markdown-B.dc.html": {
+      "x": 1860,
+      "y": 9360,
+      "w": 820,
+      "h": 1020,
+      "title": "F32 Markdown · B: the view icons over the text",
+      "page": "features"
+    },
+    "Feature-Find.dc.html": {
+      "x": 0,
+      "y": 11440,
+      "w": 1480,
+      "h": 1200,
+      "title": "F33.1 Cmd+F in the file · Shift+Cmd+F in all files",
+      "page": "features"
+    },
+    "Feature-Find-Panel.dc.html": {
+      "x": 1560,
+      "y": 11440,
+      "w": 1120,
+      "h": 1120,
+      "title": "F33.2 Find in Files · B: in the side panel · Go to File",
+      "page": "features"
     }
   },
   "order": [
@@ -713,7 +805,18 @@
     "Request-Usage-F.dc.html",
     "Request-Usage-F-States.dc.html",
     "Request-Usage-Figures.dc.html",
-    "Request-Usage-States.dc.html"
+    "Request-Usage-States.dc.html",
+    "Feature-Tab-Icons.dc.html",
+    "Feature-Full-Access.dc.html",
+    "Feature-Run-Command.dc.html",
+    "Feature-Notification-History.dc.html",
+    "Feature-Tab-Groups.dc.html",
+    "Feature-Tab-Group-Menu.dc.html",
+    "Feature-Tab-Group-Selected.dc.html",
+    "Feature-Markdown.dc.html",
+    "Feature-Markdown-B.dc.html",
+    "Feature-Find.dc.html",
+    "Feature-Find-Panel.dc.html"
   ],
   "notes": {
     "directions": {
@@ -1249,6 +1352,172 @@
       "size": "m",
       "fill": "gray",
       "page": "requests"
+    },
+    "f-group-icons": {
+      "x": 0,
+      "y": -260,
+      "text": "F36 · Larger agent icons in the tabs — choose a size",
+      "kind": "title1",
+      "maxW": 960,
+      "page": "features"
+    },
+    "f-note-Feature-Tab-Icons": {
+      "x": 0,
+      "y": 700,
+      "w": 900,
+      "maxH": 640,
+      "text": "F36 Larger agent icons in the session tabs — choose a size\n\n• Now: the marks ✳ (Claude Code), › (Codex), $ (shell) in SF Mono 11 pt, in their mark colours.\n• A: the same marks at 17 pt. SF Mono draws ✳ and › small, so they grow less than the number says.\n• B: the agents' colour logos at 14 pt, the ones the Usage island already uses (phase 16); the shell has no logo and keeps $ at 15 pt.\n• C: the logos at 18 pt, the largest that leaves the 28 pt tab its padding; a title loses about two letters.\n• In every size the tab keeps its 28 pt height and its widths (96–190 pt).\n\nThe same size goes to the session popup's rows and the Attention island's rows, so a session looks the same everywhere. The status dot stays first and keeps its size: the state is still read from the dot, the agent from the icon.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-access": {
+      "x": 0,
+      "y": 1460,
+      "text": "F31 · Codex — Full Access — choose the tab's mark",
+      "kind": "title1",
+      "maxW": 1500,
+      "page": "features"
+    },
+    "f-note-Feature-Full-Access": {
+      "x": 0,
+      "y": 2420,
+      "w": 900,
+      "maxH": 640,
+      "text": "F31 Codex with Full Access for one tab (the user's decision of 2026-11-05)\n\n• \"+ Session\" gets one more item, Codex — Full Access, in the shared folder's section and in each worktree's submenu. Plain Codex starts as before.\n• The launch adds `--sandbox danger-full-access --ask-for-approval never` (Codex 0.166.0's own flags; the same as /permissions → Full Access). Never `--dangerously-bypass-…`. Only that tab; no project setting; nothing for Claude Code.\n• The tab is marked — choose A or B: A an amber shield after the agent's mark; B a small amber chip \"Full\". Both say it in the tooltip and in the pane header's chip \"Full Access · no sandbox, no approvals\", and VoiceOver reads \"Codex, Full Access\".\n• A resume (after a restart) keeps the tab's Full Access; New Run asks nothing new. The mark never goes away while the tab lives.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-run": {
+      "x": 0,
+      "y": 3180,
+      "text": "F26 · Run a suggested ! command — choose the button's place",
+      "kind": "title1",
+      "maxW": 1700,
+      "page": "features"
+    },
+    "f-note-Feature-Run-Command": {
+      "x": 0,
+      "y": 4220,
+      "w": 900,
+      "maxH": 640,
+      "text": "F26 Run a command an agent suggests with ! (the user's request of 2026-11-05 and the plan's defaults)\n\n• AIDesk finds a command that starts with \"! \" in what the session shows, Claude Code's way of saying \"run this yourself\" (Codex too, if its output has the same form).\n• A: a play button in the terminal's left margin, on the command's first line (the user's words: \"left of the command\"). B: the button after the command's last line instead.\n• It works only while the agent waits for your input. While it works or waits for a permission, the button is greyed and its tooltip says why; it never acts on its own.\n• Hover shows the whole command as it will be typed: one line, the soft wraps joined, a \"\\\" continuation kept as one command, control and escape characters dropped. The click types it into the prompt and presses Return; nothing else.\n• The keyboard: none in this phase (a click only), so a key press can never run a command by accident.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-notices": {
+      "x": 0,
+      "y": 4980,
+      "text": "F28 · The notification history — choose A, B or C",
+      "kind": "title1",
+      "maxW": 1180,
+      "page": "features"
+    },
+    "f-note-Feature-Notification-History": {
+      "x": 0,
+      "y": 6000,
+      "w": 900,
+      "maxH": 640,
+      "text": "F28 The notification history (the plan's defaults: the last 20, kept across restarts, a click opens the session, Clear)\n\nThe user's choice of 2026-11-06: a history button right after \"Attention\" and its count; a click opens the list as a popup (A, a switch in the header; B, a bell at the header's end; C, a folded section, were offered and not taken).\n\n• The button is always there, also when nothing needs you; its tooltip says \"Notification History\". Esc or a click outside closes the popup.\n• The popup lists the last 20, newest first; a click on a row opens the session and closes the popup; Clear History at the bottom asks nothing and removes only the list.\n• It keeps only what the macOS notification itself showed: the agent and why (its title), \"<session> · <project>\" (its body), its time and its session. No agent output. A row shows the session first, then the project and why.\n• A row of a session that was closed or deleted since says \"closed\"; its click opens the session's history.\n• Empty: \"No notifications yet\".",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-groups": {
+      "x": 0,
+      "y": 6760,
+      "text": "F29 · Tab groups — choose the look",
+      "kind": "title1",
+      "maxW": 4520,
+      "page": "features"
+    },
+    "f-note-Feature-Tab-Groups": {
+      "x": 0,
+      "y": 7600,
+      "w": 900,
+      "maxH": 640,
+      "text": "F29 Tab groups as in Chrome (the user's decision of 2026-11-05, without \"move the group to a new window\")\n\n• A group is a name and one of nine colours (grey, blue, red, yellow, green, pink, purple, teal, orange: the marks' colours and the neutral grey). Its chip stands before its tabs.\n• Choose the look: A a coloured square in the chip and a 2 pt line in the group's colour under its tabs (as Chrome); B a frame in the group's colour around the chip and its tabs.\n• A click on the chip collapses or expands the group. Collapsed, the chip says how many tabs it holds and shows the most urgent state in it: an agent waiting or a finished one keeps its dot with the ring, so a collapsed group never hides that an agent waits. Its tooltip lists the tabs.\n• A shown tab is never inside a collapsed group: choosing one (Cmd+1…9, the popup, Attention) expands its group.\n• Groups are per project, kept across restarts with their name, colour, order and fold.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-note-Feature-Tab-Group-Menu": {
+      "x": 1540,
+      "y": 7780,
+      "w": 900,
+      "maxH": 640,
+      "text": "F29 The group's actions\n\n• A right click (or Control-click) on the chip opens its panel: the name field (focused, Return keeps it), the nine colours, then New Session in Group, Collapse Group, Ungroup, Close Group…\n• A tab's menu: Add Tab to Group ▸ New Group / the project's groups, and Remove from Group. New Group makes \"Group 1\" in the next colour and opens its panel to name it.\n• Dragging (phase 16's tab drag): a tab dropped between a group's tabs joins it; dropped outside, it leaves; the gap shows where. Onto a collapsed chip: joins it at the end.\n• Close Group… asks as closing sessions does: \"2 sessions in API run. Closing stops them and moves them to History.\" Close Group / Cancel; with nothing running, it closes without asking. Ungroup keeps every tab.\n• The keyboard and the menu bar: Session → Add Tab to New Group (⇧⌘G) and Collapse / Expand Group (⌥⌘G); VoiceOver has the same actions on a tab.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-note-Feature-Tab-Group-Selected": {
+      "x": 3380,
+      "y": 8340,
+      "w": 900,
+      "maxH": 640,
+      "text": "F29 The selected tab of a group — choose its look (the user's request of 2026-11-07: \"мне нравится, но не до конца нравится как выглядит выбранная вкладка в группе\")\n\n• Now (build 11): the chip filled with the colour, one 2 pt line under the group, the selected tab closed in a 2 pt outline of the colour; the outline's bottom and the line run one under the other.\n• A: Chrome's own shape. The selected tab is 4 pt taller, down to the row's bottom; its outline is open at the bottom and bends into the group's line with rounded feet; under it the row's separator is gone, so the tab flows into the pane header. The line runs at the row's bottom for the whole group.\n• B: the same open outline with feet, but the tabs keep their 28 pt height: the line runs along the tabs' bottom edge and goes up round the selected one. No change to the row's separator.\n• C: no outline at all: the selected tab is filled with the group's colour at 16 % and sits on the line; the closest to how an unselected group looks.\n• In every variant the chip, the colours and a group without a selected tab stay as in build 11; an ungrouped selected tab keeps the usual blue pill.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-markdown": {
+      "x": 0,
+      "y": 9100,
+      "text": "F32 · Markdown — choose where the switch sits",
+      "kind": "title1",
+      "maxW": 2680,
+      "page": "features"
+    },
+    "f-note-Feature-Markdown": {
+      "x": 0,
+      "y": 10420,
+      "w": 900,
+      "maxH": 640,
+      "text": "F32 Viewing .md files as in PhpStorm (the user's decision of 2026-11-05)\n\n• A .md file has three views: Code (the editor as now), Split (the editor and the preview side by side, the preview following the editor's scroll), Preview. Choose where the switch sits: A a native segmented control in the editor's path bar; B three icons over the text's top right corner, as PhpStorm.\n• Split is the default for a file opened the first time; the view is kept per file across restarts.\n• The preview shows headings, lists, tables, code blocks, links and images from the project. It never loads anything from the internet on its own: a remote image is a box naming its host. A link to a web page opens in the browser on a click; a link to a project file opens it in the editor; anything else is refused with the reason (SECURITY.md).\n• The preview is read-only and redrawn after an edit is saved as you type; nothing runs in it (no scripts, no HTML from the file).",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-note-Feature-Markdown-B": {
+      "x": 1860,
+      "y": 10420,
+      "w": 900,
+      "maxH": 640,
+      "text": "F32 Variant B: the three view icons float over the text's top right corner, as in PhpStorm; the path bar stays as it is. Quieter, but the icons cover the end of a long line and are smaller targets.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-group-search": {
+      "x": 0,
+      "y": 11180,
+      "text": "F33 · Search — choose where Find in Files lives",
+      "kind": "title1",
+      "maxW": 2680,
+      "page": "features"
+    },
+    "f-note-Feature-Find": {
+      "x": 0,
+      "y": 12680,
+      "w": 900,
+      "maxH": 640,
+      "text": "F33 Search as in PhpStorm (the plan's defaults; no replace in this phase)\n\n• Cmd+F in the editor: a find bar under the path bar — the field, Match Case / Words / Regex, \"2 of 3\", previous / next (⇧↩ / ↩, ⌘G / ⇧⌘G), Done or Esc. Every match is marked; the current one stronger. The same bar over the terminal when the terminal has focus (its output and scrollback).\n• Shift+Cmd+F: Find in Files over the shown workspace (the shared folder or the worktree): the same three options, results grouped by file with their lines, a preview of the chosen line under them. Return opens the file at that line and closes the popup; Cmd+Return opens it and keeps the popup.\n• It searches off the main thread, starts 250 ms after typing stops, stops at a new query or Esc, skips generated and Git-ignored folders and files above 10 MB or binary; at 2000 matches it stops and says so.\n• Tokens search-match (every match), search-match-current and search-match-border (the current one), in both themes; contrast.py checks them with the editor's text.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
+    },
+    "f-note-Feature-Find-Panel": {
+      "x": 1560,
+      "y": 12600,
+      "w": 900,
+      "maxH": 640,
+      "text": "F33 Choose where Find in Files lives: A a popup over the window, as PhpStorm's (previous board, chosen on 2026-11-06: it does not take the side panel's room and closes after the jump); B a Search tab in the side panel, its results staying while you work through them.\n\nShift+Cmd+O Go to File is Find File (Cmd+P) under its PhpStorm shortcut: one popup, both shortcuts, the names of the shown workspace.",
+      "size": "m",
+      "fill": "gray",
+      "page": "features"
     }
   },
   "designSystems": [

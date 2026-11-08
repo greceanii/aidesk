@@ -1,0 +1,2 @@
+# Terminal recordings: the bytes as the CLI wrote them, CR included.
+*.ans -text

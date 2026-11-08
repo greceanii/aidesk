@@ -48,6 +48,29 @@ struct AppCommands: Commands {
             Button("Find File…") { model.findFile() }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model.selectedProject == nil || !windowIsOpen)
+            // Phase 21, F33: Go to File is Find File by another key, as in the IDE.
+            Button("Go to File…") { model.showGoToFile() }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(model.selectedProject == nil || !windowIsOpen)
+        }
+        // Edit → Find (phase 21, F33). Find, Find Next, Find Previous and Use
+        // Selection go to the focused view: the editor's text opens its find
+        // bar, a terminal SwiftTerm's own; without either they do nothing.
+        CommandGroup(after: .textEditing) {
+            Menu("Find") {
+                Button("Find…") { FindMenu.send(.showFindInterface) }
+                    .keyboardShortcut("f", modifiers: .command)
+                Button("Find in Files…") { model.showFindInFiles() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                    .disabled(model.files == nil || !windowIsOpen)
+                Divider()
+                Button("Find Next") { FindMenu.send(.nextMatch) }
+                    .keyboardShortcut("g", modifiers: .command)
+                Button("Find Previous") { FindMenu.send(.previousMatch) }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                // ⌘E is Show All Sessions (03.6).
+                Button("Use Selection for Find") { FindMenu.send(.setSearchString) }
+            }
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") { model.saveFocusedDocument() }
@@ -91,6 +114,14 @@ struct AppCommands: Commands {
                 Button("Show Next Waiting Session") { model.showNextAttention() }
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                     .disabled(model.attention.items.isEmpty)
+                Divider()
+                // Tab groups (phase 21, F29).
+                Button("Add Tab to New Group") { if let item = model.currentSession { model.addTabToNewGroup(item) } }
+                    .keyboardShortcut(TabGroupMenu.newGroupShortcut)
+                    .disabled(model.currentSession?.hasTab != true)
+                Button(activeGroupIsCollapsed ? "Expand Group" : "Collapse Group") { model.toggleActiveTabGroup() }
+                    .keyboardShortcut(TabGroupMenu.collapseShortcut)
+                    .disabled(activeGroup == nil)
                 Divider()
                 SessionActions(model: model, item: model.currentSession, includesStops: true)
             }
@@ -197,6 +228,14 @@ struct AppCommands: Commands {
     /// With no tab to close, Cmd+W closes the window, as in other terminals;
     /// the app and its runs keep going (ADR-002). With the main window
     /// closed it closes the window in front, never a tab nobody sees.
+    /// The group of the tab in the main pane, for ⌥⌘G.
+    private var activeGroup: TabGroup? {
+        guard let project = model.currentProjectID, let active = model.activeSession(of: project) else { return nil }
+        return model.tabGrouping(of: project).group(of: active.id)
+    }
+
+    private var activeGroupIsCollapsed: Bool { activeGroup?.isCollapsed == true }
+
     private func closeSessionOrWindow() {
         if windowIsOpen, let item = model.currentSession {
             model.closeSession(item)
@@ -336,5 +375,17 @@ enum ProjectPicker {
         if panel.runModal() == .OK, let url = panel.url {
             model.addProject(directory: url.path(percentEncoded: false))
         }
+    }
+}
+
+/// The Find items' actions: AppKit's text finder action, sent along the
+/// focused window's responder chain with the action's tag, as AppKit's own
+/// Find menu sends it (`EditorTextView` and SwiftTerm's view read the tag).
+@MainActor
+enum FindMenu {
+    static func send(_ action: NSTextFinder.Action) {
+        let item = NSMenuItem(title: "", action: #selector(NSResponder.performTextFinderAction(_:)), keyEquivalent: "")
+        item.tag = action.rawValue
+        NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: item)
     }
 }

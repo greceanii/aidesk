@@ -37,21 +37,41 @@ extension AppModel {
     func tabs(of project: ProjectID?) -> [SessionItem] {
         _ = navigationRevision
         guard let project else { return [] }
-        return Reorder.arranged(
+        let arranged = Reorder.arranged(
             sessions(of: project).filter(\.hasTab), by: \.id, order: tabOrderByProject[project] ?? [])
+        // A group's tabs stand together (F29).
+        guard let grouping = tabGroupsByProject[project], !grouping.isEmpty else { return arranged }
+        let byID = Dictionary(arranged.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return grouping.normalized(arranged.map(\.id)).compactMap { byID[$0] }
     }
 
     /// Moves a tab in its row and saves the order; never touches a run or the selection.
     func moveTab(_ item: SessionItem, before target: SessionID?) {
         let project = item.session.projectID
         let current = tabs(of: project).map(\.id)
+        // In a project with groups the tab joins or leaves one where it lands (F29).
+        if var grouping = tabGroupsByProject[project], !grouping.isEmpty {
+            let before = grouping
+            let moved = grouping.drop(item.id, before: target, in: current)
+            guard moved != current || grouping != before else { return }
+            tabGroupsByProject[project] = grouping
+            tabOrderByProject[project] = moved
+            persistTabOrder()
+            persistTabGroups()
+            navigationChanged()
+            return
+        }
         let moved = Reorder.moved(current, moving: item.id, before: target)
         guard moved != current else { return }
         tabOrderByProject[project] = moved
+        persistTabOrder()
+        navigationChanged()
+    }
+
+    func persistTabOrder() {
         persistence.save(
             tabOrderByProject.map { SavedTabOrder(project: $0.key, sessions: $0.value) }
                 .sorted { $0.project.description < $1.project.description })
-        navigationChanged()
     }
 
     /// Where Move Tab Left / Right puts the tab; nil at the row's end.
@@ -154,6 +174,8 @@ extension AppModel {
     func activate(_ item: SessionItem) {
         defer { navigationChanged() }
         let project = item.projectID
+        // A shown tab is never inside a collapsed group (F29).
+        if tabGroupsByProject[project]?.reveal(item.id) == true { persistTabGroups() }
         if item.visibility != .visible { item.setVisibility(.visible, at: time.now().wall) }
         let previous = activeSessionByProject[project]
         if secondarySessionByProject[project] == item.id {
@@ -170,12 +192,20 @@ extension AppModel {
     }
 
     func activateTab(number: Int) {
-        let tabs = tabs(of: selectedProjectID).map(\.id)
+        let tabs = shownTabs(of: selectedProjectID)
         if let id = TabNavigation.tab(number: number, in: tabs), let item = session(id) { activate(item) }
     }
 
+    /// The tabs the strip shows: those behind a collapsed group's chip are
+    /// passed by, as in Chrome (F29).
+    private func shownTabs(of project: ProjectID?) -> [SessionID] {
+        guard let project else { return [] }
+        let order = tabs(of: project).map(\.id)
+        return tabGroupsByProject[project]?.shownTabs(order) ?? order
+    }
+
     func activateNeighbourTab(forward: Bool) {
-        let tabs = tabs(of: selectedProjectID).map(\.id)
+        let tabs = shownTabs(of: selectedProjectID)
         if let id = TabNavigation.neighbour(of: activeSession?.id, in: tabs, forward: forward), let item = session(id) {
             activate(item)
         }

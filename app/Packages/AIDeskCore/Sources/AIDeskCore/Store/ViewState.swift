@@ -101,12 +101,22 @@ public struct SavedState: Hashable, Sendable {
     public var hiddenUntil: [SavedHiddenUntil]
     /// The folded trees of the projects island (phase 20, F25), of projects that still exist.
     public var foldedTrees: [SavedFoldedTree]
+    /// The tab groups (phase 21, F29), of projects and sessions that still exist.
+    public var tabGroups: [SavedTabGroup]
+    /// The last notifications, newest first (phase 21, F28).
+    public var notices: [SavedNotice]
+    /// The view mode chosen per Markdown file (phase 21, F32).
+    public var markdownModes: [SavedMarkdownMode]
+    /// The Codex tabs started as "Codex — Full Access" (phase 21, F31), of sessions that still exist.
+    public var fullAccess: [SavedFullAccess]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
         latestRuns: [SessionID: Run] = [:], lastEventSequences: [SessionID: Int64] = [:], layout: WindowLayout? = nil,
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
-        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = []
+        tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = [],
+        tabGroups: [SavedTabGroup] = [], notices: [SavedNotice] = [], markdownModes: [SavedMarkdownMode] = [],
+        fullAccess: [SavedFullAccess] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -119,6 +129,10 @@ public struct SavedState: Hashable, Sendable {
         self.tabOrder = tabOrder
         self.hiddenUntil = hiddenUntil
         self.foldedTrees = foldedTrees
+        self.tabGroups = tabGroups
+        self.notices = notices
+        self.markdownModes = markdownModes
+        self.fullAccess = fullAccess
     }
 }
 
@@ -133,5 +147,29 @@ public struct SavedFoldedTree: Hashable, Sendable, Codable {
     public init(project: ProjectID, repository: String? = nil) {
         self.project = project
         self.repository = repository
+    }
+}
+
+/// A tab group of a project and its tabs (phase 21, F29). The tabs' order is
+/// the project's `SavedTabOrder`; `sessions` says only which tabs are in it.
+public struct SavedTabGroup: Hashable, Sendable, Codable {
+    public let project: ProjectID
+    public let group: TabGroup
+    public let sessions: [SessionID]
+
+    public init(project: ProjectID, group: TabGroup, sessions: [SessionID]) {
+        self.project = project
+        self.group = group
+        self.sessions = sessions
+    }
+}
+
+/// A Codex tab started as "Codex — Full Access" (phase 21, F31): every run of
+/// it, a resume too, starts without the sandbox and approvals.
+public struct SavedFullAccess: Hashable, Sendable, Codable {
+    public let session: SessionID
+
+    public init(session: SessionID) {
+        self.session = session
     }
 }

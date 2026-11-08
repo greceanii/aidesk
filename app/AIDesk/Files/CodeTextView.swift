@@ -17,6 +17,10 @@ struct CodeTextView: NSViewRepresentable {
     /// Read so that SwiftUI calls `updateNSView` when a parse finishes.
     let highlightRevision: Int
     let highlight: TextDocument.Highlight
+    /// Read so that SwiftUI calls `updateNSView` when the find bar's
+    /// matches or a reveal change (phase 21, F33).
+    let findRevision: Int
+    let reveal: TextReveal?
     let onFocusChange: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -72,6 +76,7 @@ struct CodeTextView: NSViewRepresentable {
             clip.scroll(to: bounds.origin)
             scroll.reflectScrolledClipView(clip)
             coordinator.requestHighlights()
+            coordinator.becameReady()
         }
         scroll.setAccessibilityIdentifier("editor-text-scroll")
         return scroll
@@ -85,6 +90,8 @@ struct CodeTextView: NSViewRepresentable {
         }
         textView.onFocusChange = onFocusChange
         context.coordinator.highlightChanged(highlight)
+        context.coordinator.findChanged()
+        context.coordinator.showReveal()
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
@@ -107,11 +114,25 @@ struct CodeTextView: NSViewRepresentable {
         /// short scroll shows colours at once.
         private static let margin = 6000
 
+        /// The find bar's matches are marked as of this revision.
+        private var drawnFindRevision = -1
+        private var findWasShown = false
+        /// The saved scroll position is restored; a reveal waits for it.
+        private var isReady = false
+
         func attach(textView: EditorTextView, ruler: LineNumberRuler, document: TextDocument) {
             self.textView = textView
             self.ruler = ruler
             self.document = document
             layoutManager = textView.layoutManager
+            textView.onFindCommand = { [weak self] command in self?.perform(command) }
+            document.find.caret = textView.selectedRange().location
+        }
+
+        func becameReady() {
+            isReady = true
+            findChanged()
+            showReveal()
         }
 
         func detach(visibleOrigin: NSPoint) {
@@ -124,6 +145,7 @@ struct CodeTextView: NSViewRepresentable {
                 document.storage.removeLayoutManager(layoutManager)
                 document.viewDisappeared()
             }
+            textView?.onFindCommand = nil
             textView = nil
             document = nil
         }
@@ -136,6 +158,91 @@ struct CodeTextView: NSViewRepresentable {
             // The caret line and its number are drawn differently.
             textView?.needsDisplay = true
             ruler?.needsDisplay = true
+            if let textView { document?.find.selectionChanged(textView.selectedRange()) }
+        }
+
+        // MARK: Find (phase 21, F33)
+
+        /// The Edit menu's Find items while the text has the focus: they
+        /// go to the file's find bar, not to AppKit's.
+        private func perform(_ command: EditorFind.Command) {
+            guard let textView, let document else { return }
+            let find = document.find
+            let selected = (textView.string as NSString).substring(with: textView.selectedRange())
+            switch command {
+            case .show:
+                find.show(selection: selected)
+            case .useSelection:
+                guard !selected.isEmpty else { return }
+                find.text = selected
+                find.show(selection: selected)
+            case .next, .previous:
+                if !find.isShown || find.text.isEmpty {
+                    find.show(selection: nil)
+                } else if let range = find.step(forward: command == .next) {
+                    document.reveal(range)
+                }
+            }
+        }
+
+        /// Marks the matches again when they changed; the bar closed gives
+        /// the focus back to the text.
+        func findChanged() {
+            guard isReady, let document, let layoutManager else { return }
+            let find = document.find
+            if findWasShown, !find.isShown, let textView {
+                // After the update: the focus change is reported to the model.
+                DispatchQueue.main.async { [weak textView] in textView?.window?.makeFirstResponder(textView) }
+            }
+            findWasShown = find.isShown
+            guard find.drawRevision != drawnFindRevision else { return }
+            drawnFindRevision = find.drawRevision
+            let length = document.storage.length
+            // Over the whole text, not the ranges drawn: an edit since moved
+            // or stretched the marks, and only the find draws these.
+            let whole = NSRange(location: 0, length: length)
+            for attribute in [NSAttributedString.Key.backgroundColor, .underlineStyle, .underlineColor] {
+                layoutManager.removeTemporaryAttribute(attribute, forCharacterRange: whole)
+            }
+            let drawnMatches = find.isShown ? find.matches.filter { NSMaxRange($0) <= length } : []
+            let drawnCurrent = find.current.flatMap { $0 < drawnMatches.count ? drawnMatches[$0] : nil }
+            let match = DesignTokens.searchMatch.nsColor
+            for range in drawnMatches where range != drawnCurrent {
+                layoutManager.addTemporaryAttribute(.backgroundColor, value: match, forCharacterRange: range)
+            }
+            if let current = drawnCurrent {
+                layoutManager.addTemporaryAttributes(
+                    [
+                        .backgroundColor: DesignTokens.searchMatchCurrent.nsColor,
+                        .underlineStyle: NSUnderlineStyle.single.rawValue,
+                        .underlineColor: DesignTokens.searchMatchBorder.nsColor,
+                    ], forCharacterRange: current)
+            }
+        }
+
+        /// Selects a match or a line asked for and scrolls it to the middle.
+        func showReveal() {
+            guard isReady, let textView, let document, let layoutManager, let container = textView.textContainer,
+                let reveal = document.reveal, reveal.serial > document.shownRevealSerial
+            else { return }
+            document.shownRevealSerial = reveal.serial
+            let range = reveal.range.clamped(to: document.storage.length)
+            textView.setSelectedRange(range)
+            layoutManager.ensureLayout(forCharacterRange: range)
+            let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            var rect = layoutManager.boundingRect(forGlyphRange: glyphs, in: container)
+            rect = rect.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
+            let visible = textView.visibleRect
+            if !visible.insetBy(dx: 0, dy: rect.height).contains(rect) {
+                textView.scrollToVisible(
+                    NSRect(
+                        x: rect.minX, y: rect.midY - visible.height / 2, width: max(rect.width, 1),
+                        height: visible.height))
+            }
+            if range.length > 0 { textView.showFindIndicator(for: range) }
+            if reveal.focuses {
+                DispatchQueue.main.async { [weak textView] in textView?.window?.makeFirstResponder(textView) }
+            }
         }
 
         func textDidChange(_ notification: Notification) {
@@ -225,13 +332,16 @@ extension NSRange {
 /// report that lets Cmd+S save only from here (`UX.md`, "Hotkeys").
 final class EditorTextView: NSTextView {
     var onFocusChange: ((Bool) -> Void)?
+    /// The Edit menu's Find items (phase 21, F33): the file's own find bar.
+    var onFindCommand: ((EditorFind.Command) -> Void)?
 
     func configure() {
         isRichText = false
         importsGraphics = false
         allowsUndo = true
-        usesFindBar = true
-        isIncrementalSearchingEnabled = true
+        // The find bar is AIDesk's (`EditorFindBar`), with Aa / W / .* (F33).
+        usesFindBar = false
+        usesFindPanel = false
         isAutomaticQuoteSubstitutionEnabled = false
         isAutomaticDashSubstitutionEnabled = false
         isAutomaticTextReplacementEnabled = false
@@ -254,6 +364,51 @@ final class EditorTextView: NSTextView {
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         autoresizingMask = [.width]
         setAccessibilityIdentifier("editor-text")
+    }
+
+    @objc override func performFindPanelAction(_ sender: Any?) {
+        guard let tag = (sender as? NSValidatedUserInterfaceItem)?.tag,
+            let command = Self.command(findPanelTag: tag)
+        else { return }
+        onFindCommand?(command)
+    }
+
+    @objc override func performTextFinderAction(_ sender: Any?) {
+        guard let tag = (sender as? NSValidatedUserInterfaceItem)?.tag,
+            let command = Self.command(textFinderTag: tag)
+        else { return }
+        onFindCommand?(command)
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(performFindPanelAction(_:)):
+            return onFindCommand != nil && Self.command(findPanelTag: item.tag) != nil
+        case #selector(performTextFinderAction(_:)):
+            return onFindCommand != nil && Self.command(textFinderTag: item.tag) != nil
+        default:
+            return super.validateUserInterfaceItem(item)
+        }
+    }
+
+    static func command(findPanelTag tag: Int) -> EditorFind.Command? {
+        switch NSFindPanelAction(rawValue: UInt(bitPattern: tag)) {
+        case .showFindPanel: .show
+        case .next: .next
+        case .previous: .previous
+        case .setFindString: .useSelection
+        default: nil
+        }
+    }
+
+    static func command(textFinderTag tag: Int) -> EditorFind.Command? {
+        switch NSTextFinder.Action(rawValue: tag) {
+        case .showFindInterface: .show
+        case .nextMatch: .next
+        case .previousMatch: .previous
+        case .setSearchString: .useSelection
+        default: nil
+        }
     }
 
     override func becomeFirstResponder() -> Bool {

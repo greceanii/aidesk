@@ -184,6 +184,38 @@ extension AppModel {
         shell.fileSearchFocusRequest += 1
     }
 
+    // MARK: Find in Files, Go to File (phase 21, F33)
+
+    /// Shift+Cmd+O: Find File's search in a popup over the window.
+    func showGoToFile() {
+        guard fileSearch != nil else { return }
+        shell.showsFindInFiles = false
+        shell.goToFileFocusRequest += 1
+        shell.showsGoToFile = true
+    }
+
+    /// Shift+Cmd+F: the popup over the window, for the shown workspace's
+    /// files; the editor's selection on one line becomes the query.
+    func showFindInFiles() {
+        guard files != nil else { return }
+        let editor = NSApp.keyWindow?.firstResponder as? EditorTextView
+        let selection = editor.map { ($0.string as NSString).substring(with: $0.selectedRange()) }
+        findInFiles.opened(selection: selection)
+        shell.showsGoToFile = false
+        shell.showsFindInFiles = true
+    }
+
+    /// Opens a result's file at its line, its first match selected; false
+    /// when the result is of another workspace than the one shown now.
+    @discardableResult
+    func openFindResult(_ match: FileContentMatch, root: String) -> Bool {
+        guard files?.root == root else { return false }
+        guard let document = openFile(LocalFileWorkspace.join(root, match.path)) else { return false }
+        let first = match.lineRanges.first
+        document.revealLine(match.line, column: first?.location ?? 0, length: first?.length ?? 0)
+        return true
+    }
+
     /// ↑ / ↓ in the search field: the previous or next result.
     func moveFileSearchHighlight(by delta: Int) {
         let last = max(0, (fileSearch?.results.count ?? 0) - 1)
@@ -211,6 +243,34 @@ extension AppModel {
         tree.selection = path
         updateWatchedFolders()
         return document
+    }
+
+    // MARK: Markdown (phase 21, F32)
+
+    /// Code, Split or Preview for a Markdown file; Split the first time.
+    func markdownMode(of document: TextDocument) -> MarkdownViewMode {
+        markdownModes.mode(for: document.openedPath)
+    }
+
+    func setMarkdownMode(_ mode: MarkdownViewMode, of document: TextDocument) {
+        if markdownModes.set(mode, for: document.openedPath) { persistence.save(markdownModes.saved) }
+    }
+
+    /// A link clicked in the preview: a web page opens in the browser, a
+    /// file of the project in the editor; anything else is refused, with why.
+    func openMarkdownLink(_ link: String, from document: TextDocument) -> String? {
+        switch MarkdownTarget.resolve(link, from: document.openedPath, root: document.root) {
+        case .web(let url):
+            NSWorkspace.shared.open(url)
+            return nil
+        case .projectFile(let path):
+            guard FileManager.default.fileExists(atPath: path), !FileManager.default.directoryExists(atPath: path)
+            else { return "\((path as NSString).lastPathComponent) is not a file of the project." }
+            guard openFile(path) != nil else { return "The file could not be opened." }
+            return nil
+        case .refused(let reason):
+            return reason
+        }
     }
 
     /// A link clicked in a session's terminal (F1): a web or mail address

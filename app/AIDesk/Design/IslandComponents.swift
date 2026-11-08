@@ -19,6 +19,13 @@ extension View {
             Rectangle().fill(DesignTokens.separator).frame(height: 1)
         }
     }
+
+    /// A 1 pt line above: over a popup's footer.
+    func separatorAbove() -> some View {
+        overlay(alignment: .top) {
+            Rectangle().fill(DesignTokens.separator).frame(height: 1)
+        }
+    }
 }
 
 /// A button of a toolbar or the tab row: no bezel, `hoverBackground` under

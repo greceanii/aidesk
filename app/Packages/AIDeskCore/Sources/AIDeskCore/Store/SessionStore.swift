@@ -45,6 +45,14 @@ public protocol SessionStore: ProjectStore {
     func save(_ hiddenUntil: [SavedHiddenUntil]) async throws
     /// Replaces the saved folded trees of the projects island (phase 20, F25).
     func save(_ foldedTrees: [SavedFoldedTree]) async throws
+    /// Replaces the saved tab groups (phase 21, F29).
+    func save(_ tabGroups: [SavedTabGroup]) async throws
+    /// Replaces the saved notification history (phase 21, F28).
+    func save(_ notices: [SavedNotice]) async throws
+    /// Replaces the saved Markdown view modes (phase 21, F32).
+    func save(_ markdownModes: [SavedMarkdownMode]) async throws
+    /// Replaces the saved Full Access tabs (phase 21, F31).
+    func save(_ fullAccess: [SavedFullAccess]) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

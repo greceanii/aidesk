@@ -117,6 +117,8 @@ final class AppModel {
     @ObservationIgnored var pendingNotices: [SessionID: Task<Void, Never>] = [:]
     /// Sessions with a posted notice: an escalation does not post again.
     @ObservationIgnored var postedNotices: Set<SessionID> = []
+    /// The last notifications posted, newest first (phase 21, F28).
+    var notificationHistory = NotificationHistory()
     /// Sessions the user marked unread while looking at them (`markUnread`).
     @ObservationIgnored var markedWhileShown: Set<SessionID> = []
     /// Opens the main window again; set by `AppCommands` from SwiftUI's
@@ -169,6 +171,12 @@ final class AppModel {
     var secondarySessionByProject: [ProjectID: SessionID] = [:]
     /// The order of the tabs where the user changed it (phase 16, F17).
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
+    /// Each project's tab groups (phase 21, F29).
+    var tabGroupsByProject: [ProjectID: TabGrouping] = [:]
+    /// The view of each Markdown file the user chose (phase 21, F32).
+    var markdownModes = MarkdownModes()
+    /// Find in Files' query, options and last result (phase 21, F33).
+    let findInFiles = FindInFiles()
     /// The folded trees of the projects island, kept in the store (phase 20, F25).
     var foldedTrees: Set<SavedFoldedTree> = []
     /// The last tab moved by Move Tab Left / Right: the row keeps it in view.
@@ -334,7 +342,7 @@ final class AppModel {
     @discardableResult
     func newSession(
         _ provider: SessionProvider, in projectID: ProjectID? = nil, workspace: WorkspaceID? = nil,
-        pane: TerminalPaneRole = .primary, arguments: [String] = []
+        pane: TerminalPaneRole = .primary, arguments: [String] = [], fullAccess: Bool = false
     ) -> SessionItem? {
         defer { navigationChanged() }
         guard let project = projects.project(projectID ?? selectedProjectID) else { return nil }
@@ -347,7 +355,10 @@ final class AppModel {
         let item = SessionItem(
             session: session, run: run, workingDirectory: environment?.workingDirectory ?? project.rootPath,
             requestedAt: time.now().wall)
+        // Only a Codex tab the user started so; Cmd+T from it starts a plain one.
+        item.fullAccess = fullAccess && provider == .codex
         add(item)
+        if item.fullAccess { persistFullAccess() }
         if pane == .secondary { showInSecondPane(item) } else { activate(item) }
         Task { await launch(item, request(for: item, arguments: arguments)) }
         return item
@@ -361,7 +372,8 @@ final class AppModel {
         return LaunchRequest(
             provider: item.provider, workingDirectory: item.workingDirectory,
             arguments: (additions?.arguments ?? []) + arguments, environmentOverrides: additions?.environment ?? [:],
-            hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil, resume: resume)
+            hooks: wantsHooks ? hub.endpoint : nil, hooksUnavailable: wantsHooks ? hub.problem : nil, resume: resume,
+            fullAccess: item.fullAccess)
     }
 
     func launch(_ item: SessionItem, _ request: LaunchRequest) async {
@@ -504,6 +516,15 @@ final class AppModel {
     private func removeSession(_ item: SessionItem) {
         sessions.removeAll { $0 === item }
         sessionIndex.remove(item)
+        if item.fullAccess { persistFullAccess() }
+        if tabGroupsByProject[item.projectID]?.group(of: item.id) != nil { persistTabGroups() }
+    }
+
+    /// The Full Access tabs (phase 21, F31), saved with the next batch.
+    func persistFullAccess() {
+        persistence.save(
+            sessions.filter(\.fullAccess).map { SavedFullAccess(session: $0.id) }
+                .sorted { $0.session.description < $1.session.description })
     }
 
     /// A new session joins the list and the log.

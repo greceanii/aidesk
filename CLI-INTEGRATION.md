@@ -172,6 +172,14 @@ Verified with Claude Code 2.1.314 and Codex 0.166.0 (`Scripts/test.sh cli-usage`
 - **Hooks off** for a provider means no report, and the island says so.
 - A working Claude Code renders its status line often: the same numbers within 30 s change nothing in the app. An older report never replaces a newer one.
 
+## Codex — Full Access (phase 21, F31)
+
+The user's decision (2026-11-05): a separate item "Codex — Full Access" in "+ Session" (the shared folder and each worktree), for that tab only; Codex otherwise starts as before; no project setting; nothing for Claude Code.
+
+- **Flags**, from the installed Codex 0.166.0's `codex --help` and `codex resume --help`: `--sandbox danger-full-access --ask-for-approval never`, the same as `/permissions` → Full Access. They come after the app's hooks and before the user's arguments, so a resume is `codex resume --no-daemon <hooks…> --sandbox danger-full-access --ask-for-approval never <id>`. Never `--dangerously-bypass-approvals-and-sandbox` or `--dangerously-bypass-hook-trust`; nothing is written to `~/.codex`.
+- **Kept** with the tab: the setting row `fullAccessSessions` (session IDs); a resume after a restart keeps Full Access. Cmd+T from such a tab starts a plain Codex.
+- **Shown** as an amber `exclamationmark.shield` after the tab's logo, the tooltip "Full Access: no sandbox, no approvals", the pane header's chip "Full Access · no sandbox, no approvals" and VoiceOver's "Codex, Full Access".
+
 ## What must not be considered implemented in advance
 
 Statuses from the HTML mockup, example dates, automatic task naming (until the terminal title is checked in 00), exact durations, survival of live processes after Quit, compatibility of all CLI versions. All of this goes through an actual check and is recorded in a report.

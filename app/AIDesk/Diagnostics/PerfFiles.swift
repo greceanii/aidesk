@@ -10,6 +10,7 @@ import OSLog
 /// - the tree of a large project: the root, `vendor` and `node_modules`
 ///   listed and drawn, and the listings started;
 /// - Find File: the index (generated folders skipped) and 20 searches;
+/// - Find in Files (phase 21): five whole-project searches and a cancel;
 /// - opening files: a PHP file just under the highlighting limit (to its
 ///   text, to its first highlighted page), a JSON file above it (shown plain)
 ///   and a file above the full-text limit (its start only); the longest
@@ -128,6 +129,46 @@ final class PerfFiles {
         result["searchIndexesBuilt"] = search.indexesBuilt
         result["searchMaxStallMs"] = stalls.take()
         search.query = ""
+
+        // Find in Files (phase 21, F33): whole-project searches off the main
+        // thread — the time to the result, what it found, the longest stall —
+        // and how soon a cancelled search stops.
+        guard let findRoot = model.files?.root else { throw PerfError.noTree }
+        let find = model.findInFiles
+        let queries: [(name: String, query: TextQuery)] = [
+            ("Rare", TextQuery("zz9qq")),
+            ("Common", TextQuery("payment")),
+            ("Words", TextQuery("paginate", wholeWords: true)),
+            ("Regex", TextQuery("class \\w+Job\\d+", matchCase: true, regex: true)),
+            ("Case", TextQuery("BillingReportController", matchCase: true)),
+        ]
+        var finds: [Double] = []
+        for (name, query) in queries {
+            find.text = query.text
+            find.matchCase = query.matchCase
+            find.wholeWords = query.wholeWords
+            find.regex = query.regex
+            start = clock.now
+            await find.search(root: findRoot, debounce: .zero)
+            let elapsed = milliseconds(clock.now - start)
+            finds.append(elapsed)
+            result["findInFiles\(name)Ms"] = elapsed
+            result["findInFiles\(name)Matches"] = find.result.matchCount
+            result["findInFiles\(name)Files"] = find.result.filesWithMatches
+            result["findInFiles\(name)Capped"] = find.result.isCapped
+        }
+        result["findInFilesSearched"] = find.result.filesSearched
+        result["findInFilesSkippedLarge"] = find.result.skippedLarge
+        result["findInFilesMaxStallMs"] = stalls.take()
+        find.text = "qq9zz"
+        let cancelled = Task { await find.search(root: findRoot, debounce: .zero) }
+        try await Task.sleep(for: .milliseconds(30))
+        start = clock.now
+        cancelled.cancel()
+        await cancelled.value
+        result["findInFilesCancelMs"] = milliseconds(clock.now - start)
+        result["findInFilesP50Ms"] = percentile(finds, 0.5)
+        find.text = ""
 
         // Opening files: the large PHP text as plain text, then as PHP.
         var memoryBefore = memoryMB()

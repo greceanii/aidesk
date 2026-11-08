@@ -116,6 +116,7 @@ final class PTYSessionRuntime: SessionRuntime {
             run: run, size: size, optionAsMeta: optionAsMeta, palette: palette, fontSize: fontSize,
             recorder: recorder)
         terminal.view.pastesImagesWithControlV = launch.pastesImagesWithControlV
+        if launch.findsSuggestedCommands { terminal.view.findSuggestedCommands() }
         entries[run] = Entry(terminal: terminal, gracefulStop: launch.gracefulStop)
         order.append(run)
         apply(.launchRequested, to: run)

@@ -17,6 +17,12 @@ public struct CodexAdapter: AgentAdapter {
 
     public static let notificationArguments = ["-c", #"tui.notification_method="osc9""#]
 
+    /// "Codex — Full Access" (phase 21, F31): the `/permissions` preset Full
+    /// Access of Codex 0.166.0 — no sandbox, never asks — for one tab the user
+    /// started so. Never `--dangerously-bypass-approvals-and-sandbox` or
+    /// `--dangerously-bypass-hook-trust`; nothing is written to `~/.codex`.
+    public static let fullAccessArguments = ["--sandbox", "danger-full-access", "--ask-for-approval", "never"]
+
     public init(trust: CodexHookTrust = CodexHookTrust()) {
         self.trust = trust
     }

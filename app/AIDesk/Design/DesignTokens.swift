@@ -55,6 +55,7 @@ enum DesignTokens {
         "tabSelectedInactiveBackground", light: "#EDEEF1", dark: "#25272B")
     static let tabSelectedInactiveBorder = ThemeColor("tabSelectedInactiveBorder", light: "#D3D6DC", dark: "#3D4047")
     static let tabHoverBackground = ThemeColor("tabHoverBackground", light: "#00000012", dark: "#FFFFFF17")
+    static let tabGroupChipText = ThemeColor("tabGroupChipText", light: "#FFFFFF", dark: "#18191C")
     /// An unselected tab's title is `textPrimary` at this opacity (`EditorTabs.unselectedAlpha`).
     static let tabUnselectedTitleOpacity = 0.75
 
@@ -83,7 +84,7 @@ enum DesignTokens {
         accent, selectionActive, selectionActiveMuted, selectionInactive, rowHover, hoverBackground,
         pressedBackground,
         tabSelectedBackground, tabSelectedBorder, tabSelectedInactiveBackground, tabSelectedInactiveBorder,
-        tabHoverBackground,
+        tabHoverBackground, tabGroupChipText,
         infoBackground, infoBorder, warningBackground, warningBorder, errorBackground, errorBorder,
         successBackground, successBorder, statusBrand, statusWarning, statusError, statusSuccess, statusNeutral,
     ]
@@ -164,9 +165,14 @@ enum DesignTokens {
     static let editorLineNumber = ThemeColor("editorLineNumber", light: "#AEB3C2", dark: "#4B5059")
     static let editorLineNumberCurrent = ThemeColor("editorLineNumberCurrent", light: "#767A8A", dark: "#A1A3AB")
 
+    // Search (phase 21, F33): every match, the current one and its border.
+    static let searchMatch = ThemeColor("searchMatch", light: "#FCEBA4", dark: "#2B4430")
+    static let searchMatchCurrent = ThemeColor("searchMatchCurrent", light: "#F9D669", dark: "#33553A")
+    static let searchMatchBorder = ThemeColor("searchMatchBorder", light: "#9C7400", dark: "#7FBF86")
+
     static let editorColors: [ThemeColor] = [
         editorBackground, editorForeground, editorCaret, editorCaretRow, editorSelection, editorLineNumber,
-        editorLineNumberCurrent,
+        editorLineNumberCurrent, searchMatch, searchMatchCurrent, searchMatchBorder,
     ]
 
     static let syntaxKeyword = ThemeColor("syntaxKeyword", light: "#0033B3", dark: "#CF8E6D")
@@ -280,9 +286,19 @@ enum DesignTokens {
     /// The side panel's values: paths, PATH, versions, times.
     static let factFontSize: CGFloat = 12
     static let factFont = Font.system(size: factFontSize, design: .monospaced)
-    /// A tab's agent mark ("$", "✳", "›") and a change row's status letter.
+    /// A change row's status letter.
     static let markFontSize: CGFloat = 11
     static let markFont = Font.system(size: markFontSize, design: .monospaced)
+    /// The shell's "$" beside the agents' logos (phase 21, F36).
+    static let shellMarkFontSize: CGFloat = 15
+    static let shellMarkFont = Font.system(size: shellMarkFontSize, design: .monospaced)
+    /// The Markdown preview's headings (phase 21, F32); levels 4 to 6 are `bodyStrongFont`.
+    static let markdownH1FontSize: CGFloat = 22
+    static let markdownH1Font = Font.system(size: markdownH1FontSize, weight: .semibold)
+    static let markdownH2FontSize: CGFloat = 17
+    static let markdownH2Font = Font.system(size: markdownH2FontSize, weight: .semibold)
+    static let markdownH3FontSize: CGFloat = 14
+    static let markdownH3Font = Font.system(size: markdownH3FontSize, weight: .semibold)
     /// The symbol of an empty window, at `emptyStateIcon`.
     static let emptyStateIconFont = Font.system(size: emptyStateIcon)
 
@@ -293,7 +309,9 @@ enum DesignTokens {
         "emptyTitle": (emptyTitleFontSize, false), "disclosure": (disclosureFontSize, true),
         "terminal": (terminalFontSize, false), "editor": (editorFontSize, false),
         "lineNumber": (lineNumberFontSize, false), "fact": (factFontSize, false), "mark": (markFontSize, false),
-        "usageFigure": (usageFigureFontSize, true),
+        "shellMark": (shellMarkFontSize, false), "usageFigure": (usageFigureFontSize, true),
+        "markdownH1": (markdownH1FontSize, true), "markdownH2": (markdownH2FontSize, true),
+        "markdownH3": (markdownH3FontSize, true),
     ]
 
     // MARK: Spacing
@@ -334,6 +352,8 @@ enum DesignTokens {
     /// A pane header; the editor's path bar.
     static let barHeight: CGFloat = 30
     static let iconButtonSize: CGFloat = 22
+    /// The Claude Code and Codex logos of a session tab (phase 21, F36).
+    static let agentLogoSize: CGFloat = 14
     static let statusDotSize: CGFloat = 7
     /// The dot's room and its unread ring's diameter.
     static let statusDotFrame: CGFloat = 13
@@ -374,7 +394,8 @@ enum DesignTokens {
         "controlRadius": controlRadius, "rowSelectionRadius": rowSelectionRadius,
         "topBarHeight": topBarHeight, "statusBarHeight": statusBarHeight, "tabHeight": tabHeight,
         "tabRowHeight": tabRowHeight, "rowHeight": rowHeight, "barHeight": barHeight,
-        "iconButtonSize": iconButtonSize, "statusDotSize": statusDotSize, "statusDotFrame": statusDotFrame,
+        "iconButtonSize": iconButtonSize, "agentLogoSize": agentLogoSize,
+        "statusDotSize": statusDotSize, "statusDotFrame": statusDotFrame,
         "badgeMinWidth": badgeMinWidth, "badgeHeight": badgeHeight, "emptyStateIcon": emptyStateIcon,
         "sidebarWidth": sidebarWidth, "attentionIslandHeight": attentionIslandHeight,
         "usageIslandHeight": usageIslandHeight, "usageBarHeight": usageBarHeight,

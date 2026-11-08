@@ -416,7 +416,7 @@ struct FilesTests {
         window.contentView = NSHostingView(
             rootView: CodeTextView(
                 document: document, isEditable: false, highlightRevision: document.highlightRevision,
-                highlight: document.highlight, onFocusChange: { _ in }))
+                highlight: document.highlight, findRevision: 0, reveal: nil, onFocusChange: { _ in }))
         window.orderFront(nil)
         #expect(await eventually { findTextView(in: window.contentView) != nil })
         let textView = try #require(findTextView(in: window.contentView))
@@ -461,7 +461,7 @@ struct FilesTests {
             window.contentView = NSHostingView(
                 rootView: CodeTextView(
                     document: document, isEditable: false, highlightRevision: document.highlightRevision,
-                    highlight: document.highlight, onFocusChange: { _ in }))
+                    highlight: document.highlight, findRevision: 0, reveal: nil, onFocusChange: { _ in }))
         }
         show()
         #expect(await eventually { findTextView(in: window.contentView) != nil })
@@ -493,7 +493,7 @@ struct FilesTests {
             window.contentView = NSHostingView(
                 rootView: CodeTextView(
                     document: document, isEditable: true, highlightRevision: document.highlightRevision,
-                    highlight: document.highlight, onFocusChange: { _ in }))
+                    highlight: document.highlight, findRevision: 0, reveal: nil, onFocusChange: { _ in }))
         }
         func scroll() -> NSScrollView? { findTextView(in: window.contentView)?.enclosingScrollView }
         #expect(await eventually { document.highlight == .ready })

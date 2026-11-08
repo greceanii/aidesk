@@ -35,7 +35,14 @@ struct TerminalPane: View {
                     TerminalHostView(
                         surface: surface, role: role, caption: "Terminal: \(item.title)",
                         focusesOnAttach: model.shell.focusedPane == role,
-                        focusRequest: model.shell.focusedPane == role ? model.shell.terminalFocusRequest : nil)
+                        focusRequest: model.shell.focusedPane == role ? model.shell.terminalFocusRequest : nil
+                    )
+                    .overlay(alignment: .topLeading) {
+                        // The commands the agent suggests to run with `!` (F26).
+                        if let scanner = model.suggestedCommands(of: item) {
+                            SuggestedCommandButtons(model: model, item: item, scanner: scanner, role: role)
+                        }
+                    }
                 } else if item.isResolving || item.problem != nil || item.launchWasCancelled {
                     // No terminal: the launch is resolved, failed or was cancelled.
                     if !item.isResolving { RunBanner(model: model, item: item, mode: .ended) }
@@ -80,6 +87,14 @@ struct PaneHeader: View {
                     .accessibilityIdentifier("pane-title")
             }
             if let item {
+                if item.fullAccess {
+                    FeedbackChip(kind: .warning, text: "Full Access · no sandbox, no approvals")
+                        .help(
+                            "Started as Codex — Full Access: Codex runs commands without its sandbox and never asks"
+                                + " (--sandbox danger-full-access --ask-for-approval never)"
+                        )
+                        .accessibilityIdentifier(role == .primary ? "full-access-chip" : "full-access-chip.secondary")
+                }
                 if model.showsHistory(of: item) {
                     FeedbackChip(kind: .info, text: "History")
                         .help("The saved output of an earlier run, read-only")

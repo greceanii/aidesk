@@ -399,8 +399,10 @@ import Testing
         #expect(tokyo.zone(moment) == "GMT+9")
         #expect(chisinau.exact(moment) == "20 October 2026 at 14:03:12 GMT+3 · 11:03:12 UTC")
         #expect(tokyo.exact(moment).hasSuffix("· 11:03:12 UTC"))
+        // The zero offset is the system's own words: "GMT" up to macOS 26,
+        // "GMT+0" from macOS 27.2 (its ICU); the app shows what macOS says.
         let utc = try format(zone: "UTC")
-        #expect(utc.zone(moment) == "GMT")
+        #expect(["GMT", "GMT+0"].contains(utc.zone(moment)))
         let now = moment.addingTimeInterval(3600)
         #expect(chisinau.shortAndFull(moment, now: now) == "Today, 14:03 (20 October 2026 at 14:03:12 GMT+3)")
     }

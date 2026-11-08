@@ -328,9 +328,8 @@ struct SessionRowContent: View {
         HStack(spacing: DesignTokens.space8) {
             HStack(spacing: DesignTokens.space6) {
                 StatusDot(indicator: item.indicator, isUnread: model.attentionItem(of: item) != nil)
-                Text(item.provider.mark)
-                    .font(DesignTokens.markFont)
-                    .foregroundStyle(item.provider.markColor)
+                AgentMark(provider: item.provider)
+                if item.fullAccess { FullAccessMark().help("Codex · Full Access: no sandbox, no approvals") }
                 Text(item.title)
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)

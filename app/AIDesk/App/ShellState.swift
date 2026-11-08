@@ -150,6 +150,13 @@ final class ShellState {
     @ObservationIgnored var onLayoutChange: (() -> Void)?
     /// The open popup; nil when it is closed.
     var sessionList: SessionListScope?
+    /// The notification history popup after "Attention" is open (F28).
+    var showsNotificationHistory = false
+    /// The Find in Files popup is open (phase 21, F33).
+    var showsFindInFiles = false
+    /// The Go to File popup is open (Shift+Cmd+O, F33), and its field's focus requests.
+    var showsGoToFile = false
+    var goToFileFocusRequest = 0
     /// Where the top bar's buttons are, in the window's top-left coordinates:
     /// a double click elsewhere in the top bar is a title bar double click.
     /// A button that leaves the top bar takes its frame away.
@@ -167,12 +174,23 @@ final class ShellState {
     var stopping: StopRequest?
     /// A live session whose close button or Cmd+W asks before it is stopped (F6).
     var closingLive: SessionItem?
+    /// A tab group whose Close Group… asks first: some of its sessions run (F29).
+    var closingTabGroup: ClosingTabGroup?
+    /// The tab group whose panel is open by its chip (F29).
+    var editingTabGroup: TabGroup.ID?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
     var groupingProject: ProjectID?
     /// The project of the Custom… sheet of Hide Until (phase 16, F10).
     var hidingUntilProject: ProjectID?
     var removingProject: ProjectID?
+
+    struct ClosingTabGroup: Equatable {
+        let project: ProjectID
+        let group: TabGroup.ID
+        let name: String
+        let running: Int
+    }
 
     struct StopRequest {
         let item: SessionItem

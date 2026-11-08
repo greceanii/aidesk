@@ -34,6 +34,32 @@ struct MainWindowView: View {
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .background(WindowChrome(shell: model.shell, isFullScreen: $isFullScreen))
         .background(WindowFocusObserver(shell: model.shell))
+        // Find in Files and Go to File (phase 21, F33): popups over the
+        // window, below the top bar and centred on it.
+        .overlay(alignment: .top) {
+            ZStack(alignment: .top) {
+                Color.clear
+                    .frame(width: FindInFilesPopup.width, height: 1)
+                    .allowsHitTesting(false)
+                    .islandPopup(
+                        isPresented: model.shell.showsFindInFiles, edge: .bottom, alignsLeading: true,
+                        onClose: { model.shell.showsFindInFiles = false },
+                        content: { FindInFilesPopup(model: model) }
+                    )
+                Color.clear
+                    .frame(width: GoToFilePopup.width, height: 1)
+                    .allowsHitTesting(false)
+                    .islandPopup(
+                        isPresented: model.shell.showsGoToFile && model.fileSearch != nil, edge: .bottom,
+                        alignsLeading: true,
+                        onClose: { model.shell.showsGoToFile = false },
+                        content: {
+                            if let search = model.fileSearch { GoToFilePopup(model: model, search: search) }
+                        }
+                    )
+            }
+            .padding(.top, DesignTokens.topBarHeight)
+        }
         .sessionDialogs(model: model)
         .projectDialogs(model: model)
         .worktreeDialogs(model: model)
