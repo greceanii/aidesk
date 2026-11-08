@@ -69,6 +69,27 @@ struct TextFindTests {
         #expect(stopped.matches.count < result.matches.count)
     }
 
+    /// A match past the part of a long line a result shows keeps its place:
+    /// the result shows the part around it, and opening it selects it.
+    @Test func aMatchPastTheShownPartOfALongLineKeepsItsPlace() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "aidesk-find-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let line = String(repeating: "x", count: 400) + "NEEDLE" + String(repeating: "y", count: 400)
+        try Data((line + "\nNEEDLE first\n").utf8).write(to: root.appending(path: "long.txt"))
+        let result = try FileContentSearch.search(root: root.path, query: TextQuery("NEEDLE"))
+        let far = try #require(result.matches.first { $0.line == 1 })
+        #expect(far.lineRanges == [NSRange(location: 400, length: 6)])
+        let shown = try #require(far.ranges.first)
+        #expect(far.text.hasPrefix("…"))
+        #expect((far.text as NSString).length <= FileContentSearch.lineLimit + 1)
+        #expect((far.text as NSString).substring(with: shown) == "NEEDLE")
+        let near = try #require(result.matches.first { $0.line == 2 })
+        #expect(near.text == "NEEDLE first")
+        #expect(near.ranges == [NSRange(location: 0, length: 6)])
+        #expect(near.lineRanges == near.ranges)
+    }
+
     @Test func gitIgnoreRules() {
         let rules = GitIgnoreRules().adding("/build\nlogs/\n*.log\n!important.log\nsrc/**/gen\n", base: "")
             .adding("local.txt\n", base: "app")
@@ -79,6 +100,14 @@ struct TextFindTests {
         #expect(rules.ignores("x/y.log", isDirectory: false))
         #expect(!rules.ignores("x/important.log", isDirectory: false))
         #expect(rules.ignores("src/a/b/gen", isDirectory: true))
+        // `**/dir/name`: the path at any depth, not only the last name.
+        let deep = GitIgnoreRules().adding("**/generated/api\n**/cache\n", base: "")
+        #expect(deep.ignores("generated/api", isDirectory: true))
+        #expect(deep.ignores("src/generated/api", isDirectory: true))
+        #expect(deep.ignores("a/b/generated/api", isDirectory: true))
+        #expect(!deep.ignores("src/api", isDirectory: true))
+        #expect(!deep.ignores("src/xgenerated/api", isDirectory: true))
+        #expect(deep.ignores("a/b/cache", isDirectory: true))
         #expect(rules.ignores("app/local.txt", isDirectory: false))
         #expect(!rules.ignores("local.txt", isDirectory: false))
     }

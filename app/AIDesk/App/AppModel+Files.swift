@@ -211,7 +211,7 @@ extension AppModel {
     func openFindResult(_ match: FileContentMatch, root: String) -> Bool {
         guard files?.root == root else { return false }
         guard let document = openFile(LocalFileWorkspace.join(root, match.path)) else { return false }
-        let first = match.ranges.first
+        let first = match.lineRanges.first
         document.revealLine(match.line, column: first?.location ?? 0, length: first?.length ?? 0)
         return true
     }

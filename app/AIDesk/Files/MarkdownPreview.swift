@@ -11,6 +11,8 @@ struct MarkdownPreview: View {
     let model: AppModel
     let document: TextDocument
     @State private var blocks: [MarkdownBlockAt] = []
+    /// The document `blocks` were parsed from.
+    @State private var parsed: DocumentKey?
     @State private var refused: String?
 
     var body: some View {
@@ -40,18 +42,27 @@ struct MarkdownPreview: View {
                 return .handled
             }
         )
-        // Parsed off the main actor, a moment after the last change.
-        .task(id: document.textGeneration) {
-            if !blocks.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+        // Parsed off the main actor, a moment after the last change. The
+        // document is part of the key: two loaded files share a generation.
+        .task(id: ParseKey(document: document.key, generation: document.textGeneration)) {
+            // Typing waits for a pause; another document shows at once.
+            if parsed == document.key { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
+            let key = document.key
             let text = document.storage.string
-            let parsed = await Task.detached(priority: .userInitiated) { MarkdownBlocks.parse(text) }.value
+            let result = await Task.detached(priority: .userInitiated) { MarkdownBlocks.parse(text) }.value
             guard !Task.isCancelled else { return }
-            blocks = parsed
+            blocks = result
+            parsed = key
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown-preview")
     }
+}
+
+private struct ParseKey: Hashable {
+    let document: DocumentKey
+    let generation: Int
 }
 
 private struct MarkdownBlockView: View {

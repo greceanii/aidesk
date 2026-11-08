@@ -270,6 +270,38 @@ struct SuggestedCommandTests {
         #expect(closing.ran == ["! bash /private/tmp/x.sh"])
     }
 
+    /// The hint alone is not enough: Return goes only to exactly the
+    /// clicked command, and the text the click typed is taken back.
+    @Test func aChangedInputIsNeverRun() async {
+        var writes: [[UInt8]] = []
+        var looked = false
+        let outcome = await SuggestedCommandRun.run(
+            "! echo safe",
+            write: { writes.append($0) },
+            prompt: {
+                SuggestedCommands.PromptScreen(
+                    rows: looked ? ["! echo safe; echo CHANGED", "  ! for shell mode"] : ["❯ ", "  ? for shortcuts"],
+                    cursorRow: 0)
+            },
+            keyFlags: { [] },
+            wait: { _ in looked = true })
+        #expect(outcome == .noShellMode)
+        #expect(!writes.flatMap { $0 }.contains(0x0D))
+    }
+
+    /// The prompt is read from the program's live screen, also while the
+    /// view is scrolled back to an older command.
+    @Test func thePromptIsTheLiveScreenWhereverTheViewIsScrolled() {
+        let screen = ShadowScreen(columns: 30, rows: 6)
+        let reply = (1...20).map { "old output \($0)" }.joined(separator: "\r\n")
+        screen.feed(Array((reply + "\r\n──────\r\n! ls\r\n──────\r\n  ! for shell mode\u{1B}[2A\u{1B}[5G").utf8)[...])
+        let prompt = screen.promptScreen(above: 2)
+        let rows = prompt.rows.map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(rows == ["old output 20", "──────", "! ls", "──────", "! for shell mode"])
+        #expect(prompt.cursorRow == 2)
+        #expect(SuggestedCommands.inputHolds("! ls", inShellMode: prompt))
+    }
+
     @Test func aPromptAlreadyInShellModeGetsNothing() async {
         let prompt = FakePrompt()
         prompt.shellModeBefore = true

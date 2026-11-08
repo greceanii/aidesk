@@ -56,7 +56,7 @@ public enum MarkdownBlocks {
                 let start = index
                 var code: [String] = []
                 index += 1
-                while index < lines.count, !lines[index].trimmingCharacters(in: .whitespaces).hasPrefix(fence.marker) {
+                while index < lines.count, !closes(fence.marker, lines[index].trimmingCharacters(in: .whitespaces)) {
                     code.append(lines[index])
                     index += 1
                 }
@@ -149,12 +149,22 @@ public enum MarkdownBlocks {
         return blocks
     }
 
+    /// The opening fence: three or more backticks or tildes, all of them
+    /// the marker, then the language.
     private static func fenceOpening(_ trimmed: String) -> (marker: String, language: String?)? {
-        for marker in ["```", "~~~"] where trimmed.hasPrefix(marker) {
-            let info = trimmed.dropFirst(marker.count).trimmingCharacters(in: .whitespaces)
-            return (marker, info.isEmpty ? nil : String(info.split(separator: " ").first ?? ""))
-        }
-        return nil
+        guard let character = trimmed.first, character == "`" || character == "~" else { return nil }
+        let marker = String(trimmed.prefix { $0 == character })
+        guard marker.count >= 3 else { return nil }
+        let info = trimmed.dropFirst(marker.count).trimmingCharacters(in: .whitespaces)
+        return (marker, info.isEmpty ? nil : String(info.split(separator: " ").first ?? ""))
+    }
+
+    /// The closing fence: only the marker's character, at least as many,
+    /// nothing after it. A ```` ```bash ```` line inside a ```` ```` ```` block
+    /// is code.
+    private static func closes(_ marker: String, _ trimmed: String) -> Bool {
+        guard let character = marker.first, trimmed.count >= marker.count else { return false }
+        return trimmed.allSatisfy { $0 == character }
     }
 
     private static func heading(_ trimmed: String) -> MarkdownBlock? {

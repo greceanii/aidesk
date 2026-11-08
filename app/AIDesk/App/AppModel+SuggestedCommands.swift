@@ -23,6 +23,9 @@ extension AppModel {
     /// the agent to show its shell mode, and only then presses Return.
     func runSuggestedCommand(_ command: SuggestedCommand, in item: SessionItem) {
         guard let scanner = suggestedCommands(of: item) else { return }
+        // One click at a time: a second run would type its command after the
+        // first one's text in the same prompt.
+        guard !scanner.isRunning else { return }
         if let blocker = suggestedCommandBlocker(item) {
             scanner.outcome = (command.text, blocker)
             return
@@ -31,13 +34,15 @@ extension AppModel {
         let view = terminal.view
         let run = item.run
         let agent = item.provider.displayName
+        scanner.isRunning = true
         Task { @MainActor [weak self] in
             let outcome = await SuggestedCommandRun.run(
                 command.text,
                 write: { bytes in self?.runtime.write(bytes, to: run) },
-                prompt: { SuggestedCommandRun.promptScreen(of: view) },
+                prompt: { scanner.screen.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt) },
                 keyFlags: { view.keyboardEnhancementFlags },
                 wait: { try? await Task.sleep(for: $0) })
+            scanner.isRunning = false
             switch outcome {
             case .ran:
                 scanner.outcome = nil
@@ -50,7 +55,7 @@ extension AppModel {
             case .noShellMode:
                 scanner.outcome = (
                     command.text,
-                    "\(agent) did not switch to its shell mode, so nothing ran; the typed text was taken back."
+                    "\(agent)'s prompt did not show this command in its shell mode, so nothing ran; the typed text was taken back."
                 )
             case .stillInPrompt:
                 scanner.outcome = (
@@ -70,7 +75,8 @@ enum SuggestedCommandRun {
         case ran
         /// The prompt was in shell mode before: nothing was typed.
         case alreadyInShellMode
-        /// The shell mode did not show: what was typed was deleted again.
+        /// The input did not show exactly the command in the shell mode:
+        /// what was typed was deleted again.
         case noShellMode
         /// Typed in the shell mode, but two Returns left it in the prompt.
         case stillInPrompt
@@ -95,12 +101,11 @@ enum SuggestedCommandRun {
         write(Array(text.utf8))
         for _ in 0..<attempts {
             await wait(step)
-            let screen = prompt()
-            // The hint, or the typed command after the shell mode's `!` in
-            // the input: Claude Code hides the hint behind its completion
+            // Exactly the clicked command after the shell mode's `!` in the
+            // input, not the hint alone: the hint stays when the text in the
+            // input changed, and Claude Code hides it behind its completion
             // list when the command holds a path.
-            if SuggestedCommands.inputHolds(text, inShellMode: screen) || SuggestedCommands.showsShellMode(screen.rows)
-            {
+            if SuggestedCommands.inputHolds(text, inShellMode: prompt()) {
                 return await pressReturn(text, write: write, prompt: prompt, keyFlags: keyFlags, wait: wait)
             }
         }
@@ -136,14 +141,8 @@ enum SuggestedCommandRun {
         return Array(text.utf8)
     }
 
-    /// The rows around the agent's prompt: from a few rows above the cursor
-    /// to the bottom, where both CLIs show their shell mode. The agent's
-    /// reply above, which may well name the shell mode, is not read.
-    static func promptScreen(of view: TerminalView) -> SuggestedCommands.PromptScreen {
-        let snapshot = view.terminalStateSnapshot()
-        let rows = snapshot.dimensions.rows
-        let cursor = min(max(snapshot.cursor.row, 0), max(rows - 1, 0))
-        let first = max(0, cursor - 4)
-        return SuggestedCommands.PromptScreen(rows: view.visibleRowsText(first..<rows), cursorRow: cursor - first)
-    }
+    /// Rows read above the cursor: a long command wraps in the input, and
+    /// both CLIs show their shell mode around it. The agent's reply above,
+    /// which may well name the shell mode, is not read.
+    static let rowsAbovePrompt = 4
 }

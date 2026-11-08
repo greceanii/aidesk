@@ -46,7 +46,14 @@ extension AppModel {
     }
 
     func addTab(_ item: SessionItem, to group: TabGroup.ID) {
-        change(item.projectID) { grouping, order in grouping.add(item.id, to: group, in: order) }
+        let isActive = activeSession(of: item.projectID) === item
+        change(item.projectID) { grouping, order in
+            let result = grouping.add(item.id, to: group, in: order)
+            // The shown tab is never inside a collapsed group: a new session
+            // started in it, or the active tab dropped on its chip, opens it.
+            if isActive { grouping.reveal(item.id) }
+            return result
+        }
     }
 
     func removeFromGroup(_ item: SessionItem) {

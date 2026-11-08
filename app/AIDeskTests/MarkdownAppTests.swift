@@ -1,6 +1,8 @@
 import AIDeskCore
 import AIDeskStore
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import AIDesk
@@ -70,5 +72,39 @@ final class MarkdownAppTests {
         #expect(model.openMarkdownLink("javascript:alert(1)", from: readme)?.contains("javascript:") == true)
         #expect(model.openMarkdownLink("docs/missing.md", from: readme) == "missing.md is not a file of the project.")
         #expect(model.openMarkdownLink("docs", from: readme) == "docs is not a file of the project.")
+    }
+
+    /// Two loaded documents share a text generation: the preview still
+    /// parses the one it is switched to.
+    @Test func thePreviewShowsTheDocumentItIsSwitchedTo() async throws {
+        let model = try launch()
+        try Data().write(to: URL(filePath: project + "/empty.md"))
+        let empty = document(at: "empty.md")
+        let first = document(at: "README.md")
+        let second = document(at: "docs/guide.md")
+        for document in [empty, first, second] { await document.load() }
+        #expect(first.textGeneration == second.textGeneration)
+        let host = NSHostingView(rootView: MarkdownPreview(model: model, document: empty))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func image() -> Data? {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return bitmap.tiffRepresentation
+        }
+        let blank = try #require(image())
+        // Rendered as it parses, a moment after it is shown.
+        host.rootView = MarkdownPreview(model: model, document: first)
+        #expect(await eventually { image() != blank })
+        let shown = try #require(image())
+        host.rootView = MarkdownPreview(model: model, document: second)
+        #expect(await eventually { image() != shown && image() != blank }, "The preview still shows the first document")
     }
 }

@@ -18,7 +18,7 @@ struct SuggestedCommandButtons: View {
         let blocker = model.suggestedCommandBlocker(item)
         ZStack(alignment: .topLeading) {
             ForEach(scanner.placed) { placed in
-                PlayButton(enabled: blocker == nil) {
+                PlayButton(enabled: blocker == nil && !scanner.isRunning) {
                     model.runSuggestedCommand(placed.command, in: item)
                 }
                 .onHover { inside in

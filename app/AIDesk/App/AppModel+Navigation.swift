@@ -192,12 +192,20 @@ extension AppModel {
     }
 
     func activateTab(number: Int) {
-        let tabs = tabs(of: selectedProjectID).map(\.id)
+        let tabs = shownTabs(of: selectedProjectID)
         if let id = TabNavigation.tab(number: number, in: tabs), let item = session(id) { activate(item) }
     }
 
+    /// The tabs the strip shows: those behind a collapsed group's chip are
+    /// passed by, as in Chrome (F29).
+    private func shownTabs(of project: ProjectID?) -> [SessionID] {
+        guard let project else { return [] }
+        let order = tabs(of: project).map(\.id)
+        return tabGroupsByProject[project]?.shownTabs(order) ?? order
+    }
+
     func activateNeighbourTab(forward: Bool) {
-        let tabs = tabs(of: selectedProjectID).map(\.id)
+        let tabs = shownTabs(of: selectedProjectID)
         if let id = TabNavigation.neighbour(of: activeSession?.id, in: tabs, forward: forward), let item = session(id) {
             activate(item)
         }

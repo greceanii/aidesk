@@ -226,6 +226,17 @@ struct FindAppTests {
         await find.search(root: root, debounce: .zero)
         #expect(find.result.matchCount == 4)
         #expect(find.groups.first?.matches.map(\.line) == [5, 6])
+        // A search cancelled when the query went back to the one shown
+        // leaves nothing searching.
+        find.text = "Moneyx"
+        let abandoned = Task { await find.search(root: root, debounce: .milliseconds(200)) }
+        abandoned.cancel()
+        await abandoned.value
+        #expect(find.isSearching)
+        find.text = "Money"
+        await find.search(root: root, debounce: .zero)
+        #expect(!find.isSearching)
+        #expect(find.summary == "4 matches in 1 file")
 
         // A click opens the file at the line with its first match selected.
         let match = try #require(find.groups.first?.matches.first)

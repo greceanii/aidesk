@@ -114,9 +114,7 @@ struct CodeTextView: NSViewRepresentable {
         /// short scroll shows colours at once.
         private static let margin = 6000
 
-        /// The marks of the find bar's matches as drawn, and the current one.
-        private var drawnMatches: [NSRange] = []
-        private var drawnCurrent: NSRange?
+        /// The find bar's matches are marked as of this revision.
         private var drawnFindRevision = -1
         private var findWasShown = false
         /// The saved scroll position is restored; a reveal waits for it.
@@ -200,12 +198,14 @@ struct CodeTextView: NSViewRepresentable {
             guard find.drawRevision != drawnFindRevision else { return }
             drawnFindRevision = find.drawRevision
             let length = document.storage.length
-            for range in drawnMatches + (drawnCurrent.map { [$0] } ?? []) where NSMaxRange(range) <= length {
-                layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
-                layoutManager.removeTemporaryAttribute(.underlineStyle, forCharacterRange: range)
+            // Over the whole text, not the ranges drawn: an edit since moved
+            // or stretched the marks, and only the find draws these.
+            let whole = NSRange(location: 0, length: length)
+            for attribute in [NSAttributedString.Key.backgroundColor, .underlineStyle, .underlineColor] {
+                layoutManager.removeTemporaryAttribute(attribute, forCharacterRange: whole)
             }
-            drawnMatches = find.isShown ? find.matches.filter { NSMaxRange($0) <= length } : []
-            drawnCurrent = find.current.flatMap { $0 < drawnMatches.count ? drawnMatches[$0] : nil }
+            let drawnMatches = find.isShown ? find.matches.filter { NSMaxRange($0) <= length } : []
+            let drawnCurrent = find.current.flatMap { $0 < drawnMatches.count ? drawnMatches[$0] : nil }
             let match = DesignTokens.searchMatch.nsColor
             for range in drawnMatches where range != drawnCurrent {
                 layoutManager.addTemporaryAttribute(.backgroundColor, value: match, forCharacterRange: range)

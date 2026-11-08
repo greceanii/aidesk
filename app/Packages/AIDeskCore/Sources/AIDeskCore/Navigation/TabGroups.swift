@@ -98,6 +98,14 @@ public struct TabGrouping: Hashable, Sendable {
         return items
     }
 
+    /// The tabs the strip shows, in order: not those behind a collapsed chip.
+    public func shownTabs(_ order: [SessionID]) -> [SessionID] {
+        strip(order).compactMap { item in
+            if case .tab(let session, _) = item { return session }
+            return nil
+        }
+    }
+
     /// The order with each group's tabs gathered where its first tab is, in
     /// their own order; ungrouped tabs keep their places around them.
     public func normalized(_ order: [SessionID]) -> [SessionID] {
@@ -127,7 +135,7 @@ public struct TabGrouping: Hashable, Sendable {
         groups[id] = group
         let old = sessions.compactMap { membership[$0] }
         for session in sessions { membership[session] = id }
-        dropEmpty(old)
+        dropEmpty(old, open: order)
         return (id, normalized(order))
     }
 
@@ -137,7 +145,7 @@ public struct TabGrouping: Hashable, Sendable {
         let old = membership[session]
         let last = members(of: group, in: order).last
         membership[session] = group
-        dropEmpty([old].compactMap { $0 })
+        dropEmpty([old].compactMap { $0 }, open: order)
         var result = order.filter { $0 != session }
         if let last, let index = result.firstIndex(of: last) {
             result.insert(session, at: index + 1)
@@ -153,7 +161,7 @@ public struct TabGrouping: Hashable, Sendable {
         guard let group = membership[session] else { return normalized(order) }
         let block = members(of: group, in: normalized(order))
         membership[session] = nil
-        dropEmpty([group])
+        dropEmpty([group], open: order)
         var result = normalized(order).filter { $0 != session }
         if let last = block.last(where: { $0 != session }), let index = result.firstIndex(of: last) {
             result.insert(session, at: index + 1)
@@ -211,7 +219,7 @@ public struct TabGrouping: Hashable, Sendable {
         }
         if landed != own {
             membership[session] = landed
-            dropEmpty([own].compactMap { $0 })
+            dropEmpty([own].compactMap { $0 }, open: order)
         }
         return normalized(moved)
     }
@@ -225,9 +233,16 @@ public struct TabGrouping: Hashable, Sendable {
         dropEmpty(groupsTouched)
     }
 
-    private mutating func dropEmpty(_ candidates: [TabGroup.ID]) {
-        for id in Set(candidates) where !membership.values.contains(id) {
+    /// The candidates left without a tab are gone. With `open` (the tabs
+    /// in the strip), a group whose last open tab the user took out is gone
+    /// too, and its closed tabs leave it: no chip could show it. Without,
+    /// closed tabs keep their group, to come back into it.
+    private mutating func dropEmpty(_ candidates: [TabGroup.ID], open order: [SessionID]? = nil) {
+        for id in Set(candidates) {
+            let members = order ?? Array(membership.keys)
+            guard !members.contains(where: { membership[$0] == id }) else { continue }
             groups[id] = nil
+            membership = membership.filter { $0.value != id }
         }
     }
 }

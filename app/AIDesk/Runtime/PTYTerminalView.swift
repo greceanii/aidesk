@@ -171,14 +171,14 @@ final class PTYTerminalView: TerminalView, TerminalViewDelegate {
     // MARK: TerminalViewDelegate
 
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+        // The shadow takes the new size before the program learns it: what
+        // the program redraws for that size must be parsed at that size.
+        suggestedCommands?.screen.resize(columns: newCols, rows: newRows)
         var size = currentWindowSize()
         tap.windowSize.withLock { $0 = size }
         _ = process.updateWindowSize(&size)
         tap.recorder.withLock { $0 }?.recordSize(TerminalSize(columns: newCols, rows: newRows))
-        if let suggestedCommands {
-            suggestedCommands.screen.resize(columns: newCols, rows: newRows)
-            suggestedCommands.scan()
-        }
+        suggestedCommands?.scan()
     }
 
     func setTerminalTitle(source: TerminalView, title: String) {

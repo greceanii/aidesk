@@ -61,6 +61,20 @@ struct MarkdownTests {
             ])
     }
 
+    /// A longer fence holds a shorter one; a fence with a language never closes.
+    @Test func aFenceClosesOnlyOnItsOwnMarker() {
+        let text = "````markdown\n```bash\nls\n```\n````\n# After"
+        #expect(
+            MarkdownBlocks.parse(text).map(\.block) == [
+                .code(language: "markdown", text: "```bash\nls\n```"), .heading(level: 1, text: "After"),
+            ])
+        #expect(
+            MarkdownBlocks.parse("```\na\n```js\n```  \nb").map(\.block) == [
+                .code(language: nil, text: "a\n```js"), .paragraph("b"),
+            ])
+        #expect(MarkdownBlocks.parse("~~~\n```\n~~~").map(\.block) == [.code(language: nil, text: "```")])
+    }
+
     @Test func anUnclosedFenceRunsToTheEnd() {
         #expect(MarkdownBlocks.parse("```\na\nb").map(\.block) == [.code(language: nil, text: "a\nb")])
     }

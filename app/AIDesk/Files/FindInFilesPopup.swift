@@ -218,12 +218,14 @@ private struct FindResultRow: View {
 }
 
 /// The lines around the selected result, its matches marked; read from
-/// disk off the main actor.
+/// disk off the main actor, once for the results of the same file.
 private struct FindResultPreview: View {
     let root: String
     let match: FileContentMatch
     let query: TextQuery
     @State private var lines: [(number: Int, text: String)] = []
+    /// The file read last: ↑ / ↓ through its results do not read it again.
+    @State private var file: (path: String, lines: [Substring])?
 
     private nonisolated static let around = 7
 
@@ -266,21 +268,30 @@ private struct FindResultPreview: View {
         .background(DesignTokens.editorBackground)
         .task(id: match.id) {
             let path = LocalFileWorkspace.join(root, match.path)
-            let line = match.line
-            lines = await Task.detached(priority: .userInitiated) {
-                Self.read(path, around: line)
-            }.value
+            let all: [Substring]
+            if let file, file.path == path {
+                all = file.lines
+            } else {
+                all = await Task.detached(priority: .userInitiated) { Self.read(path) }.value
+                guard !Task.isCancelled else { return }
+                file = (path, all)
+            }
+            lines = Self.lines(of: all, around: match.line)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("find-in-files-preview")
     }
 
-    nonisolated static func read(_ path: String, around line: Int) -> [(number: Int, text: String)] {
+    nonisolated static func read(_ path: String) -> [Substring] {
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
         guard size <= FileContentSearch.maximumFileBytes, let data = FileManager.default.contents(atPath: path)
         else { return [] }
         var all: [Substring] = []
         String(decoding: data, as: UTF8.self).enumerateLines { line, _ in all.append(Substring(line)) }
+        return all
+    }
+
+    static func lines(of all: [Substring], around line: Int) -> [(number: Int, text: String)] {
         let first = max(1, line - around)
         let last = min(all.count, line + around)
         guard first <= last else { return [] }

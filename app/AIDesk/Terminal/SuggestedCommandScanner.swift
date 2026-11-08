@@ -59,6 +59,24 @@ final class ShadowScreen: @unchecked Sendable {
         }
     }
 
+    /// The rows around the agent's prompt: from `above` rows over the
+    /// cursor to the bottom of the screen. Read from this terminal, not the
+    /// view: the view shows where the user scrolled, this one always the
+    /// program's live screen.
+    func promptScreen(above: Int) -> SuggestedCommands.PromptScreen {
+        lock.withLock {
+            let cursor = min(max(terminal.buffer.y, 0), max(terminal.rows - 1, 0))
+            let first = max(0, cursor - above)
+            // The screen's top row among the lines kept, as `cells()` counts them.
+            let screenTop = terminal.buffer.totalLinesTrimmed + terminal.buffer.yDisp
+            let rows = (first..<terminal.rows).map { row -> String in
+                guard let line = terminal.getScrollInvariantLine(row: screenTop + row) else { return "" }
+                return String(Self.cells(of: line, columns: terminal.cols).map(\.character))
+            }
+            return SuggestedCommands.PromptScreen(rows: rows, cursorRow: cursor - first)
+        }
+    }
+
     private static func cells(of line: BufferLine, columns: Int) -> [SuggestedCommands.Cell] {
         var cells: [SuggestedCommands.Cell] = []
         cells.reserveCapacity(columns)
@@ -109,6 +127,8 @@ final class SuggestedCommandScanner {
     /// What the last click did, for the button it was on; cleared by the next scan
     /// that no longer shows that command.
     var outcome: (command: String, message: String)?
+    /// A click's command is being typed and run; the ▶ buttons wait for it.
+    var isRunning = false
 
     @ObservationIgnored let screen: ShadowScreen
     @ObservationIgnored private var found: [SuggestedCommand] = []

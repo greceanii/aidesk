@@ -79,10 +79,23 @@ public struct FileContentMatch: Hashable, Sendable, Identifiable {
     public let path: String
     /// 1-based.
     public let line: Int
-    /// The line's text, at most `FileContentSearch.lineLimit` characters, tabs kept.
+    /// The line's text, at most `FileContentSearch.lineLimit` characters, tabs
+    /// kept. A longer line whose first match lies past the limit shows the
+    /// part around that match, after "…".
     public let text: String
     /// The matches in `text` (UTF-16).
     public let ranges: [NSRange]
+    /// The matches in the whole line (UTF-16): where opening the result
+    /// selects, also past the part `text` shows.
+    public let lineRanges: [NSRange]
+
+    public init(path: String, line: Int, text: String, ranges: [NSRange], lineRanges: [NSRange]) {
+        self.path = path
+        self.line = line
+        self.text = text
+        self.ranges = ranges
+        self.lineRanges = lineRanges
+    }
 
     public var id: String { "\(path):\(line)" }
 }
@@ -212,18 +225,41 @@ public enum FileContentSearch {
             let start = lineStarts[line - 1]
             var end = start
             while end < string.length, string.character(at: end) != 0x0A, string.character(at: end) != 0x0D { end += 1 }
-            let full = string.substring(with: NSRange(location: start, length: end - start))
-            let shown =
-                (full as NSString).length > lineLimit
-                ? (full as NSString).substring(to: lineLimit) : full
-            let shownLength = (shown as NSString).length
-            let ranges = (lineMatches[line] ?? []).compactMap { range -> NSRange? in
-                let local = NSRange(location: range.location - start, length: range.length)
-                guard local.location < shownLength else { return nil }
-                return NSRange(location: local.location, length: min(local.length, shownLength - local.location))
+            let lineRanges = (lineMatches[line] ?? []).map { NSRange(location: $0.location - start, length: $0.length) }
+            let part = shownPart(of: NSRange(location: start, length: end - start), in: string, first: lineRanges.first)
+            let shownLength = (part.text as NSString).length
+            let ranges = lineRanges.compactMap { range -> NSRange? in
+                guard range.location >= part.from else { return nil }
+                let location = range.location - part.from + part.prefix
+                guard location < shownLength else { return nil }
+                return NSRange(location: location, length: min(range.length, shownLength - location))
             }
-            result.matches.append(FileContentMatch(path: relative, line: line, text: shown, ranges: ranges))
+            result.matches.append(
+                FileContentMatch(path: relative, line: line, text: part.text, ranges: ranges, lineRanges: lineRanges))
         }
+    }
+
+    /// Characters shown before a match that lies past the limit.
+    static let contextBeforeMatch = 40
+
+    /// The text a result shows of `line`: at most `lineLimit` characters, from
+    /// the start, or when the first match ends past them, from a little
+    /// before it after "…": the line's text from `from` on, after `prefix`
+    /// UTF-16 units of that mark.
+    private static func shownPart(of line: NSRange, in string: NSString, first: NSRange?)
+        -> (text: String, from: Int, prefix: Int)
+    {
+        guard line.length > lineLimit else { return (string.substring(with: line), 0, 0) }
+        var from = 0
+        if let first, NSMaxRange(first) > lineLimit {
+            let wanted = line.location + max(0, first.location - contextBeforeMatch)
+            // Not inside a character made of several UTF-16 units.
+            from = string.rangeOfComposedCharacterSequence(at: wanted).location - line.location
+        }
+        let length = min(lineLimit, line.length - from)
+        let text = string.substring(with: NSRange(location: line.location + from, length: length))
+        guard from > 0 else { return (text, 0, 0) }
+        return ("…" + text, from, 1)
     }
 
     /// The 1-based line of `offset`, extending the known line starts as far as needed.
@@ -293,7 +329,9 @@ public struct GitIgnoreRules: Sendable {
             }
             let anchored = line.contains("/")
             if line.hasPrefix("/") { line.removeFirst() }
-            if line.hasPrefix("**/") {
+            // `**/name` is a name in any folder; `**/dir/name` keeps its `**`
+            // and is matched as a path (`match`), at any depth.
+            if line.hasPrefix("**/"), !line.dropFirst(3).contains("/") {
                 line.removeFirst(3)
                 copy.rules.append(
                     Rule(pattern: line, base: base, anchored: false, directoryOnly: directoryOnly, negated: negated))

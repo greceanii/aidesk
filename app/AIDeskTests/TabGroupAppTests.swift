@@ -105,6 +105,45 @@ final class TabGroupAppTests {
         #expect(second.tabGrouping(of: project).isEmpty)
     }
 
+    /// The shown tab is never inside a collapsed group, and Ctrl+Tab and
+    /// Cmd+1…9 pass a collapsed group by.
+    @Test func aCollapsedGroupIsPassedByAndOpensForTheShownTab() async throws {
+        let model = try launch()
+        await model.loadProjects()
+        let project = model.addProject(directory: root.path).id
+        let items = try ["a", "b", "c"].map { title in
+            let item = try #require(model.newSession(.claude))
+            model.rename(item, to: title)
+            return item
+        }
+        let (a, b, c) = (items[0], items[1], items[2])
+        let group = model.addTabToNewGroup(b)
+        model.renameTabGroup(group, in: project, to: "G")
+        model.activate(a)
+        model.toggleTabGroup(group, in: project)
+        #expect(titles(model, project) == ["a", "[G 1 collapsed]", "c"])
+
+        model.activateNeighbourTab(forward: true)
+        #expect(model.activeSession(of: project)?.id == c.id)
+        model.activateNeighbourTab(forward: false)
+        #expect(model.activeSession(of: project)?.id == a.id)
+        model.activateTab(number: 2)
+        #expect(model.activeSession(of: project)?.id == c.id)
+        #expect(titles(model, project) == ["a", "[G 1 collapsed]", "c"])
+
+        // The active tab dropped on the collapsed chip: the group opens.
+        model.dropTab(c, into: group)
+        #expect(titles(model, project) == ["a", "[G 2]", "b", "c"])
+
+        // A session started in a collapsed group: the group opens.
+        model.activate(a)
+        model.toggleTabGroup(group, in: project)
+        model.newSession(.claude, inGroup: group, of: project)
+        let started = try #require(model.activeSession(of: project))
+        #expect(model.tabGrouping(of: project).group(of: started.id)?.id == group)
+        #expect(model.tabGrouping(of: project).groups[group]?.isCollapsed == false)
+    }
+
     @Test func closeGroupMovesItsEndedSessionsToHistoryWithoutAsking() async throws {
         let model = try launch()
         await model.loadProjects()

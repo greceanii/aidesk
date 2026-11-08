@@ -43,7 +43,12 @@ final class FindInFiles {
     /// cancelled with the task that calls it.
     func search(root: String, debounce: Duration = .milliseconds(250)) async {
         let key = Key(root: root, query: query)
-        guard key != resultKey else { return }
+        // The result shown already answers it. A cancelled search for
+        // another query may have left the flag set: nothing searches now.
+        guard key != resultKey else {
+            isSearching = false
+            return
+        }
         guard !key.query.isEmpty else {
             result = FileContentResult()
             problem = nil

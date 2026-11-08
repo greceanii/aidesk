@@ -61,6 +61,46 @@ struct TabGroupsTests {
         #expect(!ungrouped)
     }
 
+    /// Ctrl+Tab and Cmd+1…9 go through the tabs the strip shows.
+    @Test func theShownTabsLeaveOutACollapsedGroup() {
+        var grouping = TabGrouping()
+        let id = Self.groupID(1)
+        let order = grouping.newGroup(with: [b, c], in: [a, b, c, d], id: id).order
+        #expect(grouping.shownTabs(order) == [a, b, c, d])
+        grouping.setCollapsed(id, true)
+        #expect(grouping.shownTabs(order) == [a, d])
+    }
+
+    /// Its closed tabs do not keep a group whose last open tab the user
+    /// took out: no chip could show it. Closing a tab keeps its group.
+    @Test func aGroupLeftWithOnlyClosedTabsIsGone() {
+        var grouping = TabGrouping()
+        let id = Self.groupID(1)
+        // b is in the group but closed: the open tabs are a, c.
+        _ = grouping.newGroup(with: [a, b], in: [a, b, c], id: id)
+        _ = grouping.remove(a, in: [a, c])
+        #expect(grouping.groups[id] == nil)
+        #expect(grouping.group(of: b) == nil)
+        #expect(grouping.isEmpty)
+
+        var moved = TabGrouping()
+        _ = moved.newGroup(with: [a, b], in: [a, b, c], id: id)
+        let other = moved.newGroup(with: [c], in: [a, c], id: Self.groupID(2))
+        _ = moved.add(a, to: Self.groupID(2), in: other.order)
+        #expect(moved.groups[id] == nil)
+
+        var dragged = TabGrouping()
+        _ = dragged.newGroup(with: [a, b], in: [a, b, c], id: id)
+        _ = dragged.drop(a, before: nil, in: [a, c])
+        #expect(dragged.groups[id] == nil)
+
+        // A deleted session alone: the closed tab keeps the group.
+        var kept = TabGrouping()
+        _ = kept.newGroup(with: [a, b], in: [a, b, c], id: id)
+        kept.keep(only: [b, c])
+        #expect(kept.group(of: b)?.id == id)
+    }
+
     @Test func aGroupsTabsAreNeverApart() {
         var grouping = TabGrouping()
         _ = grouping.newGroup(with: [a, c], in: [a, b, c], id: Self.groupID(1))
