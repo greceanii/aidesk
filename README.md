@@ -17,9 +17,21 @@
   <img src="https://img.shields.io/badge/Swift-6-1f8a4c" alt="Swift 6">
 </p>
 
+<p align="center">
+  <a href="#know-who-needs-you">Attention</a> ·
+  <a href="#run-what-the-agent-suggests">▶ Run</a> ·
+  <a href="#tab-groups">Tab groups</a> ·
+  <a href="#history-and-resume">History</a> ·
+  <a href="#find-anything">Find</a> ·
+  <a href="#changes-worktrees-and-branches">Changes</a> ·
+  <a href="#a-light-editor-that-respects-your-agents">Editor</a> ·
+  <a href="#keyboard">Keyboard</a> ·
+  <a href="#install">Install</a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/overview-dark.png">
-  <img src="app/docs/images/overview-light.png" alt="The AIDesk window: projects with attention badges on the left, a Claude Code terminal in the middle, the file tree and usage limits on the right.">
+  <img src="app/docs/images/overview-light.png" alt="The AIDesk window: projects with attention badges on the left; in the middle a Claude Code terminal under tab groups, with a ▶ beside the command it suggests; the file tree and usage limits on the right.">
 </picture>
 
 <p align="center"><sub>All screenshots show demo projects and demo sessions, drawn by the app's own views. They follow your GitHub theme where both versions exist.</sub></p>
@@ -36,25 +48,38 @@ It is a small tool of our own, written in Swift for our own process. When someth
 | Know who waits for you | Look through the windows and tabs | Attention list, notification, Dock counter, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> opens the next one |
 | Find a session | Remember its window and tab | <kbd>⌘</kbd><kbd>K</kbd> searches all projects by title, agent, folder, notes and session ID |
 | Run a command the agent suggests | Copy it out of the reply and retype it | A ▶ beside it runs it in the agent's shell mode |
+| Keep many tabs in order | Scroll through a long row of tabs | Tab groups with a name and a colour, collapsed with a click |
 | Return to a conversation | Find the ID, type `--resume` by hand | History with the recorded output and a Resume button |
 | See what an agent changed | A full IDE for its changes panel | The Changes tab beside the terminal, with worktree and branch |
 | Check your limits | Ask each CLI separately | 5-hour and weekly limits, as the CLIs reported them |
 
 AIDesk does not replace a full IDE: it has no inspections, refactorings or debugger. Keep your IDE for that work.
 
-## Features
+## Know who needs you
 
-### Know who needs you
+<table>
+<tr>
+<td>
 
 An agent that waits for permission or finishes its turn gets a ring on its tab, a badge on its project, a row in the Attention list, a macOS notification and the Dock counter. <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> opens the next one.
 
 - **Statuses come from facts.** They are read from the CLIs' own hooks and terminal signals. Without them the state is "unknown", never a guess from silence.
-- **Mark as Unread** puts a session back in the list, so you can return to it later. It survives Quit and a restart.
 - **Background work is understood.** A Claude Code session with commands still running stays "working in the background" and does not call you until it is really done.
+- **Mark as Unread** puts a session back in the list, so you can return to it later. It survives Quit and a restart.
 - **No notification** for the session you are looking at, and sound and the Dock counter can be turned off.
 - **Notification history.** The clock button after "Attention" lists the last 20 notifications, also after a restart. A click opens the session, and Clear History empties the list.
 
-### Sessions side by side
+</td>
+<td width="34%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/notification-history-dark.png">
+  <img src="app/docs/images/notification-history-light.png" alt="Notification History: four sessions that finished, failed or need permission, with their projects and times, and a Clear History button.">
+</picture>
+</td>
+</tr>
+</table>
+
+## Sessions side by side
 
 Each session is a real terminal tab with Claude Code, Codex or a shell, in the project's folder or one of its worktrees. <kbd>⌘</kbd><kbd>D</kbd> shows a second session beside the first, and hidden tabs keep running.
 
@@ -62,28 +87,43 @@ Each session is a real terminal tab with Claude Code, Codex or a shell, in the p
 
 - Links in a terminal open with a click, and file paths with <kbd>⌘</kbd>-click: a project's file opens in the editor.
 - <kbd>⌘</kbd><kbd>V</kbd> with a screenshot on the clipboard attaches it in Claude Code and Codex.
+- <kbd>⌘</kbd><kbd>F</kbd> finds text in the output of the terminal you are in.
 - <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> change the terminal font size.
 - Tabs show the Claude Code and Codex logos, and a shell tab shows `$`.
-- **▶ for a suggested command.** When Claude Code or Codex suggests a command to run with `!`, a ▶ appears beside it. Hover it to see the whole command. A click types it into the agent's shell mode and runs it, only while the agent waits for you.
-- **Codex — Full Access.** A separate item in "+ Session" starts Codex without its sandbox and approvals, for that one tab. The tab has an amber shield, and its header says "Full Access". Other Codex tabs stay as they were.
 
-### Tab groups
+## Run what the agent suggests
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/run-command-dark.png">
+  <img src="app/docs/images/run-command-light.png" alt="The end of a Claude Code reply that suggests ! php artisan migrate, with a round ▶ button in the margin of that line.">
+</picture>
+
+When Claude Code or Codex suggests a command to run with `!`, a ▶ appears beside it, also when the command is in a code block or wraps over several lines. Hover it to see the whole command. A click types it into the agent's shell mode and runs it, only while the agent waits for you. Nothing runs by itself.
+
+## Tab groups
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/tab-groups-dark.png">
+  <img src="app/docs/images/tab-groups-light.png" alt="A tab bar with the blue group Billing holding Payment history and Export, a Codex tab Release with an amber shield, and the collapsed orange group Checkout with two tabs and a waiting dot.">
+</picture>
 
 Group a project's tabs as in Chrome: a tab's menu → Add Tab to Group, or <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd>. A group has a name and one of nine colours, and a line of its colour runs under its tabs. Drag tabs in and out. Click the chip to collapse the group (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd>). A collapsed group still shows the dot of an agent in it that waits for you. Groups stay after a restart.
 
-### Your projects, in your order
+**Codex — Full Access.** A separate item in "+ Session" starts Codex without its sandbox and approvals, for that one tab. The tab has an amber shield, as Release above, and its header says "Full Access". Other Codex tabs stay as they were.
+
+## Your projects, in your order
 
 - Drag projects and tabs to reorder them. The order stays after a restart.
 - Pin the projects you use most, group the rest, rename any of them.
 - **Hide** a project, or **Hide Until** a chosen moment. Its sessions keep running, and a waiting agent still reaches you.
 
-### History and Resume
+## History and Resume
 
 Sessions are saved when you quit. Quitting asks first and then ends the programs still running. After a restart, every session comes back as a read-only history with its recorded output, and nothing starts by itself. **Resume** continues the agent's conversation with the CLI's own resume, and **New Run** starts the program again.
 
 ![A finished session shown as history, with the Resume and New Run buttons above its recorded output.](app/docs/images/history.png)
 
-### Find anything
+## Find anything
 
 <table>
 <tr>
@@ -94,9 +134,7 @@ Sessions are saved when you quit. Quitting asks first and then ends the programs
 
 <kbd>⌘</kbd><kbd>E</kbd> lists the current project's sessions, latest activity first.
 
-<kbd>⌘</kbd><kbd>P</kbd> finds a file in the shown folder, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd> goes to any file of the project by name.
-
-<kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> finds text in all the project's files, with case, whole words or a regular expression. Results are grouped by file, `vendor` and `node_modules` are skipped, and <kbd>↩</kbd> opens the file at the line.
+<kbd>⌘</kbd><kbd>P</kbd> finds a file in the shown folder.
 
 <kbd>⌘</kbd><kbd>F</kbd> finds text in the open file, or in the output of the terminal you are in.
 
@@ -104,25 +142,48 @@ Sessions are saved when you quit. Quitting asks first and then ends the programs
 </tr>
 </table>
 
-### Changes, worktrees and branches
+**Go to File** (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd>) opens any file of the project by name. **Find in Files** (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd>) finds text in all the project's files, with case, whole words or a regular expression. Results are grouped by file with a preview of the match, `vendor` and `node_modules` are skipped, and <kbd>↩</kbd> opens the file at the line.
+
+<table>
+<tr>
+<td width="38%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/go-to-file-dark.png">
+  <img src="app/docs/images/go-to-file-light.png" alt="Go to File with the query bill, finding BillingController.php in app/Http/Controllers.">
+</picture>
+</td>
+<td>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/docs/images/find-in-files-dark.png">
+  <img src="app/docs/images/find-in-files-light.png" alt="Find in Files with the query payment: 7 matches in 3 files grouped by file on the left, and the selected match in README.md previewed on the right.">
+</picture>
+</td>
+</tr>
+</table>
+
+## Changes, worktrees and branches
 
 The Changes tab shows the Git status and diff next to the terminal. AIDesk only reads Git unless you ask: viewing a diff never stages or commits. On request it creates or removes a worktree, creates a branch and switches branches, never by force. Projects with several repositories list each one with its branch. Commit, push and the rest stay in the terminal.
 
 ![A read-only diff of a PHP file in a worktree above the terminal, with the list of changed files on the right.](app/docs/images/changes.png)
 
-### A light editor that respects your agents
+## A light editor that respects your agents
 
-A file tree and an editor with syntax highlighting, for the small fixes that do not need an IDE. Files are saved as you type, and a file that another program changed is never written over: you choose what to keep. Text that could not be written is kept as a draft and offered back. A Markdown file has Code, Split and Preview views, as in PhpStorm. Links to the project's other `.md` files open them, and nothing is loaded from the internet by itself.
+A file tree and an editor with syntax highlighting, for the small fixes that do not need an IDE. Files are saved as you type, and a file that another program changed is never written over: you choose what to keep. Text that could not be written is kept as a draft and offered back.
 
 ![The editor with the banner "The file changed on disk", offering Reload from Disk and Overwrite.](app/docs/images/editor-conflict.png)
 
-### Timeline and usage
+A Markdown file has Code, Split and Preview views, as in PhpStorm. Links to the project's other `.md` files open them, and nothing is loaded from the internet by itself.
+
+![A README.md in the Split view: the Markdown source on the left and its preview with headings, a task list and a table on the right.](app/docs/images/markdown.png)
+
+## Timeline and usage
 
 The Timeline tab lists a session's tasks and events, with the full date, time and zone, and you can add your own notes to them. The Usage panel shows the 5-hour and weekly limits as Claude Code and Codex reported them in sessions AIDesk started, with when and from which session. AIDesk fetches nothing for this.
 
-![The Timeline tab of a session, with a finished task selected and its details below.](app/docs/images/timeline.png)
+![The Timeline tab of a session on the right: Task started, Working, Task finished and a note, each with its source and time, above the Usage panel.](app/docs/images/timeline.png)
 
-### Light and dark themes
+## Light and dark themes
 
 AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appearance. The whole window changes at once, the terminals get a palette of their own, and nothing restarts. Claude Code follows the switch in a running session. Codex keeps its old background until a new session or a resume.
 
@@ -133,7 +194,7 @@ AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appear
 </tr>
 </table>
 
-### Made to be left alone
+## Made to be left alone
 
 <table>
 <tr>
@@ -150,7 +211,7 @@ AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appear
 </tr>
 </table>
 
-### Fast with a large archive
+## Fast with a large archive
 
 | Measure | Result |
 |---|---|
@@ -169,12 +230,12 @@ Measured on an M2 Pro: the sessions with deterministic test programs instead of 
 | Close session | <kbd>⌘</kbd><kbd>W</kbd> | Search everything | <kbd>⌘</kbd><kbd>K</kbd> |
 | Tab 1–9 | <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Project's sessions | <kbd>⌘</kbd><kbd>E</kbd> |
 | Previous / next tab | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>[</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>]</kbd> | Find file | <kbd>⌘</kbd><kbd>P</kbd> |
-| Previous / next project | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> | Side panel | <kbd>⌘</kbd><kbd>B</kbd> |
-| Split / close the split | <kbd>⌘</kbd><kbd>D</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd> | Branches | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> |
-| Terminal font size | <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> | Back to the terminal | <kbd>⌘</kbd><kbd>J</kbd> |
-| New tab group | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd> | Find | <kbd>⌘</kbd><kbd>F</kbd> |
-| Collapse / expand the group | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd> | Find in files | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> |
-| | | Go to file | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd> |
+| Previous / next project | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> | Go to file | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd> |
+| Split / close the split | <kbd>⌘</kbd><kbd>D</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd> | Find | <kbd>⌘</kbd><kbd>F</kbd> |
+| Terminal font size | <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> | Find in files | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> |
+| New tab group | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd> | Side panel | <kbd>⌘</kbd><kbd>B</kbd> |
+| Collapse / expand the group | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd> | Branches | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> |
+| | | Back to the terminal | <kbd>⌘</kbd><kbd>J</kbd> |
 
 ## Install
 
