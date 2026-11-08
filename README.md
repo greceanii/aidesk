@@ -35,6 +35,7 @@ It is a small tool of our own, written in Swift for our own process. When someth
 | Work across many projects | Windows on top of each other, each with its own terminal tabs | One window, projects in a column, <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> to switch |
 | Know who waits for you | Look through the windows and tabs | Attention list, notification, Dock counter, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> opens the next one |
 | Find a session | Remember its window and tab | <kbd>⌘</kbd><kbd>K</kbd> searches all projects by title, agent, folder, notes and session ID |
+| Run a command the agent suggests | Copy it out of the reply and retype it | A ▶ beside it runs it in the agent's shell mode |
 | Return to a conversation | Find the ID, type `--resume` by hand | History with the recorded output and a Resume button |
 | See what an agent changed | A full IDE for its changes panel | The Changes tab beside the terminal, with worktree and branch |
 | Check your limits | Ask each CLI separately | 5-hour and weekly limits, as the CLIs reported them |
@@ -51,6 +52,7 @@ An agent that waits for permission or finishes its turn gets a ring on its tab, 
 - **Mark as Unread** puts a session back in the list, so you can return to it later. It survives Quit and a restart.
 - **Background work is understood.** A Claude Code session with commands still running stays "working in the background" and does not call you until it is really done.
 - **No notification** for the session you are looking at, and sound and the Dock counter can be turned off.
+- **Notification history.** The clock button after "Attention" lists the last 20 notifications, also after a restart. A click opens the session, and Clear History empties the list.
 
 ### Sessions side by side
 
@@ -61,6 +63,13 @@ Each session is a real terminal tab with Claude Code, Codex or a shell, in the p
 - Links in a terminal open with a click, and file paths with <kbd>⌘</kbd>-click: a project's file opens in the editor.
 - <kbd>⌘</kbd><kbd>V</kbd> with a screenshot on the clipboard attaches it in Claude Code and Codex.
 - <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> change the terminal font size.
+- Tabs show the Claude Code and Codex logos, and a shell tab shows `$`.
+- **▶ for a suggested command.** When Claude Code or Codex suggests a command to run with `!`, a ▶ appears beside it. Hover it to see the whole command. A click types it into the agent's shell mode and runs it, only while the agent waits for you.
+- **Codex — Full Access.** A separate item in "+ Session" starts Codex without its sandbox and approvals, for that one tab. The tab has an amber shield, and its header says "Full Access". Other Codex tabs stay as they were.
+
+### Tab groups
+
+Group a project's tabs as in Chrome: a tab's menu → Add Tab to Group, or <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd>. A group has a name and one of nine colours, and a line of its colour runs under its tabs. Drag tabs in and out. Click the chip to collapse the group (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd>). A collapsed group still shows the dot of an agent in it that waits for you. Groups stay after a restart.
 
 ### Your projects, in your order
 
@@ -85,7 +94,11 @@ Sessions are saved when you quit. Quitting asks first and then ends the programs
 
 <kbd>⌘</kbd><kbd>E</kbd> lists the current project's sessions, latest activity first.
 
-<kbd>⌘</kbd><kbd>P</kbd> finds a file in the shown folder.
+<kbd>⌘</kbd><kbd>P</kbd> finds a file in the shown folder, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd> goes to any file of the project by name.
+
+<kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> finds text in all the project's files, with case, whole words or a regular expression. Results are grouped by file, `vendor` and `node_modules` are skipped, and <kbd>↩</kbd> opens the file at the line.
+
+<kbd>⌘</kbd><kbd>F</kbd> finds text in the open file, or in the output of the terminal you are in.
 
 </td>
 </tr>
@@ -99,7 +112,7 @@ The Changes tab shows the Git status and diff next to the terminal. AIDesk only 
 
 ### A light editor that respects your agents
 
-A file tree and an editor with syntax highlighting, for the small fixes that do not need an IDE. Files are saved as you type, and a file that another program changed is never written over: you choose what to keep. Text that could not be written is kept as a draft and offered back.
+A file tree and an editor with syntax highlighting, for the small fixes that do not need an IDE. Files are saved as you type, and a file that another program changed is never written over: you choose what to keep. Text that could not be written is kept as a draft and offered back. A Markdown file has Code, Split and Preview views, as in PhpStorm. Links to the project's other `.md` files open them, and nothing is loaded from the internet by itself.
 
 ![The editor with the banner "The file changed on disk", offering Reload from Disk and Overwrite.](app/docs/images/editor-conflict.png)
 
@@ -128,6 +141,7 @@ AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appear
 
 - **Your CLI settings stay yours.** Hooks attach only to the sessions AIDesk starts, and only while you keep them on. `~/.claude` and `~/.codex` are not changed.
 - **Your data stays on your Mac.** There is no account, and AIDesk sends nothing of its own to any server.
+- **Nothing an agent prints runs by itself.** A suggested command runs only when you click its ▶, and Full Access is only for the tab where you chose it.
 - **Opening a project runs nothing of it.** Status and diff turn off the filters a repository defines in its own Git configuration. A link to a file outside the project opens read-only until you choose otherwise.
 - **Recordings have limits.** By default 2 GB in all and 90 days per run, and you can change both. They stay out of Time Machine, because they can hold secrets a program printed.
 
@@ -143,8 +157,9 @@ AIDesk follows macOS, or stays Light or Dark if you choose, from View → Appear
 | Switching tabs, p95, with 30 running sessions and 1000 saved | 38.5 ms |
 | Memory of the app itself in the same run, without the programs in it | 128 MB |
 | Launch with 1000 saved sessions | up to 303 ms |
+| Find in Files in a project of 58 005 files, the first search with a cold cache | 383 ms |
 
-Measured on an M2 Pro with deterministic test programs instead of real agents. The method and budgets are in [PERFORMANCE.md](PERFORMANCE.md).
+Measured on an M2 Pro: the sessions with deterministic test programs instead of real agents, Find in Files on a generated project with `vendor` and `node_modules`. The method and budgets are in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Keyboard
 
@@ -157,6 +172,9 @@ Measured on an M2 Pro with deterministic test programs instead of real agents. T
 | Previous / next project | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd> | Side panel | <kbd>⌘</kbd><kbd>B</kbd> |
 | Split / close the split | <kbd>⌘</kbd><kbd>D</kbd> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd> | Branches | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> |
 | Terminal font size | <kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd> | Back to the terminal | <kbd>⌘</kbd><kbd>J</kbd> |
+| New tab group | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd> | Find | <kbd>⌘</kbd><kbd>F</kbd> |
+| Collapse / expand the group | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd> | Find in files | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> |
+| | | Go to file | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>O</kbd> |
 
 ## Install
 
@@ -180,7 +198,7 @@ Scripts/check.sh
 
 - **It is a beta.** The full list of limits is in [KNOWN-ISSUES.md](app/docs/KNOWN-ISSUES.md).
 - **Programs do not survive Quit or a crash.** AIDesk owns its terminals, so they end with it. Resume continues an agent's conversation in a new run.
-- **There is no search inside terminal output** yet. <kbd>⌘</kbd><kbd>K</kbd> searches titles, agents, folders, notes and IDs.
+- **<kbd>⌘</kbd><kbd>K</kbd> does not search terminal output.** It searches titles, agents, folders, notes and IDs. <kbd>⌘</kbd><kbd>F</kbd> finds text in the output of the terminal you are in.
 - **AIDesk is not a sandbox.** Like Terminal, it and what you run in it can reach what your user can. See [SECURITY.md](SECURITY.md).
 - **Terminal recordings can hold secrets** that a program printed. Do not send the data folder to anyone.
 
