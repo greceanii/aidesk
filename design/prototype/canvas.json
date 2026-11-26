@@ -7,7 +7,7 @@
   "title": "AIDesk — prototype",
   "launch": {
     "view": "canvas",
-    "page": "features"
+    "page": "batch3"
   },
   "pages": [
     {
@@ -29,6 +29,10 @@
     {
       "id": "features",
       "name": "Features · phase 21"
+    },
+    {
+      "id": "batch3",
+      "name": "Batch 3 · phase 22"
     }
   ],
   "boards": {
@@ -727,6 +731,62 @@
       "h": 1120,
       "title": "F33.2 Find in Files · B: in the side panel · Go to File",
       "page": "features"
+    },
+    "Batch3-Images.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1880,
+      "h": 940,
+      "title": "F38.1 Images · a picture with Fit / 100 %, SVG in Split",
+      "page": "batch3"
+    },
+    "Batch3-Images-States.dc.html": {
+      "x": 1960,
+      "y": 0,
+      "w": 1880,
+      "h": 800,
+      "title": "F38.2 Images · too large, broken, an SVG with external parts, a GIF",
+      "page": "batch3"
+    },
+    "Batch3-Project-Groups.dc.html": {
+      "x": 0,
+      "y": 2000,
+      "w": 1500,
+      "h": 1000,
+      "title": "F40.1 Groups of projects · new, move a project, its menu",
+      "page": "batch3"
+    },
+    "Batch3-Group-Order.dc.html": {
+      "x": 1580,
+      "y": 2000,
+      "w": 1400,
+      "h": 1000,
+      "title": "F40.2 Groups of projects · the group's menu, dragging a group, deleting",
+      "page": "batch3"
+    },
+    "Batch3-In-Work.dc.html": {
+      "x": 0,
+      "y": 4060,
+      "w": 2120,
+      "h": 940,
+      "title": "F43 Projects / In Work · A a star, B pick for the day, C added + suggested",
+      "page": "batch3"
+    },
+    "Batch3-Many-Tabs-1.dc.html": {
+      "x": 0,
+      "y": 6060,
+      "w": 2284,
+      "h": 1600,
+      "title": "F44.1 Many groups and tabs · A two rows, B a group switcher, C a column",
+      "page": "batch3"
+    },
+    "Batch3-Many-Tabs-2.dc.html": {
+      "x": 2364,
+      "y": 6060,
+      "w": 2284,
+      "h": 840,
+      "title": "F44.2 Many groups and tabs · D one group open, E an overview",
+      "page": "batch3"
     }
   },
   "order": [
@@ -816,7 +876,14 @@
     "Feature-Markdown.dc.html",
     "Feature-Markdown-B.dc.html",
     "Feature-Find.dc.html",
-    "Feature-Find-Panel.dc.html"
+    "Feature-Find-Panel.dc.html",
+    "Batch3-Images.dc.html",
+    "Batch3-Images-States.dc.html",
+    "Batch3-Project-Groups.dc.html",
+    "Batch3-Group-Order.dc.html",
+    "Batch3-In-Work.dc.html",
+    "Batch3-Many-Tabs-1.dc.html",
+    "Batch3-Many-Tabs-2.dc.html"
   ],
   "notes": {
     "directions": {
@@ -1518,6 +1585,108 @@
       "size": "m",
       "fill": "gray",
       "page": "features"
+    },
+    "b3-group-images": {
+      "x": 0,
+      "y": -260,
+      "text": "F38 Images in the editor",
+      "kind": "title1",
+      "maxW": 3840,
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Images": {
+      "x": 0,
+      "y": 980,
+      "w": 900,
+      "maxH": 640,
+      "text": "F38 Images in the editor (the user's decision of 2026-11-26: as .md)\n\n• PNG, JPG, GIF, WebP, HEIC, TIFF, BMP and ICO open as a picture, not as text. The bar: the path, the size in pixels and on disk, Fit / 100 %, and − zoom +. ⌘+ / ⌘− / ⌘0 zoom, a pinch zooms, the picture scrolls when larger than the pane. Transparent parts show a checkerboard.\n• Fit is the default: never larger than 100 %, so a small icon stays sharp in the middle. The choice is not kept; each opening starts at Fit.\n• SVG has Code / Split / Preview as .md: Split on a file's first open, the mode kept per file. The code is edited and saved as you type, the preview redrawn after each save.\n• The preview runs nothing: no scripts, no links followed, no remote or external files loaded (an SVG that refers to one says so in a chip).\n• A GIF shows its first frame with a play button (an animation never runs on its own, so a background tab costs no CPU).",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Images-States": {
+      "x": 1960,
+      "y": 840,
+      "w": 900,
+      "maxH": 640,
+      "text": "F38 The states\n\n• A very large picture (more than 16 000 px on a side or 256 MB decoded) is shown as a reduced copy made off the main thread; the bar says so. The app never stalls on an image.\n• A file that is not a valid image: the reason and Open as Text (the editor's text view, read-only for a binary file, as now) and Show in Finder.\n• An SVG that refers to remote or other files: those parts are not drawn and a chip says how many; the rest is shown.\n• A GIF or an animated WebP: its first frame and a play button; the animation stops when the tab is hidden.",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-group-groups": {
+      "x": 0,
+      "y": 1740,
+      "text": "F40 Groups of projects in the app",
+      "kind": "title1",
+      "maxW": 2980,
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Project-Groups": {
+      "x": 0,
+      "y": 3040,
+      "w": 900,
+      "maxH": 640,
+      "text": "F40 Groups of projects in the app (the user's decision of 2026-11-26)\n\n• New Group… is in the projects island's \"+\" menu, the project's menu (Move to Group ▸ New Group…) and the Project menu of the menu bar. A new group appears with its name field open; Return keeps it, Esc cancels.\n• A project moves into a group from its menu (Move to Group ▸ the groups, New Group…, No Group) or by dragging its row onto a group: the group's header lights up and the accent line shows the place. Dragging between groups is no longer refused (phase 16 allowed only within a section); into Pinned it pins.\n• \"Projects\" is the projects without a group; Pinned stays first. A project is in one group at most.\n• Groups and their order live in AIDesk's store; groups that came from projects.json are kept as they are, nothing is duplicated.",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Group-Order": {
+      "x": 1580,
+      "y": 3040,
+      "w": 900,
+      "maxH": 640,
+      "text": "F40 A group's own actions\n\n• A right click on a group's header: Rename Group…, Move Group Up / Down, New Group…, Delete Group….\n• Dragging a header moves the whole group with its projects; the line shows where it lands (between groups only; Pinned stays first, Projects last). The order is kept across restarts.\n• Delete Group… asks once: its projects move to Projects; nothing is closed or stopped. An empty group is deleted without asking.\n• A click on a header still folds the group as now.",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-group-work": {
+      "x": 0,
+      "y": 3800,
+      "text": "F43 Projects / In Work",
+      "kind": "title1",
+      "maxW": 2120,
+      "page": "batch3"
+    },
+    "b3-note-Batch3-In-Work": {
+      "x": 0,
+      "y": 5040,
+      "w": 900,
+      "maxH": 640,
+      "text": "F43 The day's projects (the user's request of 2026-11-26; the way to add and remove is chosen here)\n\nCommon to all: the projects island gets two tabs, Projects (as now) and In Work (the day's projects, a flat list in its own order, dragged as Projects). ⌃⌘1 / ⌃⌘2 switch them; the choice is kept. Attention, Hide Until…, Pinned and the badges behave the same in both. A project's menu has Add to In Work / Remove from In Work.\n\n• A · a star: hover a project's row and its ☆ appears; a click adds it (★ stays shown), a click on ★ removes it — in either tab. The list stays until you remove a project.\n• B · pick for the day: In Work has Edit… with a check list of every project (a search field on top); dragging a row from Projects onto the \"In Work\" tab adds it; × on a row removes it.\n• C · added + suggested: what you added (menu, or dragging onto the tab) stays; under it, \"Suggested\" lists projects with a running or waiting agent that are not in the list yet, with + to keep one. The tab's menu has Clear In Work, and an option \"Start each day empty\" (off by default).",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-group-many": {
+      "x": 0,
+      "y": 5800,
+      "text": "F44 Many groups and tabs in one project · five variants",
+      "kind": "title1",
+      "maxW": 4648,
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Many-Tabs-1": {
+      "x": 0,
+      "y": 7700,
+      "w": 900,
+      "maxH": 640,
+      "text": "F44 A project with many groups and tabs (the user's request of 2026-11-26): 11 groups and 42 tabs in the fixture.\n\n• A · two rows: a row of the groups (colour, name, count, the dot of a waiting agent), below it only the chosen group's tabs. One click to switch a group; the second row is as now. Costs 30 pt of height.\n• B · a group switcher: the strip shows one group; the button before the tabs (or ⌃⌘G) lists the groups with their counts and waiting dots, a filter on top. The quietest; other groups are one click away but not seen.\n• C · tabs in a column: a 230 pt column at the workspace's left; groups fold; every tab is a row with its dot and logo; a filter on top. Sees the most at once; costs width (the terminal loses about 28 columns). ⌃⌘T shows or hides it; hidden, the strip is as now.\n\nIn every variant ⌘1…9, Show Next / Previous Tab, All N (⌘E) and Attention keep working, and a waiting agent in a group you do not see is still shown by its dot.",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
+    },
+    "b3-note-Batch3-Many-Tabs-2": {
+      "x": 2364,
+      "y": 6940,
+      "w": 900,
+      "maxH": 640,
+      "text": "F44 continued\n\n• D · one group open at a time: opening a group collapses the others into chips (count, waiting dot, a tooltip with the tabs). Closest to today's strip; with 11 groups the chips alone take about 700 pt, so the strip scrolls at its edges.\n• E · an overview: ⇧⌘\\ (or a button by All N) shows every group as a column of cards with each tab's state; type to filter; a click or Return opens the tab; Esc closes. The strip stays as now. It can go together with A, B or D.\n\nChoose one variant (or one plus E).",
+      "size": "m",
+      "fill": "gray",
+      "page": "batch3"
     }
   },
   "designSystems": [
