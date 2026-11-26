@@ -403,15 +403,21 @@ struct ProjectRow: View {
         } label: {
             VStack(alignment: .leading, spacing: DesignTokens.space2) {
                 HStack(spacing: DesignTokens.space6) {
-                    if let tree {
-                        Image(systemName: tree ? "chevron.down" : "chevron.right")
-                            .font(DesignTokens.disclosureFont)
-                            .foregroundStyle(DesignTokens.textMuted)
-                            .frame(width: DesignTokens.space10)
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: toggleTree)
-                            .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                    // The chevron's place is kept without worktrees too, so
+                    // every project's icon lines up (the user, 2026-11-26).
+                    Group {
+                        if let tree {
+                            Image(systemName: tree ? "chevron.down" : "chevron.right")
+                                .font(DesignTokens.disclosureFont)
+                                .foregroundStyle(DesignTokens.textMuted)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: toggleTree)
+                                .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                        } else {
+                            Color.clear.accessibilityHidden(true)
+                        }
                     }
+                    .frame(width: DesignTokens.space10)
                     // The project's colour (phase 11, P4.A); the name beside it tells it.
                     Image(systemName: project.isFavorite ? "pin.fill" : "folder")
                         .foregroundStyle(DesignTokens.markColor(model.projectColors.index(of: project.id)))
@@ -437,7 +443,8 @@ struct ProjectRow: View {
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
                     .padding(
-                        .leading, DesignTokens.space16 + DesignTokens.space6 + (tree == nil ? 0 : DesignTokens.space16))
+                        .leading,
+                        DesignTokens.space10 + DesignTokens.space6 + DesignTokens.space16 + DesignTokens.space6)
             }
             .padding(.horizontal, DesignTokens.space8)
             .padding(.vertical, DesignTokens.space4)
