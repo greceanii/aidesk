@@ -43,6 +43,75 @@ PAGE = "batch3"
 
 CSS = F.CSS + R.CSS[len(X.CSS):] + """
 .b3-gpill .ft-gdot,.b3-switch .ft-gdot,.b3-vhead .ft-gdot,.b3-gtitle .ft-gdot{width:9px;height:9px;border-radius:3px;flex:none}
+.b3-ovbtn{margin:0 4px 0 2px}
+.b3-ovbtn.is-hover{background:var(--row-hover);color:var(--text-primary)}
+.b3-sw{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+.b3-sw.is-wait{color:var(--text-warning);font-weight:600}
+.b3-time{margin-left:auto;font-size:11px;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.b3-dim{color:var(--text-secondary);font-size:11px;white-space:nowrap}
+.b3-gd{width:8px;height:8px;border-radius:2px;flex:none;display:inline-block}
+.b3-keys{display:flex;gap:14px;padding:6px 12px;border-top:1px solid var(--separator);font-size:11px;color:var(--text-secondary);flex:none;white-space:nowrap}
+.b3-keys kbd{font:inherit;font-weight:600;color:var(--text-primary);margin-right:4px}
+.b3-scrim{position:absolute;inset:0;background:var(--window-background);opacity:.72;z-index:4}
+.b3-sheet{position:absolute;z-index:5;background:var(--popup-background);border:1px solid var(--popup-border);border-radius:12px;box-shadow:var(--shadow-popup);display:flex;flex-direction:column;overflow:hidden}
+.b3-ovhead{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--separator);flex:none;white-space:nowrap}
+.b3-ovhead b{font-weight:600}
+.b3-close{margin-left:auto;width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);background:var(--inset-background)}
+.b3-toggle{font-size:11px;padding:2px 8px;border-radius:10px;color:var(--text-secondary);box-shadow:inset 0 0 0 1px var(--separator)}
+.b3-toggle.is-on{background:var(--selection-active);color:var(--accent);box-shadow:none;font-weight:600}
+.b3-needs{padding:8px 12px 10px;border-bottom:1px solid var(--separator);display:flex;flex-direction:column;gap:6px;flex:none}
+.b3-ntitle{font-size:11px;font-weight:600;color:var(--text-muted);display:flex;gap:6px}
+.b3-ntitle .b3-n{font-weight:400}
+.b3-ncards{display:flex;gap:8px}
+.b3-ncard{width:200px;padding:7px 9px;border-radius:8px;background:var(--island-background);box-shadow:0 0 0 .5px var(--separator);display:flex;flex-direction:column;gap:4px;font-size:12px;box-sizing:border-box}
+.b3-ncard.is-focus,.b3-lcard.is-focus{box-shadow:0 0 0 2px var(--accent)}
+.b3-nline{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+.b3-grid{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(4,1fr);gap:10px 12px;padding:10px 12px;align-content:start}
+.b3-gcol{display:flex;flex-direction:column;min-width:0}
+.b3-gcolhead{display:flex;align-items:center;gap:6px;height:24px;font-size:12px;border-bottom:2px solid;margin-bottom:3px}
+.b3-gcolhead b{font-weight:600}
+.b3-gcolhead .b3-n{color:var(--text-secondary);font-size:11px}
+.b3-gact{margin-left:auto;color:var(--text-muted);display:flex}
+.b3-drow{display:flex;align-items:center;gap:6px;height:22px;padding:0 4px;border-radius:var(--row-selection-radius);font-size:12px;min-width:0}
+.b3-drow .b3-dt{flex:1;min-width:0}
+.b3-drow.is-focus{background:var(--selection-active)}
+.b3-more{font-size:11px;color:var(--text-link);padding:2px 4px}
+.b3-split{flex:1;min-height:0;display:flex}
+.b3-nav{width:210px;flex:none;border-right:1px solid var(--separator);padding:6px 0;overflow:hidden;background:var(--island-background)}
+.b3-navrow{display:flex;align-items:center;gap:7px;height:24px;margin:0 6px;padding:0 8px;border-radius:var(--row-selection-radius);font-size:12px;white-space:nowrap}
+.b3-navrow .ad-trunc{flex:1;min-width:0}
+.b3-navrow .b3-n{color:var(--text-secondary);font-size:11px;font-variant-numeric:tabular-nums}
+.b3-navrow.is-on{background:var(--selection-active);font-weight:600}
+.b3-navsep{height:1px;margin:5px 12px;background:var(--separator)}
+.b3-detail{flex:1;min-width:0;display:flex;flex-direction:column}
+.b3-dhead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--separator);white-space:nowrap}
+.b3-dhead b{font-weight:600;font-size:13px}
+.b3-dhead .b3-n{color:var(--text-secondary);font-size:11px}
+.b3-table{padding:4px 8px;display:flex;flex-direction:column}
+.b3-trow{display:grid;grid-template-columns:44px 1.4fr 1.1fr 1fr 0.9fr 64px;align-items:center;column-gap:10px;height:30px;padding:0 8px;border-radius:var(--row-selection-radius);font-size:12px;min-width:0}
+.b3-trow.b3-th{height:24px;font-size:11px;font-weight:600;color:var(--text-muted)}
+.b3-trow.is-focus{background:var(--selection-active)}
+.b3-trow .b3-time{margin-left:0}
+.b3-rowact{font-size:11px;color:var(--accent);font-weight:600;text-align:right}
+.b3-page{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--window-background)}
+.b3-pagehead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--separator);background:var(--island-background);white-space:nowrap;flex:none}
+.b3-pagehead b{font-weight:600;font-size:13px}
+.b3-chipf{font-size:11px;padding:2px 8px;border-radius:10px;color:var(--text-secondary);box-shadow:inset 0 0 0 1px var(--separator);white-space:nowrap}
+.b3-chipf.is-on{background:var(--selection-active);color:var(--accent);box-shadow:none;font-weight:600}
+.b3-back{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-link)}
+.b3-back kbd{font:inherit;font-size:11px;color:var(--text-secondary)}
+.b3-lanes{flex:1;min-height:0;overflow:hidden;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.b3-lane{display:flex;gap:8px;align-items:stretch}
+.b3-lhead{width:150px;flex:none;border-radius:8px;background:var(--island-background);padding:7px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;font-size:12px;box-sizing:border-box}
+.b3-lhead b{font-weight:600}
+.b3-lhead .b3-n{color:var(--text-secondary);font-size:11px}
+.b3-lacts{display:flex;gap:8px;color:var(--text-muted)}
+.b3-lcards{display:flex;gap:8px;min-width:0;flex:1;overflow:hidden}
+.b3-lcard{width:168px;flex:none;border-radius:8px;background:var(--island-background);padding:6px 9px;display:flex;flex-direction:column;gap:3px;font-size:12px;box-shadow:0 0 0 .5px var(--separator);box-sizing:border-box}
+.b3-lcard.is-need{box-shadow:inset 0 0 0 1px var(--warning-border)}
+.b3-lcard.is-focus{box-shadow:0 0 0 2px var(--accent)}
+.b3-stripscroll{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden}
+.b3-lmore{flex:none;align-self:center;font-size:11px;color:var(--text-link);padding:0 6px}
 .b3-col{display:flex;flex-direction:column;gap:8px;flex:none}
 .b3-proj{background:var(--island-background);border-radius:var(--island-radius);display:flex;flex-direction:column;overflow:hidden;position:relative}
 .b3-proj .ad-island-scroll{flex:1;min-height:0;overflow:hidden}
@@ -57,10 +126,10 @@ CSS = F.CSS + R.CSS[len(X.CSS):] + """
 .b3-lift .ad-row{margin:0}
 .b3-head{display:flex;align-items:center;gap:6px;padding:8px 8px 6px;flex:none}
 .b3-seg{display:flex;flex:1;height:24px;border-radius:var(--control-radius);background:var(--inset-background);padding:2px;box-sizing:border-box;gap:2px}
-.b3-seg span{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:5px;font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.b3-seg span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border-radius:5px;font-size:12px;color:var(--text-secondary);white-space:nowrap}
 .b3-seg span.is-on{background:var(--island-background);color:var(--text-primary);font-weight:600;box-shadow:0 0 0 .5px var(--separator),0 1px 1px rgba(0,0,0,.06)}
 .b3-seg span.is-target{box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--selection-active);color:var(--accent)}
-.b3-seg .b3-n{font-weight:400;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.b3-seg .b3-n{font-weight:400;color:var(--text-secondary);font-variant-numeric:tabular-nums;min-width:8px;text-align:left}
 .b3-star{margin-left:auto;display:flex;align-items:center;color:var(--text-muted);flex:none}
 .b3-star.is-on{color:var(--status-warning)}
 .b3-x{margin-left:auto;width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex:none}
@@ -117,6 +186,7 @@ F.ICONS.update({
     "sidebar.left": ["M2 3h12v10H2z", "M6 3v10"],
     "square.grid.2x2": ["M2.5 2.5h4.5v4.5H2.5z", "M9 2.5h4.5v4.5H9z", "M2.5 9h4.5v4.5H2.5z", "M9 9h4.5v4.5H9z"],
     "chevron.up.chevron.down": ["M5 6l3-3 3 3", "M5 10l3 3 3-3"],
+    "ellipsis": ["M4 8h.01", "M8 8h.01", "M12 8h.01"],
     "exclamationmark.triangle": ["M8 2.2l6 10.6H2z", "M8 6.3v3", "M8 11v.1"],
 })
 
@@ -395,7 +465,7 @@ def work_tab(b, trail="star", extra="", head_extra="", empty=False, foot=""):
 
 
 @board("Batch3-In-Work.dc.html", "F43 Projects / In Work · A a star, B pick for the day, C added + suggested", "work",
-       "F43 The day's projects (the user's request of 2026-11-26; the way to add and remove is chosen here)\n\n"
+       "F43 The day's projects (the user's request of 2026-11-26). The user chose A, the star (2026-11-26), and asked for more room at the left of the tabs' labels.\n\n"
        "Common to all: the projects island gets two tabs, Projects (as now) and In Work (the day's projects, a flat list in its own order, dragged as Projects). "
        "⌃⌘1 / ⌃⌘2 switch them; the choice is kept. Attention, Hide Until…, Pinned and the badges behave the same in both. A project's menu has Add to In Work / Remove from In Work.\n\n"
        "• A · a star: hover a project's row and its ☆ appears; a click adds it (★ stays shown), a click on ★ removes it — in either tab. The list stays until you remove a project.\n"
@@ -405,8 +475,8 @@ def work_tab(b, trail="star", extra="", head_extra="", empty=False, foot=""):
        w=2120, h=2 * 470)
 def _in_work(b):
     def cards(b):
-        a = (card("A · Projects: ☆ on hover, ★ for the day's", projects_tab(b, star=True, hover="atlas-billing"), 250)
-             + card("A · In Work", work_tab(b), 250))
+        a = (card("A · Projects: ☆ on hover <em>(chosen)</em>", projects_tab(b, star=True, hover="atlas-billing"), 250)
+             + card("A · In Work <em>(chosen)</em>", work_tab(b), 250))
         lift = ('<div class="b3-lift" style="left: 120px; top: 22px; width: 200px">' + row(b, "quill-cms", "3 sessions · 1 running", "c7") + "</div>")
         checks = "".join(
             f'<div class="px-item{" is-hover" if name == "quill-cms" else ""}"><span class="b3-check{" is-on" if name in WORK else ""}">'
@@ -415,13 +485,13 @@ def _in_work(b):
         picker = (f'<div class="px-pop" style="left: 150px; top: 150px; width: 220px"><div class="px-pop-head">'
                   + b.xi("Field", search=True, placeholder="Filter projects", focused=True) + f"</div>{checks}</div>")
         edit = '<span class="ft-link" style="font-size: 12px; white-space: nowrap">Edit…</span>'
-        b_cards = (card("B · dragging quill-cms onto “In Work”", frame(projects_tab(b, target=True, drag=True) + lift, 250, 380), 250)
-                   + card("B · In Work: Edit… and × on a row", frame(work_tab(b, trail="x", head_extra=edit) + picker, 380, 380), 380))
+        b_cards = (card("B · drag onto “In Work” (not taken)", frame(projects_tab(b, target=True, drag=True) + lift, 250, 380), 250)
+                   + card("B · In Work: Edit… and × on a row (not taken)", frame(work_tab(b, trail="x", head_extra=edit) + picker, 380, 380), 380))
         suggested = (sect("Suggested") + row(b, "quill-cms", "1 running", "c7", trail=f'<span class="b3-plus">{ico(b, "plus", 10)}</span>', hover=True)
                      + row(b, "sandbox", "1 waiting", "c8", trail=f'<span class="b3-plus">{ico(b, "plus", 10)}</span>'))
         tmenu = menu(b, [("Clear In Work", {}), "-", ("Start Each Day Empty", dict(lead='<span style="width: 12px"></span>'))], 60, 46, 200)
-        c_cards = (card("C · In Work: added + Suggested", work_tab(b, trail="", extra=suggested), 250)
-                   + card("C · the tab's menu", frame(work_tab(b, trail="") + tmenu, 280, 380), 280))
+        c_cards = (card("C · In Work: added + Suggested (not taken)", work_tab(b, trail="", extra=suggested), 250)
+                   + card("C · the tab's menu (not taken)", frame(work_tab(b, trail="") + tmenu, 280, 380), 280))
         empty = card("Empty (all variants)", work_tab(b, empty=True), 250)
         return a + b_cards + c_cards + empty
     return themes(b, cards, 470, 2120)
@@ -481,115 +551,236 @@ def chips_all(b, active="API", expand_active=True):
     return out
 
 
-def v44a(b):
-    pills = ""
-    for name, colour, tabs in G44:
-        on = name == "API"
-        pills += (f'<span class="b3-gpill{" is-on" if on else ""}">{F.gdot(colour)}{esc(name)}'
-                  f'<span class="b3-n">{len(tabs)}</span>{dot(b, urgent(tabs))}</span>')
-    pills += f'<span class="b3-gpill">Other<span class="b3-n">{len(UNGROUPED)}</span></span>'
-    groups_row = f'<div class="b3-grow">{pills}</div>'
-    strip = F.tab_row(b, tabs_of(b, G44[0][2], "Checkout totals", 160), count=TOTAL)
-    return ws(b, groups_row + strip)
+STATE_WORDS = {"working": "working", "waiting": "waits for you", "finished": "finished", "idle": "idle", "running": "running"}
+REASONS = {"Release notes": "needs permission", "Push tokens": "asks a question", "Flaky tests": "needs permission"}
+WORKTREES = ["Shared folder", "fix-cart", "Shared folder", "api-v2", "Shared folder", "release-1.4"]
 
 
-def v44b(b):
-    switch = (f'<span class="b3-switch">{F.gdot(G44[0][1])}API<span class="b3-n">6 of {TOTAL}</span>'
-              f'{ico(b, "chevron.up.chevron.down", 11)}</span>')
-    strip = F.tab_row(b, switch + tabs_of(b, G44[0][2], "Checkout totals", 150, limit=5), count=TOTAL)
-    items = ""
-    for name, colour, tabs in G44[:9]:
-        items += (f'<div class="px-item{" is-hover" if name == "Docs" else ""}"><span class="ft-gchip" style="margin: 0; padding: 0; height: auto">{F.gdot(colour)}</span>'
-                  f'<span class="ad-trunc">{esc(name)}</span>{dot(b, urgent(tabs))}<span class="px-end">{len(tabs)}</span></div>')
-    items += '<div class="px-sep"></div>' + X.pop_item(b, "Other (no group)", end=str(len(UNGROUPED))) + X.pop_item(b, "All Tabs", kbd="⌘E")
-    pop = (f'<div class="px-pop" style="left: 8px; top: 34px; width: 230px; z-index: 6"><div class="px-pop-head">'
-           + b.xi("Field", search=True, placeholder="Filter groups", focused=True) + f"</div>{items}</div>")
-    return ws(b, strip, overlay=pop)
+def all_tabs():
+    """(group index, group name, colour, agent, title, state, worktree, time) for every grouped tab."""
+    out, i = [], 0
+    for gi, (name, colour, tabs) in enumerate(G44):
+        for agent, title, state in tabs:
+            minutes = 2 + i * 6
+            total = 10 * 60 + 40 - minutes
+            out.append((gi, name, colour, agent, title, state, WORKTREES[i % len(WORKTREES)], f"{total // 60:02d}:{total % 60:02d}"))
+            i += 1
+    return out
 
 
-def v44c(b):
-    rows = ('<div style="padding: 6px 6px 4px">' + b.xi("Field", search=True, placeholder="Filter tabs") + "</div>"
-            + '<div style="flex: 1; overflow: hidden; padding-bottom: 6px">')
-    for name, colour, tabs in G44[:4]:
-        is_open = name in ("API", "Docs")
-        rows += (f'<div class="b3-vhead">{ico(b, "chevron.down" if is_open else "chevron.right", 9)}{F.gdot(colour)}{esc(name)}'
-                 f'{dot(b, None if is_open else urgent(tabs))}<span class="b3-n">{len(tabs)}</span></div>')
-        if is_open:
-            for agent, title, state in tabs[:6]:
-                rows += (f'<div class="b3-vrow{" is-on" if title == "Checkout totals" else ""}">' + b.xi("StatusDot", state=state)
-                         + F.agent_mark(agent, 13, logo=agent != "shell") + f'<span class="ad-trunc">{esc(title)}</span></div>')
-    rows += "</div>"
-    side = f'<div class="b3-vt">{rows}</div>'
-    strip = (f'<div class="ft-tabrow"><span class="ft-iconbtn is-on">{ico(b, "sidebar.left", 13)}</span>'
-             f'<span style="margin-left: 8px; font-size: 12px; color: var(--text-secondary)">Tabs in a column · ⌃⌘T</span>{F.tab_row_end(b, TOTAL)}</div>')
-    return ws(b, strip, body_left=side, height=690)
+TABS44 = all_tabs()
+NEEDS = [t for t in TABS44 if t[5] in ("waiting", "finished")]
+NEEDS.sort(key=lambda t: (-RANK[t[5]], t[7]))
 
 
-def v44d(b):
-    strip = F.tab_row(b, chips_all(b), count=TOTAL)
-    return ws(b, strip)
+def state_word(state, title):
+    word = REASONS.get(title, STATE_WORDS.get(state, state)) if state == "waiting" else STATE_WORDS.get(state, state)
+    cls = "b3-sw is-wait" if state == "waiting" else "b3-sw"
+    return f'<span class="{cls}">{esc(word)}</span>'
 
 
-def v44e(b):
+def logo(agent, size=13):
+    return F.agent_mark(agent, size, logo=agent != "shell")
+
+
+def strip_end(b, count, on=False, hover=False):
+    cls = "ft-iconbtn b3-ovbtn" + (" is-on" if on else "") + (" is-hover" if hover else "")
+    return (f'<span class="ft-plus">{ico(b, "plus", 13)}</span><span class="ft-end">{ico(b, "chevron.right", 11)}'
+            f'<span class="{cls}" aria-label="Tab Overview">{ico(b, "square.grid.2x2", 13)}</span>'
+            f'<span class="ft-allbtn">{ico(b, "list.bullet", 12)}All {count}</span></span>')
+
+
+def today_strip(b, on=False, hover=False):
+    """Today's strip, unchanged (phase 21's groups, API open, the rest collapsed), plus the overview button."""
+    return f'<div class="ft-tabrow"><div class="b3-stripscroll">{chips_all(b)}</div>{strip_end(b, TOTAL, on, hover)}</div>'
+
+
+def kbd_hints(items):
+    return '<div class="b3-keys">' + "".join(f"<span><kbd>{esc(k)}</kbd>{esc(v)}</span>" for k, v in items) + "</div>"
+
+
+KEYS = [("↑↓←→", "move"), ("↩", "open the tab"), ("type", "filter"), ("⌘⌫", "close the tab…"), ("esc / ⇧⌘\\", "close")]
+
+
+def gdotbox(colour):
+    return f'<span class="b3-gd" style="background: {colour}"></span>'
+
+
+def dense_row(b, t, focused=False, show_group=False):
+    gi, gname, colour, agent, title, state, wt, time = t
+    grp = f'{gdotbox(colour)}<span class="b3-dim">{esc(gname)}</span>' if show_group else ""
+    return (f'<div class="b3-drow{" is-focus" if focused else ""}{" is-need" if state in ("waiting", "finished") else ""}">'
+            + b.xi("StatusDot", state=state, unread=state in ("waiting", "finished") or None) + logo(agent)
+            + f'<span class="ad-trunc b3-dt">{esc(title)}</span>{grp}{state_word(state, title)}<span class="b3-time">{esc(time)}</span></div>')
+
+
+def overview_head(b, title, extra="", query=None):
+    field = b.xi("Field", search=True, placeholder="Filter tabs, groups, worktrees", value=query, focused=True)
+    return (f'<div class="b3-ovhead"><b>{title}</b><span style="width: 300px">{field}</span>{extra}'
+            f'<span class="b3-close" aria-label="Close">{ico(b, "xmark", 11)}</span></div>')
+
+
+def needs_strip(b):
+    cards_html = ""
+    for i, t in enumerate(NEEDS[:5]):
+        gi, gname, colour, agent, title, state, wt, time = t
+        cards_html += (f'<div class="b3-ncard{" is-focus" if i == 0 else ""}"><span class="b3-nline">' + b.xi("StatusDot", state=state, unread=True)
+                       + logo(agent) + f'<span class="ad-trunc" style="font-weight: 600">{esc(title)}</span><span class="b3-time">{esc(time)}</span></span>'
+                       f'<span class="b3-nline">{gdotbox(colour)}<span class="b3-dim">{esc(gname)}</span>{state_word(state, title)}</span></div>')
+    return (f'<div class="b3-needs"><span class="b3-ntitle">Needs you<span class="b3-n">{len(NEEDS)}</span></span>'
+            f'<div class="b3-ncards">{cards_html}<span class="b3-more" style="align-self: center">+{len(NEEDS) - 5} more</span></div></div>')
+
+
+def e1_overlay(b):
     cols = ""
-    for name, colour, tabs in G44[:6]:
+    for gi, (name, colour, tabs) in enumerate(G44[:8]):
+        rows = [t for t in TABS44 if t[0] == gi]
+        rows.sort(key=lambda t: -RANK.get(t[5], 0))
+        body = "".join(dense_row(b, t) for t in rows[:5])
+        more = f'<div class="b3-more">+{len(rows) - 5} more</div>' if len(rows) > 5 else ""
+        cols += (f'<div class="b3-gcol"><div class="b3-gcolhead" style="border-color: {colour}">{gdotbox(colour)}<b>{esc(name)}</b>'
+                 f'<span class="b3-n">{len(tabs)}</span><span class="b3-gact">{ico(b, "ellipsis", 12)}</span></div>{body}{more}</div>')
+    sheet = (f'<div class="b3-sheet" style="left: 40px; top: 46px; right: 40px; bottom: 24px">'
+             + overview_head(b, f"Tab Overview · lumen-shop · {TOTAL} tabs in {len(G44)} groups",
+                             '<span class="b3-toggle is-on">Needs you first</span>')
+             + needs_strip(b) + f'<div class="b3-grid">{cols}<div class="b3-more" style="grid-column: 1 / -1">3 more groups below: Design, Data, Legacy · and 3 tabs without a group</div></div>'
+             + kbd_hints(KEYS + [("⌥↩", "open the group in the strip")]) + "</div>")
+    return '<div class="b3-scrim"></div>' + sheet
+
+
+def e2_overlay(b):
+    nav = (f'<div class="b3-navrow"><span class="ad-trunc">All tabs</span><span class="b3-n">{TOTAL}</span></div>'
+           f'<div class="b3-navrow">{ico(b, "bell", 12, "var(--status-warning)")}<span class="ad-trunc">Needs you</span><span class="b3-n">{len(NEEDS)}</span></div>'
+           '<div class="b3-navsep"></div>')
+    for gi, (name, colour, tabs) in enumerate(G44):
+        u = urgent(tabs)
+        nav += (f'<div class="b3-navrow{" is-on" if name == "Docs" else ""}">{gdotbox(colour)}<span class="ad-trunc">{esc(name)}</span>'
+                f'{dot(b, u)}<span class="b3-n">{len(tabs)}</span></div>')
+    nav += f'<div class="b3-navrow"><span class="b3-gd" style="background: transparent; box-shadow: inset 0 0 0 1px var(--text-muted)"></span><span class="ad-trunc">No group</span><span class="b3-n">{len(UNGROUPED)}</span></div>'
+    docs = [t for t in TABS44 if t[1] == "Docs"]
+    rows = ('<div class="b3-trow b3-th"><span></span><span>Session</span><span>State</span><span>Worktree</span><span>Last activity</span><span></span></div>')
+    for i, t in enumerate(docs):
+        gi, gname, colour, agent, title, state, wt, time = t
+        rows += (f'<div class="b3-trow{" is-focus" if i == 0 else ""}"><span style="display: flex; gap: 6px; align-items: center">'
+                 + b.xi("StatusDot", state=state, unread=state in ("waiting", "finished") or None) + logo(agent) + "</span>"
+                 f'<span class="ad-trunc" style="font-weight: 600">{esc(title)}</span>{state_word(state, title)}'
+                 f'<span class="b3-dim b3-nline">{ico(b, "arrow.triangle.branch", 11)}<span class="ad-trunc">{esc(wt)}</span></span><span class="b3-time">today {esc(time)}</span>'
+                 f'<span class="b3-rowact">{"Open ↩" if i == 0 else ""}</span></div>')
+    colour = G44[1][1]
+    actions = (b.xi("Button", "New Session in Group", small=True) + b.xi("Button", "Show in Strip", small=True)
+               + b.xi("Button", "Close Group…", small=True))
+    right = (f'<div class="b3-detail"><div class="b3-dhead">{gdotbox(colour)}<b>Docs</b><span class="b3-n">3 tabs · 1 waits for you · 1 finished</span>'
+             f'<span style="margin-left: auto; display: flex; gap: 6px">{actions}</span></div>'
+             f'<div class="b3-table">{rows}</div></div>')
+    sheet = (f'<div class="b3-sheet" style="left: 120px; top: 46px; right: 120px; bottom: 24px">'
+             + overview_head(b, "Tab Overview · lumen-shop") + f'<div class="b3-split"><div class="b3-nav">{nav}</div>{right}</div>'
+             + kbd_hints([("↑↓", "groups"), ("→ ←", "tabs / groups"), ("↩", "open"), ("type", "filter all tabs"), ("esc / ⇧⌘\\", "close")]) + "</div>")
+    return '<div class="b3-scrim"></div>' + sheet
+
+
+def e3_page(b):
+    lanes = ""
+    order = sorted(range(len(G44)), key=lambda gi: -max(RANK.get(t[2], 0) for t in G44[gi][2]))
+    for gi in order[:7]:
+        name, colour, tabs = G44[gi]
+        rows = [t for t in TABS44 if t[0] == gi]
+        rows.sort(key=lambda t: -RANK.get(t[5], 0))
         cards_html = ""
-        for agent, title, state in tabs[:4]:
-            cards_html += (f'<div class="b3-ovcard{" is-on" if title == "Checkout totals" else ""}"><span style="display: flex; align-items: center; gap: 6px">'
-                           + b.xi("StatusDot", state=state) + F.agent_mark(agent, 13, logo=agent != "shell")
-                           + f'<span class="ad-trunc">{esc(title)}</span></span><span class="ft-sub">{esc(state)}</span></div>')
-        more = f'<span class="ft-sub" style="font-size: 11px; color: var(--text-secondary)">+{len(tabs) - 4} more</span>' if len(tabs) > 4 else ""
-        cols += (f'<div class="b3-ovcol"><div class="b3-gtitle">{F.gdot(colour)}{esc(name)}<span class="b3-n">{len(tabs)}</span></div>'
-                 f'{cards_html}{more}</div>')
-    over = (f'<div class="b3-ov"><div style="display: flex; align-items: center; gap: 10px"><b>lumen-shop · {TOTAL} tabs in {len(G44)} groups</b>'
-            f'<span style="width: 260px">' + b.xi("Field", search=True, placeholder="Filter tabs", focused=True) + "</span>"
-            f'<span style="margin-left: auto; font-size: 11px; color: var(--text-secondary)">⇧⌘\\ or Esc closes</span></div>'
-            f'<div class="b3-ovcols">{cols}</div></div>')
-    return ws(b, F.tab_row(b, chips_all(b), count=TOTAL), overlay=over)
+        for t in rows[:5]:
+            _, _, _, agent, title, state, wt, time = t
+            focus = title == "Release notes"
+            cards_html += (f'<div class="b3-lcard{" is-focus" if focus else ""}{" is-need" if state in ("waiting", "finished") else ""}">'
+                           f'<span class="b3-nline">' + b.xi("StatusDot", state=state, unread=state in ("waiting", "finished") or None)
+                           + logo(agent) + f'<span class="ad-trunc" style="font-weight: 600">{esc(title)}</span></span>'
+                           f'<span class="b3-nline">{state_word(state, title)}<span class="b3-time">{esc(time)}</span></span>'
+                           f'<span class="b3-nline b3-dim">{ico(b, "arrow.triangle.branch", 10)}<span class="ad-trunc">{esc(wt)}</span></span></div>')
+        if len(rows) > 5:
+            cards_html += f'<div class="b3-lmore">+{len(rows) - 5}</div>'
+        u = urgent(tabs)
+        lanes += (f'<div class="b3-lane"><div class="b3-lhead" style="box-shadow: inset 3px 0 0 {colour}"><span class="b3-nline"><b>{esc(name)}</b>'
+                  f'<span class="b3-n">{len(tabs)}</span>{dot(b, u)}</span>'
+                  f'<span class="b3-lacts">{ico(b, "plus", 11)}{ico(b, "chevron.down", 10)}{ico(b, "ellipsis", 11)}</span></div>'
+                  f'<div class="b3-lcards">{cards_html}</div></div>')
+    rest = '<div class="b3-more" style="padding: 2px 4px">4 more groups below: Infra, Design, Data, Legacy · No group</div>'
+    chips = ('<span class="b3-chipf is-on">All 42</span><span class="b3-chipf">Needs you 4</span><span class="b3-chipf">Working 3</span>'
+             '<span class="b3-chipf">Shells 3</span><span class="b3-chipf">Worktree ▾</span>')
+    head = (f'<div class="b3-pagehead"><b>Tab Overview</b><span class="b3-dim">lumen-shop · {TOTAL} tabs in {len(G44)} groups</span>'
+            f'<span style="width: 260px">' + b.xi("Field", search=True, placeholder="Filter tabs", focused=True) + f"</span>{chips}"
+            f'<span class="b3-back">{ico(b, "xmark", 10)} Back to Checkout totals <kbd>esc</kbd></span></div>')
+    return (f'<div class="b3-page">{head}<div class="b3-lanes">{lanes}{rest}</div>'
+            + kbd_hints([("↑↓", "lanes"), ("←→", "tabs"), ("↩", "open and go back"), ("⌘↩", "open in split"), ("type", "filter"), ("esc / ⇧⌘\\", "back")]) + "</div>")
 
 
-V44 = [
-    ("A · two rows: the groups above, the chosen group's tabs below", v44a),
-    ("B · a group switcher before the tabs; the strip shows one group", v44b),
-    ("C · tabs in a column: groups fold, a filter on top (⌃⌘T shows or hides it)", v44c),
-    ("D · one group open at a time: the others collapse into chips with their count and a waiting dot", v44d),
-    ("E · an overview of all groups (⇧⌘\\), as Safari's tab overview", v44e),
-]
+def ws_full(b, strip, inner, width=1180, height=640):
+    return f'<div class="b3-ws" style="width: {width}px; height: {height}px">{strip}<div style="flex: 1; position: relative; min-height: 0; display: flex; flex-direction: column">{inner}</div></div>'
 
 
-@board("Batch3-Many-Tabs-1.dc.html", "F44.1 Many groups and tabs · A two rows, B a group switcher, C a column", "many",
-       f"F44 A project with many groups and tabs (the user's request of 2026-11-26): {len(G44)} groups and {TOTAL} tabs in the fixture.\n\n"
-       "• A · two rows: a row of the groups (colour, name, count, the dot of a waiting agent), below it only the chosen group's tabs. One click to switch a group; the second row is as now. Costs 30 pt of height.\n"
-       "• B · a group switcher: the strip shows one group; the button before the tabs (or ⌃⌘G) lists the groups with their counts and waiting dots, a filter on top. The quietest; other groups are one click away but not seen.\n"
-       "• C · tabs in a column: a 230 pt column at the workspace's left; groups fold; every tab is a row with its dot and logo; a filter on top. Sees the most at once; costs width (the terminal loses about 28 columns). ⌃⌘T shows or hides it; hidden, the strip is as now.\n\n"
-       "In every variant ⌘1…9, Show Next / Previous Tab, All N (⌘E) and Attention keep working, and a waiting agent in a group you do not see is still shown by its dot.",
-       w=2 * 1080 + 80 + 44, h=2 * 800)
-def _many_1(b):
+def terminal_body(b):
+    header = F.pane_header(b, "Claude Code · Checkout totals", "working", "working · 3m 12s")
+    return f'{header}<div class="b3-term"></div>'
+
+
+@board("Batch3-Overview-Button.dc.html", "F44.0 Today's strip stays · one new button: Tab Overview (⇧⌘\\)", "many",
+       f"F44 Many groups and tabs (the user's choice of 2026-11-26): the tab strip stays as it is today (phase 21's groups, chips, collapse); "
+       "one button is added before All N: Tab Overview. It opens a more efficient view of every group and tab (E1, E2 or E3 — choose one).\n\n"
+       "• The button: the 2×2 grid icon, its tooltip \"Tab Overview ⇧⌘\\\"; it shows pressed while the overview is open. The same item in the Window menu (Show Tab Overview ⇧⌘\\) and in the strip's right-click menu.\n"
+       "• ⇧⌘\\ opens and closes the overview (as Safari). Esc closes it. Closing without choosing returns to the same tab, with the same focus.\n"
+       "• The button is there in every project, even with few tabs, so the place and the key never change.\n"
+       f"• The fixture: {len(G44)} groups, {TOTAL} tabs ({len(UNGROUPED)} without a group); 3 agents wait for you or finished.",
+       w=1180 + 44, h=2 * 330)
+def _overview_button(b):
     def cards(b):
-        return ('<div style="display: flex; flex-direction: column; gap: 14px">'
-                + card(esc(V44[0][0]), v44a(b)) + card(esc(V44[1][0]), v44b(b)) + "</div>"
-                + card(esc(V44[2][0]), v44c(b)))
-    return themes(b, cards, 800, 2 * 1080 + 80 + 44)
+        tip = '<div class="ft-tip" style="right: 40px; top: 40px">Tab Overview <span class="ft-sub">⇧⌘\\</span></div>'
+        hover = f'<div style="position: relative">' + ws_full(b, today_strip(b, hover=True), terminal_body(b), height=250) + tip + "</div>"
+        return card("Today's strip, the new button before All 42 (hover)", hover)
+    return themes(b, cards, 330, 1180 + 44)
 
 
-@board("Batch3-Many-Tabs-2.dc.html", "F44.2 Many groups and tabs · D one group open, E an overview", "many",
-       "F44 continued\n\n"
-       "• D · one group open at a time: opening a group collapses the others into chips (count, waiting dot, a tooltip with the tabs). Closest to today's strip; with 11 groups the chips alone take about 700 pt, so the strip scrolls at its edges.\n"
-       "• E · an overview: ⇧⌘\\ (or a button by All N) shows every group as a column of cards with each tab's state; type to filter; a click or Return opens the tab; Esc closes. The strip stays as now. "
-       "It can go together with A, B or D.\n\n"
-       "Choose one variant (or one plus E).",
-       w=2 * 1080 + 80 + 44, h=2 * 420)
-def _many_2(b):
+@board("Batch3-Overview-E1.dc.html", "F44 E1 · A sheet: \"Needs you\" first, then every group as a column", "many",
+       "E1 · Tab Overview as a sheet over the workspace (Safari-like, but dense rows instead of thumbnails)\n\n"
+       "• Top: \"Needs you\" — every tab whose agent waits for you or finished, from any group, oldest first, as cards with the group's colour and the reason (needs permission, asks a question). The first card has the focus, so ⇧⌘\\ then ↩ answers the oldest waiting agent.\n"
+       "• Below: every group as a column of dense rows (dot, agent, title, state, last activity); in a group waiting and finished rows come first; +N more opens the column fully. Columns wrap; the sheet scrolls.\n"
+       "• \"Needs you first\" (on by default) can be turned off to keep the strip's order.\n"
+       "• Type to filter across titles, groups and worktrees; ↑↓←→ move, ↩ opens the tab and closes the sheet, ⌥↩ shows its group in the strip expanded; a column's ⋯ has New Session in Group, Collapse in Strip, Close Group….\n"
+       "• Nothing of the agents' messages is shown: titles, states, reasons and times only (ADR-005).",
+       w=1180 + 44, h=2 * 720)
+def _e1(b):
     def cards(b):
-        return card(esc(V44[3][0]), v44d(b)) + card(esc(V44[4][0]), v44e(b))
-    return themes(b, cards, 420, 2 * 1080 + 80 + 44)
+        return card("E1 · the sheet (the strip and the terminal dimmed behind it)", ws_full(b, today_strip(b, on=True), terminal_body(b) + e1_overlay(b)))
+    return themes(b, cards, 720, 1180 + 44)
+
+
+@board("Batch3-Overview-E2.dc.html", "F44 E2 · Two panes: the groups on the left, the chosen group's tabs as a table", "many",
+       "E2 · Tab Overview as a two-pane sheet (master and detail, as Mail or Xcode's organizer)\n\n"
+       "• Left: All tabs, Needs you, then every group with its count and the dot of its most urgent agent, No group last. ↑↓ move; the right pane follows at once.\n"
+       "• Right: the chosen group's tabs as a table — state with its reason, session, worktree, last activity — sorted by urgency, then by last activity. ↩ or a double click opens the tab; → ← move between the panes.\n"
+       "• The group's actions sit in its header: New Session in Group, Show in Strip (expands the group in the strip and closes the sheet), Close Group… (asks as today).\n"
+       "• Typing filters all tabs across groups (the left pane then shows only groups with matches). The calmest to read; one group at a time.",
+       w=1180 + 44, h=2 * 720)
+def _e2(b):
+    def cards(b):
+        return card("E2 · the sheet with Docs chosen", ws_full(b, today_strip(b, on=True), terminal_body(b) + e2_overlay(b)))
+    return themes(b, cards, 720, 1180 + 44)
+
+
+@board("Batch3-Overview-E3.dc.html", "F44 E3 · A page in the workspace: a lane per group, filters, back with Esc", "many",
+       "E3 · Tab Overview as a page that takes the terminal's place until you go back (the strip and the side panels stay)\n\n"
+       "• One horizontal lane per group: its colour bar, name, count and urgent dot, then its tabs as cards (state and reason, last activity, worktree). Lanes with a waiting agent come first; the rest keep the strip's order.\n"
+       "• Filter chips: All, Needs you, Working, Shells, a worktree; plus the text filter. The lane's + starts a session in the group, ⌄ collapses the lane, ⋯ has Rename, Collapse in Strip, Close Group….\n"
+       "• ↑↓ between lanes, ←→ along a lane, ↩ opens the tab and goes back to the terminal, ⌘↩ opens it in the split's other pane; Esc or ⇧⌘\\ goes back to the tab you came from.\n"
+       "• The roomiest view; the page is a place of its own, not a modal, so it can stay open while agents work and update live (only its visible cards are redrawn).",
+       w=1180 + 44, h=2 * 720)
+def _e3(b):
+    def cards(b):
+        return card("E3 · the page (the Tab Overview button pressed)", ws_full(b, today_strip(b, on=True), e3_page(b)))
+    return themes(b, cards, 720, 1180 + 44)
 
 
 GROUPS = [
     ("images", "F38 Images in the editor"),
     ("groups", "F40 Groups of projects in the app"),
     ("work", "F43 Projects / In Work"),
-    ("many", "F44 Many groups and tabs in one project · five variants"),
+    ("many", "F44 Many groups and tabs: today's strip + a Tab Overview (E1, E2, E3)"),
 ]
 
 
