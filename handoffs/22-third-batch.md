@@ -16,7 +16,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 22.1 F37 a menu that jumps | DONE | d3e2873; `PopupSizingTests` (6 with `IslandMenuTests`) | The content had its new size in the panel's old frame until the async resize and was centred there: a shift of half a submenu. Now drawn from the corner kept (`PopupCornerLayout`). The user's look at the build in 22.10 |
 | 22.2 F39 long commands under ▶ | DONE | 6beb00f; `SuggestedCommandTests` 18, `SuggestedCommandsTests` 9 (the two new ones failed on the old code) | The click read 4 rows above the cursor (the input 10 at most): a wrapped command lost its `!` and was taken back. Now up to 80 rows; the hint still only near the prompt; typed as `!` then 48-byte pieces 12 ms apart (a long burst is a paste to Claude Code). A real long command in Claude Code: the user's look in 22.10 |
 | 22.3 F41 the Copy Path/Reference freeze | IN_PROGRESS | 10ac384; `perf-files.sh --large --git` | Not reproduced: 108 006 files in a Git repository, a deep file, its folder, the root, by the tree and at the screen edge, with the current and the 1.1.0 popup: 7–33 ms a step, the longest stall 23 ms, no resize loop. Nothing in the menu's code scales with the project. Waiting for a `sample` of the freeze from the work Mac (asked 2026-11-26); no fix without the cause |
-| 22.4 F42 groups in the session history | TODO | | |
+| 22.4 F42 groups in the session history | DONE | ded7302; `TabGroupAppTests` 5 (new: across a restart) | A tab closed alone already kept its group; Close Group ungrouped before archiving — now the sessions stay in it (no chip without an open tab). The History row shows the group's label; Resume puts the tab back while the group exists, else beside the others. No schema change (no Q38 copy needed). Note: sessions made in one second may come back in another order after a restart while no tab was dragged (`createdAt` in seconds, then `rowid`) — seen in the test, not changed |
 | 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | IN_PROGRESS | 2b17214, d4f1924 | Chosen (see Decisions). The artifacts: not yet republished (the tools were not available in this session until now) |
 | 22.6 F38 image viewer | TODO | | |
 | 22.7 F40 project groups in the app | TODO | | |
@@ -58,6 +58,6 @@ Prototype choices (2026-11-26):
 
 ## Next actions
 
-22.4 F42; republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.6–22.9. F41 waits for the user's `sample`.
+Republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.6–22.9. F41 waits for the user's `sample`.
 
 ## Completion criteria
