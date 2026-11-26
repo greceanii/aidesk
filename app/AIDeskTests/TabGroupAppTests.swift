@@ -158,7 +158,67 @@ final class TabGroupAppTests {
         #expect(model.shell.closingTabGroup == nil)
         #expect(model.tabs(of: project).map(\.id) == [c.id])
         #expect(a.visibility == .archived && b.visibility == .archived)
-        #expect(model.tabGrouping(of: project).isEmpty)
+        // In History still in the group (F42), which no chip shows.
+        #expect(model.historyGroup(of: a)?.id == group && model.historyGroup(of: b)?.id == group)
+        #expect(model.tabGroups(of: project).isEmpty)
+    }
+
+    /// F42 (the user's list of 2026-11-26): a session in History keeps the
+    /// group it was in — closed alone or with Close Group — across a restart,
+    /// and resuming it puts its tab back into that group; a group that is
+    /// gone leaves the tab beside the others.
+    @Test func historyKeepsTheGroupAndResumeGoesBackIntoIt() async throws {
+        let first = try launch()
+        await first.loadProjects()
+        let project = first.addProject(directory: root.path).id
+        let items = try ["a", "b", "c", "d"].map { title in
+            let item = try #require(first.newSession(.claude))
+            first.rename(item, to: title)
+            return item
+        }
+        let (a, b, c) = (items[0], items[1], items[2])
+        let api = first.addTabToNewGroup(a)
+        first.renameTabGroup(api, in: project, to: "API")
+        first.addTab(b, to: api)
+        let docs = first.addTabToNewGroup(c)
+        first.renameTabGroup(docs, in: project, to: "Docs")
+        #expect(await eventually { items.allSatisfy { !$0.isLive && !$0.isResolving } })
+        #expect(titles(first, project) == ["[API 2]", "a", "b", "[Docs 1]", "c", "d"])
+
+        // One tab closed to History; a whole group closed.
+        first.closeSession(b)
+        first.closeTabGroup(docs, in: project)
+        #expect(titles(first, project) == ["[API 1]", "a", "d"])
+        #expect(b.visibility == .archived && c.visibility == .archived)
+        #expect(first.historyGroup(of: b)?.name == "API")
+        #expect(first.historyGroup(of: c)?.name == "Docs")
+        await first.projects.flush()
+        await first.persistence.flush()
+
+        // The ungrouped "d" may stand first after a restart: the sessions
+        // were made in one second, and nothing dragged a tab.
+        let second = try launch()
+        await second.loadProjects()
+        let grouped = { self.titles(second, project).filter { $0 != "d" } }
+        #expect(grouped() == ["[API 1]", "a"])
+        let restoredB = try #require(second.session(b.id))
+        let restoredC = try #require(second.session(c.id))
+        #expect(second.historyGroup(of: restoredB)?.name == "API")
+        #expect(second.historyGroup(of: restoredC)?.name == "Docs")
+
+        // Resume: back into its group, the closed group shown again.
+        second.activate(restoredB)
+        #expect(grouped() == ["[API 2]", "a", "b"])
+        second.activate(restoredC)
+        #expect(grouped() == ["[API 2]", "a", "b", "[Docs 1]", "c"])
+
+        // A group ungrouped while its session was in History: beside the others.
+        second.closeSession(restoredC)
+        second.ungroup(docs, in: project)
+        #expect(second.historyGroup(of: restoredC) == nil)
+        second.activate(restoredC)
+        #expect(grouped() == ["[API 2]", "a", "b", "c"])
+        #expect(second.tabGrouping(of: project).group(of: restoredC.id) == nil)
     }
 
     @Test func theCloseQuestionNamesTheRunningSessions() {

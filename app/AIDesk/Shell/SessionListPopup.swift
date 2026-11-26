@@ -334,6 +334,18 @@ struct SessionRowContent: View {
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                // The group it was in (F42): resuming puts the tab back there.
+                if !item.hasTab, let group = model.historyGroup(of: item) {
+                    TabGroupChip.label(name: group.name, color: group.color)
+                        .fixedSize()
+                        .help(
+                            "In the group “\(group.name.isEmpty ? group.color.displayName : group.name)”: "
+                                + "resuming puts the tab back into it"
+                        )
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Group \(group.name.isEmpty ? group.color.displayName : group.name)")
+                        .accessibilityIdentifier("session-row-group")
+                }
                 if let note {
                     Text("Note · \(note)")
                         .font(DesignTokens.secondaryFont)

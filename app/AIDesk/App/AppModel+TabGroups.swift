@@ -140,13 +140,26 @@ extension AppModel {
             project: project, group: group, name: name, running: running)
     }
 
-    /// The group's sessions stop and move to History; the group is gone.
+    /// The group's sessions stop and move to History, still in the group
+    /// (F42): no chip shows it while none of its tabs is open, and a session
+    /// resumed from History brings it back with its tab.
     func closeTabGroupNow(_ group: TabGroup.ID, in project: ProjectID) {
         let members = members(of: group, in: project)
-        ungroup(group, in: project)
+        change(project) { grouping, order in
+            grouping.setCollapsed(group, false)
+            return order
+        }
         for item in members where !archive(item) {
             stopAndArchive(item)
         }
+    }
+
+    /// The group a closed or archived session was in, while that group
+    /// exists (F42): the History row shows it, and resuming the session puts
+    /// its tab back into it.
+    func historyGroup(of item: SessionItem) -> TabGroup? {
+        _ = navigationRevision
+        return tabGroupsByProject[item.projectID]?.group(of: item.id)
     }
 
     // MARK: Saving
