@@ -166,6 +166,7 @@ final class IslandPopupPresenter {
         self.sizeChanged = sizeChanged
         let panel = IslandPopupPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
+        panel.sizing = sizeChanged
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -312,24 +313,65 @@ final class IslandPopupPresenter {
 /// 2026-11-05; the second one's log names the `IslandPopupPanel`).
 /// What the content reports its size to; set once the presenter exists.
 @MainActor
+@Observable
 final class IslandPopupSizeChange {
-    var action: ((CGSize) -> Void)?
+    @ObservationIgnored var action: ((CGSize) -> Void)?
+    /// The panel keeps its top-right corner (a menu near the screen's right
+    /// edge, its submenus opening to the left), not its top-left one.
+    var growsLeading = false
 }
 
 /// The content at its own size, reporting each new size after the update
 /// that changed it — never inside a layout pass.
+///
+/// F37 (the user's recording of 2026-11-26): the panel takes a new size only
+/// after the content reported it, so for a moment the content has its new
+/// size in the panel's old frame. Centred there (SwiftUI's default), a menu
+/// jumped sideways by half a submenu's width each time a submenu opened or
+/// closed. It is drawn from the corner the panel keeps instead, so the rows
+/// under the pointer never move.
 struct IslandPopupContent<Content: View>: View {
     let content: Content
     let sizeChanged: IslandPopupSizeChange
 
     var body: some View {
-        content
-            .fixedSize()
-            .onGeometryChange(for: CGSize.self) {
-                $0.size
-            } action: { size in
-                Task { @MainActor in sizeChanged.action?(size) }
-            }
+        PopupCornerLayout(fromTrailing: sizeChanged.growsLeading) {
+            content
+                .fixedSize()
+                .onGeometryChange(for: CGSize.self) {
+                    $0.size
+                } action: { size in
+                    Task { @MainActor in sizeChanged.action?(size) }
+                }
+        }
+    }
+}
+
+/// Its one view at the view's own size, from the top-left corner of the
+/// space given (or the top-right one), whatever that space is. It takes the
+/// whole space it is given (the panel's frame), so the hosting view never
+/// centres it; asked without bounds (the presenter's first measure) it is
+/// the view's own size.
+struct PopupCornerLayout: Layout {
+    var fromTrailing: Bool
+    /// Larger than any screen: a proposal this large is no bound.
+    private static let unbounded: CGFloat = 1_000_000
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        func given(_ value: CGFloat?, else fallback: CGFloat) -> CGFloat {
+            guard let value, value.isFinite, value < Self.unbounded else { return fallback }
+            return value
+        }
+        return CGSize(width: given(proposal.width, else: own.width), height: given(proposal.height, else: own.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let content = subviews.first else { return }
+        let size = content.sizeThatFits(.unspecified)
+        content.place(
+            at: CGPoint(x: fromTrailing ? bounds.maxX : bounds.minX, y: bounds.minY),
+            anchor: fromTrailing ? .topTrailing : .topLeading, proposal: ProposedViewSize(size))
     }
 }
 
@@ -342,10 +384,13 @@ final class IslandPopupPanel: NSPanel {
     /// top-left, or the top-right when it grows to the left.
     var corner: NSPoint?
     var growsLeading = false
+    /// The content's side of the corner kept (`IslandPopupContent`).
+    weak var sizing: IslandPopupSizeChange?
 
     /// Keeps the panel's top-left corner, or its top-right one.
     func keepCorner(growingLeading: Bool) {
         growsLeading = growingLeading
+        if sizing?.growsLeading != growingLeading { sizing?.growsLeading = growingLeading }
         corner = NSPoint(x: growingLeading ? frame.maxX : frame.minX, y: frame.maxY)
     }
 
