@@ -45,7 +45,7 @@ A phase can start when all its **hard dependencies** are DONE. Recommended order
 | 19 | [Intel build](phases/19-intel-build.md) | 16, 17 | TODO · after 22 and the Windows phase | — | — |
 | 20 | [The first week's fixes](phases/20-week-one-fixes.md) | 11 | DONE | [handoff](handoffs/20-week-one-fixes.md) | — |
 | 21 | [The first week's features](phases/21-week-one-features.md) | 15, 20 | DONE | [handoff](handoffs/21-week-one-features.md), [report](validation/21-week-one-features.md) | 1 / 3 |
-| 22 | [The third batch (1.1.1)](phases/22-third-batch.md) | 15, 21 | TODO · next | — | — |
+| 22 | [The third batch (1.1.1)](phases/22-third-batch.md) | 15, 21 | IN_PROGRESS | [handoff](handoffs/22-third-batch.md) | — |
 
 Statuses: TODO / IN_PROGRESS / BLOCKED / DONE / DEFERRED. DEFERRED requires a reason and a change of acceptance; it is not DONE.
 
