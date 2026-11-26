@@ -504,9 +504,12 @@ private struct EditorStatusLine: View {
 /// Finder and the pasteboard, for the file menus.
 @MainActor
 enum FileActions {
+    /// The general pasteboard; a pasteboard of its own in a measurement.
+    static var pasteboard = NSPasteboard.general
+
     static func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 
     static func reveal(_ path: String) {
