@@ -13,11 +13,11 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 22.1 F37 a menu that jumps | TODO | | |
-| 22.2 F39 long commands under ▶ | TODO | | |
-| 22.3 F41 the Copy Path/Reference freeze | TODO | | |
+| 22.1 F37 a menu that jumps | DONE | d3e2873; `PopupSizingTests` (6 with `IslandMenuTests`) | The content had its new size in the panel's old frame until the async resize and was centred there: a shift of half a submenu. Now drawn from the corner kept (`PopupCornerLayout`). The user's look at the build in 22.10 |
+| 22.2 F39 long commands under ▶ | DONE | 6beb00f; `SuggestedCommandTests` 18, `SuggestedCommandsTests` 9 (the two new ones failed on the old code) | The click read 4 rows above the cursor (the input 10 at most): a wrapped command lost its `!` and was taken back. Now up to 80 rows; the hint still only near the prompt; typed as `!` then 48-byte pieces 12 ms apart (a long burst is a paste to Claude Code). A real long command in Claude Code: the user's look in 22.10 |
+| 22.3 F41 the Copy Path/Reference freeze | IN_PROGRESS | 10ac384; `perf-files.sh --large --git` | Not reproduced: 108 006 files in a Git repository, a deep file, its folder, the root, by the tree and at the screen edge, with the current and the 1.1.0 popup: 7–33 ms a step, the longest stall 23 ms, no resize loop. Nothing in the menu's code scales with the project. Waiting for a `sample` of the freeze from the work Mac (asked 2026-11-26); no fix without the cause |
 | 22.4 F42 groups in the session history | TODO | | |
-| 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | TODO | | |
+| 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | IN_PROGRESS | 2b17214, d4f1924 | Chosen (see Decisions). The artifacts: not yet republished (the tools were not available in this session until now) |
 | 22.6 F38 image viewer | TODO | | |
 | 22.7 F40 project groups in the app | TODO | | |
 | 22.8 F43 "Projects / In Work" | TODO | | |
@@ -46,12 +46,18 @@ Answers at the start (2026-11-26):
 - F39: seen in Claude Code; no example kept — the agent takes long suggested commands from its own fixture recordings and makes longer ones.
 - F41: the project is on the user's other (work) Mac, not readable here — reproduced on a large fixture only.
 
+Prototype choices (2026-11-26):
+
+- F38 images and F40 project groups: as drawn on the boards (`Batch3-Images*`, `Batch3-Project-Groups`, `Batch3-Group-Order`).
+- F43: variant A (a star on the row adds the project to "In Work"), with more padding left of "In Work" in its segment.
+- F44: the strip of today stays as it is; one more button, Tab Overview (⇧⌘\), opens E1: a sheet with "Needs you" on top and the groups in columns (`Batch3-Overview-Button`, `Batch3-Overview-E1`).
+
 ## Checks
 
 ## Running and manual checks
 
 ## Next actions
 
-22.5 (prototypes) first, so the user can choose while 22.1–22.4 go on.
+22.4 F42; republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.6–22.9. F41 waits for the user's `sample`.
 
 ## Completion criteria
