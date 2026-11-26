@@ -21,10 +21,11 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 12 | [distribution](phases/12-distribution.md) | 2–4 | Optional: installation, signing, updates |
 | 16 | [beta-requests](phases/16-beta-requests.md) | 3–5 | The beta days' larger requests: project and tab order, Hide Until…, the app icon, usage limits; B02 |
 | 17 | [security-audit](phases/17-security-audit.md) | 3–5 | Threat model, audit by area, agreed fixes with tests |
-| 18 | [scenarios](phases/18-scenarios.md) | 5–8 | Scenarios run across agent sessions |
 | 20 | [week-one-fixes](phases/20-week-one-fixes.md) | 2–4 | The first week's defects: pin, worktrees at launch, image paste, the background icon, a crash, a new project's highlight |
 | 21 | [week-one-features](phases/21-week-one-features.md) | 5–8 | The first week's features with prototypes: run a suggested command, notification history, tab groups, Codex Full Access, Markdown preview, search, agent icons |
-| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build, the very last phase: after every other change (the user, 2026-10-30) |
+| 22 | [third-batch](phases/22-third-batch.md) | 5–8 | Version 1.1.1: a jumping menu, long ▶ commands, a Copy Path freeze, groups in the history; image viewer, project groups, "In Work" tab, many groups and tabs (prototypes) |
+| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build: after 22 and the Windows phase, before 18 (the user, 2026-11-21) |
+| 18 | [scenarios](phases/18-scenarios.md) | 5–8 | Scenarios run across agent sessions; the last phase (postponed by the user, 2026-11-21) |
 | 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
 | 15 | [product-design](phases/15-product-design.md) | 4–7 | Own design system and prototype as claude.ai artifacts kept in `design/`, the app restyled to them (recommended right after 09, before 10) |
 | 13 | [english-translation](phases/13-english-translation.md) | 1–2 | All project materials in English; English-only from then on (no hard dependencies, recommended right after 00) |
@@ -62,10 +63,11 @@ graph LR
   P15 --> P18
   P16 --> P19[19 intel build]
   P17 --> P19
-  P18 --> P19
   P11 --> P20[20 week-one fixes]
   P20 --> P21[21 week-one features]
   P15 --> P21
+  P21 --> P22[22 third batch]
+  P15 --> P22
   P13[13 english, no hard deps]
 ```
 
@@ -76,7 +78,7 @@ graph LR
 - 15 (product design) needs the finished and measured functionality of 03–09; it is recommended right after 09 and before 10, so that the recovery UI (10) and the beta (11) use the final look (ADR-012).
 - 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 12 → 20 → 21 → 18 → 19. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 12 → 20 → 21 → 22 → 19 → 18. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
 
 ## Checkpoints
 

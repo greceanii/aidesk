@@ -4,11 +4,11 @@ Effort: 1–3 days, plus the user's checks on an Intel Mac. Status — `../STATU
 
 ## Goal
 
-Build AIDesk for Intel Macs as well: a universal app (arm64 + x86_64) that installs, launches and works on an Intel Mac with the same data, hooks and CLI integration. The user's decision (2026-10-30): the Intel build comes at the very end, after every other change, because the app may still change; until then the build stays arm64 only (ADR-006).
+Build AIDesk for Intel Macs as well: a universal app (arm64 + x86_64) that installs, launches and works on an Intel Mac with the same data, hooks and CLI integration. The user's decision (2026-10-30): the Intel build comes at the very end, after every other change, because the app may still change; until then the build stays arm64 only (ADR-006). Changed on 2026-11-21: phase 18 (scenarios) was postponed after this phase, so the Intel build comes after 22 and the Windows phase, and phase 18 is the last one.
 
 ## Dependencies
 
-Hard: 16, 17, 18 (every functional change done). Also after 20 and 21 (the user's order 12 → 20 → 21 → 18 → 19; not listed as hard dependencies only because the bundle check wants lower numbers). If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
+Hard: 16, 17. Also after 20, 21, 22 and the Windows phase (the user's order of 2026-11-21: 22 → Windows → 19 → 18; not listed as hard dependencies only because the bundle check wants lower numbers). Phase 18 (scenarios) now comes after this phase: the build stays universal from here on, and phase 18 keeps it so. If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
 
 ## Questions for the user before starting
 
