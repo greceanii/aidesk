@@ -66,6 +66,8 @@ JSON: `raw/batch3-20261127-094938.json`, `raw/batch3-20261127-100210.json`.
 
 `app/build/AIDesk-beta-d79d8af.zip`, build **1.1.1 (15)**, 9 489 810 bytes, SHA-256 `052eff18ee764effa447d98ac14da2e13e62047efe31213d127569bdecd82da7`; the Release app of perf-smoke's B6 on the tree committed as d79d8af; `ditto -c -k --norsrc --noextattr --keepParent`; `codesign --verify --deep --strict` passes on the app and on a copy unpacked with `ditto -x -k`, whose `Info.plist` says 1.1.1 / 15 (ad-hoc signature, as the earlier beta zips).
 
+After the fixes of PR 26's reviews: `app/build/AIDesk-beta-7d35f30.zip`, build **1.1.1 (16)**, 9 493 920 bytes, SHA-256 `2c886929fb732b7f9b2efbed18b56037f5ef894b2ce6271149055ed7c9c32cfe`; the same steps; `codesign --verify --deep --strict` passes on the app and on the unpacked copy, no `._*` entries. `Scripts/check.sh` before it (17:38–17:41): lint clean; core 451 tests; unit 424 tests, 1 failed: `PopupSizingTests.thePopupsSearchFieldHasTheFocus` under the full run's load (load average 10), which passed alone right after on d79d8af and on this tree. No database migration.
+
 ## Checks
 
 | Check | Result |
