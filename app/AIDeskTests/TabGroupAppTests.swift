@@ -171,10 +171,14 @@ final class TabGroupAppTests {
         let first = try launch()
         await first.loadProjects()
         let project = first.addProject(directory: root.path).id
-        let items = try ["a", "b", "c", "d"].map { title in
+        // Made a moment apart, as a person makes them: sessions made in the
+        // same millisecond have no order of their own after a restart.
+        var items: [SessionItem] = []
+        for title in ["a", "b", "c", "d"] {
             let item = try #require(first.newSession(.claude))
             first.rename(item, to: title)
-            return item
+            items.append(item)
+            try await Task.sleep(for: .milliseconds(20))
         }
         let (a, b, c) = (items[0], items[1], items[2])
         let api = first.addTabToNewGroup(a)
@@ -195,12 +199,10 @@ final class TabGroupAppTests {
         await first.projects.flush()
         await first.persistence.flush()
 
-        // The ungrouped "d" may stand first after a restart: the sessions
-        // were made in one second, and nothing dragged a tab.
         let second = try launch()
         await second.loadProjects()
         let grouped = { self.titles(second, project).filter { $0 != "d" } }
-        #expect(grouped() == ["[API 1]", "a"])
+        #expect(self.titles(second, project) == ["[API 1]", "a", "d"])
         let restoredB = try #require(second.session(b.id))
         let restoredC = try #require(second.session(c.id))
         #expect(second.historyGroup(of: restoredB)?.name == "API")
