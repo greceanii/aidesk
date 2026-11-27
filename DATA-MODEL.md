@@ -59,6 +59,10 @@ The tab order (`tabOrder`) and the hidden-until moments (`hiddenUntil`) are JSON
 
 Four more JSON rows of the `setting` table, read with defaults when absent: `tabGroups` (each project's groups: id, name, colour, whether collapsed, the sessions in order; closed tabs stay in their group, a deleted session leaves it), `notificationHistory` (the last 20 notifications: what the notification showed — its title, which names the reason, and the session's and the project's names —, its time and its session; nothing of the agent's output), `markdownModes` (Code / Split / Preview per opened `.md` path) and `fullAccessSessions` (the Codex sessions started as "Codex — Full Access"). No schema migration (Q38): build 8 opens the same database and ignores the rows; the user still copies the data folder before the first launch, as before every build. Find in Files keeps nothing.
 
+## Settings rows of phase 22
+
+Two more JSON rows of the `setting` table, read with defaults when absent: `projectGroups` (the groups of projects in the user's order, empty ones included; a project's group stays its own `group` column, so a group only projects name — from `projects.json`, ADR-009 — is listed after the saved ones by name, never twice) and `inWork` (the In Work projects in their order and whether that tab is shown; a removed project leaves it). The session history's groups (F42) use phase 21's `tabGroups` row: a closed group's sessions stay in it. The SVG view mode is in `markdownModes`. No schema migration (Q38): build 14 opens the same database and ignores the rows; the user still copies the data folder before the first launch, as before every build.
+
 ## Before SQLite
 
 Phase 03 kept only the `Project` entity between launches, in `projects.json` behind `ProjectStore` (ADR-009). Phase 05 imports it once into the `project` table with the same IDs and renames the file to `projects.imported-<UTC time>.json` (step 05.12, `ProjectListImport`).

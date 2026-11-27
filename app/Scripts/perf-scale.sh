@@ -17,11 +17,14 @@
 #   agents  phase 11.8 (F4): agents shaped like Claude Code's working screen
 #      (Fixtures/claude-busy.sh) with the window shown: quiet, one hidden, one
 #      shown, three (about 6 min)
+#   batch3  phase 22: 11 tab groups and 44 tabs (idle, switches), Tab Overview
+#      opened and closed and left open, a 20 000 x 12 000 PNG opened in the
+#      editor (about 4 min)
 # Keep the window on screen and do not use the Mac meanwhile.
 set -euo pipefail
 source "${0:A:h}/common.sh"
 profile=${1:-}
-[[ $profile == (a|b|d|e|agents) ]] || { echo "usage: $0 a|b|d|e|agents [--warmup s] [--sample s] [--cycles n] [--keep-data]" >&2; exit 2; }
+[[ $profile == (a|b|d|e|agents|batch3) ]] || { echo "usage: $0 a|b|d|e|agents|batch3 [--warmup s] [--sample s] [--cycles n] [--keep-data]" >&2; exit 2; }
 shift
 extra=(); keep=false
 while (( $# )); do
@@ -40,6 +43,28 @@ data=$(mktemp -d "${TMPDIR:-/tmp}/aidesk-scale.XXXXXX")
 $keep || trap 'rm -rf "$data"' EXIT
 seed=()
 [[ $profile == (a|b) ]] && seed=(--seed-store 50x20)
+if [[ $profile == batch3 ]]; then
+  # A PNG of 20 000 x 12 000 (720 MB decoded), written row by row.
+  mkdir -p "$data/fixtures/batch3"
+  /usr/bin/python3 -I - "$data/fixtures/batch3/site-map-full.png" <<'PNG'
+import struct, sys, zlib
+width, height = 20000, 12000
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+with open(sys.argv[1], "wb") as out:
+    out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
+    packer = zlib.compressobj(1)
+    rows = [bytes([0]) + bytes((x * 7 + y * 3) % 256 for x in range(width) for _ in range(3)) for y in range(16)]
+    data = b""
+    for y in range(height):
+        data += packer.compress(rows[y % 16])
+        if len(data) > 1 << 20:
+            out.write(chunk(b"IDAT", data))
+            data = b""
+    data += packer.flush()
+    out.write(chunk(b"IDAT", data) + chunk(b"IEND", b""))
+PNG
+fi
 
 echo "perf-scale $profile: running $app (data: $data)"
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \

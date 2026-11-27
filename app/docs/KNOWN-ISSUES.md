@@ -39,12 +39,15 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 | Build 5 only: a change can show late | In the zip of build 5, when opening a file in another folder comes within 0.3 s of a write, the Changes list or the tree may not show that write until the next change or a refresh | fixed in build 6 | `validation/17-security-audit.md` |
 | No version history of files (Local History) | Only the drafts of unwritten text and Revert to Opened Version; Git is the history | backlog (P1) | BACKLOG B01 |
 | Large and binary files are read-only | Above 10 MB, binary, not UTF or unreadable files open read-only; above 1 Mi characters without highlighting | by design (phase 06) | ADR-011 |
+| Copy Path / Copy Reference froze the app once (F41) | Seen once on the user's work Mac in 1.1.0; not reproduced there again nor here on 108 006 files (each step 7–33 ms). If it comes back: `sleep 5 && sample AIDesk 25 -mayDie -file ~/Desktop/aidesk-freeze.txt` while it hangs, and send the file | not reproduced (2026-11-27) | `handoffs/22-third-batch.md` 22.3 |
+| An SVG's preview leaves out scripts and anything outside the file | Remote images, other files, `@import` and fonts are not drawn; a chip counts them. Editing images is not offered | by design (phase 22, F38) | SECURITY.md |
 | No commit, push or checkout from the UI | AIDesk shows changes and diffs; worktrees and branches only by an explicit action | by design (2026-10-20, 2026-10-22) | PRODUCT.md |
 
 ## Resources and data
 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
+| Sessions made in the same second may swap places after a restart | Their creation time is kept in seconds; while no tab of theirs was dragged, two made within one second come back in the store's order. A dragged order is always kept | accepted 2026-11-27 | `handoffs/22-third-batch.md` 22.4 |
 | Short stalls of the window under a heavily loaded Mac | The beta log showed a few main-thread pauses of 100–720 ms an hour with the system load at 20–70; not felt in the day's work. Measured again in phase 16 (BACKLOG B02) | accepted 2026-10-30 | F23, BACKLOG B02 |
 | The footprint grows for the first 2–3 hours, then holds | ~155 MB plateau in an 8-hour workday soak; memory the allocator keeps after peaks, not a leak | accepted 2026-10-21 | RISKS Q42 |
 | A large highlighted file costs memory while shown | ~60 MB for 1 MB of dense PHP, freed when closed | accepted (phase 09) | RISKS Q36 |
