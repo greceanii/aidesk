@@ -288,6 +288,7 @@ final class AppModel {
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
         projects.saveGroupOrder = { [weak self] names in self?.persistence.save(projectGroups: names) }
+        projects.saveInWork = { [weak self] inWork in self?.persistence.save(inWork) }
         recordingSettings.onChange = { [weak self] in
             guard let self else { return }
             persistence.policy = self.recordingSettings.policy

@@ -8,6 +8,8 @@ extension AppModel {
     /// Opens the name field of a new group; once named, `project` goes into it.
     func newProjectGroup(moving project: ProjectID? = nil) {
         shell.isSidebarVisible = true
+        // The field is in the Projects tab (F43).
+        projects.showInWork(false)
         shell.namingProjectGroup = ShellState.ProjectGroupNaming(renaming: nil, moving: project)
     }
 

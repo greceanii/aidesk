@@ -135,6 +135,14 @@ struct AppCommands: Commands {
                     .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             }
             .disabled(!windowIsOpen)
+            Group {
+                // The projects island's tabs (phase 22, F43).
+                Toggle("Projects", isOn: projectsTab(false))
+                    .keyboardShortcut("1", modifiers: [.control, .command])
+                Toggle("In Work", isOn: projectsTab(true))
+                    .keyboardShortcut("2", modifiers: [.control, .command])
+            }
+            .disabled(!windowIsOpen || !model.projects.isLoaded)
             Divider()
             AddProjectButton(model: model)
             Button("New Group…") { model.newProjectGroup() }
@@ -235,6 +243,17 @@ struct AppCommands: Commands {
         Binding(get: { model.appearance.mode }, set: { model.appearance.select($0) })
     }
 
+    /// A tab of the projects island: checked while shown; choosing it shows
+    /// the island too (phase 22, F43).
+    private func projectsTab(_ inWork: Bool) -> Binding<Bool> {
+        Binding(
+            get: { model.projects.showsInWork == inWork },
+            set: { _ in
+                model.shell.isSidebarVisible = true
+                model.projects.showInWork(inWork)
+            })
+    }
+
     private func toggleList(_ scope: SessionListScope?) {
         model.shell.sessionList = model.shell.sessionList == scope ? nil : scope
         if scope == .everything { model.shell.isSidebarVisible = true }
@@ -331,6 +350,10 @@ struct ProjectActions: View {
         MenuEntry.button("Rename Project…") { model.shell.renamingProject = project.id }
         MenuEntry.button(project.isFavorite ? "Unpin" : "Pin") {
             model.projects.setPinned(project.id, !project.isFavorite)
+        }
+        let isInWork = model.projects.isInWork(project.id)
+        MenuEntry.button(isInWork ? "Remove from In Work" : "Add to In Work") {
+            model.projects.setInWork(project.id, !isInWork)
         }
         MenuEntry.submenu("Move to Group") {
             for group in model.projects.groups {

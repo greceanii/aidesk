@@ -20,6 +20,7 @@ public actor InMemorySessionStore: SessionStore {
     private var markdownModes: [SavedMarkdownMode] = []
     private var fullAccess: [SavedFullAccess] = []
     private var projectGroups: [String] = []
+    private var inWork = SavedInWork()
     private var views: [ProjectID: ProjectView] = [:]
     private var segmentIndex: [RunIdentity: [Int: TranscriptSegment]] = [:]
     private var notesByID: [NoteID: SessionNote] = [:]
@@ -74,7 +75,9 @@ public actor InMemorySessionStore: SessionStore {
             }.filter { !$0.sessions.isEmpty },
             notices: Array(notices.prefix(NotificationHistory.limit)),
             markdownModes: MarkdownModes(markdownModes).saved,
-            fullAccess: fullAccess.filter { sessionsByID[$0.session] != nil }, projectGroups: projectGroups)
+            fullAccess: fullAccess.filter { sessionsByID[$0.session] != nil }, projectGroups: projectGroups,
+            inWork: SavedInWork(
+                projects: inWork.projects.filter { projectsByID[$0] != nil }, isShown: inWork.isShown))
     }
 
     public func workspaces(of project: ProjectID) -> [Workspace] {
@@ -174,6 +177,10 @@ public actor InMemorySessionStore: SessionStore {
 
     public func save(projectGroups: [String]) {
         self.projectGroups = projectGroups
+    }
+
+    public func save(_ inWork: SavedInWork) {
+        self.inWork = inWork
     }
 
     public func save(_ view: ProjectView) {

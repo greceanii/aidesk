@@ -92,13 +92,17 @@ extension AppModel {
 
     /// Where Move Up / Move Down puts the project; nil at its section's ends.
     func projectStep(of id: ProjectID, up: Bool) -> ReorderStep? {
-        ProjectSection.step(of: id, up: up, in: projects.sections, hidden: sidebarVisibility.hiddenProjects)
+        ProjectSection.step(of: id, up: up, in: projects.shownSections, hidden: sidebarVisibility.hiddenProjects)
     }
 
     /// Move Up / Move Down.
     func moveProject(_ id: ProjectID, up: Bool) {
         guard let step = projectStep(of: id, up: up) else { return }
-        projects.move(id, before: step.before)
+        if projects.showsInWork {
+            projects.move(id, to: .inWork, before: step.before)
+        } else {
+            projects.move(id, before: step.before)
+        }
     }
 
     func session(_ id: SessionID?) -> SessionItem? {
@@ -149,7 +153,7 @@ extension AppModel {
 
     /// The previous or next project in sidebar order, wrapping around.
     func selectNeighbourProject(forward: Bool) {
-        let order = projects.sidebarOrder
+        let order = projects.shownOrder
         guard !order.isEmpty else { return }
         let index = selectedProjectID.flatMap { order.firstIndex(of: $0) }
         let next = index.map { ($0 + (forward ? 1 : -1) + order.count) % order.count } ?? 0

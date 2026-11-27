@@ -58,6 +58,8 @@ final class SessionPersistence {
     @ObservationIgnored private var savedFullAccess: [SavedFullAccess] = []
     @ObservationIgnored private var projectGroups: [String]?
     @ObservationIgnored private var savedProjectGroups: [String] = []
+    @ObservationIgnored private var inWork: SavedInWork?
+    @ObservationIgnored private var savedInWork = SavedInWork()
     /// Sessions the user deleted: a late report about one (a title, a
     /// recorder's last segment) is not written, or it would bring back a row
     /// of a deleted session.
@@ -104,6 +106,7 @@ final class SessionPersistence {
         savedMarkdownModes = saved.markdownModes
         savedFullAccess = saved.fullAccess
         savedProjectGroups = saved.projectGroups
+        savedInWork = saved.inWork
         savedViews = Dictionary(saved.projectViews.map { ($0.projectID, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -194,6 +197,12 @@ final class SessionPersistence {
         if self.projectGroups != nil { scheduleBatch() }
     }
 
+    /// The In Work list and tab (phase 22, F43).
+    func save(_ inWork: SavedInWork) {
+        self.inWork = inWork == savedInWork ? nil : inWork
+        if self.inWork != nil { scheduleBatch() }
+    }
+
     func save(_ view: ProjectView) {
         views[view.projectID] = view == savedViews[view.projectID] ? nil : view
         if views[view.projectID] != nil { scheduleBatch() }
@@ -248,6 +257,7 @@ final class SessionPersistence {
         let markdownModes = self.markdownModes
         let fullAccess = self.fullAccess
         let projectGroups = self.projectGroups
+        let inWork = self.inWork
         self.workspaces = [:]
         self.sessions = [:]
         self.runs = [:]
@@ -264,6 +274,7 @@ final class SessionPersistence {
         self.markdownModes = nil
         self.fullAccess = nil
         self.projectGroups = nil
+        self.inWork = nil
         if let layout { savedLayout = layout }
         if let attention { savedAttention = attention }
         if let tabOrder { savedTabOrder = tabOrder }
@@ -274,12 +285,13 @@ final class SessionPersistence {
         if let markdownModes { savedMarkdownModes = markdownModes }
         if let fullAccess { savedFullAccess = fullAccess }
         if let projectGroups { savedProjectGroups = projectGroups }
+        if let inWork { savedInWork = inWork }
         for view in views { savedViews[view.projectID] = view }
         guard
             !workspaces.isEmpty || !sessions.isEmpty || !runs.isEmpty || !events.isEmpty || !segments.isEmpty
                 || layout != nil || !views.isEmpty || attention != nil || tabOrder != nil || hiddenUntil != nil
                 || foldedTrees != nil || tabGroups != nil || notices != nil || markdownModes != nil
-                || fullAccess != nil || projectGroups != nil
+                || fullAccess != nil || projectGroups != nil || inWork != nil
         else { return }
         let ordered = events.sorted {
             ($0.sessionID.description, $0.sequence) < ($1.sessionID.description, $1.sequence)
@@ -312,6 +324,7 @@ final class SessionPersistence {
             if let markdownModes { await attempt { try await store.save(markdownModes) } }
             if let fullAccess { await attempt { try await store.save(fullAccess) } }
             if let projectGroups { await attempt { try await store.save(projectGroups: projectGroups) } }
+            if let inWork { await attempt { try await store.save(inWork) } }
             if let first = failures.first { throw first }
         }
     }

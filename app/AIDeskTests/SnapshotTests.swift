@@ -952,6 +952,33 @@ struct SnapshotTests {
         model.cancelNamingProjectGroup()
     }
 
+    /// Phase 22 (F43): the Projects and In Work tabs, the stars, and an empty In Work.
+    @Test(arguments: [false, true])
+    func inWork(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        var ids: [String: ProjectID] = [:]
+        for name in ["lumen-shop", "quill-cms", "atlas-billing", "orbit-docs", "harbor-api", "sandbox"] {
+            ids[name] = model.addProject(directory: "/private/tmp/aidesk-snapshots/\(name)").id
+        }
+        for name in ["lumen-shop", "quill-cms", "atlas-billing"] { model.projects.setGroup(ids[name]!, "Clients") }
+        model.selectProject(ids["lumen-shop"]!)
+        func shot(_ name: String) async throws {
+            try await render(
+                ProjectSidebar(model: model).frame(width: 260, height: 420)
+                    .background(DesignTokens.islandBackground), model: model,
+                size: NSSize(width: 260, height: 420), dark: dark, name: "\(name)-\(theme)", chrome: false)
+        }
+        model.projects.showInWork(true)
+        try await shot("in-work-empty")
+        for name in ["lumen-shop", "harbor-api", "orbit-docs"] { model.projects.setInWork(ids[name]!, true) }
+        try await shot("in-work")
+        model.projects.showInWork(false)
+        try await shot("in-work-projects")
+    }
+
     /// Phase 15 (15.12): the system's small components in every state, next
     /// to their cards in the design system.
     @Test(arguments: [false, true])

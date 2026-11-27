@@ -82,3 +82,30 @@ struct ProjectGroupsTests {
         #expect(SidebarDrop.groupSlot(at: 185, groups: groups, spans: spans, moving: "Clients") == nil)
     }
 }
+
+/// "In Work", the day's projects (phase 22, F43).
+struct InWorkTests {
+    @Test func theListKeepsItsOrderAndOnlyProjectsThatExist() throws {
+        let projects = ["lumen", "harbor", "orbit"].enumerated().map { index, name in
+            Project(
+                id: ProjectID(UUID()), name: name, rootPath: "/p/\(name)", isFavorite: name == "lumen",
+                sortOrder: index, createdAt: Date(timeIntervalSince1970: 0))
+        }
+        let gone = ProjectID(UUID())
+        let order = [projects[2].id, gone, projects[0].id, projects[2].id]
+        let section = ProjectSection.inWork(of: projects, order: order)
+        #expect(section.kind == .inWork && section.title == "In Work")
+        // A pinned project is listed too; a removed one and a repeat are not.
+        #expect(section.projects.map(\.name) == ["orbit", "lumen"])
+        // Move Up / Down within the list.
+        #expect(ProjectSection.step(of: projects[0].id, up: true, in: [section]) == ReorderStep(before: projects[2].id))
+        #expect(ProjectSection.step(of: projects[0].id, up: false, in: [section]) == nil)
+    }
+
+    @Test func aSettingWithoutTheTabDecodes() throws {
+        let saved = try JSONDecoder().decode(SavedInWork.self, from: Data(#"{"projects":[]}"#.utf8))
+        #expect(saved == SavedInWork())
+        let empty = try JSONDecoder().decode(SavedInWork.self, from: Data("{}".utf8))
+        #expect(!empty.isShown && empty.projects.isEmpty)
+    }
+}

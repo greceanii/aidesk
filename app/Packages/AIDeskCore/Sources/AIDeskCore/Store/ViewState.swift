@@ -112,6 +112,8 @@ public struct SavedState: Hashable, Sendable {
     /// The groups of projects in the user's order, empty ones included
     /// (phase 22, F40). A project's group is its own `group`.
     public var projectGroups: [String]
+    /// The day's projects and which tab of the projects island is shown (phase 22, F43).
+    public var inWork: SavedInWork
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
@@ -119,7 +121,7 @@ public struct SavedState: Hashable, Sendable {
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
         tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = [],
         tabGroups: [SavedTabGroup] = [], notices: [SavedNotice] = [], markdownModes: [SavedMarkdownMode] = [],
-        fullAccess: [SavedFullAccess] = [], projectGroups: [String] = []
+        fullAccess: [SavedFullAccess] = [], projectGroups: [String] = [], inWork: SavedInWork = SavedInWork()
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -137,6 +139,25 @@ public struct SavedState: Hashable, Sendable {
         self.markdownModes = markdownModes
         self.fullAccess = fullAccess
         self.projectGroups = projectGroups
+        self.inWork = inWork
+    }
+}
+
+/// "In Work", the day's projects in the user's order, and whether the
+/// projects island shows that tab rather than Projects (phase 22, F43).
+public struct SavedInWork: Hashable, Sendable, Codable {
+    public var projects: [ProjectID]
+    public var isShown: Bool
+
+    public init(projects: [ProjectID] = [], isShown: Bool = false) {
+        self.projects = projects
+        self.isShown = isShown
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        projects = try container.decodeIfPresent([ProjectID].self, forKey: .projects) ?? []
+        isShown = try container.decodeIfPresent(Bool.self, forKey: .isShown) ?? false
     }
 }
 

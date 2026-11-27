@@ -41,7 +41,7 @@ struct ProjectSidebar: View {
     /// and the hidden projects.
     private var lines: [SidebarLine] {
         SidebarLine.lines(
-            sections: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects,
+            sections: model.projects.shownSections, hidden: model.sidebarVisibility.hiddenProjects,
             showsHidden: showsHiddenProjects, isExpanded: isExpanded, naming: model.shell.namingProjectGroup)
     }
 
@@ -50,6 +50,9 @@ struct ProjectSidebar: View {
             SearchEverythingButton(model: model)
                 .padding([.horizontal, .top], DesignTokens.space8)
                 .padding(.bottom, DesignTokens.space6)
+            ProjectTabs(model: model)
+                .padding(.horizontal, DesignTokens.space8)
+                .padding(.bottom, DesignTokens.space2)
             if let problem = model.persistence.problem {
                 ProblemBanner(text: problem) { model.persistence.problem = nil }
                     .padding(.horizontal, DesignTokens.space8)
@@ -62,7 +65,9 @@ struct ProjectSidebar: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if model.projects.isLoaded, model.projects.projects.isEmpty {
+                    if model.projects.isLoaded, model.projects.showsInWork, lines.isEmpty {
+                        InWorkEmpty()
+                    } else if model.projects.isLoaded, model.projects.projects.isEmpty {
                         SectionHeader(title: "Projects")
                         Text("No projects yet.")
                             .font(DesignTokens.secondaryFont)
@@ -185,7 +190,7 @@ struct ProjectSidebar: View {
     /// there; a group lands between the groups.
     private func updateSlot(_ point: CGPoint) -> Bool {
         defer { scrollAtEdges(point.y) }
-        let sections = model.projects.sections
+        let sections = model.projects.shownSections
         let hidden = model.sidebarVisibility.hiddenProjects
         func shown(_ section: ProjectSection) -> [ProjectID] {
             section.projects.map(\.id).filter { !hidden.contains($0) }
@@ -402,7 +407,7 @@ enum SidebarLine: Identifiable {
         isExpanded: (ProjectSection) -> Bool, naming: ShellState.ProjectGroupNaming? = nil
     ) -> [SidebarLine] {
         var lines: [SidebarLine] = []
-        var isFieldPlaced = naming == nil || naming?.renaming != nil
+        var isFieldPlaced = naming == nil || naming?.renaming != nil || sections.contains { $0.kind == .inWork }
         for section in sections {
             if !isFieldPlaced, section.kind != .pinned {
                 lines.append(.nameField(renaming: nil))
@@ -412,6 +417,9 @@ enum SidebarLine: Identifiable {
             guard !shown.isEmpty || section.projects.isEmpty else { continue }
             if case .group(let name) = section.kind, naming?.renaming == name {
                 lines.append(.nameField(renaming: name))
+            } else if section.kind == .inWork {
+                // The In Work tab is one flat list, without a header (F43).
+                guard !shown.isEmpty else { continue }
             } else {
                 lines.append(.header(section, count: shown.count))
             }
@@ -503,6 +511,7 @@ struct ProjectRow: View {
         let live = model.liveSessionCount(of: project.id)
         let attention = model.attentionItems(in: project.id)
         let isWorking = sessions.contains { $0.indicator == .working }
+        let isInWork = model.projects.isInWork(project.id)
         Button {
             model.selectProject(project.id)
         } label: {
@@ -542,6 +551,9 @@ struct ProjectRow: View {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
+                    if isInWork || isHovered {
+                        InWorkStar(isOn: isInWork) { model.projects.setInWork(project.id, !isInWork) }
+                    }
                 }
                 summaryLine(total: total, live: live)
                     .font(DesignTokens.secondaryFont)
@@ -574,6 +586,9 @@ struct ProjectRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Move Up") { model.moveProject(project.id, up: true) }
         .accessibilityAction(named: "Move Down") { model.moveProject(project.id, up: false) }
+        .accessibilityAction(named: isInWork ? "Remove from In Work" : "Add to In Work") {
+            model.projects.setInWork(project.id, !isInWork)
+        }
     }
 
     /// A project hidden until a moment says so on its second line (F10).
@@ -1177,5 +1192,108 @@ struct ProjectGroupNameField: View {
             }
             .accessibilityLabel("Group name")
             .accessibilityIdentifier("project-group-name")
+    }
+}
+
+/// The projects island's tabs, Projects and In Work with its count (phase
+/// 22, F43; ⌃⌘1 / ⌃⌘2). The choice is kept across a restart.
+struct ProjectTabs: View {
+    let model: AppModel
+
+    var body: some View {
+        let count = model.projects.inWorkSection.projects.count
+        HStack(spacing: DesignTokens.space2) {
+            tab("Projects", count: nil, inWork: false)
+            tab("In Work", count: count, inWork: true)
+        }
+        .padding(DesignTokens.space2)
+        .frame(height: DesignTokens.rowHeight + DesignTokens.space4)
+        .background(
+            DesignTokens.insetBackground,
+            in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius + DesignTokens.space2, style: .continuous)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Project list")
+    }
+
+    private func tab(_ title: String, count: Int?, inWork: Bool) -> some View {
+        let isOn = model.projects.showsInWork == inWork
+        return Button {
+            model.projects.showInWork(inWork)
+        } label: {
+            HStack(spacing: DesignTokens.space6) {
+                Text(title)
+                    .font(isOn ? DesignTokens.bodyStrongFont : DesignTokens.bodyFont)
+                    .foregroundStyle(isOn ? DesignTokens.textPrimary : DesignTokens.textSecondary)
+                if let count {
+                    Text(verbatim: "\(count)")
+                        .font(DesignTokens.secondaryFont)
+                        .monospacedDigit()
+                        .foregroundStyle(DesignTokens.textSecondary)
+                }
+            }
+            .lineLimit(1)
+            // Room on both sides of the label (the user, 2026-11-26).
+            .padding(.horizontal, DesignTokens.space12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if isOn {
+                    RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                        .fill(DesignTokens.islandBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                                .strokeBorder(DesignTokens.separator, lineWidth: DesignTokens.strokeHairline))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(inWork ? "The day's projects (⌃⌘2)" : "Every project (⌃⌘1)")
+        .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(inWork ? "projects-tab-in-work" : "projects-tab-projects")
+    }
+}
+
+/// A project's star (phase 22, F43): ☆ while the row is hovered adds it to
+/// In Work, ★ stays shown and takes it out — in either tab.
+struct InWorkStar: View {
+    let isOn: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Image(systemName: isOn ? "star.fill" : "star")
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(isOn ? DesignTokens.statusWarning : DesignTokens.textMuted)
+            .frame(width: DesignTokens.space16, height: DesignTokens.space16)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: toggle)
+            .help(isOn ? "Remove from In Work" : "Add to In Work")
+            .accessibilityHidden(true)
+    }
+}
+
+/// An empty In Work tab (phase 22, F43).
+struct InWorkEmpty: View {
+    var body: some View {
+        VStack(spacing: DesignTokens.space8) {
+            Image(systemName: "star")
+                .font(DesignTokens.bodyFont)
+                .imageScale(.large)
+                .foregroundStyle(DesignTokens.textMuted)
+            Text("Nothing in work yet.")
+                .font(DesignTokens.bodyFont)
+                .foregroundStyle(DesignTokens.textSecondary)
+            Text("Add the day's projects with the ☆ on a project's row, or Add to In Work in its menu.")
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, DesignTokens.space16)
+        .padding(.vertical, DesignTokens.space16)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("in-work-empty")
     }
 }

@@ -9,6 +9,8 @@ public struct ProjectSection: Identifiable, Hashable, Sendable {
         case pinned
         case group(String)
         case ungrouped
+        /// The day's projects, the In Work tab's one flat list (phase 22, F43).
+        case inWork
     }
 
     public let kind: Kind
@@ -21,7 +23,17 @@ public struct ProjectSection: Identifiable, Hashable, Sendable {
         case .pinned: "Pinned"
         case .group(let name): name
         case .ungrouped: "Projects"
+        case .inWork: "In Work"
         }
+    }
+
+    /// The In Work tab's list (phase 22, F43): the projects of `order` that
+    /// still exist, in that order, pinned ones too.
+    public static func inWork(of projects: [Project], order: [ProjectID]) -> ProjectSection {
+        let byID = Dictionary(projects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<ProjectID>()
+        let listed = order.compactMap { id in seen.insert(id).inserted ? byID[id] : nil }
+        return ProjectSection(kind: .inWork, projects: listed)
     }
 
     /// Splits projects into the sidebar's sections. Within a section the

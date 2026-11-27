@@ -185,6 +185,10 @@ public final class SQLiteSessionStore: SessionStore {
             let projectGroups = try SettingRow.fetchOne(db, key: Self.projectGroupsKey).flatMap { row in
                 try? JSONDecoder().decode([String].self, from: Data(row.value.utf8))
             }
+            let projectIDs = Set(projects.map(\.id))
+            let inWork = try SettingRow.fetchOne(db, key: Self.inWorkKey).flatMap { row in
+                try? JSONDecoder().decode(SavedInWork.self, from: Data(row.value.utf8))
+            }.map { SavedInWork(projects: $0.projects.filter(projectIDs.contains), isShown: $0.isShown) }
             return SavedState(
                 projects: projects, workspaces: workspaces, sessions: sessions,
                 latestRuns: Dictionary(latest.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -193,7 +197,7 @@ public final class SQLiteSessionStore: SessionStore {
                 tabOrder: tabOrder ?? [], hiddenUntil: hiddenUntil ?? [], foldedTrees: foldedTrees ?? [],
                 tabGroups: tabGroups ?? [], notices: Array((notices ?? []).prefix(NotificationHistory.limit)),
                 markdownModes: MarkdownModes(markdownModes ?? []).saved, fullAccess: fullAccess ?? [],
-                projectGroups: projectGroups ?? [])
+                projectGroups: projectGroups ?? [], inWork: inWork ?? SavedInWork())
         }
     }
 
@@ -316,6 +320,10 @@ public final class SQLiteSessionStore: SessionStore {
 
     public func save(projectGroups: [String]) async throws {
         try await saveSetting(projectGroups, key: Self.projectGroupsKey)
+    }
+
+    public func save(_ inWork: SavedInWork) async throws {
+        try await saveSetting(inWork, key: Self.inWorkKey)
     }
 
     private func saveSetting(_ value: some Encodable, key: String) async throws {
@@ -452,6 +460,7 @@ public final class SQLiteSessionStore: SessionStore {
     static let markdownModesKey = "markdownModes"
     static let fullAccessKey = "fullAccessSessions"
     static let projectGroupsKey = "projectGroups"
+    static let inWorkKey = "inWork"
     static let importKey = "projectListImport"
 
     func setting(_ key: String) async throws -> String? {

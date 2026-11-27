@@ -21,6 +21,11 @@ final class ProjectList {
     private(set) var groupOrder: [String] = []
     /// Saves the group order (the app's store, `SessionPersistence`).
     @ObservationIgnored var saveGroupOrder: ([String]) -> Void = { _ in }
+    /// The day's projects in the user's order, and whether the In Work tab
+    /// is shown (phase 22, F43). Every change is passed to `saveInWork`.
+    private(set) var inWork: [ProjectID] = []
+    private(set) var showsInWork = false
+    @ObservationIgnored var saveInWork: (SavedInWork) -> Void = { _ in }
     /// The last load or save problem, as shown to the user.
     var problem: String?
 
@@ -109,8 +114,21 @@ final class ProjectList {
         case .ungrouped:
             if project.isFavorite { setPinned(id, false) }
             if project.groupName != nil { setGroup(id, nil) }
+        case .inWork:
+            setInWorkList(Reorder.moved(inWork, moving: id, before: target))
+            return
         }
         move(id, before: target)
+    }
+
+    /// The In Work list and tab (F43); `ProjectList+InWork`.
+    func setInWork(_ ids: [ProjectID], shows: Bool, saving: Bool) {
+        var seen = Set<ProjectID>()
+        let unique = ids.filter { seen.insert($0).inserted }
+        guard unique != inWork || shows != showsInWork else { return }
+        inWork = unique
+        showsInWork = shows
+        if saving { saveInWork(SavedInWork(projects: unique, isShown: shows)) }
     }
 
     private func setGroupOrder(_ names: [String]) {
@@ -210,6 +228,7 @@ final class ProjectList {
     /// Removes the record only; the directory and its files stay as they are.
     func remove(_ id: ProjectID) {
         projects.removeAll { $0.id == id }
+        if inWork.contains(id) { setInWorkList(inWork.filter { $0 != id }) }
         enqueue { store in try await store.deleteProject(id) }
     }
 
