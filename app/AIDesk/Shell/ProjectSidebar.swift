@@ -41,8 +41,14 @@ struct ProjectSidebar: View {
     /// and the hidden projects.
     private var lines: [SidebarLine] {
         SidebarLine.lines(
-            sections: model.projects.shownSections, hidden: model.sidebarVisibility.hiddenProjects,
+            sections: listedSections, hidden: model.sidebarVisibility.hiddenProjects,
             showsHidden: showsHiddenProjects, isExpanded: isExpanded, naming: model.shell.namingProjectGroup)
+    }
+
+    /// The sections listed: while a project is dragged, an empty Pinned and
+    /// Projects too, to be dropped into (F40).
+    private var listedSections: [ProjectSection] {
+        dragged != nil ? model.projects.dropSections : model.projects.shownSections
     }
 
     var body: some View {
@@ -190,7 +196,7 @@ struct ProjectSidebar: View {
     /// there; a group lands between the groups.
     private func updateSlot(_ point: CGPoint) -> Bool {
         defer { scrollAtEdges(point.y) }
-        let sections = model.projects.shownSections
+        let sections = listedSections
         let hidden = model.sidebarVisibility.hiddenProjects
         func shown(_ section: ProjectSection) -> [ProjectID] {
             section.projects.map(\.id).filter { !hidden.contains($0) }
@@ -244,7 +250,8 @@ struct ProjectSidebar: View {
             isCollapsible: isGroup(section), isExpanded: isExpanded(section)
         ) { toggle(section) }
         .background {
-            if let slot, slot.section == section.kind, isGroup(section),
+            // A group, or an empty section shown for the drag: it has no row to draw a line at.
+            if let slot, slot.section == section.kind, isGroup(section) || section.projects.isEmpty,
                 let dragged, ProjectSection.section(of: dragged, in: model.projects.sections)?.kind != section.kind
             {
                 RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)

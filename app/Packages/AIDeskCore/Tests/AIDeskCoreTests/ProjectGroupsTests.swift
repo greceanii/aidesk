@@ -35,6 +35,18 @@ struct ProjectGroupsTests {
             ProjectSection.sidebarOrder(of: projects, groupOrder: saved).count == projects.count)
     }
 
+    /// While a project is dragged, an empty Pinned and Projects are places
+    /// to drop it: the first pin, a project taken out of the last group.
+    @Test func aDragListsAnEmptyPinnedAndProjects() {
+        let projects = [project("quill", group: "Clients", order: 0), project("orbit", group: "Clients", order: 1)]
+        #expect(ProjectSection.sections(of: projects).map(\.title) == ["Clients"])
+        let dragging = ProjectSection.sections(of: projects, keepsEmpty: true)
+        #expect(dragging.map(\.title) == ["Pinned", "Clients", "Projects"])
+        #expect(dragging[0].projects.isEmpty && dragging[2].projects.isEmpty)
+        // The order of the projects for ⌃⌘↑ / ↓ is the same either way.
+        #expect(dragging.flatMap(\.projects) == ProjectSection.sections(of: projects).flatMap(\.projects))
+    }
+
     @Test func aSavedNameIsListedOnce() {
         #expect(ProjectGroupOrder.names(saved: ["A", "B", "A"], projects: []) == ["A", "B"])
         #expect(ProjectGroupOrder.clean("  Design ") == "Design")

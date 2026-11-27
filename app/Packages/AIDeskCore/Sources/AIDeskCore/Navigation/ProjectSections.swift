@@ -39,12 +39,17 @@ public struct ProjectSection: Identifiable, Hashable, Sendable {
     /// Splits projects into the sidebar's sections. Within a section the
     /// stored order is kept (`Project.inListOrder`). The groups follow
     /// `groupOrder` (`ProjectGroupOrder.names`); a group made in the app is
-    /// listed while empty, any other empty section is left out.
-    public static func sections(of projects: [Project], groupOrder: [String] = []) -> [ProjectSection] {
+    /// listed while empty, any other empty section is left out — except
+    /// with `keepsEmpty`, while a project is dragged: an empty Pinned or
+    /// Projects is a place to drop it (pin the first project, take one out
+    /// of its group).
+    public static func sections(
+        of projects: [Project], groupOrder: [String] = [], keepsEmpty: Bool = false
+    ) -> [ProjectSection] {
         let ordered = Project.inListOrder(projects)
         var sections: [ProjectSection] = []
         let pinned = ordered.filter(\.isFavorite)
-        if !pinned.isEmpty { sections.append(ProjectSection(kind: .pinned, projects: pinned)) }
+        if !pinned.isEmpty || keepsEmpty { sections.append(ProjectSection(kind: .pinned, projects: pinned)) }
         let grouped = Dictionary(grouping: ordered.filter { !$0.isFavorite && $0.groupName != nil }) { $0.groupName! }
         let saved = Set(groupOrder)
         for name in ProjectGroupOrder.names(saved: groupOrder, projects: projects) {
@@ -53,7 +58,7 @@ public struct ProjectSection: Identifiable, Hashable, Sendable {
             sections.append(ProjectSection(kind: .group(name), projects: members))
         }
         let ungrouped = ordered.filter { !$0.isFavorite && $0.groupName == nil }
-        if !ungrouped.isEmpty { sections.append(ProjectSection(kind: .ungrouped, projects: ungrouped)) }
+        if !ungrouped.isEmpty || keepsEmpty { sections.append(ProjectSection(kind: .ungrouped, projects: ungrouped)) }
         return sections
     }
 

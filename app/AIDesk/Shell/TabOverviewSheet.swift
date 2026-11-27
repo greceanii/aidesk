@@ -64,6 +64,9 @@ struct TabOverviewSheet: View {
         .onChange(of: query, initial: true) {
             spot = TabOverview.first(in: layout, shown: shown)
         }
+        .onChange(of: layout) { old, new in
+            spot = TabOverview.keep(spot, from: old, in: new, shown: shownCounts(new), needsShown: needsCount(new))
+        }
         .onChange(of: model.selectedProjectID) { close() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tab Overview")
@@ -243,8 +246,17 @@ struct TabOverviewSheet: View {
         showsAllNeeds ? layout.needs.count : min(layout.needs.count, cardsPerRow)
     }
 
+    /// The highlighted tab, only while it is still a tab of this project:
+    /// `model.session` also finds sessions already closed into History.
+    private var highlightedItem: SessionItem? {
+        guard let spot, let item = model.session(spot.id), item.hasTab, item.projectID == project.id else {
+            return nil
+        }
+        return item
+    }
+
     private func open(expandingGroup: Bool) {
-        guard let spot, let item = model.session(spot.id) else { return }
+        guard let item = highlightedItem else { return }
         if expandingGroup {
             model.showGroupExpanded(of: item)
             close()
@@ -260,7 +272,7 @@ struct TabOverviewSheet: View {
 
     /// ⌘⌫: as the tab's close button (a live session asks first).
     private func closeHighlightedTab() {
-        guard let spot, let item = model.session(spot.id) else { return }
+        guard let item = highlightedItem else { return }
         model.closeSession(item)
     }
 

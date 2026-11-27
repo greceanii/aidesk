@@ -224,7 +224,8 @@ private struct EditorToolbar: View {
     }
 
     private var showsZoom: Bool {
-        if document.showsPicture { return document.content != .loading }
+        // Only over a drawn picture: not over "could not read" (as `EditorContent`).
+        if document.showsPicture { return document.content == .binary || document.content == .text }
         return document.viewKind == .svg && document.content == .text && model.markdownMode(of: document) != .code
     }
 }
@@ -315,7 +316,9 @@ private struct EditorBanners: View {
                     .warning, "trash", "The file was deleted on disk",
                     document.isDirty
                         ? "Your changes are kept here; saving writes the file again."
-                        : "The text shown is what it had.", id: "editor-deleted"
+                        : document.showsPicture
+                            ? "The picture shown is what it had." : "The text shown is what it had.",
+                    id: "editor-deleted"
                 ) {
                     Button("Save to Recreate") { Task { await document.saveRecreating() } }
                         .disabled(document.content != .text)
@@ -333,7 +336,8 @@ private struct EditorBanners: View {
                     Button("Dismiss") { document.problem = nil }
                 }
             }
-            if document.isTruncated {
+            // A picture is read whole by ImageIO, whatever the text preview's limit.
+            if document.isTruncated, !document.showsPicture {
                 banner(
                     .info, "doc.text.magnifyingglass", "Large file: only the start is shown",
                     "\(size(document.fileSize)) — the first \(size(Int64(FileOpenPolicy.previewLimit))) is shown, "
@@ -374,7 +378,7 @@ private struct EditorBanners: View {
     private var hasBanner: Bool {
         document.offersEditAnyway || document.recoveredDraft != nil || document.diskState != .inSync
             || document.problem != nil
-            || document.isTruncated
+            || (document.isTruncated && !document.showsPicture)
             || document.format?.encoding == .unknown8Bit
             || (document.showsPicture && document.image.shownFacts?.isReduced == true)
     }
@@ -420,6 +424,9 @@ private struct EditorContent: View {
         if document.showsPicture, document.content == .binary || document.content == .text {
             // A picture, whatever its bytes decode as (phase 22, F38).
             PictureView(model: model, document: document)
+                // Its state (the decoded picture, the frame) is one file's:
+                // switching tabs must not keep the other file's picture.
+                .id(document.key)
         } else {
             content
         }

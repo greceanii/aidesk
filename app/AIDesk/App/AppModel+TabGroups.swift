@@ -37,7 +37,9 @@ extension AppModel {
     func addTabToNewGroup(_ item: SessionItem) -> TabGroup.ID {
         let project = item.projectID
         var grouping = tabGroupsByProject[project] ?? TabGrouping()
-        let names = Set(grouping.groups.values.map(\.name))
+        // The groups with a chip: a closed group kept for History (F42) shows
+        // nowhere, and does not hold its name.
+        let names = Set(tabGroups(of: project).map(\.name))
         let number = (1...).first { !names.contains("Group \($0)") } ?? 1
         let made = grouping.newGroup(with: [item.id], name: "Group \(number)", in: tabs(of: project).map(\.id))
         apply(grouping, order: made.order, in: project)

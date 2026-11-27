@@ -73,6 +73,16 @@ public enum ImageZoom {
         return clamped(enlarges ? room : Swift.min(room, 1), maximum: maximum)
     }
 
+    /// The longest side, in points, a zoomed picture's view may reach: past
+    /// it SwiftUI and Core Animation stall or draw nothing.
+    public static let pictureFrameLimit = 16_384.0
+
+    /// The largest zoom of a picture whose longer side is `side` pixels:
+    /// `maximum`, less for a large picture, never below 100 %.
+    public static func pictureMaximum(side: Double) -> Double {
+        Swift.max(1, Swift.min(maximum, pictureFrameLimit / Swift.max(side, 1)))
+    }
+
     /// "62 %", "3 %", "400 %": never "0 %".
     public static func percent(_ scale: Double) -> String {
         "\(Swift.max(Int((scale * 100).rounded()), 1)) %"

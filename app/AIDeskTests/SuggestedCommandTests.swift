@@ -359,6 +359,26 @@ struct SuggestedCommandTests {
         #expect(!SuggestedCommands.showsShellMode(empty.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt)))
     }
 
+    /// F39 in a low pane: a 409-character input wraps over more rows than
+    /// the pane has, its `!` scrolled off the screen; it is read all the same.
+    @Test func aLongInputTallerThanTheScreenIsReadFromTheScrollback() {
+        let input = "!\u{A0}" + String(repeating: "y", count: 407)
+        var rows = [String(input.prefix(40))]
+        var rest = input.dropFirst(40)
+        while !rest.isEmpty {
+            rows.append("  " + rest.prefix(38))
+            rest = rest.dropFirst(38)
+        }
+        for height in [20, 8] {
+            let screen = ShadowScreen(columns: 40, rows: height)
+            screen.feed(Array((["Run this:", "", "────"] + rows).joined(separator: "\r\n").utf8)[...])
+            let prompt = screen.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt)
+            #expect(
+                SuggestedCommands.inputHolds("! " + String(repeating: "y", count: 407), inShellMode: prompt),
+                "\(height) rows")
+        }
+    }
+
     @Test func aPromptAlreadyInShellModeGetsNothing() async {
         let prompt = FakePrompt()
         prompt.shellModeBefore = true

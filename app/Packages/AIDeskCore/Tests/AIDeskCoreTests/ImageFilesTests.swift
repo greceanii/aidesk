@@ -116,4 +116,38 @@ struct ImageFilesTests {
         #expect(SVGSanitizer.prepare("<svg><rect></svg>") == .failure(.notSVG("It is not well-formed XML.")))
         #expect(SVGSanitizer.prepare("<html><body/></html>") == .failure(.notSVG("Its root element is not <svg>.")))
     }
+
+    @Test func plainEntitiesOfAnExporterAreDrawn() throws {
+        // Adobe Illustrator declares its namespaces as entities.
+        let illustrator = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <!-- Generator: Adobe Illustrator 27.0.0 -->
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+                <!ENTITY ns_extend "http://ns.adobe.com/Extensibility/1.0/">
+                <!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">
+                <!-- a comment ] with a bracket -->
+                <!ATTLIST svg x CDATA "a>b">
+            ]>
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="&ns_extend;" xmlns:i="&ns_ai;" width="4" height="4">
+            <rect width="4" height="4"/></svg>
+            """
+        let prepared = try SVGSanitizer.prepare(illustrator).get()
+        let text = String(decoding: prepared.data, as: UTF8.self)
+        #expect(text.contains("http://ns.adobe.com/Extensibility/1.0/"))
+        #expect(!text.contains("DOCTYPE") && !text.contains("ENTITY"))
+        // `<!ENTITY` in a comment of a file without a DOCTYPE is only text.
+        let commented = #"<svg xmlns="http://www.w3.org/2000/svg"><!-- <!ENTITY x "y"> --><rect/></svg>"#
+        #expect((try? SVGSanitizer.prepare(commented).get()) != nil)
+        // Still refused: one entity in another's value, a parameter entity, a SYSTEM one, markup in a value.
+        for subset in [
+            #"<!ENTITY a "x"><!ENTITY b "&a;&a;">"#, #"<!ENTITY % p "x">"#, #"<!ENTITY e SYSTEM "file:///etc/passwd">"#,
+            #"<!ENTITY m "<rect/>">"#, "%p;",
+        ] {
+            let svg = #"<!DOCTYPE svg [\#(subset)]><svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>"#
+            #expect(SVGSanitizer.prepare(svg) == .failure(.declaresEntities), "\(subset)")
+        }
+        // A DOCTYPE the scanner does not reach (after an element) with an entity: refused all the same.
+        let late = #"<svg xmlns="http://www.w3.org/2000/svg"/><!DOCTYPE svg [<!ENTITY a "x">]>"#
+        #expect(SVGSanitizer.prepare(late) == .failure(.declaresEntities))
+    }
 }

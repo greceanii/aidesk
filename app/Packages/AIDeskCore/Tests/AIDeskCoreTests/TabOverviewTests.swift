@@ -74,4 +74,38 @@ struct TabOverviewTests {
         // A spot no longer listed starts over.
         #expect(move(TabOverview.Spot(column: 1, id: SessionID(UUID())), .down) == start)
     }
+
+    @Test func aClosedTabHandsTheSpotToItsNeighbour() throws {
+        let all = entries
+        func layout(_ list: [TabOverview.Entry]) -> TabOverview.Layout {
+            TabOverview.layout(entries: list, groups: [api, docs, qa], query: "", needsFirst: false)
+        }
+        let before = layout(all)
+        func keep(_ spot: TabOverview.Spot, after closing: String) -> TabOverview.Spot? {
+            let after = layout(all.filter { $0.title != closing })
+            return TabOverview.keep(
+                spot, from: before, in: after, shown: after.columns.map { min($0.entries.count, 5) }, needsShown: 5)
+        }
+        func id(_ title: String) throws -> SessionID { try #require(all.first { $0.title == title }).id }
+        // ⌘⌫ on "Coupon rounding" in API: the row below takes the spot.
+        let coupon = TabOverview.Spot(column: 0, id: try id("Coupon rounding"))
+        #expect(keep(coupon, after: "Coupon rounding") == TabOverview.Spot(column: 0, id: try id("API server")))
+        // The last row of a column: the row above.
+        let server = TabOverview.Spot(column: 0, id: try id("API server"))
+        #expect(keep(server, after: "API server") == TabOverview.Spot(column: 0, id: try id("Coupon rounding")))
+        // A card: the next card.
+        let flaky = TabOverview.Spot(column: nil, id: try id("Flaky tests"))
+        #expect(keep(flaky, after: "Flaky tests") == TabOverview.Spot(column: nil, id: try id("Release notes")))
+        // Another tab closed: the spot stays, and follows its column when one before it empties.
+        #expect(keep(coupon, after: "Scratch") == coupon)
+        let scratch = TabOverview.Spot(column: 3, id: try id("Scratch"))
+        let qaLess = layout(all.filter { $0.title != "Flaky tests" })
+        #expect(
+            TabOverview.keep(
+                scratch, from: before, in: qaLess, shown: qaLess.columns.map { min($0.entries.count, 5) },
+                needsShown: 5) == TabOverview.Spot(column: 2, id: try id("Scratch")))
+        // The column's only tab: back to the first spot, never the closed tab.
+        let scratchGone = keep(scratch, after: "Scratch")
+        #expect(scratchGone != nil && scratchGone?.id != scratch.id)
+    }
 }

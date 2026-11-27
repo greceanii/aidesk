@@ -62,11 +62,14 @@ final class ShadowScreen: @unchecked Sendable {
     /// The rows around the agent's prompt: from `above` rows over the
     /// cursor to the bottom of the screen. Read from this terminal, not the
     /// view: the view shows where the user scrolled, this one always the
-    /// program's live screen.
+    /// program's live screen. The rows over the cursor go up into the
+    /// scrollback: in a low pane a long input is taller than the screen,
+    /// and its first row, with the `!`, has scrolled off it (F39).
     func promptScreen(above: Int) -> SuggestedCommands.PromptScreen {
         lock.withLock {
             let cursor = min(max(terminal.buffer.y, 0), max(terminal.rows - 1, 0))
-            let first = max(0, cursor - above)
+            // Negative: rows of the scrollback, as many as are kept.
+            let first = max(-terminal.buffer.yDisp, cursor - above)
             // The screen's top row among the lines kept, as `cells()` counts them.
             let screenTop = terminal.buffer.totalLinesTrimmed + terminal.buffer.yDisp
             let rows = (first..<terminal.rows).map { row -> String in

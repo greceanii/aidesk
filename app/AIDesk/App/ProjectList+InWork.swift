@@ -29,6 +29,12 @@ extension ProjectList {
     /// What the projects island lists in the tab shown.
     var shownSections: [ProjectSection] { showsInWork ? [inWorkSection] : sections }
 
+    /// `shownSections` while a project is dragged: an empty Pinned and
+    /// Projects are listed too, as places to drop it (F40).
+    var dropSections: [ProjectSection] {
+        showsInWork ? [inWorkSection] : ProjectSection.sections(of: projects, groupOrder: groupOrder, keepsEmpty: true)
+    }
+
     /// Previous / Next Project walk the list shown; an empty In Work, Projects.
     var shownOrder: [ProjectID] {
         let listed = inWorkSection.projects.map(\.id)

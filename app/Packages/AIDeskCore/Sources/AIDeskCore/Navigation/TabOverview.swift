@@ -116,6 +116,39 @@ public enum TabOverview {
         return nil
     }
 
+    /// The highlighted tab once the list changed (a tab closed with ⌘⌫, a
+    /// group emptied): the same tab where it is listed now, else the tab
+    /// that took its place in its card row or column, else `first`. A spot
+    /// left on a closed tab would let Return open it again from History.
+    public static func keep(
+        _ spot: Spot?, from old: Layout, in layout: Layout, shown: [Int], needsShown: Int
+    ) -> Spot? {
+        guard let spot else { return first(in: layout, shown: shown) }
+        let cards = Array(layout.needs.prefix(needsShown))
+        func rows(_ column: Int) -> [Entry] {
+            Array(layout.columns[column].entries.prefix(shown[safe: column] ?? 0))
+        }
+        if spot.column == nil {
+            if cards.contains(where: { $0.id == spot.id }) { return spot }
+        } else if let column = layout.columns.indices.first(where: { rows($0).contains { $0.id == spot.id } }) {
+            return Spot(column: column, id: spot.id)
+        }
+        // The tab left the list: its neighbour in the same place.
+        if spot.column == nil {
+            if let index = old.needs.firstIndex(where: { $0.id == spot.id }), !cards.isEmpty {
+                return Spot(column: nil, id: cards[min(index, cards.count - 1)].id)
+            }
+        } else if let oldColumn = spot.column, old.columns.indices.contains(oldColumn),
+            let index = old.columns[oldColumn].entries.firstIndex(where: { $0.id == spot.id }),
+            let column = layout.columns.firstIndex(where: { $0.id == old.columns[oldColumn].id }),
+            !rows(column).isEmpty
+        {
+            let list = rows(column)
+            return Spot(column: column, id: list[min(index, list.count - 1)].id)
+        }
+        return first(in: layout, shown: shown)
+    }
+
     /// The arrow keys over the sheet. The columns wrap `perRow` to a row;
     /// `shown` is how many rows each column shows, `needsShown` how many
     /// cards. ↑ / ↓ go along a column and on to the column above or below,

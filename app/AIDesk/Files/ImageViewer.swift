@@ -29,7 +29,7 @@ final class ImageViewState {
     var isPlaying = false
 
     var scale: Double {
-        if case .scale(let scale) = zoom { return scale }
+        if case .scale(let scale) = zoom { return min(scale, maximumScale) }
         return fitScale
     }
 
@@ -45,6 +45,9 @@ final class ImageViewState {
     func show(_ facts: ImageFacts?, maximumScale: Double = ImageZoom.maximum) {
         self.facts = facts
         self.maximumScale = maximumScale
+        // An edit that made the drawing larger lowers the ceiling: the
+        // percent and the − / + buttons follow what is drawn.
+        if case .scale(let scale) = zoom, scale > maximumScale { zoom = .scale(maximumScale) }
         shownRevision += 1
     }
 
@@ -73,6 +76,9 @@ struct LoadedPicture: @unchecked Sendable {
     /// Seconds each frame shows; empty when not animated.
     let delays: [Double]
     let source: CGImageSource?
+    /// The longer side every frame is decoded at, for a reduced copy; nil
+    /// decodes the frames at their own size.
+    let reducedSide: Int?
 }
 
 enum PictureLoad: Sendable {
@@ -125,13 +131,24 @@ enum PictureReader {
             facts.frames = count
             delays = (0..<count).map { delay(of: source, at: $0) }
         }
-        return .picture(LoadedPicture(image: image, facts: facts, delays: delays, source: isAnimated ? source : nil))
+        return .picture(
+            LoadedPicture(
+                image: image, facts: facts, delays: delays, source: isAnimated ? source : nil,
+                reducedSide: isReduced ? ImageLimits.reducedSide : nil))
     }
 
-    /// One frame of an animation.
+    /// One frame of an animation, reduced as the first one was: Play must
+    /// not decode a large animation whole.
     nonisolated static func frame(of picture: LoadedPicture, at index: Int) -> CGImage? {
         guard let source = picture.source else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, index, nil)
+        guard let side = picture.reducedSide else { return CGImageSourceCreateImageAtIndex(source, index, nil) }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: side,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary)
     }
 
     /// An icon's largest size; else the primary image (HEIC) or the first.
@@ -198,15 +215,22 @@ struct PictureView: View {
                 }
             }
         }
-        // Read again when the file changes on disk (its load replaces the text).
-        .task(id: document.textGeneration) {
+        // Read again when the file changes on disk (its load replaces the
+        // text). Another document is another view (`.id` in `EditorContent`);
+        // the key keeps two files of the same generation apart all the same.
+        .task(id: DocumentGeneration(document: document.key, generation: document.textGeneration)) {
             let path = document.openedPath
             let result = await Task.detached(priority: .userInitiated) { PictureReader.read(path) }.value
             guard !Task.isCancelled else { return }
             frame = nil
             state.isPlaying = false
             load = result
-            if case .picture(let picture) = result { state.show(picture.facts) } else { state.show(nil) }
+            if case .picture(let picture) = result {
+                let side = Double(max(picture.facts.width, picture.facts.height))
+                state.show(picture.facts, maximumScale: ImageZoom.pictureMaximum(side: side))
+            } else {
+                state.show(nil)
+            }
         }
         // An animation never runs in a hidden tab.
         .onDisappear { state.isPlaying = false }
@@ -266,7 +290,7 @@ struct SVGPreview: View {
                 ImageMessage(symbol: "hourglass", title: "Drawing \(document.fileName)…")
             }
         }
-        .task(id: SVGKey(document: document.key, generation: document.textGeneration)) {
+        .task(id: DocumentGeneration(document: document.key, generation: document.textGeneration)) {
             // Typing waits for a pause; another document shows at once.
             if drawn == document.key { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
@@ -296,7 +320,8 @@ struct SVGPreview: View {
     }
 }
 
-private struct SVGKey: Hashable {
+/// A document's text as of one generation: what a picture or a drawing is read from.
+private struct DocumentGeneration: Hashable {
     let document: DocumentKey
     let generation: Int
 }
