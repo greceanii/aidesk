@@ -17,9 +17,9 @@ Source of truth for resuming: the next session continues from the first step tha
 | 22.2 F39 long commands under ▶ | DONE | 6beb00f; `SuggestedCommandTests` 18, `SuggestedCommandsTests` 9 (the two new ones failed on the old code) | The click read 4 rows above the cursor (the input 10 at most): a wrapped command lost its `!` and was taken back. Now up to 80 rows; the hint still only near the prompt; typed as `!` then 48-byte pieces 12 ms apart (a long burst is a paste to Claude Code). A real long command in Claude Code: the user's look in 22.10 |
 | 22.3 F41 the Copy Path/Reference freeze | SKIPPED | 10ac384; `perf-files.sh --large --git` | Not reproduced here: 108 006 files in a Git repository, a deep file, its folder, the root, by the tree and at the screen edge, with the current and the 1.1.0 popup: 7–33 ms a step, the longest stall 23 ms, no resize loop. Nothing in the menu's code scales with the project. Not reproduced on the work Mac either (the user, 2026-11-27): marked not reproduced by the user's agreement; if it comes back, a `sample` of the freeze (instructions given 2026-11-26) and then a fix. KNOWN-ISSUES in 22.10 |
 | 22.4a The sidebar's project icons in one column (the user, 2026-11-26) | DONE | 35cba23 | A project without worktrees had no chevron and its icon sat left; the chevron's place is kept, as in the repository rows. Build passes; the UI tests did not start (the automation permission prompt was cancelled). The user's look in 22.10 |
-| 22.4 F42 groups in the session history | DONE | ded7302; `TabGroupAppTests` 5 (new: across a restart) | A tab closed alone already kept its group; Close Group ungrouped before archiving — now the sessions stay in it (no chip without an open tab). The History row shows the group's label; Resume puts the tab back while the group exists, else beside the others. No schema change (no Q38 copy needed). Note: sessions made in one second may come back in another order after a restart while no tab was dragged (`createdAt` in seconds, then `rowid`) — seen in the test, not changed |
+| 22.4 F42 groups in the session history | DONE | ded7302, 2c3b312 (the test made stable); `TabGroupAppTests` 5 (new: across a restart) | A tab closed alone already kept its group; Close Group ungrouped before archiving — now the sessions stay in it (no chip without an open tab). The History row shows the group's label; Resume puts the tab back while the group exists, else beside the others. No schema change (no Q38 copy needed). Note: sessions made in one second may come back in another order after a restart while no tab was dragged (`createdAt` in seconds, then `rowid`) — seen in the test, not changed |
 | 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | IN_PROGRESS | 2b17214, d4f1924 | Chosen (see Decisions). The artifacts: not yet republished (the tools were not available in this session until now) |
-| 22.6 F38 image viewer | TODO | | |
+| 22.6 F38 image viewer | DONE | a0b5623; core `ImageFilesTests` 7, app `ImageViewerTests` 8, `SnapshotTests/images` (both themes, looked at: as the boards) | Pictures through ImageIO off the main thread (EXIF orientation; over 16 000 px a side or 256 MB decoded a reduced copy of 4 096 px; over a gigapixel refused; broken: Open as Text / Show in Finder); Fit never past 100 %, steps, pinch, Cmd+/-/0 while the picture has the focus; GIF/APNG/WebP first frame, play on a click, stopped when hidden. SVG: Code/Split/Preview (the mode in `MarkdownModes`), drawn by `NSImageView` after `SVGSanitizer` (no script, handler, foreignObject, entities or outside reference; a chip counts them). Found: a view drawn inside an `@Observable` will-set reads the old value — `ImageViewState.show` bumps a second property after. HEIC/TIFF/BMP/ICO only through ImageIO, not one by one in tests. The user's look in 22.10 |
 | 22.7 F40 project groups in the app | TODO | | |
 | 22.8 F43 "Projects / In Work" | TODO | | |
 | 22.9 F44 many groups and tabs | TODO | | |
@@ -55,10 +55,12 @@ Prototype choices (2026-11-26):
 
 ## Checks
 
+- 2026-11-27, after F38: `Scripts/test.sh core unit` — core 389 passed; unit 415, 3 failed: `HostileTerminalTests` and `AutosaveTests` pass alone (load of the full run, as before), `TabGroupAppTests` F42 failed on its own (sessions made in one millisecond: fixed in 2c3b312, 3 runs passed). `Scripts/lint.sh` clean.
+
 ## Running and manual checks
 
 ## Next actions
 
-Republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.6–22.9. F41: a `sample` only if the user sees it again.
+Republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.7–22.9. F41: a `sample` only if the user sees it again.
 
 ## Completion criteria
