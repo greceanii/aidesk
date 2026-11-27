@@ -81,9 +81,9 @@ After the fixes of PR 26's reviews: `app/build/AIDesk-beta-7d35f30.zip`, build *
 | The user's data | Not read or written by any test: temporary data folders and in-memory or temporary SQLite stores |
 | Artifacts (ADR-012) | **Not republished**: the artifact tools answer "aren't available to this session" (2026-11-27, after the read of the files was tried; nothing published or changed). Carried over: the system's token `tab-group-chip-text` (353d396), the prototype's board F29.3 (015ebd1) and the batch-3 boards (2b17214, d4f1924). `design/` holds the record |
 
-## The user's look at build 15
+## The user's look at build 16
 
-Waiting: `AIDesk-beta-d79d8af.zip` by `app/docs/USER-GUIDE.md`, "The check of build 15" — F37, F39 (a real long command in Claude Code), F42, F38, F40, F43, F44 (keys and VoiceOver in the overview), the sidebar icons, the version in About.
+2026-11-27: the user tried build 16 (`AIDesk-beta-7d35f30.zip`, the fixes of PR 26's reviews over build 15) and found nothing wrong ("вроде пока все ок"), and asked to merge. Not confirmed by name: the drop into an empty Pinned or Projects (F40), which no UI test can drive on this Mac (Q50).
 
 ## Limitations
 
