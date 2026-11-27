@@ -180,10 +180,20 @@ final class ShellState {
     var editingTabGroup: TabGroup.ID?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
-    var groupingProject: ProjectID?
+    /// A group of projects named in the sidebar's field (phase 22, F40).
+    var namingProjectGroup: ProjectGroupNaming?
+    /// A group of projects whose Delete Group… asks first (F40).
+    var deletingProjectGroup: String?
     /// The project of the Custom… sheet of Hide Until (phase 16, F10).
     var hidingUntilProject: ProjectID?
     var removingProject: ProjectID?
+
+    /// A new group (`renaming` nil), which `moving` goes into once named,
+    /// or a group being renamed.
+    struct ProjectGroupNaming: Equatable {
+        var renaming: String?
+        var moving: ProjectID?
+    }
 
     struct ClosingTabGroup: Equatable {
         let project: ProjectID

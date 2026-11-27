@@ -139,7 +139,7 @@ final class PerfScale {
         result["popup"] = try await popupSearch()
         result["storeSearch"] = await storeSearch()
         // Switches between saved sessions of projects far apart in the list.
-        let order = ProjectSection.sidebarOrder(of: model.projects.projects)
+        let order = model.projects.sidebarOrder
         let targets = (0..<20).compactMap { step -> SessionItem? in
             let project = order[(step * 17) % order.count]
             return model.tabs(of: project).first

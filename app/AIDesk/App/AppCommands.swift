@@ -137,6 +137,8 @@ struct AppCommands: Commands {
             .disabled(!windowIsOpen)
             Divider()
             AddProjectButton(model: model)
+            Button("New Group…") { model.newProjectGroup() }
+                .disabled(!windowIsOpen || !model.projects.isLoaded)
             if let project = model.selectedProject {
                 ProjectActions(model: model, project: project)
                     .disabled(!windowIsOpen)
@@ -337,7 +339,7 @@ struct ProjectActions: View {
                 }
             }
             if !model.projects.groups.isEmpty { MenuEntry.divider }
-            MenuEntry.button("New Group…") { model.shell.groupingProject = project.id }
+            MenuEntry.button("New Group…") { model.newProjectGroup(moving: project.id) }
             MenuEntry.button("No Group", isEnabled: project.groupName != nil) {
                 model.projects.setGroup(project.id, nil)
             }

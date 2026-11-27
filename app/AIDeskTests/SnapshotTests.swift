@@ -922,6 +922,36 @@ struct SnapshotTests {
         await stop(model)
     }
 
+    /// Phase 22 (F40): groups of projects in the user's order, an empty one,
+    /// and the name field of a new group.
+    @Test(arguments: [false, true])
+    func projectGroups(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        var ids: [String: ProjectID] = [:]
+        for name in ["lumen-shop", "quill-cms", "atlas-billing", "brook-admin", "orbit-docs", "tide-tools", "sandbox"] {
+            ids[name] = model.addProject(directory: "/private/tmp/aidesk-snapshots/\(name)").id
+        }
+        model.projects.setPinned(ids["lumen-shop"]!, true)
+        for name in ["quill-cms", "atlas-billing", "brook-admin"] { model.projects.setGroup(ids[name]!, "Clients") }
+        for name in ["orbit-docs", "tide-tools"] { model.projects.setGroup(ids[name]!, "Internal") }
+        model.projects.createGroup("Studio")
+        model.projects.moveGroup("Studio", before: nil)
+        model.selectProject(ids["lumen-shop"]!)
+        try await render(
+            ProjectSidebar(model: model).frame(width: 280, height: 520).background(DesignTokens.islandBackground),
+            model: model,
+            size: NSSize(width: 280, height: 520), dark: dark, name: "project-groups-\(theme)", chrome: false)
+        model.newProjectGroup()
+        try await render(
+            ProjectSidebar(model: model).frame(width: 280, height: 520).background(DesignTokens.islandBackground),
+            model: model,
+            size: NSSize(width: 280, height: 520), dark: dark, name: "project-groups-new-\(theme)", chrome: false)
+        model.cancelNamingProjectGroup()
+    }
+
     /// Phase 15 (15.12): the system's small components in every state, next
     /// to their cards in the design system.
     @Test(arguments: [false, true])

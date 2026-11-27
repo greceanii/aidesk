@@ -149,7 +149,7 @@ extension AppModel {
 
     /// The previous or next project in sidebar order, wrapping around.
     func selectNeighbourProject(forward: Bool) {
-        let order = ProjectSection.sidebarOrder(of: projects.projects)
+        let order = projects.sidebarOrder
         guard !order.isEmpty else { return }
         let index = selectedProjectID.flatMap { order.firstIndex(of: $0) }
         let next = index.map { ($0 + (forward ? 1 : -1) + order.count) % order.count } ?? 0

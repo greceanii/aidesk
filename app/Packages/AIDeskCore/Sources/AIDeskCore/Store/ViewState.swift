@@ -109,6 +109,9 @@ public struct SavedState: Hashable, Sendable {
     public var markdownModes: [SavedMarkdownMode]
     /// The Codex tabs started as "Codex — Full Access" (phase 21, F31), of sessions that still exist.
     public var fullAccess: [SavedFullAccess]
+    /// The groups of projects in the user's order, empty ones included
+    /// (phase 22, F40). A project's group is its own `group`.
+    public var projectGroups: [String]
 
     public init(
         projects: [Project] = [], workspaces: [Workspace] = [], sessions: [Session] = [],
@@ -116,7 +119,7 @@ public struct SavedState: Hashable, Sendable {
         projectViews: [ProjectView] = [], attention: [SavedAttention] = [],
         tabOrder: [SavedTabOrder] = [], hiddenUntil: [SavedHiddenUntil] = [], foldedTrees: [SavedFoldedTree] = [],
         tabGroups: [SavedTabGroup] = [], notices: [SavedNotice] = [], markdownModes: [SavedMarkdownMode] = [],
-        fullAccess: [SavedFullAccess] = []
+        fullAccess: [SavedFullAccess] = [], projectGroups: [String] = []
     ) {
         self.projects = projects
         self.workspaces = workspaces
@@ -133,6 +136,7 @@ public struct SavedState: Hashable, Sendable {
         self.notices = notices
         self.markdownModes = markdownModes
         self.fullAccess = fullAccess
+        self.projectGroups = projectGroups
     }
 }
 

@@ -27,6 +27,7 @@ extension AppModel {
         }
         persistence.remember(saved)
         projects.restore(saved.projects)
+        projects.restoreGroups(saved.projectGroups)
         for workspace in saved.workspaces {
             workspaces[workspace.id] = workspace
             if workspace.kind == .shared { workspaceIDs[workspace.projectID] = workspace.id }

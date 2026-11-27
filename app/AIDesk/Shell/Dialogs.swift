@@ -102,6 +102,12 @@ struct SessionDialogs: ViewModifier {
             + "started are ended. \(after)"
     }
 
+    /// Deleting a group of projects (phase 22, F40): nothing but the group goes.
+    static func deleteProjectGroupMessage(count: Int) -> String {
+        let projects = count == 1 ? "Its project moves" : "Its \(count) projects move"
+        return "\(projects) to Projects. No project, session or file is closed or deleted."
+    }
+
     /// As closing a live session says (F6), for the group's running ones (F29).
     static func closeGroupMessage(_ request: ShellState.ClosingTabGroup) -> String {
         let name = request.name.isEmpty ? "the group" : request.name
@@ -152,16 +158,7 @@ struct ProjectDialogs: ViewModifier {
             .onChange(of: model.shell.renamingProject) {
                 draft = model.projects.project(model.shell.renamingProject)?.name ?? ""
             }
-            .alert("New Group", isPresented: isPresent(\.groupingProject), presenting: model.shell.groupingProject) {
-                id in
-                TextField("Group name", text: $draft)
-                Button("Move") { model.projects.setGroup(id, draft) }
-                    .keyboardShortcut(.defaultAction)
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Projects of a group are listed together in the sidebar.")
-            }
-            .onChange(of: model.shell.groupingProject) { draft = "" }
+            .modifier(DeleteProjectGroupDialog(model: model))
             .sheet(isPresented: isPresent(\.hidingUntilProject)) {
                 if let id = model.shell.hidingUntilProject, let project = model.projects.project(id) {
                     HideUntilSheet(model: model, project: project)
@@ -348,5 +345,25 @@ struct DocumentDialogs: ViewModifier {
         Binding(
             get: { model.shell[keyPath: keyPath] != nil },
             set: { if !$0 { model.shell[keyPath: keyPath] = nil } })
+    }
+}
+
+/// Delete Group… of a group with projects (phase 22, F40): asked once.
+private struct DeleteProjectGroupDialog: ViewModifier {
+    let model: AppModel
+
+    func body(content: Content) -> some View {
+        content.alert(
+            "Delete the group “\(model.shell.deletingProjectGroup ?? "")”?",
+            isPresented: Binding(
+                get: { model.shell.deletingProjectGroup != nil },
+                set: { if !$0 { model.shell.deletingProjectGroup = nil } }),
+            presenting: model.shell.deletingProjectGroup
+        ) { name in
+            Button("Delete Group", role: .destructive) { model.projects.deleteGroup(name) }
+            Button("Cancel", role: .cancel) {}
+        } message: { name in
+            Text(SessionDialogs.deleteProjectGroupMessage(count: model.projects.projectCount(ofGroup: name)))
+        }
     }
 }

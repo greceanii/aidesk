@@ -156,7 +156,7 @@ struct SessionListPopup: View {
     private var projectRows: [Row] {
         guard scope == .everything, filter != .history else { return [] }
         let words = query.split(whereSeparator: \.isWhitespace)
-        return ProjectSection.sidebarOrder(of: model.projects.projects).compactMap(model.projects.project)
+        return model.projects.sidebarOrder.compactMap(model.projects.project)
             .filter { project in
                 words.allSatisfy {
                     project.name.localizedStandardContains($0) || project.rootPath.localizedStandardContains($0)
