@@ -570,6 +570,29 @@ struct OverviewSearchField: NSViewRepresentable {
     }
 }
 
+/// The sheet over the terminal while shown, the terminal dimmed; a click
+/// on the dimmed part closes it. Its own view, so showing and hiding the
+/// sheet updates only this, not the workspace around it.
+struct TabOverviewLayer: View {
+    let model: AppModel
+    let project: Project
+
+    var body: some View {
+        if model.shell.isTabOverviewShown {
+            ZStack {
+                Rectangle()
+                    .fill(DesignTokens.islandBackground.opacity(0.7))
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.shell.isTabOverviewShown = false }
+                    .accessibilityHidden(true)
+                TabOverviewSheet(model: model, project: project)
+                    .padding(.horizontal, DesignTokens.space20)
+                    .padding(.vertical, DesignTokens.space16)
+            }
+        }
+    }
+}
+
 /// The strip's Tab Overview button, before All N: the 2×2 grid, pressed
 /// while the overview is open; in every project, so its place never moves.
 struct TabOverviewButton: View {
