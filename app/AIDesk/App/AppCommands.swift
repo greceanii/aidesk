@@ -205,6 +205,11 @@ struct AppCommands: Commands {
             Divider()
         }
         CommandGroup(before: .windowList) {
+            Button(model.shell.isTabOverviewShown ? "Hide Tab Overview" : "Show Tab Overview") {
+                model.toggleTabOverview()
+            }
+            .keyboardShortcut(TabGroupMenu.overviewShortcut)
+            .disabled(!windowIsOpen || model.selectedProject == nil)
             Group {
                 Button("Move Tab Left") { if let item = model.currentSession { model.moveTab(item, left: true) } }
                     .keyboardShortcut("[", modifiers: [.shift, .option, .command])

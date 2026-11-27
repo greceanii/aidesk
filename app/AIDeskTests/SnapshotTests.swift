@@ -952,6 +952,72 @@ struct SnapshotTests {
         model.cancelNamingProjectGroup()
     }
 
+    /// Phase 22 (F44, E1): Tab Overview over 11 groups and 42 tabs, seven of
+    /// them failed or finished (a restored wait for input would be dropped).
+    @Test(arguments: [false, true])
+    func tabOverview(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: "/private/tmp/aidesk-snapshots/lumen-shop").id
+        let groups: [(String, TabGroupColor, [String])] = [
+            (
+                "API", .blue,
+                ["Coupon rounding", "Checkout totals", "API server", "Refund webhook", "Rate limits", "Retries"]
+            ),
+            ("Docs", .green, ["Release notes", "README pass", "Changelog"]),
+            ("Billing", .red, ["Invoice PDF", "Queue", "Tax rules", "Dunning"]),
+            ("Search", .yellow, ["Facets", "Index rebuild", "Synonyms"]),
+            ("Mobile", .pink, ["Push tokens", "Deep links", "App review", "Crash fix"]),
+            ("Infra", .teal, ["Deploy dry run", "Terraform plan", "Backups"]),
+            ("Admin", .purple, ["Filters", "Roles", "Audit log", "Exports"]),
+            ("QA", .orange, ["Flaky tests", "E2E cart", "Snapshot fix"]),
+            ("Design", .grey, ["Tokens", "Icons", "Spacing"]),
+            ("Data", .blue, ["Backfill", "Reports", "CSV export"]),
+            ("Legacy", .red, ["PHP 8.3", "Shims"]),
+        ]
+        var byTitle: [String: SessionItem] = [:]
+        let providers: [SessionProvider] = [.claude, .codex, .shell]
+        var index = 0
+        for (name, color, titles) in groups {
+            var group: TabGroup.ID?
+            for title in titles {
+                let item = try #require(
+                    model.addRecord(title: title, provider: providers[index % 3], in: project, visibility: .visible))
+                index += 1
+                byTitle[title] = item
+                if let group { model.addTab(item, to: group) } else { group = model.addTabToNewGroup(item) }
+            }
+            model.renameTabGroup(group!, in: project, to: name)
+            model.recolorTabGroup(group!, in: project, to: color)
+        }
+        for title in ["Scratch", "Notes", "Logs", "Sandbox"] {
+            let item = try #require(model.addRecord(title: title, provider: .shell, in: project, visibility: .visible))
+            byTitle[title] = item
+        }
+        model.shell.editingTabGroup = nil
+        model.activate(byTitle["Checkout totals"]!)
+        let waiting: [(String, AttentionItem.Reason)] = [
+            ("Flaky tests", .agentError), ("Push tokens", .agentError), ("Release notes", .agentError),
+            ("Filters", .taskCompleted), ("Facets", .taskCompleted), ("Coupon rounding", .taskCompleted),
+            ("README pass", .taskCompleted),
+        ]
+        model.restoreAttention(
+            waiting.enumerated().map { offset, entry in
+                SavedAttention(
+                    session: byTitle[entry.0]!.id, reason: entry.1,
+                    since: Date(timeIntervalSinceNow: Double(offset) * 60 - 3600),
+                    marked: false)
+            })
+        model.shell.isWindowOpen = true
+        model.shell.isTabOverviewShown = true
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "tab-overview-\(theme)")
+        model.shell.isTabOverviewShown = false
+    }
+
     /// Phase 22 (F43): the Projects and In Work tabs, the stars, and an empty In Work.
     @Test(arguments: [false, true])
     func inWork(dark: Bool) async throws {

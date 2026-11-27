@@ -187,6 +187,7 @@ struct WorkspaceView: View {
                 VStack(spacing: 0) {
                     TabStrip(model: model, project: project)
                     TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                        .overlay { tabOverview(project) }
                 }
                 .frame(width: panes.left)
                 .island()
@@ -204,8 +205,27 @@ struct WorkspaceView: View {
             VStack(spacing: 0) {
                 TabStrip(model: model, project: project)
                 TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                    .overlay { tabOverview(project) }
             }
             .island()
+        }
+    }
+
+    /// Tab Overview (phase 22, F44): over the terminal, which is dimmed; a
+    /// click on the dimmed part closes it.
+    @ViewBuilder
+    private func tabOverview(_ project: Project) -> some View {
+        if model.shell.isTabOverviewShown {
+            ZStack {
+                Rectangle()
+                    .fill(DesignTokens.islandBackground.opacity(0.7))
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.shell.isTabOverviewShown = false }
+                    .accessibilityHidden(true)
+                TabOverviewSheet(model: model, project: project)
+                    .padding(.horizontal, DesignTokens.space20)
+                    .padding(.vertical, DesignTokens.space16)
+            }
         }
     }
 }

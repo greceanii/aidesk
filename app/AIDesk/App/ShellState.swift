@@ -180,6 +180,10 @@ final class ShellState {
     var editingTabGroup: TabGroup.ID?
     var deleting: SessionItem?
     var renamingProject: ProjectID?
+    /// Tab Overview (phase 22, F44), and whether the tabs that need the
+    /// user lead its columns (on by default; kept while the app runs).
+    var isTabOverviewShown = false
+    var overviewNeedsFirst = true
     /// A group of projects named in the sidebar's field (phase 22, F40).
     var namingProjectGroup: ProjectGroupNaming?
     /// A group of projects whose Delete Group… asks first (F40).
