@@ -21,7 +21,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | IN_PROGRESS | 2b17214, d4f1924 | Chosen (see Decisions). The artifacts: not yet republished (the tools were not available in this session until now) |
 | 22.6 F38 image viewer | DONE | a0b5623; core `ImageFilesTests` 7, app `ImageViewerTests` 8, `SnapshotTests/images` (both themes, looked at: as the boards) | Pictures through ImageIO off the main thread (EXIF orientation; over 16 000 px a side or 256 MB decoded a reduced copy of 4 096 px; over a gigapixel refused; broken: Open as Text / Show in Finder); Fit never past 100 %, steps, pinch, Cmd+/-/0 while the picture has the focus; GIF/APNG/WebP first frame, play on a click, stopped when hidden. SVG: Code/Split/Preview (the mode in `MarkdownModes`), drawn by `NSImageView` after `SVGSanitizer` (no script, handler, foreignObject, entities or outside reference; a chip counts them). Found: a view drawn inside an `@Observable` will-set reads the old value — `ImageViewState.show` bumps a second property after. HEIC/TIFF/BMP/ICO only through ImageIO, not one by one in tests. The user's look in 22.10 |
 | 22.7 F40 project groups in the app | DONE | 90b20b3; core `ProjectGroupsTests` 5, app `ProjectGroupAppTests` 2 (across a restart), `ProjectListTests`, `ProjectPinTests`; `SnapshotTests/projectGroups` (looked at: as the board) | No schema change: the order (empty groups too) is the setting `projectGroups`; a project's group stays `project.groupName` — no Q38 copy needed. Groups only projects name (projects.json, ADR-009 import) follow the saved ones by name, never twice. Name field inline (Return/Esc/leaving keeps a typed name); group menu; drag a project into any section (Pinned pins, Projects ungroups), drag a group by its header (`SidebarDrop`). A group whose only projects are pinned is deleted without asking. The drags themselves only by the user (UI tests need the Automation approval) — 22.10 |
-| 22.8 F43 "Projects / In Work" | TODO | | |
+| 22.8 F43 "Projects / In Work" | DONE | 50a5a5b; core `InWorkTests` 2, app `InWorkAppTests` 2 (list and tab across two restarts, order, Hide Until…, Pinned, a removed project), `ProjectGroupAppTests`, `ProjectListTests`, `ProjectPinTests`; `SnapshotTests/inWork` (looked at: as the board, variant A) | Variant A: ☆ on hover, ★ while in the list, in both tabs; Add to / Remove from In Work in the project menu; ⌃⌘1 / ⌃⌘2. Setting `inWork` (`SavedInWork`), no schema change — no Q38 copy. The star's hover and the drag in the tab only by the user — 22.10 |
 | 22.9 F44 many groups and tabs | TODO | | |
 | 22.10 Version 1.1.1, tests, perf-smoke, documents, zip, report | TODO | | |
 
@@ -61,6 +61,6 @@ Prototype choices (2026-11-26):
 
 ## Next actions
 
-Republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.8–22.9. F41: a `sample` only if the user sees it again.
+Republish both artifacts (phase 21's carried over and the batch-3 boards); then 22.9. F41: a `sample` only if the user sees it again.
 
 ## Completion criteria
