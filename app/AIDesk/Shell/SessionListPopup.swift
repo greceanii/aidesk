@@ -156,7 +156,7 @@ struct SessionListPopup: View {
     private var projectRows: [Row] {
         guard scope == .everything, filter != .history else { return [] }
         let words = query.split(whereSeparator: \.isWhitespace)
-        return ProjectSection.sidebarOrder(of: model.projects.projects).compactMap(model.projects.project)
+        return model.projects.sidebarOrder.compactMap(model.projects.project)
             .filter { project in
                 words.allSatisfy {
                     project.name.localizedStandardContains($0) || project.rootPath.localizedStandardContains($0)
@@ -334,6 +334,18 @@ struct SessionRowContent: View {
                     .foregroundStyle(DesignTokens.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                // The group it was in (F42): resuming puts the tab back there.
+                if !item.hasTab, let group = model.historyGroup(of: item) {
+                    TabGroupChip.label(name: group.name, color: group.color)
+                        .fixedSize()
+                        .help(
+                            "In the group “\(group.name.isEmpty ? group.color.displayName : group.name)”: "
+                                + "resuming puts the tab back into it"
+                        )
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Group \(group.name.isEmpty ? group.color.displayName : group.name)")
+                        .accessibilityIdentifier("session-row-group")
+                }
                 if let note {
                     Text("Note · \(note)")
                         .font(DesignTokens.secondaryFont)

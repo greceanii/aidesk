@@ -181,6 +181,9 @@ struct SuggestedCommandTests {
         var completesPaths = false
         /// Return closes the completion list first; the next one runs.
         var firstReturnClosesCompletion = false
+        /// The input wraps at this width, its next rows indented by the
+        /// prompt's two columns, as Claude Code draws a long input.
+        var columns = Int.max
         private(set) var ran: [String] = []
 
         init(draft: String = "", entersShellMode: Bool = true) {
@@ -220,7 +223,14 @@ struct SuggestedCommandTests {
             let input = inShellMode ? "!\u{A0}" + text.dropFirst() : "❯ " + text
             let hint =
                 inShellMode ? (completesPaths ? "  ❯ /private/tmp/x.sh" : "  ! for shell mode") : "  ? for shortcuts"
-            return SuggestedCommands.PromptScreen(rows: [rule, input, rule, hint], cursorRow: 1)
+            var rows = [String(input.prefix(columns))]
+            var rest = input.dropFirst(rows[0].count)
+            while !rest.isEmpty {
+                let part = rest.prefix(columns - 2)
+                rows.append("  " + part)
+                rest = rest.dropFirst(part.count)
+            }
+            return SuggestedCommands.PromptScreen(rows: [rule] + rows + [rule, hint], cursorRow: rows.count)
         }
     }
 
@@ -300,6 +310,73 @@ struct SuggestedCommandTests {
         #expect(rows == ["old output 20", "──────", "! ls", "──────", "! for shell mode"])
         #expect(prompt.cursorRow == 2)
         #expect(SuggestedCommands.inputHolds("! ls", inShellMode: prompt))
+    }
+
+    /// F39 (the user's report of 2026-11-26): a long command wraps over many
+    /// rows of the input; its `!` is on the first one, far above the cursor.
+    @Test func aLongCommandWrappedOverManyRowsRuns() async {
+        let long =
+            "! cd /private/tmp/aidesk-fixtures/proj-a && "
+            + (1...24).map { "php artisan tenants:run migrate --tenant=\($0) --force" }.joined(separator: " && ")
+        let prompt = FakePrompt()
+        prompt.columns = 60
+        #expect(await click(prompt, long) == .ran)
+        #expect(prompt.ran == [long])
+        #expect(!prompt.typed.contains(0x7F))
+    }
+
+    /// The `!` goes alone, then the rest in small pieces: a long text that
+    /// arrives at once is taken for a paste by Claude Code.
+    @Test func aCommandIsTypedInSmallPiecesAfterItsBang() {
+        let long = "! echo " + String(repeating: "ä", count: 100) + " done"
+        let pieces = SuggestedCommandRun.typingPieces(of: long)
+        #expect(pieces.first == "!")
+        #expect(pieces.joined() == long)
+        #expect(pieces.allSatisfy { $0.utf8.count <= SuggestedCommandRun.typingPiece })
+        #expect(SuggestedCommandRun.typingPieces(of: "").isEmpty)
+    }
+
+    /// On the live screen: the rows read above the cursor reach the first
+    /// row of a long input; the agent's reply naming the shell mode further
+    /// up does not count as the hint.
+    @Test func theLiveScreenReachesTheStartOfALongInput() {
+        let screen = ShadowScreen(columns: 40, rows: 30)
+        let reply = "Use the shell mode: type ! then the command."
+        let input = "!\u{A0}" + String(repeating: "x", count: 300)
+        var rows = [String(input.prefix(40))]
+        var rest = input.dropFirst(40)
+        while !rest.isEmpty {
+            rows.append("  " + rest.prefix(38))
+            rest = rest.dropFirst(38)
+        }
+        let text = ([reply, "", "────"] + rows).joined(separator: "\r\n")
+        screen.feed(Array(text.utf8)[...])
+        let prompt = screen.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt)
+        #expect(SuggestedCommands.inputHolds("! " + String(repeating: "x", count: 300), inShellMode: prompt))
+        // Before typing: the reply alone, six rows up, is not the hint.
+        let empty = ShadowScreen(columns: 40, rows: 30)
+        empty.feed(Array(([reply, "", "", "", "", "", "────", "❯ "].joined(separator: "\r\n")).utf8)[...])
+        #expect(!SuggestedCommands.showsShellMode(empty.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt)))
+    }
+
+    /// F39 in a low pane: a 409-character input wraps over more rows than
+    /// the pane has, its `!` scrolled off the screen; it is read all the same.
+    @Test func aLongInputTallerThanTheScreenIsReadFromTheScrollback() {
+        let input = "!\u{A0}" + String(repeating: "y", count: 407)
+        var rows = [String(input.prefix(40))]
+        var rest = input.dropFirst(40)
+        while !rest.isEmpty {
+            rows.append("  " + rest.prefix(38))
+            rest = rest.dropFirst(38)
+        }
+        for height in [20, 8] {
+            let screen = ShadowScreen(columns: 40, rows: height)
+            screen.feed(Array((["Run this:", "", "────"] + rows).joined(separator: "\r\n").utf8)[...])
+            let prompt = screen.promptScreen(above: SuggestedCommandRun.rowsAbovePrompt)
+            #expect(
+                SuggestedCommands.inputHolds("! " + String(repeating: "y", count: 407), inShellMode: prompt),
+                "\(height) rows")
+        }
     }
 
     @Test func aPromptAlreadyInShellModeGetsNothing() async {

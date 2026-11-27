@@ -6,9 +6,21 @@
 # file changes (`AIDesk/Diagnostics/PerfFiles.swift`). Keep the window on
 # screen and do not use the Mac meanwhile (about a minute after the build).
 # The project and the data are in temporary directories, removed at the end.
-# Usage: Scripts/perf-files.sh
+# Usage: Scripts/perf-files.sh [--large] [--git]
+#   --large  50 000 more files in `packages/` (over 100 000 in all; phase 22, F41)
+#   --git    the project is a Git repository with every file committed (a Git
+#            of the fixture's own: no user or system configuration)
 set -euo pipefail
 source "${0:A:h}/common.sh"
+large=0
+with_git=0
+for argument in "$@"; do
+  case $argument in
+    --large) large=1 ;;
+    --git) with_git=1 ;;
+    *) echo "unknown option: $argument" >&2; exit 2 ;;
+  esac
+done
 app=$("${0:A:h}/build.sh" Release | tail -1)
 out_dir="$build_dir/perf-files/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out_dir"
@@ -18,9 +30,10 @@ project="$work/Billing Platform"
 mkdir -p "$work/data" "$project"
 
 echo "perf-files: writing the project"
-/usr/bin/python3 -I - "$project" <<'PY'
+/usr/bin/python3 -I - "$project" "$large" <<'PY'
 import os, sys
 root = sys.argv[1]
+large = sys.argv[2] == "1"
 def write(path, text):
     full = os.path.join(root, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -70,8 +83,26 @@ item = '    {"id": %d, "name": "Payment %d", "amount": %d.5, "paid": true, "note
 write("big/report.json", "[\n" + "".join(item % (i, i, i) for i in range(55000)) + "    {}\n]\n")
 write("big/dump.sql", "INSERT INTO payments VALUES (1, 'x');\n" * 330000)
 write("README.md", "# Billing Platform\n")
+# A file with a long path, for the Copy Path/Reference menu (phase 22, F41).
+write("src/Modules/BillingReporting/Infrastructure/Persistence/Doctrine/Repositories/Quarterly/"
+      "InvoiceAggregates/QuarterlyInvoiceAggregateRepositoryImplementation.php", "<?php\n")
+if large:
+    for package in range(500):
+        for number in range(100):
+            write(f"packages/pkg{package}/src/Unit{number}.ts", "export const n = %d;\n" % number)
 PY
 echo "perf-files: $(find "$project" -type f | wc -l | tr -d ' ') files"
+if (( with_git )); then
+  echo "perf-files: committing the project to a Git repository of its own"
+  mkdir -p "$work/git-home"
+  fixture_git() {
+    env -i PATH=/usr/bin:/bin HOME="$work/git-home" GIT_CONFIG_NOSYSTEM=1 \
+      git -C "$project" -c user.name=perf -c user.email=perf@example.invalid "$@" >/dev/null
+  }
+  fixture_git init -q -b main
+  fixture_git add -A
+  fixture_git commit -q -m fixture
+fi
 env -i HOME="$HOME" USER="$USER" LOGNAME="${LOGNAME:-$USER}" SHELL="${SHELL:-/bin/zsh}" TMPDIR="$TMPDIR" \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
   /usr/bin/open -n -W "$app" --args --data-root "$work/data" --notifications record \

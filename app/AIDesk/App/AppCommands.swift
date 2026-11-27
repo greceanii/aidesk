@@ -135,8 +135,18 @@ struct AppCommands: Commands {
                     .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             }
             .disabled(!windowIsOpen)
+            Group {
+                // The projects island's tabs (phase 22, F43).
+                Toggle("Projects", isOn: projectsTab(false))
+                    .keyboardShortcut("1", modifiers: [.control, .command])
+                Toggle("In Work", isOn: projectsTab(true))
+                    .keyboardShortcut("2", modifiers: [.control, .command])
+            }
+            .disabled(!windowIsOpen || !model.projects.isLoaded)
             Divider()
             AddProjectButton(model: model)
+            Button("New Group…") { model.newProjectGroup() }
+                .disabled(!windowIsOpen || !model.projects.isLoaded)
             if let project = model.selectedProject {
                 ProjectActions(model: model, project: project)
                     .disabled(!windowIsOpen)
@@ -170,18 +180,36 @@ struct AppCommands: Commands {
             }
             // The terminal font size (phase 15); ⌘= also makes it bigger
             // (`AppDelegate`), as ⌘+ is typed with Shift on most layouts.
-            Button("Bigger") { model.terminalFont.bigger() }
-                .keyboardShortcut("+", modifiers: .command)
-                .disabled(!model.terminalFont.canGrow)
-            Button("Smaller") { model.terminalFont.smaller() }
-                .keyboardShortcut("-", modifiers: .command)
-                .disabled(!model.terminalFont.canShrink)
-            Button("Actual Size") { model.terminalFont.actualSize() }
-                .keyboardShortcut("0", modifiers: .command)
-                .disabled(model.terminalFont.isActualSize)
+            // A picture with the focus is zoomed instead (phase 22, F38).
+            if let image = model.focusedImage {
+                Button("Zoom In") { image.zoomIn() }
+                    .keyboardShortcut("+", modifiers: .command)
+                    .disabled(!image.canZoomIn)
+                Button("Zoom Out") { image.zoomOut() }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(!image.canZoomOut)
+                Button("Actual Size") { image.actualSize() }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .disabled(image.shownFacts == nil || image.zoom == .scale(1))
+            } else {
+                Button("Bigger") { model.terminalFont.bigger() }
+                    .keyboardShortcut("+", modifiers: .command)
+                    .disabled(!model.terminalFont.canGrow)
+                Button("Smaller") { model.terminalFont.smaller() }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(!model.terminalFont.canShrink)
+                Button("Actual Size") { model.terminalFont.actualSize() }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .disabled(model.terminalFont.isActualSize)
+            }
             Divider()
         }
         CommandGroup(before: .windowList) {
+            Button(model.shell.isTabOverviewShown ? "Hide Tab Overview" : "Show Tab Overview") {
+                model.toggleTabOverview()
+            }
+            .keyboardShortcut(TabGroupMenu.overviewShortcut)
+            .disabled(!windowIsOpen || model.selectedProject == nil)
             Group {
                 Button("Move Tab Left") { if let item = model.currentSession { model.moveTab(item, left: true) } }
                     .keyboardShortcut("[", modifiers: [.shift, .option, .command])
@@ -218,6 +246,17 @@ struct AppCommands: Commands {
 
     private var appearanceMode: Binding<AppearanceMode> {
         Binding(get: { model.appearance.mode }, set: { model.appearance.select($0) })
+    }
+
+    /// A tab of the projects island: checked while shown; choosing it shows
+    /// the island too (phase 22, F43).
+    private func projectsTab(_ inWork: Bool) -> Binding<Bool> {
+        Binding(
+            get: { model.projects.showsInWork == inWork },
+            set: { _ in
+                model.shell.isSidebarVisible = true
+                model.projects.showInWork(inWork)
+            })
     }
 
     private func toggleList(_ scope: SessionListScope?) {
@@ -317,6 +356,10 @@ struct ProjectActions: View {
         MenuEntry.button(project.isFavorite ? "Unpin" : "Pin") {
             model.projects.setPinned(project.id, !project.isFavorite)
         }
+        let isInWork = model.projects.isInWork(project.id)
+        MenuEntry.button(isInWork ? "Remove from In Work" : "Add to In Work") {
+            model.projects.setInWork(project.id, !isInWork)
+        }
         MenuEntry.submenu("Move to Group") {
             for group in model.projects.groups {
                 MenuEntry.button(group, isEnabled: project.groupName != group) {
@@ -324,7 +367,7 @@ struct ProjectActions: View {
                 }
             }
             if !model.projects.groups.isEmpty { MenuEntry.divider }
-            MenuEntry.button("New Group…") { model.shell.groupingProject = project.id }
+            MenuEntry.button("New Group…") { model.newProjectGroup(moving: project.id) }
             MenuEntry.button("No Group", isEnabled: project.groupName != nil) {
                 model.projects.setGroup(project.id, nil)
             }

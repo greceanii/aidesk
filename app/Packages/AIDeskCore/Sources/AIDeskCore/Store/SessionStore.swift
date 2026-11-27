@@ -53,6 +53,10 @@ public protocol SessionStore: ProjectStore {
     func save(_ markdownModes: [SavedMarkdownMode]) async throws
     /// Replaces the saved Full Access tabs (phase 21, F31).
     func save(_ fullAccess: [SavedFullAccess]) async throws
+    /// Replaces the saved order of the groups of projects (phase 22, F40).
+    func save(projectGroups: [String]) async throws
+    /// Replaces the saved In Work list and tab (phase 22, F43).
+    func save(_ inWork: SavedInWork) async throws
 
     /// Adds or replaces a segment of a run's recording index.
     func save(_ segment: TranscriptSegment) async throws

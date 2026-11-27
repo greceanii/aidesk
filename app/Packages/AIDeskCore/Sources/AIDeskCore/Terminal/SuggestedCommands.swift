@@ -223,11 +223,19 @@ public enum SuggestedCommands {
         }
     }
 
+    /// Rows above the cursor where the shell mode's hint is looked for: the
+    /// prompt's frame. The agent's reply above it may well name the mode.
+    public static let hintRowsAbove = 4
+    /// The most rows an input is read up through (F39): a long command wraps
+    /// over many rows of the prompt, its `!` on the first one.
+    public static let maximumInputRows = 80
+
     /// The agent CLI is in its shell mode: its hint shows, or its input
     /// starts with the shell mode's `!` in the prompt's own column, where
     /// the prompt otherwise draws its mark (Claude Code `❯`, Codex `›`).
     public static func showsShellMode(_ screen: PromptScreen) -> Bool {
-        showsShellMode(screen.rows) || shellModeInput(screen) != nil
+        let near = screen.rows.indices.contains(screen.cursorRow) ? max(0, screen.cursorRow - hintRowsAbove) : 0
+        return showsShellMode(Array(screen.rows[near...])) || shellModeInput(screen) != nil
     }
 
     /// The input is in the shell mode and holds exactly `command` (a
@@ -246,7 +254,9 @@ public enum SuggestedCommands {
     private static func shellModeInput(_ screen: PromptScreen) -> String? {
         guard screen.rows.indices.contains(screen.cursorRow) else { return nil }
         var first = screen.cursorRow
-        while first > 0, first > screen.cursorRow - 10, isWrappedInput(screen.rows[first]) { first -= 1 }
+        while first > 0, first > screen.cursorRow - maximumInputRows, isWrappedInput(screen.rows[first]) {
+            first -= 1
+        }
         let head = screen.rows[first]
         guard head.first == "!" else { return nil }
         return String(head.dropFirst()) + screen.rows[(first + 1)..<(screen.cursorRow + 1)].joined()

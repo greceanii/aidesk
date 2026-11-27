@@ -91,6 +91,12 @@ final class TextDocument: Identifiable {
     @ObservationIgnored var viewState = DocumentViewState()
     /// The find bar of this file (phase 21, F33).
     let find = EditorFind()
+    /// A picture's or an SVG's zoom and facts (phase 22, F38).
+    let image = ImageViewState()
+    /// Text, Markdown, SVG or a picture, by the file's extension (F38).
+    let viewKind: FileViewKind
+    /// Open as Text was chosen for a picture that could not be shown.
+    var showsImageAsText = false
     /// A place the text view selects and scrolls to: a match of the find
     /// bar or a line Find in Files opened (F33).
     private(set) var reveal: TextReveal?
@@ -160,9 +166,15 @@ final class TextDocument: Identifiable {
         root = files.root
         fileName = (openedPath as NSString).lastPathComponent
         language = SyntaxLanguage.detect(fileName: fileName)
+        viewKind = FileViewKind.of(openedPath)
         observer.onEdit = { [weak self] in self?.textEdited() }
         storage.delegate = observer
     }
+
+    /// A picture file is shown as a picture, unless Open as Text was chosen
+    /// (F38). Its content is usually `.binary`; a picture that decodes as
+    /// text is still shown as a picture.
+    var showsPicture: Bool { viewKind == .picture && !showsImageAsText }
 
     /// The path under the workspace's folder ("src/Billing.php").
     var relativePath: String {

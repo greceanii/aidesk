@@ -16,6 +16,16 @@ final class ProjectList {
     /// In stored order (`Project.inListOrder`).
     private(set) var projects: [Project] = []
     private(set) var isLoaded = false
+    /// The groups in the user's order, empty ones included (phase 22, F40).
+    /// Every change is passed to `saveGroupOrder`.
+    private(set) var groupOrder: [String] = []
+    /// Saves the group order (the app's store, `SessionPersistence`).
+    @ObservationIgnored var saveGroupOrder: ([String]) -> Void = { _ in }
+    /// The day's projects in the user's order, and whether the In Work tab
+    /// is shown (phase 22, F43). Every change is passed to `saveInWork`.
+    private(set) var inWork: [ProjectID] = []
+    private(set) var showsInWork = false
+    @ObservationIgnored var saveInWork: (SavedInWork) -> Void = { _ in }
     /// The last load or save problem, as shown to the user.
     var problem: String?
 
@@ -32,11 +42,99 @@ final class ProjectList {
         self.time = time
     }
 
-    var sections: [ProjectSection] { ProjectSection.sections(of: projects) }
+    var sections: [ProjectSection] { ProjectSection.sections(of: projects, groupOrder: groupOrder) }
 
-    /// The groups in use, for the "Move to Group" menu.
-    var groups: [String] {
-        Set(projects.compactMap(\.groupName)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    /// Every project in the sidebar's order, for "previous / next project".
+    var sidebarOrder: [ProjectID] { ProjectSection.sidebarOrder(of: projects, groupOrder: groupOrder) }
+
+    /// The groups in the sidebar's order, for "Move to Group" and the
+    /// group's menu: the saved ones, then those only projects name.
+    var groups: [String] { ProjectGroupOrder.names(saved: groupOrder, projects: projects) }
+
+    // MARK: Groups (phase 22, F40)
+
+    /// The saved order, at the launch.
+    func restoreGroups(_ saved: [String]) {
+        groupOrder = ProjectGroupOrder.names(saved: saved, projects: [])
+    }
+
+    /// A new group, first among the groups; an existing name is that group.
+    /// Nil for a blank name.
+    @discardableResult
+    func createGroup(_ name: String) -> String? {
+        guard let name = ProjectGroupOrder.clean(name) else { return nil }
+        let names = groups
+        guard !names.contains(name) else { return name }
+        setGroupOrder([name] + names)
+        return name
+    }
+
+    /// Renames a group and moves its projects, pinned ones too. A name
+    /// another group has merges the two, in that group's place.
+    func renameGroup(_ old: String, to new: String) {
+        guard let new = ProjectGroupOrder.clean(new), new != old else { return }
+        let names = groups
+        let merged = names.contains(new)
+        for project in projects where project.groupName == old { setGroup(project.id, new) }
+        setGroupOrder(merged ? names.filter { $0 != old } : names.map { $0 == old ? new : $0 })
+    }
+
+    /// Deletes a group: its projects stay, without a group ("Projects").
+    func deleteGroup(_ name: String) {
+        let names = groups
+        for project in projects where project.groupName == name { setGroup(project.id, nil) }
+        setGroupOrder(names.filter { $0 != name })
+    }
+
+    /// The projects listed in a group; its pinned ones are listed among the
+    /// pinned (deleting the group takes it from them too, unseen).
+    func projectCount(ofGroup name: String) -> Int {
+        projects.count { $0.groupName == name && !$0.isFavorite }
+    }
+
+    func moveGroup(_ name: String, before target: String?) {
+        setGroupOrder(ProjectGroupOrder.moved(name, before: target, in: groups))
+    }
+
+    func stepGroup(_ name: String, up: Bool) {
+        setGroupOrder(ProjectGroupOrder.stepped(name, up: up, in: groups))
+    }
+
+    /// Moves a project into a section (a drag between sections, F40): into
+    /// Pinned pins it, into a group or Projects unpins it and sets its group;
+    /// then it stands before `target` there (nil: the section's end).
+    func move(_ id: ProjectID, to section: ProjectSection.Kind, before target: ProjectID?) {
+        guard let project = project(id) else { return }
+        switch section {
+        case .pinned:
+            if !project.isFavorite { setPinned(id, true) }
+        case .group(let name):
+            if project.isFavorite { setPinned(id, false) }
+            if project.groupName != name { setGroup(id, name) }
+        case .ungrouped:
+            if project.isFavorite { setPinned(id, false) }
+            if project.groupName != nil { setGroup(id, nil) }
+        case .inWork:
+            setInWorkList(Reorder.moved(inWork, moving: id, before: target))
+            return
+        }
+        move(id, before: target)
+    }
+
+    /// The In Work list and tab (F43); `ProjectList+InWork`.
+    func setInWork(_ ids: [ProjectID], shows: Bool, saving: Bool) {
+        var seen = Set<ProjectID>()
+        let unique = ids.filter { seen.insert($0).inserted }
+        guard unique != inWork || shows != showsInWork else { return }
+        inWork = unique
+        showsInWork = shows
+        if saving { saveInWork(SavedInWork(projects: unique, isShown: shows)) }
+    }
+
+    private func setGroupOrder(_ names: [String]) {
+        guard names != groupOrder else { return }
+        groupOrder = names
+        saveGroupOrder(names)
     }
 
     func project(_ id: ProjectID?) -> Project? {
@@ -130,6 +228,7 @@ final class ProjectList {
     /// Removes the record only; the directory and its files stay as they are.
     func remove(_ id: ProjectID) {
         projects.removeAll { $0.id == id }
+        if inWork.contains(id) { setInWorkList(inWork.filter { $0 != id }) }
         enqueue { store in try await store.deleteProject(id) }
     }
 

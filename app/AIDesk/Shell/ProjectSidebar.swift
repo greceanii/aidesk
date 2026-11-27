@@ -18,9 +18,14 @@ struct ProjectSidebar: View {
     /// no end to report, so what the list shows follows `slot` only, and a
     /// cancelled drag leaves this set (`ReorderDrag`).
     @State private var dragged: ProjectID?
-    /// Where it would land in its section, while the pointer is there.
-    @State private var slot: DropSlot?
+    /// Where it would land, in any section (F40), while the pointer is there.
+    @State private var slot: SidebarDrop.ProjectSlot?
+    /// A group being dragged by its header (F40), and the group it would
+    /// land before; `before` nil is after the last group.
+    @State private var draggedGroup: String?
+    @State private var groupSlot: GroupSlot?
     @State private var rows = ReorderRows<ProjectID>()
+    @State private var headers = ReorderRows<ProjectSection.Kind>()
     @State private var position = ScrollPosition()
     @State private var scrollY: CGFloat = 0
     @State private var listHeight: CGFloat = 0
@@ -28,18 +33,22 @@ struct ProjectSidebar: View {
 
     nonisolated private static let space = "project-list"
 
-    /// `before` nil is the section's end.
-    private struct DropSlot: Equatable {
-        let section: ProjectSection.Kind
-        var before: ProjectID?
+    private struct GroupSlot: Equatable {
+        var before: String?
     }
 
     /// The lines of the list in order, after the sections, the folded groups
     /// and the hidden projects.
     private var lines: [SidebarLine] {
         SidebarLine.lines(
-            sections: model.projects.sections, hidden: model.sidebarVisibility.hiddenProjects,
-            showsHidden: showsHiddenProjects, isExpanded: isExpanded)
+            sections: listedSections, hidden: model.sidebarVisibility.hiddenProjects,
+            showsHidden: showsHiddenProjects, isExpanded: isExpanded, naming: model.shell.namingProjectGroup)
+    }
+
+    /// The sections listed: while a project is dragged, an empty Pinned and
+    /// Projects too, to be dropped into (F40).
+    private var listedSections: [ProjectSection] {
+        dragged != nil ? model.projects.dropSections : model.projects.shownSections
     }
 
     var body: some View {
@@ -47,6 +56,9 @@ struct ProjectSidebar: View {
             SearchEverythingButton(model: model)
                 .padding([.horizontal, .top], DesignTokens.space8)
                 .padding(.bottom, DesignTokens.space6)
+            ProjectTabs(model: model)
+                .padding(.horizontal, DesignTokens.space8)
+                .padding(.bottom, DesignTokens.space2)
             if let problem = model.persistence.problem {
                 ProblemBanner(text: problem) { model.persistence.problem = nil }
                     .padding(.horizontal, DesignTokens.space8)
@@ -59,7 +71,9 @@ struct ProjectSidebar: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if model.projects.isLoaded, model.projects.projects.isEmpty {
+                    if model.projects.isLoaded, model.projects.showsInWork, lines.isEmpty {
+                        InWorkEmpty()
+                    } else if model.projects.isLoaded, model.projects.projects.isEmpty {
                         SectionHeader(title: "Projects")
                         Text("No projects yet.")
                             .font(DesignTokens.secondaryFont)
@@ -74,10 +88,7 @@ struct ProjectSidebar: View {
                     ForEach(lines) { line in
                         switch line {
                         case .header(let section, let count):
-                            SectionHeader(
-                                title: section.title, count: isGroup(section) ? count : nil,
-                                isCollapsible: isGroup(section), isExpanded: isExpanded(section)
-                            ) { toggle(section) }
+                            sectionHeader(section, count: count)
                         case .project(let project, let section, let isLast):
                             draggableRows(project, in: section, isLast: isLast)
                         case .hiddenHeader(let count):
@@ -87,6 +98,8 @@ struct ProjectSidebar: View {
                             ) { showsHiddenProjects.toggle() }
                         case .hiddenProject(let project):
                             VStack(alignment: .leading, spacing: 0) { projectRows(project) }
+                        case .nameField(let renaming):
+                            ProjectGroupNameField(model: model, initial: renaming ?? "")
                         }
                     }
                 }
@@ -112,14 +125,24 @@ struct ProjectSidebar: View {
             .onDrop(
                 of: [ReorderDrag.projectType],
                 delegate: ReorderDropDelegate(
-                    isDragging: { dragged != nil }, update: updateSlot, exited: { slot = nil },
+                    isDragging: { dragged != nil || draggedGroup != nil }, update: updateSlot,
+                    exited: {
+                        slot = nil
+                        groupSlot = nil
+                    },
                     drop: {
                         defer {
                             slot = nil
                             dragged = nil
+                            groupSlot = nil
+                            draggedGroup = nil
+                        }
+                        if let draggedGroup, let groupSlot {
+                            model.projects.moveGroup(draggedGroup, before: groupSlot.before)
+                            return true
                         }
                         guard let dragged, let slot else { return false }
-                        model.projects.move(dragged, before: slot.before)
+                        model.projects.move(dragged, to: slot.section, before: slot.before)
                         return true
                     })
             )
@@ -137,15 +160,20 @@ struct ProjectSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             projectRows(project)
         }
-        .opacity(slot != nil && dragged == project.id ? 0.35 : 1)
+        .opacity(isLifted(project.id, in: section.kind) ? 0.35 : 1)
         .overlay(alignment: .top) {
             if slot?.before == project.id { dropLine.offset(y: -1) }
         }
         .overlay(alignment: .bottom) {
-            if isLast, slot == DropSlot(section: section.kind, before: nil) { dropLine.offset(y: 1) }
+            if isLast, slot == SidebarDrop.ProjectSlot(section: section.kind, before: nil) {
+                dropLine.offset(y: 1)
+            } else if isLast, groupSlot == GroupSlot(before: nil), section.kind == lastGroup {
+                dropLine.offset(y: 1)
+            }
         }
         .onDrag {
             dragged = project.id
+            draggedGroup = nil
             return ReorderDrag.itemProvider(of: ReorderDrag.projectType)
         }
         .onGeometryChange(for: CGRect.self) {
@@ -163,28 +191,100 @@ struct ProjectSidebar: View {
             .padding(.horizontal, DesignTokens.space8)
     }
 
-    /// The place for the pointer: within the dragged project's own section,
-    /// a little around its rows; elsewhere the drop is refused (`UX.md`).
+    /// The place for the pointer (F40): a project lands in the section under
+    /// it — into Pinned it pins, into a group it joins it — before the row
+    /// there; a group lands between the groups.
     private func updateSlot(_ point: CGPoint) -> Bool {
         defer { scrollAtEdges(point.y) }
-        guard let dragged, let section = ProjectSection.section(of: dragged, in: model.projects.sections) else {
-            slot = nil
-            return false
-        }
+        let sections = listedSections
         let hidden = model.sidebarVisibility.hiddenProjects
-        let shown = section.projects.map(\.id).filter { !hidden.contains($0) }
-        let spans = shown.compactMap { rows.spans[$0] }
-        guard let top = spans.map(\.lowerBound).min(), let bottom = spans.map(\.upperBound).max(),
-            Double(point.y) >= top - Double(DesignTokens.space8),
-            Double(point.y) <= bottom + Double(DesignTokens.space8)
-        else {
+        func shown(_ section: ProjectSection) -> [ProjectID] {
+            section.projects.map(\.id).filter { !hidden.contains($0) }
+        }
+        if let draggedGroup {
+            var names: [String] = []
+            var spans: [String: ClosedRange<Double>] = [:]
+            for section in sections {
+                guard case .group(let name) = section.kind else { continue }
+                names.append(name)
+                guard let header = headers.spans[section.kind] else { continue }
+                let bottom = shown(section).compactMap { rows.spans[$0]?.upperBound }.max() ?? header.upperBound
+                spans[name] = header.lowerBound...max(header.upperBound, bottom)
+            }
+            groupSlot = GroupSlot(
+                before: SidebarDrop.groupSlot(at: Double(point.y), groups: names, spans: spans, moving: draggedGroup))
+            return true
+        }
+        guard let dragged else {
             slot = nil
             return false
         }
-        slot = DropSlot(
-            section: section.kind,
-            before: Reorder.target(at: Double(point.y), rows: shown, spans: rows.spans, moving: dragged))
-        return true
+        let blocks = sections.map { section in
+            SidebarDrop.Section(
+                kind: section.kind, header: headers.spans[section.kind],
+                rows: isExpanded(section) ? shown(section) : [])
+        }
+        slot = SidebarDrop.projectSlot(at: Double(point.y), sections: blocks, spans: rows.spans, moving: dragged)
+        return slot != nil
+    }
+
+    /// A row dimmed while it is dragged, alone or with its group.
+    private func isLifted(_ project: ProjectID, in section: ProjectSection.Kind) -> Bool {
+        if let draggedGroup, groupSlot != nil { return section == .group(draggedGroup) }
+        return slot != nil && dragged == project
+    }
+
+    /// The last group's kind: a group dropped after it shows the line there.
+    private var lastGroup: ProjectSection.Kind? {
+        model.projects.sections.last { section in
+            if case .group = section.kind { return true }
+            return false
+        }?.kind
+    }
+
+    /// A section's header: a group's has its menu, is dragged to move the
+    /// group, and lights up while a project would be dropped into it (F40).
+    @ViewBuilder private func sectionHeader(_ section: ProjectSection, count: Int) -> some View {
+        let header = SectionHeader(
+            title: section.title, count: isGroup(section) && count > 0 ? count : nil,
+            isCollapsible: isGroup(section), isExpanded: isExpanded(section)
+        ) { toggle(section) }
+        .background {
+            // A group, or an empty section shown for the drag: it has no row to draw a line at.
+            if let slot, slot.section == section.kind, isGroup(section) || section.projects.isEmpty,
+                let dragged, ProjectSection.section(of: dragged, in: model.projects.sections)?.kind != section.kind
+            {
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .fill(DesignTokens.selectionActiveMuted)
+                    .padding(.horizontal, DesignTokens.rowSelectionInset)
+            }
+        }
+        .overlay(alignment: .top) {
+            if case .group(let name) = section.kind, groupSlot?.before == name {
+                dropLine.offset(y: -1)
+            } else if section.kind == .ungrouped, groupSlot == GroupSlot(before: nil), lastGroup == nil {
+                dropLine.offset(y: -1)
+            }
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: { frame in
+            headers.set(section.kind, frame.minY, frame.maxY)
+        }
+        .onDisappear { headers.spans[section.kind] = nil }
+        if case .group(let name) = section.kind {
+            header
+                .opacity(draggedGroup == name && groupSlot != nil ? 0.35 : 1)
+                .onDrag {
+                    draggedGroup = name
+                    dragged = nil
+                    return ReorderDrag.itemProvider(of: ReorderDrag.projectType)
+                }
+                .islandContextMenu(model: model) { ProjectGroupActions.entries(model: model, name: name) }
+                .accessibilityIdentifier("project-group-header")
+        } else {
+            header
+        }
     }
 
     private func scrollAtEdges(_ y: CGFloat) {
@@ -289,6 +389,8 @@ enum SidebarLine: Identifiable {
     case project(Project, section: ProjectSection, isLast: Bool)
     case hiddenHeader(count: Int)
     case hiddenProject(Project)
+    /// The name field of a new group, or over the header of `renaming` (F40).
+    case nameField(renaming: String?)
 
     var id: String {
         switch self {
@@ -296,24 +398,42 @@ enum SidebarLine: Identifiable {
         case .project(let project, _, _): "project|\(project.id)"
         case .hiddenHeader: "hidden"
         case .hiddenProject(let project): "project|\(project.id)"
+        case .nameField: "group-name-field"
         }
     }
 
     /// The hidden projects are listed under "Hidden", in the sidebar's order
     /// (the sections' own). A section that is not expanded (`isExpanded`, the
     /// same rule its header's chevron shows) lists its header only.
+    ///
+    /// A group made in the app is listed while empty (F40). A new group's
+    /// name field stands first among the groups; a renamed group's takes
+    /// the place of its header.
     static func lines(
         sections: [ProjectSection], hidden: Set<ProjectID>, showsHidden: Bool,
-        isExpanded: (ProjectSection) -> Bool
+        isExpanded: (ProjectSection) -> Bool, naming: ShellState.ProjectGroupNaming? = nil
     ) -> [SidebarLine] {
         var lines: [SidebarLine] = []
+        var isFieldPlaced = naming == nil || naming?.renaming != nil || sections.contains { $0.kind == .inWork }
         for section in sections {
+            if !isFieldPlaced, section.kind != .pinned {
+                lines.append(.nameField(renaming: nil))
+                isFieldPlaced = true
+            }
             let shown = section.projects.filter { !hidden.contains($0.id) }
-            guard let last = shown.last else { continue }
-            lines.append(.header(section, count: shown.count))
-            guard isExpanded(section) else { continue }
+            guard !shown.isEmpty || section.projects.isEmpty else { continue }
+            if case .group(let name) = section.kind, naming?.renaming == name {
+                lines.append(.nameField(renaming: name))
+            } else if section.kind == .inWork {
+                // The In Work tab is one flat list, without a header (F43).
+                guard !shown.isEmpty else { continue }
+            } else {
+                lines.append(.header(section, count: shown.count))
+            }
+            guard isExpanded(section), let last = shown.last else { continue }
             lines += shown.map { .project($0, section: section, isLast: $0.id == last.id) }
         }
+        if !isFieldPlaced { lines.append(.nameField(renaming: nil)) }
         let hiddenOnes = sections.flatMap(\.projects).filter { hidden.contains($0.id) }
         if !hiddenOnes.isEmpty {
             lines.append(.hiddenHeader(count: hiddenOnes.count))
@@ -398,20 +518,27 @@ struct ProjectRow: View {
         let live = model.liveSessionCount(of: project.id)
         let attention = model.attentionItems(in: project.id)
         let isWorking = sessions.contains { $0.indicator == .working }
+        let isInWork = model.projects.isInWork(project.id)
         Button {
             model.selectProject(project.id)
         } label: {
             VStack(alignment: .leading, spacing: DesignTokens.space2) {
                 HStack(spacing: DesignTokens.space6) {
-                    if let tree {
-                        Image(systemName: tree ? "chevron.down" : "chevron.right")
-                            .font(DesignTokens.disclosureFont)
-                            .foregroundStyle(DesignTokens.textMuted)
-                            .frame(width: DesignTokens.space10)
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: toggleTree)
-                            .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                    // The chevron's place is kept without worktrees too, so
+                    // every project's icon lines up (the user, 2026-11-26).
+                    Group {
+                        if let tree {
+                            Image(systemName: tree ? "chevron.down" : "chevron.right")
+                                .font(DesignTokens.disclosureFont)
+                                .foregroundStyle(DesignTokens.textMuted)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: toggleTree)
+                                .accessibilityLabel(tree ? "Fold worktrees" : "Unfold worktrees")
+                        } else {
+                            Color.clear.accessibilityHidden(true)
+                        }
                     }
+                    .frame(width: DesignTokens.space10)
                     // The project's colour (phase 11, P4.A); the name beside it tells it.
                     Image(systemName: project.isFavorite ? "pin.fill" : "folder")
                         .foregroundStyle(DesignTokens.markColor(model.projectColors.index(of: project.id)))
@@ -431,13 +558,17 @@ struct ProjectRow: View {
                         AttentionBadge(count: attention.count, kind: urgent.reason.feedbackKind)
                             .help(attention.count == 1 ? "1 session needs you" : "\(attention.count) sessions need you")
                     }
+                    if isInWork || isHovered {
+                        InWorkStar(isOn: isInWork) { model.projects.setInWork(project.id, !isInWork) }
+                    }
                 }
                 summaryLine(total: total, live: live)
                     .font(DesignTokens.secondaryFont)
                     .foregroundStyle(isSelected ? DesignTokens.textMuted : DesignTokens.textSecondary)
                     .lineLimit(1)
                     .padding(
-                        .leading, DesignTokens.space16 + DesignTokens.space6 + (tree == nil ? 0 : DesignTokens.space16))
+                        .leading,
+                        DesignTokens.space10 + DesignTokens.space6 + DesignTokens.space16 + DesignTokens.space6)
             }
             .padding(.horizontal, DesignTokens.space8)
             .padding(.vertical, DesignTokens.space4)
@@ -462,6 +593,9 @@ struct ProjectRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Move Up") { model.moveProject(project.id, up: true) }
         .accessibilityAction(named: "Move Down") { model.moveProject(project.id, up: false) }
+        .accessibilityAction(named: isInWork ? "Remove from In Work" : "Add to In Work") {
+            model.projects.setInWork(project.id, !isInWork)
+        }
     }
 
     /// A project hidden until a moment says so on its second line (F10).
@@ -954,6 +1088,21 @@ struct SidebarFooter: View {
             .accessibilityIdentifier("add-project")
             .disabled(!model.projects.isLoaded)
             Spacer()
+            // Add Project… and New Group… (phase 22, F40).
+            IslandMenuButton {
+                MenuEntry.button("Add Project…", isEnabled: model.projects.isLoaded) {
+                    ProjectPicker.addProject(to: model)
+                }
+                MenuEntry.button("New Group…", isEnabled: model.projects.isLoaded) { model.newProjectGroup() }
+            } label: {
+                Image(systemName: "plus")
+                    .frame(width: DesignTokens.iconButtonSize, height: DesignTokens.iconButtonSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(HoverButtonStyle(radius: DesignTokens.controlRadius))
+            .help("Add a project or a group")
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("projects-add-menu")
         }
         .font(DesignTokens.bodyFont)
         .foregroundStyle(DesignTokens.textPrimary)
@@ -985,5 +1134,173 @@ struct ProblemBanner: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("problem-banner")
+    }
+}
+
+/// A group's menu, by a right click on its header (phase 22, F40).
+@MainActor
+enum ProjectGroupActions {
+    @MenuBuilder static func entries(model: AppModel, name: String) -> [MenuEntry] {
+        let names = model.projects.groups
+        let index = names.firstIndex(of: name)
+        MenuEntry.button("Rename Group…") { model.renameProjectGroup(name) }
+        MenuEntry.button("Move Group Up", isEnabled: index.map { $0 > 0 } ?? false) {
+            model.projects.stepGroup(name, up: true)
+        }
+        MenuEntry.button("Move Group Down", isEnabled: index.map { $0 < names.count - 1 } ?? false) {
+            model.projects.stepGroup(name, up: false)
+        }
+        MenuEntry.divider
+        MenuEntry.button("New Group…") { model.newProjectGroup() }
+        MenuEntry.divider
+        MenuEntry.button("Delete Group…", isDestructive: true) { model.requestDeletingProjectGroup(name) }
+    }
+}
+
+/// The name field of a new or renamed group (phase 22, F40): Return keeps
+/// the name, Esc cancels; leaving it keeps a typed name.
+struct ProjectGroupNameField: View {
+    let model: AppModel
+    let initial: String
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField("Group name", text: $text)
+            .textFieldStyle(.plain)
+            .font(DesignTokens.bodyFont)
+            .foregroundStyle(DesignTokens.textPrimary)
+            .padding(.horizontal, DesignTokens.space6)
+            .frame(height: DesignTokens.rowHeight - DesignTokens.space6)
+            .background(
+                DesignTokens.controlBackground,
+                in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                    .strokeBorder(DesignTokens.accent, lineWidth: DesignTokens.strokeFocus)
+            )
+            .padding(.horizontal, DesignTokens.space8)
+            .padding(.vertical, DesignTokens.space4)
+            .focused($isFocused)
+            .onAppear {
+                text = initial
+                isFocused = true
+            }
+            .onSubmit { model.finishNamingProjectGroup(text) }
+            .onExitCommand { model.cancelNamingProjectGroup() }
+            .onChange(of: isFocused) { _, focused in
+                guard !focused, model.shell.namingProjectGroup != nil else { return }
+                if ProjectGroupOrder.clean(text) == nil {
+                    model.cancelNamingProjectGroup()
+                } else {
+                    model.finishNamingProjectGroup(text)
+                }
+            }
+            .accessibilityLabel("Group name")
+            .accessibilityIdentifier("project-group-name")
+    }
+}
+
+/// The projects island's tabs, Projects and In Work with its count (phase
+/// 22, F43; ⌃⌘1 / ⌃⌘2). The choice is kept across a restart.
+struct ProjectTabs: View {
+    let model: AppModel
+
+    var body: some View {
+        let count = model.projects.inWorkSection.projects.count
+        HStack(spacing: DesignTokens.space2) {
+            tab("Projects", count: nil, inWork: false)
+            tab("In Work", count: count, inWork: true)
+        }
+        .padding(DesignTokens.space2)
+        .frame(height: DesignTokens.rowHeight + DesignTokens.space4)
+        .background(
+            DesignTokens.insetBackground,
+            in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius + DesignTokens.space2, style: .continuous)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Project list")
+    }
+
+    private func tab(_ title: String, count: Int?, inWork: Bool) -> some View {
+        let isOn = model.projects.showsInWork == inWork
+        return Button {
+            model.projects.showInWork(inWork)
+        } label: {
+            HStack(spacing: DesignTokens.space6) {
+                Text(title)
+                    .font(isOn ? DesignTokens.bodyStrongFont : DesignTokens.bodyFont)
+                    .foregroundStyle(isOn ? DesignTokens.textPrimary : DesignTokens.textSecondary)
+                if let count {
+                    Text(verbatim: "\(count)")
+                        .font(DesignTokens.secondaryFont)
+                        .monospacedDigit()
+                        .foregroundStyle(DesignTokens.textSecondary)
+                }
+            }
+            .lineLimit(1)
+            // Room on both sides of the label (the user, 2026-11-26).
+            .padding(.horizontal, DesignTokens.space12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if isOn {
+                    RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                        .fill(DesignTokens.islandBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DesignTokens.controlRadius, style: .continuous)
+                                .strokeBorder(DesignTokens.separator, lineWidth: DesignTokens.strokeHairline))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(inWork ? "The day's projects (⌃⌘2)" : "Every project (⌃⌘1)")
+        .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(inWork ? "projects-tab-in-work" : "projects-tab-projects")
+    }
+}
+
+/// A project's star (phase 22, F43): ☆ while the row is hovered adds it to
+/// In Work, ★ stays shown and takes it out — in either tab.
+struct InWorkStar: View {
+    let isOn: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Image(systemName: isOn ? "star.fill" : "star")
+            .font(DesignTokens.secondaryFont)
+            .foregroundStyle(isOn ? DesignTokens.statusWarning : DesignTokens.textMuted)
+            .frame(width: DesignTokens.space16, height: DesignTokens.space16)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: toggle)
+            .help(isOn ? "Remove from In Work" : "Add to In Work")
+            .accessibilityHidden(true)
+    }
+}
+
+/// An empty In Work tab (phase 22, F43).
+struct InWorkEmpty: View {
+    var body: some View {
+        VStack(spacing: DesignTokens.space8) {
+            Image(systemName: "star")
+                .font(DesignTokens.bodyFont)
+                .imageScale(.large)
+                .foregroundStyle(DesignTokens.textMuted)
+            Text("Nothing in work yet.")
+                .font(DesignTokens.bodyFont)
+                .foregroundStyle(DesignTokens.textSecondary)
+            Text("Add the day's projects with the ☆ on a project's row, or Add to In Work in its menu.")
+                .font(DesignTokens.secondaryFont)
+                .foregroundStyle(DesignTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, DesignTokens.space16)
+        .padding(.vertical, DesignTokens.space16)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("in-work-empty")
     }
 }

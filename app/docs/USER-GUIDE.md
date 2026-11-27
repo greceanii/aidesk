@@ -148,3 +148,17 @@ About 20 minutes on the zip of build `1.1.0 (14)` (9 was the same features befor
 6. **Markdown (F32)** — open a project's `README.md`: Split; switch to Preview and back; a link to another `.md` of the project opens it, a web link opens the browser. Quit and open: each file keeps its view.
 7. **Search (F33)** — in an open file ⌘F, type a word, ↩ / ⇧↩ and ⌘G / ⇧⌘G walk the matches, Aa / W / .* narrow them, Esc closes. In a terminal ⌘F opens the terminal's find bar. ⇧⌘F: a word from the project — results by file, the line's neighbours on the right; ↩ opens the file at the line; nothing from `vendor` or `node_modules`. ⇧⌘O: a file name, ↩ opens it; ⌘P still focuses the side panel's search.
 8. **Version** — AIDesk → About AIDesk: version 1.1.0 (14).
+
+## The check of build 15 (phase 22, the third batch, version 1.1.1)
+
+About 20 minutes on the zip of build `1.1.1 (15)`; each line is one item of the list of 2026-11-26 (`handoffs/22-third-batch.md`, `UX.md`, "The third batch"). Quit AIDesk and copy the data folder first (see "Before a new build"): build 15 adds two settings to the database (the groups of projects and In Work), no migration, and build 14 still opens it.
+
+1. **Menus (F37)** — a tab's right click → move the pointer between Add Tab to Group and Remove from Group: the menu stays where it is.
+2. **▶ for a long command (F39)** — in Claude Code, ask for a long `!` command that wraps over two or three lines; when it waits for you, click its ▶: it runs.
+3. **History keeps the group (F42)** — close a group (Close Group…); ⌘E → History: its sessions show the group's label; Resume one: its tab comes back into the group.
+4. **Images (F38)** — open a PNG and a JPG from the tree: the picture fits; Fit / 100 %, − / +, ⌘+ / ⌘− / ⌘0 while it has the focus, a pinch. A GIF: its first frame and ▶. An SVG: Split shows the code and the picture; edit the code, the picture follows. A broken image says why, with Open as Text.
+5. **Groups of projects (F40)** — the + at the bottom of the projects island → New Group…, type a name, Return; drag a project onto it; right click its header: Rename Group…, Move Group Up / Down; drag the header above another group; Delete Group…: its projects go to Projects. Quit and open: the groups and their order are back.
+6. **In Work (F43)** — hover a project: ☆ on the right; click it (★ stays); switch to In Work (⌃⌘2): the project is there; drag to reorder; ★ again removes it. Quit and open: the list and the chosen tab are back.
+7. **Tab Overview (F44)** — in a project with several groups, the 2×2 button before All N (or ⇧⌘\\): "Needs you" first, then the groups in columns; type a word, ↑↓←→ move, Return opens the tab, Esc closes and your terminal has the focus again.
+8. **The project icons** — projects with and without worktrees: the folder icons line up in one column.
+9. **Version** — AIDesk → About AIDesk: version 1.1.1 (15).

@@ -142,6 +142,8 @@ struct TabStrip: View {
                     x: min(edges.contentWidth - edges.visibleWidth, edges.offset + edges.visibleWidth * 0.8))
             }
             .accessibilityIdentifier("tabs-scroll-right")
+            TabOverviewButton(model: model)
+                .fixedSize()
             AllSessionsButton(model: model, project: project)
                 .fixedSize()
         }
@@ -250,6 +252,8 @@ enum TabGroupMenu {
     /// ⌥⇧⌘G: ⇧⌘G stays Find Previous (F33), as in every Mac editor.
     nonisolated static let newGroupShortcut = KeyboardShortcut("g", modifiers: [.option, .shift, .command])
     nonisolated static let collapseShortcut = KeyboardShortcut("g", modifiers: [.option, .command])
+    /// ⇧⌘\, as Safari's tab overview (phase 22, F44).
+    nonisolated static let overviewShortcut = KeyboardShortcut("\\", modifiers: [.shift, .command])
 }
 
 struct ScrollArrow: View {
@@ -359,6 +363,10 @@ struct TabButton: View {
             MenuEntry.button("Show in Split", isEnabled: !isInSecondPane) { model.showInSecondPane(item) }
             MenuEntry.divider
             TabGroupMenu.entries(model: model, item: item)
+            MenuEntry.divider
+            MenuEntry.button("Show Tab Overview", shortcut: TabGroupMenu.overviewShortcut) {
+                model.toggleTabOverview()
+            }
             MenuEntry.divider
             MenuEntry.button(
                 "Move Tab Left", shortcut: KeyboardShortcut("[", modifiers: [.shift, .option, .command]),

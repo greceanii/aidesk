@@ -1,6 +1,7 @@
 import AIDeskCore
 import AIDeskStore
 import AppKit
+import ImageIO
 import SwiftTerm
 import SwiftUI
 import Testing
@@ -848,6 +849,200 @@ struct SnapshotTests {
             size: NSSize(width: 290, height: 300), dark: dark, name: "notification-history-\(theme)",
             chrome: false)
         await stop(model)
+    }
+
+    /// Phase 22 (F38): a picture at Fit, an SVG in Split with what it
+    /// refers to outside left out, and a file that is not a valid picture.
+    @Test(arguments: [false, true])
+    func images(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        let folder = try FileFixtures.project(named: "lumen-shop")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let images = folder.appending(path: "public/img")
+        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+        // A landscape: a sky, a sun and two hills, with a transparent margin.
+        let width = 1600
+        let height = 900
+        let context = try #require(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.53, green: 0.72, blue: 0.92, alpha: 1))
+        context.fill(CGRect(x: 40, y: 40, width: width - 80, height: height - 80))
+        context.setFillColor(CGColor(red: 1, green: 0.95, blue: 0.75, alpha: 1))
+        context.fillEllipse(in: CGRect(x: 1150, y: 560, width: 180, height: 180))
+        for (color, peaks) in [
+            (CGColor(red: 0.25, green: 0.48, blue: 0.38, alpha: 1), [(40, 360), (420, 620), (760, 400), (1560, 560)]),
+            (CGColor(red: 0.18, green: 0.36, blue: 0.29, alpha: 1), [(40, 200), (500, 380), (1100, 240), (1560, 300)]),
+        ] {
+            context.setFillColor(color)
+            context.move(to: CGPoint(x: 40, y: 40))
+            for (x, y) in peaks { context.addLine(to: CGPoint(x: x, y: y)) }
+            context.addLine(to: CGPoint(x: 1560, y: 40))
+            context.fillPath()
+        }
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(
+                images.appending(path: "hero-spring.png") as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(destination))
+        try Data(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+              <rect x="7" y="14" width="34" height="28"
+                rx="6" fill="#3369DB"/>
+              <path d="M16 18v-4a8 8 0 0 1 16 0v4"
+                stroke="#3369DB" stroke-width="3.4" fill="none"/>
+              <circle cx="18" cy="24" r="2.4" fill="#fff"/>
+              <circle cx="30" cy="24" r="2.4" fill="#fff"/>
+              <path d="M17 31c2 3 12 3 14 0" stroke="#fff" stroke-width="2.4" fill="none"/>
+              <image href="https://cdn.example/badge.png" width="4" height="4"/>
+            </svg>
+
+            """.utf8
+        ).write(to: images.appending(path: "cart-bag.svg"))
+        try Data("not a picture".utf8).write(to: images.appending(path: "logo@2x.png"))
+        let project = model.addProject(directory: folder.path).id
+        model.projects.rename(project, to: "lumen-shop")
+        let run = try model.addResolvedSession(title: "Images", in: project) {
+            FixtureLaunch.zsh("ansi-colors.sh", in: folder.path, run: $0)
+        }
+        model.activate(run)
+        for (name, picture) in [("hero-spring.png", "picture"), ("cart-bag.svg", "svg"), ("logo@2x.png", "broken")] {
+            let document = try #require(model.openFile(images.appending(path: name).path))
+            #expect(await eventually { document.content != .loading })
+            if document.viewKind == .svg { model.setMarkdownMode(.split, of: document) }
+            try await render(
+                MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+                name: "images-\(picture)-\(theme)")
+        }
+        await stop(model)
+    }
+
+    /// Phase 22 (F40): groups of projects in the user's order, an empty one,
+    /// and the name field of a new group.
+    @Test(arguments: [false, true])
+    func projectGroups(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        var ids: [String: ProjectID] = [:]
+        for name in ["lumen-shop", "quill-cms", "atlas-billing", "brook-admin", "orbit-docs", "tide-tools", "sandbox"] {
+            ids[name] = model.addProject(directory: "/private/tmp/aidesk-snapshots/\(name)").id
+        }
+        model.projects.setPinned(ids["lumen-shop"]!, true)
+        for name in ["quill-cms", "atlas-billing", "brook-admin"] { model.projects.setGroup(ids[name]!, "Clients") }
+        for name in ["orbit-docs", "tide-tools"] { model.projects.setGroup(ids[name]!, "Internal") }
+        model.projects.createGroup("Studio")
+        model.projects.moveGroup("Studio", before: nil)
+        model.selectProject(ids["lumen-shop"]!)
+        try await render(
+            ProjectSidebar(model: model).frame(width: 280, height: 520).background(DesignTokens.islandBackground),
+            model: model,
+            size: NSSize(width: 280, height: 520), dark: dark, name: "project-groups-\(theme)", chrome: false)
+        model.newProjectGroup()
+        try await render(
+            ProjectSidebar(model: model).frame(width: 280, height: 520).background(DesignTokens.islandBackground),
+            model: model,
+            size: NSSize(width: 280, height: 520), dark: dark, name: "project-groups-new-\(theme)", chrome: false)
+        model.cancelNamingProjectGroup()
+    }
+
+    /// Phase 22 (F44, E1): Tab Overview over 11 groups and 42 tabs, seven of
+    /// them failed or finished (a restored wait for input would be dropped).
+    @Test(arguments: [false, true])
+    func tabOverview(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        let project = model.addProject(directory: "/private/tmp/aidesk-snapshots/lumen-shop").id
+        let groups: [(String, TabGroupColor, [String])] = [
+            (
+                "API", .blue,
+                ["Coupon rounding", "Checkout totals", "API server", "Refund webhook", "Rate limits", "Retries"]
+            ),
+            ("Docs", .green, ["Release notes", "README pass", "Changelog"]),
+            ("Billing", .red, ["Invoice PDF", "Queue", "Tax rules", "Dunning"]),
+            ("Search", .yellow, ["Facets", "Index rebuild", "Synonyms"]),
+            ("Mobile", .pink, ["Push tokens", "Deep links", "App review", "Crash fix"]),
+            ("Infra", .teal, ["Deploy dry run", "Terraform plan", "Backups"]),
+            ("Admin", .purple, ["Filters", "Roles", "Audit log", "Exports"]),
+            ("QA", .orange, ["Flaky tests", "E2E cart", "Snapshot fix"]),
+            ("Design", .grey, ["Tokens", "Icons", "Spacing"]),
+            ("Data", .blue, ["Backfill", "Reports", "CSV export"]),
+            ("Legacy", .red, ["PHP 8.3", "Shims"]),
+        ]
+        var byTitle: [String: SessionItem] = [:]
+        let providers: [SessionProvider] = [.claude, .codex, .shell]
+        var index = 0
+        for (name, color, titles) in groups {
+            var group: TabGroup.ID?
+            for title in titles {
+                let item = try #require(
+                    model.addRecord(title: title, provider: providers[index % 3], in: project, visibility: .visible))
+                index += 1
+                byTitle[title] = item
+                if let group { model.addTab(item, to: group) } else { group = model.addTabToNewGroup(item) }
+            }
+            model.renameTabGroup(group!, in: project, to: name)
+            model.recolorTabGroup(group!, in: project, to: color)
+        }
+        for title in ["Scratch", "Notes", "Logs", "Sandbox"] {
+            let item = try #require(model.addRecord(title: title, provider: .shell, in: project, visibility: .visible))
+            byTitle[title] = item
+        }
+        model.shell.editingTabGroup = nil
+        model.activate(byTitle["Checkout totals"]!)
+        let waiting: [(String, AttentionItem.Reason)] = [
+            ("Flaky tests", .agentError), ("Push tokens", .agentError), ("Release notes", .agentError),
+            ("Filters", .taskCompleted), ("Facets", .taskCompleted), ("Coupon rounding", .taskCompleted),
+            ("README pass", .taskCompleted),
+        ]
+        model.restoreAttention(
+            waiting.enumerated().map { offset, entry in
+                SavedAttention(
+                    session: byTitle[entry.0]!.id, reason: entry.1,
+                    since: Date(timeIntervalSinceNow: Double(offset) * 60 - 3600),
+                    marked: false)
+            })
+        model.shell.isWindowOpen = true
+        model.shell.isTabOverviewShown = true
+        try await render(
+            MainWindowView(model: model), model: model, size: NSSize(width: 1280, height: 760), dark: dark,
+            name: "tab-overview-\(theme)")
+        model.shell.isTabOverviewShown = false
+    }
+
+    /// Phase 22 (F43): the Projects and In Work tabs, the stars, and an empty In Work.
+    @Test(arguments: [false, true])
+    func inWork(dark: Bool) async throws {
+        let theme = dark ? "dark" : "light"
+        defer { NSApp.appearance = nil }
+        let model = AppModel()
+        await model.loadProjects()
+        var ids: [String: ProjectID] = [:]
+        for name in ["lumen-shop", "quill-cms", "atlas-billing", "orbit-docs", "harbor-api", "sandbox"] {
+            ids[name] = model.addProject(directory: "/private/tmp/aidesk-snapshots/\(name)").id
+        }
+        for name in ["lumen-shop", "quill-cms", "atlas-billing"] { model.projects.setGroup(ids[name]!, "Clients") }
+        model.selectProject(ids["lumen-shop"]!)
+        func shot(_ name: String) async throws {
+            try await render(
+                ProjectSidebar(model: model).frame(width: 260, height: 420)
+                    .background(DesignTokens.islandBackground), model: model,
+                size: NSSize(width: 260, height: 420), dark: dark, name: "\(name)-\(theme)", chrome: false)
+        }
+        model.projects.showInWork(true)
+        try await shot("in-work-empty")
+        for name in ["lumen-shop", "harbor-api", "orbit-docs"] { model.projects.setInWork(ids[name]!, true) }
+        try await shot("in-work")
+        model.projects.showInWork(false)
+        try await shot("in-work-projects")
     }
 
     /// Phase 15 (15.12): the system's small components in every state, next

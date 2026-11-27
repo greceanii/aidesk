@@ -22,13 +22,15 @@ import OSLog
 /// - `workday` (P-F, `PerfWorkday`): hours of a working profile with samples.
 /// - `agents` (phase 11.8, F4): agents shaped like Claude Code's working
 ///   screen with the window shown (`PerfScale+Agents`).
+/// - `batch3` (phase 22): 11 tab groups and 44 tabs, Tab Overview, a very
+///   large picture (`PerfScale+Batch3`).
 ///
 /// Hidden runs are never stopped or frozen for a number (`AGENTS.md`, rule
 /// 10): every stop here ends a run the measurement itself started.
 @MainActor
 final class PerfScale {
     enum Profile: String {
-        case a, b, d, e, workday, agents
+        case a, b, d, e, workday, agents, batch3
     }
 
     struct Options {
@@ -108,6 +110,7 @@ final class PerfScale {
             case .e: try await cycles(into: &result)
             case .workday: try await PerfWorkday(scale: self).run(into: &result)
             case .agents: try await workingAgents(into: &result)
+            case .batch3: try await batch3(into: &result)
             }
         } catch {
             result["error"] = "\(error)"
@@ -139,7 +142,7 @@ final class PerfScale {
         result["popup"] = try await popupSearch()
         result["storeSearch"] = await storeSearch()
         // Switches between saved sessions of projects far apart in the list.
-        let order = ProjectSection.sidebarOrder(of: model.projects.projects)
+        let order = model.projects.sidebarOrder
         let targets = (0..<20).compactMap { step -> SessionItem? in
             let project = order[(step * 17) % order.count]
             return model.tabs(of: project).first

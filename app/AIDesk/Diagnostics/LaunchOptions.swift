@@ -200,7 +200,7 @@ struct LaunchOptions {
     /// Adds the seeded sessions to the first project of the list (UI tests).
     @MainActor
     func seed(_ model: AppModel) {
-        guard dataRoot != nil, let project = ProjectSection.sidebarOrder(of: model.projects.projects).first else {
+        guard dataRoot != nil, let project = model.projects.sidebarOrder.first else {
             return
         }
         if seedFixtureSessions > 0, let fixtures {
@@ -218,7 +218,7 @@ struct LaunchOptions {
             }
         }
         if seedAgentSessions > 0, let fixtures, let dataRoot {
-            let order = ProjectSection.sidebarOrder(of: model.projects.projects)
+            let order = model.projects.sidebarOrder
             let target = order.count > 1 ? order[1] : project
             let script = fixtures.appending(path: "agent-events.sh").path
             let environment = ProcessInfo.processInfo.environment

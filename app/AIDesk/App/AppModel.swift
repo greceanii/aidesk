@@ -173,8 +173,13 @@ final class AppModel {
     var tabOrderByProject: [ProjectID: [SessionID]] = [:]
     /// Each project's tab groups (phase 21, F29).
     var tabGroupsByProject: [ProjectID: TabGrouping] = [:]
-    /// The view of each Markdown file the user chose (phase 21, F32).
+    /// The view of each Markdown file the user chose (phase 21, F32), and
+    /// of each SVG file (phase 22, F38).
     var markdownModes = MarkdownModes()
+    /// The picture or SVG preview with the keyboard focus: View → Zoom In,
+    /// Zoom Out and Actual Size (⌘+ ⌘− ⌘0) zoom it instead of the terminal's
+    /// font (F38).
+    var focusedImage: ImageViewState?
     /// Find in Files' query, options and last result (phase 21, F33).
     let findInFiles = FindInFiles()
     /// The folded trees of the projects island, kept in the store (phase 20, F25).
@@ -282,6 +287,8 @@ final class AppModel {
         }
         attentionSettings.onChange = { [weak self] in self?.updateBadge() }
         writer.onProblem = { [weak self] problem in self?.persistence.problem = problem }
+        projects.saveGroupOrder = { [weak self] names in self?.persistence.save(projectGroups: names) }
+        projects.saveInWork = { [weak self] inWork in self?.persistence.save(inWork) }
         recordingSettings.onChange = { [weak self] in
             guard let self else { return }
             persistence.policy = self.recordingSettings.policy
@@ -325,7 +332,7 @@ final class AppModel {
         if selectedProjectID == nil {
             let opened = projects.projects.filter { $0.lastOpenedAt != nil }
                 .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
-            selectedProjectID = opened?.id ?? ProjectSection.sidebarOrder(of: projects.projects).first
+            selectedProjectID = opened?.id ?? projects.sidebarOrder.first
         }
         keepShownMarks()
     }
@@ -636,7 +643,7 @@ final class AppModel {
         closeDocuments(of: id)
         for item in own { delete(item) }
         if selectedProjectID == id {
-            let order = ProjectSection.sidebarOrder(of: projects.projects)
+            let order = projects.sidebarOrder
             selectedProjectID = order.firstIndex(of: id).flatMap { index in
                 order.indices.contains(index + 1) ? order[index + 1] : index > 0 ? order[index - 1] : nil
             }

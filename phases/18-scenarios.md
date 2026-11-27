@@ -8,9 +8,19 @@ Let the user describe a scenario once and have AIDesk run it across agent sessio
 
 ## Dependencies
 
-Hard: 11 (the beta accepted), 15 (the design system). Recommended after 17: scenarios type into agent sessions on the user's behalf, so they are built on the audited base (the user's order 16 → 17 → 18 → 12).
+Hard: 11 (the beta accepted), 15 (the design system). Recommended after 17: scenarios type into agent sessions on the user's behalf, so they are built on the audited base (the user's order 16 → 17 → 18 → 12). Postponed by the user on 2026-11-21: now the last phase, after 22, the Windows phase and 19; the build is universal by then (phase 19) and stays so. The user's answers of 2026-11-21 are below; check at the start that they still hold.
 
 ## Questions for the user before starting
+
+The user's answers of 2026-11-21 (to be recorded in PRODUCT, UX, CLI-INTEGRATION, ADR-005 and SECURITY by the phase; at the start ask only whether they still hold):
+
+- 1: a form of steps in the app; scenarios kept in AIDesk, shared or per project; parameters (an MR link) asked at the start; a scenario makes no files in the user's projects.
+- 2: a step waits until the agent finished its turn — the status from the hooks, never keywords in the output (`AGENTS.md` rule 8); a permission request or a question from the agent pauses the scenario until the user; a step has a time limit, after which the scenario pauses until the user; no check of a phrase in the answer.
+- 3: the agent's last message (Claude's `last_assistant_message` in the Stop hook, Codex's last agent message) is read only for the running scenario and kept in memory until it ends; never written to disk (the store, logs, Export Diagnostics); the scenario's log has only what was sent and when. An agreed scope change of ADR-005, recorded there and in SECURITY.md.
+- 4: at the start the user chooses "confirm every message" (shown in full, sent only on a click) or "run on its own".
+- 5: a turn limit per scenario (10 by default) and a time limit per scenario; Stop always visible; a stopped scenario sends nothing more; a scenario never types into a working session or one waiting for a permission, and never runs Git or writes files itself.
+
+The questions as first asked:
 
 1. How a scenario is written: a form of steps in the app, a small text file in the project (kept in Git) or both? Parameters (the MR link) asked at the start?
 2. What a step waits for: the session finished (the attention status), a phrase in the agent's last message, the user's confirmation, a time limit?

@@ -37,7 +37,9 @@ extension AppModel {
     func addTabToNewGroup(_ item: SessionItem) -> TabGroup.ID {
         let project = item.projectID
         var grouping = tabGroupsByProject[project] ?? TabGrouping()
-        let names = Set(grouping.groups.values.map(\.name))
+        // The groups with a chip: a closed group kept for History (F42) shows
+        // nowhere, and does not hold its name.
+        let names = Set(tabGroups(of: project).map(\.name))
         let number = (1...).first { !names.contains("Group \($0)") } ?? 1
         let made = grouping.newGroup(with: [item.id], name: "Group \(number)", in: tabs(of: project).map(\.id))
         apply(grouping, order: made.order, in: project)
@@ -140,13 +142,26 @@ extension AppModel {
             project: project, group: group, name: name, running: running)
     }
 
-    /// The group's sessions stop and move to History; the group is gone.
+    /// The group's sessions stop and move to History, still in the group
+    /// (F42): no chip shows it while none of its tabs is open, and a session
+    /// resumed from History brings it back with its tab.
     func closeTabGroupNow(_ group: TabGroup.ID, in project: ProjectID) {
         let members = members(of: group, in: project)
-        ungroup(group, in: project)
+        change(project) { grouping, order in
+            grouping.setCollapsed(group, false)
+            return order
+        }
         for item in members where !archive(item) {
             stopAndArchive(item)
         }
+    }
+
+    /// The group a closed or archived session was in, while that group
+    /// exists (F42): the History row shows it, and resuming the session puts
+    /// its tab back into it.
+    func historyGroup(of item: SessionItem) -> TabGroup? {
+        _ = navigationRevision
+        return tabGroupsByProject[item.projectID]?.group(of: item.id)
     }
 
     // MARK: Saving

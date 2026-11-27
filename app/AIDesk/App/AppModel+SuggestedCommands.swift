@@ -97,8 +97,13 @@ enum SuggestedCommandRun {
     ) async -> Outcome {
         if SuggestedCommands.showsShellMode(prompt()) { return .alreadyInShellMode }
         // Typed, not pasted: both CLIs enter the shell mode only on a typed
-        // `!` at the start of an empty prompt.
-        write(Array(text.utf8))
+        // `!` at the start of an empty prompt, and Claude Code takes a long
+        // text that arrives at once for a paste (F39). So the `!` goes alone,
+        // the rest in pieces a little apart, as fast typing would.
+        for piece in typingPieces(of: text) {
+            write(Array(piece.utf8))
+            await wait(typingGap)
+        }
         for _ in 0..<attempts {
             await wait(step)
             // Exactly the clicked command after the shell mode's `!` in the
@@ -132,6 +137,28 @@ enum SuggestedCommandRun {
         return .stillInPrompt
     }
 
+    /// The most bytes written at once while a command is typed, and the
+    /// pause after each piece.
+    static let typingPiece = 48
+    static let typingGap = Duration.milliseconds(12)
+
+    /// The `!` alone, then the rest in pieces of at most `typingPiece`
+    /// bytes, never cutting a character.
+    static func typingPieces(of text: String) -> [String] {
+        guard let bang = text.first else { return [] }
+        var pieces = [String(bang)]
+        var piece = ""
+        for character in text.dropFirst() {
+            if piece.utf8.count + character.utf8.count > typingPiece {
+                pieces.append(piece)
+                piece = ""
+            }
+            piece.append(character)
+        }
+        if !piece.isEmpty { pieces.append(piece) }
+        return pieces
+    }
+
     /// Return or Backspace as the terminal would send the key: the kitty
     /// encoding only when the program asked for every key so.
     static func key(_ code: Int, legacy: UInt8, flags: KittyKeyboardFlags) -> [UInt8] {
@@ -141,8 +168,9 @@ enum SuggestedCommandRun {
         return Array(text.utf8)
     }
 
-    /// Rows read above the cursor: a long command wraps in the input, and
-    /// both CLIs show their shell mode around it. The agent's reply above,
-    /// which may well name the shell mode, is not read.
-    static let rowsAbovePrompt = 4
+    /// Rows read above the cursor: a long command wraps over many rows of
+    /// the input (F39: 4 rows lost the `!` of a long one, and the click took
+    /// the command back). The hint is still looked for only around the
+    /// prompt (`SuggestedCommands.hintRowsAbove`).
+    static let rowsAbovePrompt = SuggestedCommands.maximumInputRows
 }

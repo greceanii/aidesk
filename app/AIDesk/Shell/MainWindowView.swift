@@ -187,6 +187,7 @@ struct WorkspaceView: View {
                 VStack(spacing: 0) {
                     TabStrip(model: model, project: project)
                     TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                        .overlay { TabOverviewLayer(model: model, project: project) }
                 }
                 .frame(width: panes.left)
                 .island()
@@ -204,6 +205,7 @@ struct WorkspaceView: View {
             VStack(spacing: 0) {
                 TabStrip(model: model, project: project)
                 TerminalPane(model: model, project: project, role: .primary, item: model.activeSession)
+                    .overlay { TabOverviewLayer(model: model, project: project) }
             }
             .island()
         }

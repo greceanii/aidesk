@@ -9,6 +9,11 @@ import OSLog
 ///
 /// - the tree of a large project: the root, `vendor` and `node_modules`
 ///   listed and drawn, and the listings started;
+/// - Copy Path/Reference (phase 22, F41): the right-click menu of a deep
+///   file, by the tree and at the screen's right edge, walked with the keys
+///   as a user would: the rows passed, the submenu opened, a value copied
+///   (to a pasteboard of its own, not the user's); the time of each, the
+///   panel's resizes and the longest stall;
 /// - Find File: the index (generated folders skipped) and 20 searches;
 /// - Find in Files (phase 21): five whole-project searches and a cancel;
 /// - opening files: a PHP file just under the highlighting limit (to its
@@ -102,6 +107,20 @@ final class PerfFiles {
         result["treeListingsStarted"] = tree.listingsStarted
         result["treeRows"] = tree.rows.count
         result["treeMaxStallMs"] = stalls.take()
+
+        // Copy Path/Reference (F41) of a file deep in the project.
+        let deep = LocalFileWorkspace.join(tree.root, Self.deepFile)
+        if let window {
+            let byTree = CGPoint(x: window.frame.maxX - 160, y: window.frame.midY)
+            try await copyReference(of: deep, at: byTree, into: &result, key: "menu.tree")
+            let folder = (deep as NSString).deletingLastPathComponent
+            try await copyReference(of: folder, isDirectory: true, at: byTree, into: &result, key: "menu.folder")
+            try await copyReference(of: tree.root, isDirectory: true, at: byTree, into: &result, key: "menu.root")
+            if let screen = window.screen {
+                let byEdge = CGPoint(x: screen.visibleFrame.maxX - 40, y: window.frame.midY)
+                try await copyReference(of: deep, at: byEdge, into: &result, key: "menu.edge")
+            }
+        }
 
         // Find File: the index, then 20 searches.
         guard let search = model.fileSearch else { throw PerfError.noTree }
@@ -227,6 +246,102 @@ final class PerfFiles {
         result["memoryAtEndMB"] = memoryMB()
         result["watchedFolders"] = model.fileWatcher?.watchedPaths.count ?? 0
         stalls.stop()
+    }
+
+    /// A file with a long path, as in a large application (written by `perf-files.sh`).
+    static let deepFile =
+        "src/Modules/BillingReporting/Infrastructure/Persistence/Doctrine/Repositories/Quarterly/"
+        + "InvoiceAggregates/QuarterlyInvoiceAggregateRepositoryImplementation.php"
+
+    /// The right-click menu of `path` at `point`, walked with the keys to
+    /// Copy Path/Reference, its submenu opened and its first value copied.
+    private func copyReference(
+        of path: String, isDirectory: Bool = false, at point: CGPoint, into result: inout [String: Any], key: String
+    ) async throws {
+        let clock = ContinuousClock()
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.aidesk.perf-files"))
+        pasteboard.clearContents()
+        FileActions.pasteboard = pasteboard
+        defer { FileActions.pasteboard = .general }
+        let entries = MenuEntry.tidy(
+            PathActions.entries(
+                model: model, path: path, isDirectory: isDirectory, isRoot: path == model.fileTree?.root))
+        let choosable = entries.indices.filter { entries[$0].isChoosable }
+        guard let copy = entries.firstIndex(where: { $0.title == "Copy Path/Reference" }),
+            let presses = choosable.firstIndex(of: copy)
+        else { throw PerfError.missing("Copy Path/Reference") }
+
+        _ = stalls.take()
+        var start = clock.now
+        model.shell.islandMenu = IslandMenuRequest(entries: entries, point: point)
+        var panel: IslandPopupPanel?
+        try await until(timeout: .seconds(120)) {
+            panel = NSApp.windows.lazy.compactMap { $0 as? IslandPopupPanel }.first { $0.isVisible && $0.isKeyWindow }
+            return panel != nil
+        }
+        guard let panel else { throw PerfError.timeout }
+        result["\(key).openMs"] = milliseconds(clock.now - start)
+        result["\(key).openMaxStallMs"] = stalls.take()
+
+        var resizes = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: panel, queue: .main
+        ) { _ in MainActor.assumeIsolated { resizes += 1 } }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        // Down to the row, each submenu passed opening and closing.
+        start = clock.now
+        var widths: [Double] = [panel.frame.width]
+        for _ in 0...presses {
+            Self.press(.down, in: panel)
+            try await Task.sleep(for: .milliseconds(60))
+            widths.append(panel.frame.width)
+        }
+        result["\(key).walkWidths"] = widths
+        result["\(key).walkMs"] = milliseconds(clock.now - start)
+        result["\(key).walkMaxStallMs"] = stalls.take()
+
+        // The row's submenu opened as it was reached; a quiet second: the
+        // panel must settle. Then → into the submenu.
+        let opened = resizes
+        try await Task.sleep(for: .seconds(1))
+        result["\(key).resizesAfterOpening"] = resizes - opened
+        Self.press(.right, in: panel)
+        try await Task.sleep(for: .milliseconds(200))
+        result["\(key).submenuWidth"] = panel.frame.width
+        result["\(key).submenuMaxStallMs"] = stalls.take()
+
+        start = clock.now
+        Self.press(.return, in: panel)
+        try await until(timeout: .seconds(120)) { pasteboard.string(forType: .string) == path && !panel.isVisible }
+        result["\(key).copyMs"] = milliseconds(clock.now - start)
+        try await Task.sleep(for: .milliseconds(500))
+        result["\(key).copyMaxStallMs"] = stalls.take()
+        result["\(key).resizes"] = resizes
+        pasteboard.releaseGlobally()
+    }
+
+    private enum Key {
+        case down, right, `return`
+    }
+
+    /// A key as the keyboard sends it to the menu's panel.
+    private static func press(_ key: Key, in panel: NSWindow) {
+        let (code, text): (UInt16, String) =
+            switch key {
+            case .down: (125, String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!))
+            case .right: (124, String(UnicodeScalar(UInt16(NSRightArrowFunctionKey))!))
+            case .return: (36, "\r")
+            }
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard
+                let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: key == .return ? [] : [.function, .numericPad],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+                    characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)
+            else { continue }
+            panel.sendEvent(event)
+        }
     }
 
     /// Opens a file and waits for its text and, when it is highlighted, its

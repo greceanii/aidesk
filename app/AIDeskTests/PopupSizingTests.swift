@@ -63,6 +63,47 @@ struct PopupSizingTests {
                 "a frame not from the presenter: \(frame)")
         }
     }
+    /// F37 (the user's recording of 2026-11-26): until the panel has its new
+    /// size, content of another size is drawn from the corner the panel
+    /// keeps, not centred — a menu no longer jumps sideways by half a
+    /// submenu's width when the submenu opens or closes.
+    @Test func contentOfAnotherSizeStaysAtTheKeptCorner() async throws {
+        struct Wide: View {
+            let seen: (CGRect) -> Void
+            var body: some View {
+                Color.clear.frame(width: 400, height: 60)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .global)
+                    } action: {
+                        seen($0)
+                    }
+            }
+        }
+        for growsLeading in [false, true] {
+            let sizing = IslandPopupSizeChange()
+            sizing.growsLeading = growsLeading
+            var frame = CGRect.null
+            let host = NSHostingView(
+                rootView: IslandPopupContent(content: Wide { frame = $0 }, sizeChanged: sizing))
+            // The panel's old frame: half the content's width.
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 60), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            host.frame = NSRect(x: 0, y: 0, width: 200, height: 60)
+            window.contentView = host
+            defer { window.close() }
+            host.layoutSubtreeIfNeeded()
+            #expect(await eventually { !frame.isNull })
+            if growsLeading {
+                #expect(abs(frame.maxX - 200) < 0.5, "from the top-right corner: \(frame)")
+            } else {
+                #expect(abs(frame.minX) < 0.5, "from the top-left corner: \(frame)")
+            }
+            #expect(abs(frame.minY) < 0.5, "from the top: \(frame)")
+        }
+    }
+
     /// With the hosting view inside a container (F34) the popup's search
     /// field still takes the focus once the panel is shown, so typing reaches
     /// it (checked after the user's UI runs of 2026-11-05, whose typing
