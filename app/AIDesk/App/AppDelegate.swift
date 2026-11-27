@@ -177,11 +177,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // enabled. A text field being typed in (Settings, a dialog, a
             // search) gets the key as it would without the shortcut.
             if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                event.charactersIgnoringModifiers == "=", model.terminalFont.canGrow,
+                event.charactersIgnoringModifiers == "=",
                 (event.window?.firstResponder as? NSTextView)?.isFieldEditor != true
             {
-                model.terminalFont.bigger()
-                return nil
+                // A picture with the focus is zoomed in instead (phase 22, F38).
+                if let image = model.focusedImage {
+                    if image.canZoomIn { image.zoomIn() }
+                    return nil
+                }
+                if model.terminalFont.canGrow {
+                    model.terminalFont.bigger()
+                    return nil
+                }
             }
             return TerminalKeyRouting.route(event) ? nil : event
         }

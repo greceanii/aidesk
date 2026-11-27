@@ -25,7 +25,7 @@ struct EditorIsland: View {
                 DiffPane(model: model, diff: diff)
             } else if let document {
                 EditorToolbar(model: model, document: document)
-                if document.find.isShown, document.content == .text {
+                if document.find.isShown, document.content == .text, !document.showsPicture {
                     EditorFindBar(document: document)
                 }
                 EditorBanners(model: model, document: document)
@@ -87,7 +87,7 @@ private struct FileTab: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "doc.text")
+            Image(systemName: document.viewKind == .picture || document.viewKind == .svg ? "photo" : "doc.text")
                 .imageScale(.small)
                 .foregroundStyle(DesignTokens.textMuted)
             Text(document.fileName)
@@ -158,7 +158,7 @@ private struct EditorToolbar: View {
                 .help(document.openedPath)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("editor-path")
-            if let reason = document.readOnlyReason {
+            if let reason = document.readOnlyReason, !document.showsPicture {
                 FeedbackChip(kind: .info, text: "Read-only")
                     .help(reason)
                     .accessibilityIdentifier("editor-mode")
@@ -167,10 +167,19 @@ private struct EditorToolbar: View {
                     .accessibilityIdentifier("editor-mode")
             }
             Spacer(minLength: 4)
-            if MarkdownViewMode.isMarkdown(document.openedPath), case .text = document.content {
-                // Code / Split / Preview (phase 21, F32; the user's choice A).
+            if showsZoom {
+                // A picture's or an SVG preview's size and zoom (phase 22, F38).
+                ImageZoomBar(document: document)
+            }
+            if document.viewKind == .picture, document.showsImageAsText {
+                Button("Show Picture") { document.showsImageAsText = false }
+                    .accessibilityIdentifier("picture-show")
+            }
+            if document.viewKind.hasViewModes, case .text = document.content {
+                // Code / Split / Preview (phase 21, F32; the user's choice A);
+                // SVG the same (phase 22, F38).
                 Picker(
-                    "Markdown view",
+                    document.viewKind == .svg ? "SVG view" : "Markdown view",
                     selection: Binding(
                         get: { model.markdownMode(of: document) },
                         set: { model.setMarkdownMode($0, of: document) })
@@ -183,7 +192,7 @@ private struct EditorToolbar: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Show the text, the text and its preview, or the preview")
-                .accessibilityIdentifier("markdown-mode")
+                .accessibilityIdentifier(document.viewKind == .svg ? "svg-mode" : "markdown-mode")
             }
             if !model.editorSettings.autosave && document.isEditable {
                 // Save as you type is off (Settings → Editor): saving is the user's.
@@ -214,6 +223,10 @@ private struct EditorToolbar: View {
         .separatorBelow()
     }
 
+    private var showsZoom: Bool {
+        if document.showsPicture { return document.content != .loading }
+        return document.viewKind == .svg && document.content == .text && model.markdownMode(of: document) != .code
+    }
 }
 
 /// What can be done to an open file: the tab's context menu and the ⋯ menu.
@@ -329,6 +342,14 @@ private struct EditorBanners: View {
                     Button("Show in Finder") { FileActions.reveal(document.openedPath) }
                 }
             }
+            if document.showsPicture, let facts = document.image.shownFacts, facts.isReduced {
+                banner(
+                    .info, "info.circle", "Shown as a reduced copy",
+                    "The picture is \(facts.width) × \(facts.height) "
+                        + "(\(size(ImageLimits.decodedBytes(width: facts.width, height: facts.height))) decoded).",
+                    id: "picture-reduced"
+                ) { EmptyView() }
+            }
             if document.format?.encoding == .unknown8Bit {
                 banner(
                     .warning, "textformat", "Not UTF-8 or UTF-16 text",
@@ -355,6 +376,7 @@ private struct EditorBanners: View {
             || document.problem != nil
             || document.isTruncated
             || document.format?.encoding == .unknown8Bit
+            || (document.showsPicture && document.image.shownFacts?.isReduced == true)
     }
 
     private func size(_ bytes: Int64) -> String {
@@ -395,6 +417,15 @@ private struct EditorContent: View {
     let document: TextDocument
 
     var body: some View {
+        if document.showsPicture, document.content == .binary || document.content == .text {
+            // A picture, whatever its bytes decode as (phase 22, F38).
+            PictureView(model: model, document: document)
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch document.content {
         case .loading:
             message("Reading \(document.fileName)…", symbol: "hourglass")
@@ -405,20 +436,28 @@ private struct EditorContent: View {
         case .failed(let reason):
             message("\(reason) Nothing was changed on disk.", symbol: "exclamationmark.triangle")
         case .text:
-            if MarkdownViewMode.isMarkdown(document.openedPath) {
+            if document.viewKind.hasViewModes {
                 switch model.markdownMode(of: document) {
                 case .code: code
                 case .split:
                     HStack(spacing: 0) {
                         code
                         Rectangle().fill(DesignTokens.separator).frame(width: 1)
-                        MarkdownPreview(model: model, document: document)
+                        preview
                     }
-                case .preview: MarkdownPreview(model: model, document: document)
+                case .preview: preview
                 }
             } else {
                 code
             }
+        }
+    }
+
+    @ViewBuilder private var preview: some View {
+        if document.viewKind == .svg {
+            SVGPreview(model: model, document: document)
+        } else {
+            MarkdownPreview(model: model, document: document)
         }
     }
 
@@ -494,7 +533,8 @@ private struct EditorStatusLine: View {
     }
 
     private var parts: [String] {
-        var parts = [document.language?.displayName ?? "Plain text"]
+        if document.showsPicture { return ["\(FileViewKind.formatName(of: document.openedPath)) image"] }
+        var parts = [document.language?.displayName ?? (document.viewKind == .svg ? "SVG" : "Plain text")]
         if let format = document.format { parts.append(format.displayName) }
         parts.append("\(document.lines.count) lines")
         return parts
