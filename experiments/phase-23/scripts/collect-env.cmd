@@ -23,6 +23,8 @@ powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Format-L
 reg query "HKCU\Control Panel\Desktop\WindowMetrics" /v AppliedDPI >> "%FILE%" 2>&1
 >> "%FILE%" echo == power plan
 powercfg /getactivescheme >> "%FILE%" 2>&1
+rem powercfg ends without a newline.
+>> "%FILE%" echo.
 >> "%FILE%" echo == battery
 powershell -NoProfile -Command "Get-CimInstance Win32_Battery | Format-List BatteryStatus,EstimatedChargeRemaining" >> "%FILE%" 2>&1
 >> "%FILE%" echo == tools
