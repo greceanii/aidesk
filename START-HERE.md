@@ -43,7 +43,7 @@ Do not reconstruct decisions from conversation memory. Sources of truth: user re
 4. Save the exact commands, versions and results in `validation/NN-name.md`; large traces go to `validation/NN-name/raw/` (not in Git, see `.gitignore`), a summary goes to Git.
 5. Update `handoffs/NN-name.md`: step table, commit, launch commands, known issues, actual effort (sessions / days) and the next concrete step.
 6. Update `STATUS.md`. DONE is allowed only when acceptance is met. For incomplete work leave IN_PROGRESS; for an external obstacle use BLOCKED with the exact reason. In `ACCEPTANCE.md` mark only the rows that were actually checked.
-7. Make the final phase commit: code, validation, handoff, STATUS, ACCEPTANCE, ADR — together. Message: `Phase NN: <result>`. No push.
+7. Make the final phase commit: code, validation, handoff, STATUS, ACCEPTANCE, ADR — together. Message: `Phase NN: <result>`. No push; the one exception, the working branch of a Windows phase, is `AGENTS.md` rule 13.
 8. In the reply to the user state the result, the checks, the limitations, the report path and the next ready phase. Do not start the next phase automatically.
 
 ## Resuming an interrupted phase

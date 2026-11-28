@@ -84,6 +84,22 @@ Found during the review on 2026-10-13. The descriptions are taken from the READM
 
 Comparison criteria: R01–R12 from `PRODUCT.md`, especially horizontal tabs per project, a shared folder without a mandatory worktree, the tree and the editor, reliable statuses, resources with 30 PTYs.
 
+## Windows version (ADR-014)
+
+Found on 2026-11-28. As everywhere in this file, a source does not confirm compatibility on the test machine: phase 23 measures.
+
+- [Libghostty 1.0 — Mitchell Hashimoto](https://mitchellh.com/writing/libghostty-1-0): libghostty-vt, its C API, the platforms, and what the host writes itself (renderer, input).
+- [Ghostty — official repository](https://github.com/ghostty-org/ghostty): the releases and the Windows build of libghostty-vt.
+- [Microsoft.Windows.Console.ConPTY — NuGet](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY): the official ConPTY package (`conpty.dll`, `OpenConsole.exe`).
+- [Creating a pseudoconsole session — Microsoft](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session): the ConPTY API.
+- [win32-input-mode specification — microsoft/terminal](https://github.com/microsoft/terminal/blob/main/doc/specs/%234999%20-%20Improved%20keyboard%20handling%20in%20Conpty.md): full key events through ConPTY.
+- [Windows App SDK 1.6 release notes — Microsoft](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/release-notes/windows-app-sdk-1-6): Native AOT support.
+- [XamlToolkit.WinUI.Terminal](https://www.nuget.org/packages/XamlToolkit.WinUI.Terminal/) and [EasyWindowsTerminalControl](https://github.com/MitchCapper/EasyWindowsTerminalControl): the community terminal controls tried first in phase 23.
+- [Claude Code setup](https://code.claude.com/docs/en/setup) and [hooks reference](https://code.claude.com/docs/en/hooks): the native Windows install, the hooks' `shell` field and exec form.
+- [Codex on Windows](https://developers.openai.com/codex/windows) and [Codex hooks](https://developers.openai.com/codex/hooks): the native run, the Windows sandbox, the hook files and the Windows override of a hook command.
+- [swift-winui](https://github.com/thebrowsercompany/swift-winui): the Swift bindings considered and rejected.
+- [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing): the included amount and the price of a Windows runner minute.
+
 ## Shell alternatives considered
 
 - [Tauri architecture](https://v2.tauri.app/concept/architecture/).

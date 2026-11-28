@@ -12,7 +12,7 @@ Besides terminals, the user looks at the structure, files, search, Git and diff;
 
 | ID | Requirement | Priority |
 |---|---|---|
-| R01 | macOS desktop app only | P0 |
+| R01 | A desktop app only: macOS (phases 00–22) and, since the user's decision of 2026-11-28, a separate native Windows version that repeats the Mac app's look and functions as closely as the platform allows (ADR-014, phases 23 and later) | P0 |
 | R02 | Real Claude CLI, Codex CLI and a regular shell in the project environment | P0 |
 | R03 | Many projects and many sessions in one project; no hard product limit of 5 projects / 6 tabs | P0 |
 | R04 | Sessions as horizontal tabs in one row | P0 |
@@ -55,7 +55,7 @@ Real terminals; organization of projects and tabs; the popup; the attention queu
 
 ## What is not included yet
 
-A mobile / Windows / Linux version, a server, accounts, cloud sync, an own IDE with PHP intelligence, a debugger, LSP indexing of all projects, a marketplace, an agent via an own API instead of the installed CLI, automatic commits / merge / deploy.
+A mobile / Linux version, a server, accounts, cloud sync, an own IDE with PHP intelligence, a debugger, LSP indexing of all projects, a marketplace, an agent via an own API instead of the installed CLI, automatic commits / merge / deploy.
 
 ## Open decisions
 
