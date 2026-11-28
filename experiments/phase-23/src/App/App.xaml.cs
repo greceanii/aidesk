@@ -34,13 +34,13 @@ public partial class App : Application
     }
 }
 
-internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null)
+internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
         string? measure = null, theme = null, profiles = null;
-        int seconds = 60, sessions = 30;
+        int seconds = 60, sessions = 30, cycles = 100;
         for (var i = 0; i < args.Length; i++)
         {
             var next = i + 1 < args.Length ? args[i + 1] : "";
@@ -52,9 +52,10 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 case "--sessions": sessions = int.TryParse(next, out var n) ? n : sessions; i++; break;
                 case "--theme": theme = next; i++; break;
                 case "--profiles": profiles = next; i++; break;
+                case "--cycles": cycles = int.TryParse(next, out var c) ? c : cycles; i++; break;
             }
         }
-        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles);
+        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles);
     }
 }
 

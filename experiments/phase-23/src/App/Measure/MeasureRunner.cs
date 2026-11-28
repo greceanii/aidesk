@@ -129,9 +129,20 @@ internal sealed class MeasureRunner
         report.Add("one_more_waiting_session_private_ws_kb", (after.PrivateWorkingSet - before.PrivateWorkingSet) / 1024, "KB");
         report.Add("one_more_waiting_session_private_bytes_kb", (after.PrivateBytes - before.PrivateBytes) / 1024, "KB");
         report.Add("bytes_read_all_sessions", manager.Sessions.Sum(s => s.OutputBytes));
-        long native = 0;
-        foreach (var session in manager.Sessions) lock (session.Terminal.Gate) native += (long)session.Terminal.MemoryUsage;
-        report.Add("vt_engine_bytes_all_sessions", native);
+        long native = 0, fed = 0;
+        var results = new SortedSet<int>();
+        foreach (var session in manager.Sessions)
+        {
+            lock (session.Terminal.Gate)
+            {
+                results.Add(session.Terminal.MemoryUsageResult(out var bytes));
+                native += (long)bytes;
+                fed += session.Terminal.FedBytes;
+            }
+        }
+        report.Add("vt_engine_fed_bytes_all_sessions", fed);
+        report.Add("vt_engine_memory_bytes_all_sessions", native);
+        report.Add("vt_engine_memory_query_results", string.Join(",", results));
     }
 
     async Task Stream()
@@ -192,18 +203,19 @@ internal sealed class MeasureRunner
         var childrenBefore = ProcessProbe.Descendants(Environment.ProcessId).Count;
         stalls.Start();
         var leftover = 0;
-        for (var i = 0; i < 100; i++)
+        var cycles = options.Cycles;
+        for (var i = 0; i < cycles; i++)
         {
             var session = manager.Start(manager.Profile(i % 3 == 0 ? "cmd" : "fixture-wait"));
             await Task.Delay(150);
             var tree = session.JobProcessIds();
-            manager.Close(session);
+            await manager.CloseAsync(session);
             await Task.Delay(50);
             leftover += tree.Count(IsAlive);
         }
         await Task.Delay(3000);
         var after = ProcessProbe.Self();
-        report.Add("cycles", 100);
+        report.Add("cycles", cycles);
         report.Add("ui_stall_max_ms", stalls.Stop(), "ms");
         report.Add("job_processes_alive_after_close", leftover);
         report.Add("children_before", childrenBefore);

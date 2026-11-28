@@ -8,6 +8,7 @@
     { "id": "claude", "title": "Claude Code", "command": "{claude} --session-id {session} --settings \"{settings}\"", "provider": "claude" },
     { "id": "codex", "title": "Codex", "command": "{codex}", "provider": "codex" },
     { "id": "nested", "title": "nested: cmd > powershell > fixture wait", "command": "cmd.exe /d /c powershell.exe -NoLogo -NoProfile -Command \"& '{fixture}\\aidesk-fixture.exe' wait\"" },
+    { "id": "codex-sandbox", "title": "Codex sandbox: fixture wait", "command": "{codex} sandbox -C \"{work}\" -- \"{fixture}\\aidesk-fixture.exe\" wait", "provider": "codex" },
     { "id": "fixture-stream", "title": "fixture: stream 810 B/s", "command": "\"{fixture}\\aidesk-fixture.exe\" stream 810" },
     { "id": "fixture-fast", "title": "fixture: stream 200 KB/s", "command": "\"{fixture}\\aidesk-fixture.exe\" stream 200000" },
     { "id": "fixture-wait", "title": "fixture: wait", "command": "\"{fixture}\\aidesk-fixture.exe\" wait" },

@@ -228,7 +228,7 @@ internal sealed partial class MainWindow : Window
     {
         if (Manager is null || Terminal?.Session is not { } session) return;
         Terminal.Detach();
-        Manager.Close(session);
+        _ = Manager.CloseAsync(session);
         if (Manager.Sessions.Count > 0) Terminal.Attach(Manager.Sessions[^1]);
         Refresh();
     }

@@ -77,7 +77,11 @@ public sealed unsafe class VtTerminal : IDisposable
     public void Feed(ReadOnlySpan<byte> data)
     {
         fixed (byte* p = data) GhosttyVt.TerminalVtWrite(terminal, p, (nuint)data.Length);
+        FedBytes += data.Length;
     }
+
+    /// <summary>Bytes handed to the engine (under <see cref="Gate"/>): a hidden session is fed too.</summary>
+    public long FedBytes { get; private set; }
 
     public void Resize(ushort cols, ushort rows, uint cellWidth, uint cellHeight)
     {
@@ -94,9 +98,15 @@ public sealed unsafe class VtTerminal : IDisposable
     public ushort CursorY { get { ushort v = 0; GhosttyVt.TerminalGet(terminal, GhosttyVt.DataCursorY, &v); return v; } }
 
     /// <summary>Bytes the engine holds for this terminal (grid, scrollback, styles).</summary>
-    public ulong MemoryUsage
+    public ulong MemoryUsage => MemoryUsageResult(out var bytes) == 0 ? bytes : 0;
+
+    /// <summary>The engine's own result code for the memory query (0 = success).</summary>
+    public int MemoryUsageResult(out ulong bytes)
     {
-        get { nuint v = 0; return GhosttyVt.TerminalGet(terminal, GhosttyVt.DataMemoryUsage, &v) == 0 ? v : 0; }
+        nuint v = 0;
+        var result = GhosttyVt.TerminalGet(terminal, GhosttyVt.DataMemoryUsage, &v);
+        bytes = v;
+        return result;
     }
 
     public nuint ScrollbackRows

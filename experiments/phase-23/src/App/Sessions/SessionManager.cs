@@ -54,12 +54,20 @@ internal sealed class SessionManager : IDisposable
         return created;
     }
 
-    public void Close(ConPtySession session)
+    /// <summary>
+    /// Off the UI thread: ClosePseudoConsole and the reader's end can take
+    /// tens of milliseconds (the package's OpenConsole.exe more), step 23.6.
+    /// </summary>
+    public Task CloseAsync(ConPtySession session)
     {
         sessions.Remove(session);
         bySession.TryRemove(session.SessionId, out _);
-        session.Dispose();
         Changed?.Invoke();
+        return Task.Run(() =>
+        {
+            session.Dispose();
+            Changed?.Invoke();
+        });
     }
 
     void OnEvent(ReceivedEvent received)
