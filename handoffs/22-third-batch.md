@@ -1,11 +1,11 @@
 # Phase 22 handoff — The third batch (1.1.1)
 
-Updated: 2026-11-27
-Status: IN_PROGRESS
+Updated: 2026-11-28
+Status: DONE
 Phase file: [phases/22-third-batch.md](../phases/22-third-batch.md)
 Phase start commit: 309bc42 (the plan of this phase on `plan-22`, over `origin/main` c1e9091 — PR #25 merged: phase 21 DONE)
 Last commit: see `git log phase-22`
-Actual effort: sessions — 1, days — 1 (from 2026-11-26)
+Actual effort: sessions — 2, days — 3 (2026-11-26 … 2026-11-28)
 
 ## Phase steps
 
@@ -18,7 +18,7 @@ Source of truth for resuming: the next session continues from the first step tha
 | 22.3 F41 the Copy Path/Reference freeze | SKIPPED | 10ac384; `perf-files.sh --large --git` | Not reproduced here: 108 006 files in a Git repository, a deep file, its folder, the root, by the tree and at the screen edge, with the current and the 1.1.0 popup: 7–33 ms a step, the longest stall 23 ms, no resize loop. Nothing in the menu's code scales with the project. Not reproduced on the work Mac either (the user, 2026-11-27): marked not reproduced by the user's agreement; if it comes back, a `sample` of the freeze (instructions given 2026-11-26) and then a fix. KNOWN-ISSUES in 22.10 |
 | 22.4a The sidebar's project icons in one column (the user, 2026-11-26) | DONE | 35cba23 | A project without worktrees had no chevron and its icon sat left; the chevron's place is kept, as in the repository rows. Build passes; the UI tests did not start (the automation permission prompt was cancelled). The user's look in 22.10 |
 | 22.4 F42 groups in the session history | DONE | ded7302, 2c3b312 (the test made stable); `TabGroupAppTests` 5 (new: across a restart) | A tab closed alone already kept its group; Close Group ungrouped before archiving — now the sessions stay in it (no chip without an open tab). The History row shows the group's label; Resume puts the tab back while the group exists, else beside the others. No schema change (no Q38 copy needed). Note: sessions made in one second may come back in another order after a restart while no tab was dragged (`createdAt` in seconds, then `rowid`) — seen in the test, not changed |
-| 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | IN_PROGRESS | 2b17214, d4f1924 | Chosen (see Decisions). The artifacts: not yet republished (the tools were not available in this session until now) |
+| 22.5 Prototypes F38, F40, F43, F44; both artifacts republished | DONE | 2b17214, d4f1924; system version 31 `1795870849-2718`, prototype version 40 `1795870888-064d`; `same_files.py` 0 differences after | Chosen (see Decisions). Republished 2026-11-28 with phase 21's carried-over token `tab-group-chip-text` and board F29.3: both read back first, equal to earlier repository commits (no page edits); details in `validation/22-third-batch.md`, "Artifacts" |
 | 22.6 F38 image viewer | DONE | a0b5623; core `ImageFilesTests` 7, app `ImageViewerTests` 8, `SnapshotTests/images` (both themes, looked at: as the boards) | Pictures through ImageIO off the main thread (EXIF orientation; over 16 000 px a side or 256 MB decoded a reduced copy of 4 096 px; over a gigapixel refused; broken: Open as Text / Show in Finder); Fit never past 100 %, steps, pinch, Cmd+/-/0 while the picture has the focus; GIF/APNG/WebP first frame, play on a click, stopped when hidden. SVG: Code/Split/Preview (the mode in `MarkdownModes`), drawn by `NSImageView` after `SVGSanitizer` (no script, handler, foreignObject, entities or outside reference; a chip counts them). Found: a view drawn inside an `@Observable` will-set reads the old value — `ImageViewState.show` bumps a second property after. HEIC/TIFF/BMP/ICO only through ImageIO, not one by one in tests. The user's look in 22.10 |
 | 22.7 F40 project groups in the app | DONE | 90b20b3; core `ProjectGroupsTests` 5, app `ProjectGroupAppTests` 2 (across a restart), `ProjectListTests`, `ProjectPinTests`; `SnapshotTests/projectGroups` (looked at: as the board) | No schema change: the order (empty groups too) is the setting `projectGroups`; a project's group stays `project.groupName` — no Q38 copy needed. Groups only projects name (projects.json, ADR-009 import) follow the saved ones by name, never twice. Name field inline (Return/Esc/leaving keeps a typed name); group menu; drag a project into any section (Pinned pins, Projects ungroups), drag a group by its header (`SidebarDrop`). A group whose only projects are pinned is deleted without asking. The drags themselves only by the user (UI tests need the Automation approval) — 22.10 |
 | 22.8 F43 "Projects / In Work" | DONE | 50a5a5b; core `InWorkTests` 2, app `InWorkAppTests` 2 (list and tab across two restarts, order, Hide Until…, Pinned, a removed project), `ProjectGroupAppTests`, `ProjectListTests`, `ProjectPinTests`; `SnapshotTests/inWork` (looked at: as the board, variant A) | Variant A: ☆ on hover, ★ while in the list, in both tabs; Add to / Remove from In Work in the project menu; ⌃⌘1 / ⌃⌘2. Setting `inWork` (`SavedInWork`), no schema change — no Q38 copy. The star's hover and the drag in the tab only by the user — 22.10 |
@@ -33,6 +33,8 @@ Source of truth for resuming: the next session continues from the first step tha
 - Engine / CLI versions: SwiftTerm 1.99.0 (2dad6a1); Claude Code 2.1.332, Codex CLI 0.172.0 (`--version`, 2026-11-26).
 
 ## Implemented
+
+Step by step in the step table above (commits and tests per step); the checks, perf and the artifacts' read-back in [validation/22-third-batch.md](../validation/22-third-batch.md).
 
 ## Not implemented
 
@@ -61,8 +63,15 @@ Prototype choices (2026-11-26):
 
 ## Running and manual checks
 
+- 2026-11-28, 22.5: the artifacts read back before and after the publish, `python3 design/scripts/same_files.py design/system <read-back>/project` and the same for `design/prototype`: 0 differences after. No code changed since 851ba71: the checks of 22.10 stand.
+
 ## Next actions
 
-22.5: republish both artifacts (ADR-012) — compare first, never force; the phase stays IN_PROGRESS until then, although PR 26 was merged at the user's request (2026-11-27). F41: a `sample` only if the user sees it again. F40's drop into an empty Pinned or Projects: the user's eye only (Q50).
+Phase 22 is DONE. Open, not phase criteria: F41 — a `sample` only if the user sees the freeze again; F40's drop into an empty Pinned or Projects — the user's eye only (Q50). The next phase in the user's order is a Windows phase, not in the plan yet: it needs its own phase file first. No phase of the plan is ready to start until then: 19 (Intel) comes after the Windows phase.
 
 ## Completion criteria
+
+- F37, F39, F41, F42 fixed and looked at by the user in the build: met — F37, F39, F42 fixed, each with a test; F41 not reproduced here or on the work Mac, marked so with the user's agreement (22.3); the user's look at build 16 on 2026-11-27: nothing wrong.
+- F38, F40, F43, F44 built as the user chose on the prototypes and looked at by the user: met — as the boards (F43 variant A, F44 E1), build 16; F40's drop into an empty Pinned or Projects not confirmed by name (Next actions).
+- The app reports version 1.1.1: met — 1.1.1 (16), 7d35f30.
+- No regression in perf-smoke; the user's checks marked done only with the user's confirmation: met — perf-smoke A/B in `validation/22-third-batch.md`; the user's look confirmed by the user (22.10).
