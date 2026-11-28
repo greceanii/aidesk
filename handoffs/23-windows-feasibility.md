@@ -14,8 +14,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 23.1 | TODO | | Environment of the Surface and the Mac in `STATUS.md` |
-| 23.2 | IN_PROGRESS | 6ddfbe6, PR #29 (merged, 9606ad1) | The workflow file is on `main`; DONE after the first green run |
-| 23.3 | IN_PROGRESS | see `git log phase-23` | Code written; C# compiles on the Mac and the core tests pass (70/70); the Windows build (XAML, AOT) is the first workflow run. Checkpoint below. |
+| 23.2 | DONE | 6ddfbe6, PR #29 (merged, 9606ad1), run 46167159385 | First run green, 5 min 31 s (6 billed Windows minutes, $0.06) |
+| 23.3 | DONE | b482fc0, run 46167159385 | Built on `windows-2025`: tests 70/70, app/hook/fixture Native AOT with 0 trim/AOT warnings, the JIT variant, both 23.7 probes (XamlToolkit 0 IL warnings, Easy 1) |
 | 23.4 | TODO | | Empty window, AOT and JIT (first gate) |
 | 23.5 | TODO | | Look probe: own top bar, islands, both themes |
 | 23.6 | TODO | | ConPTY session, Job Object, packaged against built-in ConPTY |
@@ -49,6 +49,14 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 - `src/App` (`AIDeskSpike.exe`): the window built in code (own top bar with the caption buttons inside, sidebar and terminal islands from `tokens.json`, light/dark following the system), ConPTY sessions (built-in or the package's) in a kill-on-close Job Object, a reader thread per session feeding libghostty-vt, a Win2D renderer that exists only while a session is shown, win32-input-mode keyboard input, copy/paste/drop, the named-pipe hook server (`CurrentUserOnly`), launch profiles with Claude's hooks via `--settings`, and `--measure` with the profiles `empty`, `hidden`, `stream`, `switch`, `cycles`, `burst`, `hooks`, `store`.
 - `src/Hook` (`aidesk-hook.exe`), `src/Fixture` (`aidesk-fixture.exe`), `tests/Core.Tests`, `src/Ready.XamlToolkit`, `src/Ready.Easy`.
 - `scripts/ci.ps1` (fetch, tests, AOT publish, optional JIT publish, the 23.7 probes, `out/artifact/{aot,jit,logs}`), `fetch-ghostty-vt.ps1` (SHA-256 checked), and for the Surface `collect-env.cmd`, `hash-cli-configs.cmd`, `measure-all.cmd`; `README.md` with the Surface instructions.
+
+## Workflow runs
+
+| Run | Why | Commit | Result | Time | Billed |
+|---|---|---|---|---|---|
+| [46167159385](https://github.com/greceanii/aidesk/actions/runs/46167159385) | First Windows build: XAML, AOT, libghostty-vt fetch, 23.7 packages; the artifact for 23.4 | b482fc0 | success; artifact `aidesk-spike-1`, 297 MB zip, expires 2026-12-01 | 5 min 31 s | 6 min, $0.06 |
+
+Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fixture) 194.1 MB in 304 files, `AIDeskSpike.exe` 9.2 MB; JIT folder 243.1 MB in 534 files; ready-xamltoolkit 155.6 MB, ready-easy 160.3 MB. Runner image win25-vs2026 20261123.321.1, .NET SDK 10.0.404.
 
 ## Checkpoint (2026-11-28)
 
