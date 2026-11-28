@@ -56,6 +56,9 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | Run | Why | Commit | Result | Time | Billed |
 |---|---|---|---|---|---|
 | [46167159385](https://github.com/greceanii/aidesk/actions/runs/46167159385) | First Windows build: XAML, AOT, libghostty-vt fetch, 23.7 packages; the artifact for 23.4 | b482fc0 | success; artifact `aidesk-spike-1`, 297 MB zip, expires 2026-12-01 | 5 min 31 s | 6 min, $0.06 |
+| [46172189678](https://github.com/greceanii/aidesk/actions/runs/46172189678) | AOT window crash: crash-*.txt logging; 23.7 probes next to aot/ | 08f208d | success; artifact `aidesk-spike-2`, 187 MB zip, expires 2026-12-01 | 4 min 56 s | 5 min, $0.05 |
+
+Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
 Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fixture) 194.1 MB in 304 files, `AIDeskSpike.exe` 9.2 MB; JIT folder 243.1 MB in 534 files; ready-xamltoolkit 155.6 MB, ready-easy 160.3 MB. Runner image win25-vs2026 20261123.321.1, .NET SDK 10.0.404.
 
