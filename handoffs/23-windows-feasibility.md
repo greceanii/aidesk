@@ -58,6 +58,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46167159385](https://github.com/greceanii/aidesk/actions/runs/46167159385) | First Windows build: XAML, AOT, libghostty-vt fetch, 23.7 packages; the artifact for 23.4 | b482fc0 | success; artifact `aidesk-spike-1`, 297 MB zip, expires 2026-12-01 | 5 min 31 s | 6 min, $0.06 |
 | [46172189678](https://github.com/greceanii/aidesk/actions/runs/46172189678) | AOT window crash: crash-*.txt logging; 23.7 probes next to aot/ | 08f208d | success; artifact `aidesk-spike-2`, 187 MB zip, expires 2026-12-01 | 4 min 56 s | 5 min, $0.05 |
 | [46173041598](https://github.com/greceanii/aidesk/actions/runs/46173041598) | Fix of the AOT window crash (CanvasLineMetrics); failed profiles exit 2 | 1ba8ed7 | success; artifact `aidesk-spike-3`, 187 MB zip, expires 2026-12-01 | 5 min 37 s | 6 min, $0.06 |
+| [46175532970](https://github.com/greceanii/aidesk/actions/runs/46175532970) | 23.6: tree profile and tree-check.ps1, close off the UI thread, VT feed counter, --cycles, the shim quoting fix, codex-sandbox profile | 159ed01 | success; artifact `aidesk-spike-4`, 187 MB zip, expires 2026-12-01 | 5 min 16 s | 6 min, $0.06 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
