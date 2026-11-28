@@ -32,3 +32,9 @@ validation/**/raw/
 # Phase 00 spike build (reproduced by scripts/make-app.sh)
 experiments/*/build/
 __pycache__/
+
+# Phase 23 Windows spike: build output and the fetched libghostty-vt
+experiments/phase-23/out/
+experiments/phase-23/third_party/
+experiments/phase-23/**/bin/
+experiments/phase-23/**/obj/
