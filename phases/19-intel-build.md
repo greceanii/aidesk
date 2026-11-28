@@ -8,7 +8,7 @@ Build AIDesk for Intel Macs as well: a universal app (arm64 + x86_64) that insta
 
 ## Dependencies
 
-Hard: 16, 17. Also after 20, 21, 22 and the Windows phase (the user's order of 2026-11-21: 22 → Windows → 19 → 18; not listed as hard dependencies only because the bundle check wants lower numbers). Phase 18 (scenarios) now comes after this phase: the build stays universal from here on, and phase 18 keeps it so. If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
+Hard: 16, 17. Also after 20, 21, 22 and the Windows phases, 23 and the ones written at its end (the user's order of 2026-11-21: 22 → Windows → 19 → 18; not listed as hard dependencies only because the bundle check wants lower numbers). Phase 18 (scenarios) now comes after this phase: the build stays universal from here on, and phase 18 keeps it so. If phase 12 is taken, this phase runs after it and repeats its packaging, signing and notarization for the universal build.
 
 ## Questions for the user before starting
 
@@ -56,6 +56,6 @@ Hard: 16, 17. Also after 20, 21, 22 and the Windows phase (the user's order of 2
 
 ## Out of scope
 
-- Windows or Linux versions (`PRODUCT.md`, out of scope).
+- The Windows version (its own phases, 23 and later; ADR-014) and a Linux version (`PRODUCT.md`, not included).
 - Intel-only features or separate Intel UI.
 - Lowering the minimum macOS below 15.0 unless the user chooses it in question 3.

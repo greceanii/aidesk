@@ -24,7 +24,8 @@ The estimates in the table are the **relative scope of a phase** in working days
 | 20 | [week-one-fixes](phases/20-week-one-fixes.md) | 2–4 | The first week's defects: pin, worktrees at launch, image paste, the background icon, a crash, a new project's highlight |
 | 21 | [week-one-features](phases/21-week-one-features.md) | 5–8 | The first week's features with prototypes: run a suggested command, notification history, tab groups, Codex Full Access, Markdown preview, search, agent icons |
 | 22 | [third-batch](phases/22-third-batch.md) | 5–8 | Version 1.1.1: a jumping menu, long ▶ commands, a Copy Path freeze, groups in the history; image viewer, project groups, "In Work" tab, many groups and tabs (prototypes) |
-| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build: after 22 and the Windows phase, before 18 (the user, 2026-11-21) |
+| 23 | [windows-feasibility](phases/23-windows-feasibility.md) | 4–6 | The Windows version's check on the Surface: stack and memory gates, the terminal with both CLIs, hooks, the build in GitHub Actions; ADR-014 accepted with numbers or a fallback chosen |
+| 19 | [intel-build](phases/19-intel-build.md) | 1–3 | The universal (Intel) build: after 22 and the Windows phases, before 18 (the user, 2026-11-21) |
 | 18 | [scenarios](phases/18-scenarios.md) | 5–8 | Scenarios run across agent sessions; the last phase (postponed by the user, 2026-11-21) |
 | 14 | [design-system](phases/14-design-system.md) | 2–3 | Islands look in a light and a dark theme, design tokens, terminal palette (recommended right after 03) |
 | 15 | [product-design](phases/15-product-design.md) | 4–7 | Own design system and prototype as claude.ai artifacts kept in `design/`, the app restyled to them (recommended right after 09, before 10) |
@@ -68,6 +69,7 @@ graph LR
   P15 --> P21
   P21 --> P22[22 third batch]
   P15 --> P22
+  P22 --> P23[23 windows feasibility]
   P13[13 english, no hard deps]
 ```
 
@@ -78,7 +80,20 @@ graph LR
 - 15 (product design) needs the finished and measured functionality of 03–09; it is recommended right after 09 and before 10, so that the recovery UI (10) and the beta (11) use the final look (ADR-012).
 - 10 (recovery) needs the store (05) and resume (08). It is recommended after 09, so that lifecycle changes are re-checked against a measured baseline.
 
-**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 12 → 20 → 21 → 22 → 19 → 18. Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+**Recommended order** for a single agent: 00 → 13 → 01 → 02 → 03 → 14 → 04 → 05 → 06 → 07 → 08 → 09 → 15 → 10 → 11 → 16 → 17 → 12 → 20 → 21 → 22 → 23 → 19 → 18 (the next Windows phases, written at the end of 23, run between 23 and 19). Phase 13 runs before 01 by user decision (2026-10-13): the amount of Russian text only grows with later phases. Phase 14 runs before 04 by user decision (2026-10-15) for the same reason: every UI phase after it would otherwise be restyled. Phase 15 runs right after 09 by user decision (2026-10-21) for the same reason. If a phase is blocked, another one with met hard dependencies can be taken (for example 06 while 05 is blocked), with a record in `STATUS.md`. Several phases in parallel — only on a separate user assignment.
+
+## The Windows version
+
+A separate native Windows app that repeats the Mac app (the user's decision of 2026-11-28; ADR-014). It runs before phases 19 and 18. Only phase 23 has a file now. The files of the next phases are written at its end, because their steps depend on what the Surface measures: the stack may still change to a fallback.
+
+The core, in four phases:
+
+1. Phase 23, the check on the Surface (`phases/23-windows-feasibility.md`): a throwaway spike, gates from the `PERFORMANCE.md` budgets, GO / NO-GO.
+2. Foundation and terminal: the product project in `windows/`, its build, tests and code rules, the Islands window in both themes, a shell / Claude Code / Codex terminal that survives a view change.
+3. Projects, tabs and restore: the project column, tabs in a row, the sessions popup, the store, restore after a restart.
+4. Statuses, Attention and notifications: per-launch hooks, the status machine, the Attention list, Windows notifications.
+
+After the core, as separate phases, in this order unless the user changes it: files and Git → the editor (Markdown, images, search) → groups, Tab Overview and "In Work" → history, Timeline and Usage → the installer and signing.
 
 ## Checkpoints
 
@@ -91,6 +106,7 @@ graph LR
 - **After 15:** the app has its own design system and matches the prototype the user approved, in both themes; the private artifacts show the current design.
 - **After 10:** a personal beta candidate after load and crash checks.
 - **After 11:** user acceptance; only then distribution.
+- **After 23:** GO / conditional GO / NO-GO for the Windows stack on the Surface; ADR-014 accepted with numbers, or a fallback chosen by the user; the next Windows phases written.
 
 ## Performance in every phase
 

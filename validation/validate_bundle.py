@@ -13,7 +13,7 @@ import re
 import sys
 from urllib.parse import unquote
 
-PHASE_COUNT = 23
+PHASE_COUNT = 24
 SKIP_DIRS = {'.git', 'app', 'experiments'}
 REPO_PATH = '/Users/macbook/Sites/aidesk'
 # Old locations, assembled so this file does not match itself.

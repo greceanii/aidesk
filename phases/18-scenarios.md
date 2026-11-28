@@ -8,7 +8,7 @@ Let the user describe a scenario once and have AIDesk run it across agent sessio
 
 ## Dependencies
 
-Hard: 11 (the beta accepted), 15 (the design system). Recommended after 17: scenarios type into agent sessions on the user's behalf, so they are built on the audited base (the user's order 16 → 17 → 18 → 12). Postponed by the user on 2026-11-21: now the last phase, after 22, the Windows phase and 19; the build is universal by then (phase 19) and stays so. The user's answers of 2026-11-21 are below; check at the start that they still hold.
+Hard: 11 (the beta accepted), 15 (the design system). Recommended after 17: scenarios type into agent sessions on the user's behalf, so they are built on the audited base (the user's order 16 → 17 → 18 → 12). Postponed by the user on 2026-11-21: now the last phase, after 22, the Windows phases (23 and later) and 19; the build is universal by then (phase 19) and stays so. The user's answers of 2026-11-21 are below; check at the start that they still hold.
 
 ## Questions for the user before starting
 
