@@ -34,6 +34,8 @@ Source of truth for resuming: the next session continues from the first step tha
 
 ## Implemented
 
+Step by step in the step table above (commits and tests per step); the checks, perf and the artifacts' read-back in [validation/22-third-batch.md](../validation/22-third-batch.md).
+
 ## Not implemented
 
 See the step table.
@@ -65,6 +67,11 @@ Prototype choices (2026-11-26):
 
 ## Next actions
 
-Phase 22 is DONE. Open, not phase criteria: F41 — a `sample` only if the user sees the freeze again; F40's drop into an empty Pinned or Projects — the user's eye only (Q50). The next phase in the user's order is a Windows phase, not in the plan yet: it needs its own phase file first; the next phase of the plan ready to start is 19 (Intel), "after 22 and the Windows phase".
+Phase 22 is DONE. Open, not phase criteria: F41 — a `sample` only if the user sees the freeze again; F40's drop into an empty Pinned or Projects — the user's eye only (Q50). The next phase in the user's order is a Windows phase, not in the plan yet: it needs its own phase file first. No phase of the plan is ready to start until then: 19 (Intel) comes after the Windows phase.
 
 ## Completion criteria
+
+- F37, F39, F41, F42 fixed and looked at by the user in the build: met — F37, F39, F42 fixed, each with a test; F41 not reproduced here or on the work Mac, marked so with the user's agreement (22.3); the user's look at build 16 on 2026-11-27: nothing wrong.
+- F38, F40, F43, F44 built as the user chose on the prototypes and looked at by the user: met — as the boards (F43 variant A, F44 E1), build 16; F40's drop into an empty Pinned or Projects not confirmed by name (Next actions).
+- The app reports version 1.1.1: met — 1.1.1 (16), 7d35f30.
+- No regression in perf-smoke; the user's checks marked done only with the user's confirmation: met — perf-smoke A/B in `validation/22-third-batch.md`; the user's look confirmed by the user (22.10).
