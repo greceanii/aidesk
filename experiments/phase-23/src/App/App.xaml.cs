@@ -18,6 +18,12 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        // A managed exception in a XAML callback ends the process as a stowed
+        // exception (0xc000027b) whose WER report has no managed stack; write it
+        // first, next to the exe. Not handled: the crash stays a crash.
+        UnhandledException += (_, e) => Crash.Write("xaml", e.Exception, e.Message);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash.Write("domain", e.ExceptionObject as Exception, null);
+        TaskScheduler.UnobservedTaskException += (_, e) => Crash.Write("task", e.Exception, null);
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -48,5 +54,22 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
             }
         }
         return new SpikeOptions(source, measure, seconds, sessions, theme);
+    }
+}
+
+internal static class Crash
+{
+    public static void Write(string source, Exception? exception, string? message)
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, $"crash-{MainWindow.Stamp()}.txt");
+            File.AppendAllText(path,
+                $"source = {source}\ntime = {DateTime.Now:O}\naot = {!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}\n" +
+                $"args = {string.Join(' ', Environment.GetCommandLineArgs().Skip(1))}\nmessage = {message}\n{exception}\n\n");
+        }
+        catch
+        {
+        }
     }
 }
