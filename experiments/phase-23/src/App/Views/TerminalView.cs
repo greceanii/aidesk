@@ -111,7 +111,11 @@ internal sealed partial class TerminalView : UserControl
         using var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), "MMMMMMMMMM", format, 0, 0);
         cellWidth = (float)(layout.LayoutBounds.Width / 10.0);
         cellHeight = (float)Math.Ceiling(layout.LayoutBounds.Height);
-        baseline = layout.LineMetrics.Length > 0 ? layout.LineMetrics[0].Baseline : cellHeight * 0.8f;
+        // Not LineMetrics: under Native AOT CsWinRT cannot marshal an array of
+        // CanvasLineMetrics (NotSupportedException, step 23.5). The ink of "M"
+        // ends on the baseline, and DrawBounds is a plain Rect.
+        var ink = layout.DrawBounds;
+        baseline = ink.Height > 0 ? (float)ink.Bottom : cellHeight * 0.8f;
     }
 
     /// <summary>Shows a session. Its process and state are untouched; only a render state is made.</summary>

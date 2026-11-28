@@ -33,6 +33,7 @@ set "NAME=%~1"
 shift
 echo [%TIME%] %NAME% ...
 start "" /wait AIDeskSpike.exe %1 %2 %3 %4 %5 %6 %7 %8 %9
+if errorlevel 1 echo [%TIME%] %NAME% FAILED, exit code %ERRORLEVEL%: see the "error" line of its report
 rem Not "timeout": it refuses to run without a console of its own, and in Git
 rem Bash it is coreutils' timeout.
 ping -n 6 127.0.0.1 >nul

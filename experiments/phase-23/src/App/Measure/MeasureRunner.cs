@@ -67,6 +67,8 @@ internal sealed class MeasureRunner
         catch (Exception exception)
         {
             report.Add("error", exception.GetType().Name + ": " + exception.Message);
+            // A failed profile must not look like a measured one: exit code 2.
+            Environment.ExitCode = 2;
         }
         var path = Path.Combine(AppContext.BaseDirectory, $"measure-{options.Measure}-{conpty}-{MainWindow.Stamp()}.txt");
         File.WriteAllText(path, report.Render());
