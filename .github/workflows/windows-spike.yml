@@ -1,0 +1,60 @@
+# Phase 23: builds the Windows spike in experiments/phase-23 (ADR-014).
+# Started by hand only (Actions → windows-spike → Run workflow, or
+# `gh workflow run windows-spike.yml --ref <branch>`), never on push:
+# every run spends the private repository's included minutes.
+name: windows-spike
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: "aot = the Native AOT build only; aot+jit = also the same window without AOT (step 23.4)"
+        type: choice
+        default: aot
+        options:
+          - aot
+          - aot+jit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-spike-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the spike
+        run: |
+          if (-not (Test-Path experiments/phase-23/scripts/ci.ps1)) {
+            throw "experiments/phase-23 is not on this branch; run the workflow on the phase-23 branch"
+          }
+
+      - name: Set up .NET from global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: experiments/phase-23/global.json
+
+      - name: Build, test and package
+        env:
+          SPIKE_VARIANTS: ${{ inputs.variants }}
+        run: ./experiments/phase-23/scripts/ci.ps1 -Variants $env:SPIKE_VARIANTS
+
+      - name: Upload the spike
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aidesk-spike-${{ github.run_number }}
+          path: experiments/phase-23/out/artifact/
+          retention-days: 3
+          if-no-files-found: error
