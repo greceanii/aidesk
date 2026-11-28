@@ -15,11 +15,11 @@ Source of truth for resuming: the next session continues from the first step tha
 |---|---|---|---|
 | 23.1 | TODO | | Environment of the Surface and the Mac in `STATUS.md` |
 | 23.2 | IN_PROGRESS | 6ddfbe6, PR #29 | The workflow file; waits for the user's merge of PR #29, then the first run |
-| 23.3 | TODO | | The spike in `experiments/phase-23/` |
+| 23.3 | IN_PROGRESS | see `git log phase-23` | All code written, never compiled: no .NET SDK on the Mac (question 1), so the first workflow run is the first compile. Checkpoint below. |
 | 23.4 | TODO | | Empty window, AOT and JIT (first gate) |
 | 23.5 | TODO | | Look probe: own top bar, islands, both themes |
 | 23.6 | TODO | | ConPTY session, Job Object, packaged against built-in ConPTY |
-| 23.7 | TODO | | Ready-made WinUI 3 terminal controls (half a day at most) |
+| 23.7 | TODO | | Probe projects written (`src/Ready.*`); built by `ci.ps1` in a step allowed to fail; run on the Surface pending |
 | 23.8 | TODO | | libghostty-vt bindings and the minimal renderer |
 | 23.9 | TODO | | Shell fixtures in cmd, PowerShell, Git Bash |
 | 23.10 | TODO | | Input matrix for Claude Code and Codex; win32-input-mode encoder |
@@ -43,9 +43,24 @@ Source of truth for resuming: the next session continues from the first step tha
 
 - `.github/workflows/windows-spike.yml` (6ddfbe6): `workflow_dispatch` only, `windows-2025`, actions pinned by commit, `contents: read`, no secrets, artifact kept 3 days. In its own PR #29 because GitHub starts a `workflow_dispatch` workflow only when the file is on the default branch.
 
+Spike in `experiments/phase-23/` (23.3, not yet compiled):
+
+- `src/Core`: the hook envelope v1 (+ optional `startedAt`), the payload whitelist, Claude's status table from the Mac, the win32-input-mode encoder/decoder, the private-mode sniffer, the libghostty-vt bindings (`LibraryImport`) and a terminal wrapper with render snapshots, the SQLite store with the Mac's two migrations and the fixture database, the design tokens reader, the `key = value` report.
+- `src/App` (`AIDeskSpike.exe`): the window built in code (own top bar with the caption buttons inside, sidebar and terminal islands from `tokens.json`, light/dark following the system), ConPTY sessions (built-in or the package's) in a kill-on-close Job Object, a reader thread per session feeding libghostty-vt, a Win2D renderer that exists only while a session is shown, win32-input-mode keyboard input, copy/paste/drop, the named-pipe hook server (`CurrentUserOnly`), launch profiles with Claude's hooks via `--settings`, and `--measure` with the profiles `empty`, `hidden`, `stream`, `switch`, `cycles`, `burst`, `hooks`, `store`.
+- `src/Hook` (`aidesk-hook.exe`), `src/Fixture` (`aidesk-fixture.exe`), `tests/Core.Tests`, `src/Ready.XamlToolkit`, `src/Ready.Easy`.
+- `scripts/ci.ps1` (fetch, tests, AOT publish, optional JIT publish, the 23.7 probes, `out/artifact/{aot,jit,logs}`), `fetch-ghostty-vt.ps1` (SHA-256 checked), and for the Surface `collect-env.cmd`, `hash-cli-configs.cmd`, `measure-all.cmd`; `README.md` with the Surface instructions.
+
+## Checkpoint (2026-11-28)
+
+- Written but never compiled; the first `windows-spike` run will find compile errors, fix them on `phase-23` and run again (each run is announced with its reason and its minutes reported).
+- Ready-made controls studied before writing their probes: XamlToolkit.WinUI.Terminal 0.1.0-alpha is Windows Terminal's own TermControl (MIT, events `TitleChanged`, `WarningBell`, `TaskbarProgressChanged`; its .NET sample already sets `PublishAot`; needs `Microsoft.VCLibs.Desktop` and ships its own `OpenConsole.exe`). EasyWindowsTerminalControl.WinUI 1.0.20-beta.1 hosts the WPF terminal as a child window (`HwndHost`: airspace, no rounded clipping), uses expression trees for its properties (AOT warnings expected) and exposes no signal events (the probe counts them on the raw output).
+- Known spike limits to state in the report: no scrollback viewport, linear selection, `SwapChainPanel` not clipped by rounded corners, Codex hook flags unverified, Claude Code on Windows assumed to run hooks through Git Bash (`$AIDESK_HOOK`), Claude Code itself writes `%USERPROFILE%\.claude.json` (expect that hash to change in 23.12 and say why).
+- `PIPE_REJECT_REMOTE_CLIENTS`: not confirmed that `PipeOptions.CurrentUserOnly` sets it; check before the report claims it.
+- The Mac perf-smoke is not run in this phase (the Mac app does not change); the report says so.
+
 ## Not implemented
 
-Everything after 23.2; see the table.
+Everything after 23.3; see the table.
 
 ## Decisions
 
@@ -62,7 +77,7 @@ Not yet.
 
 ## Next actions
 
-The user merges PR #29; the answers to the six questions; then 23.3 (the spike) and the first workflow run.
+The user merges PR #29; the answers to the six questions. Then the first `windows-spike` run on `phase-23` (variant `aot`), fixing compile errors until it is green; then 23.1 and 23.4 on the Surface.
 
 ## Completion criteria
 

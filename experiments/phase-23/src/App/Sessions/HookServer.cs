@@ -1,0 +1,110 @@
+using System.IO.Pipes;
+using AIDesk.Spike.Core.Hooks;
+
+namespace AIDesk.Spike.App.Sessions;
+
+/// <summary>One event as the app received it.</summary>
+internal sealed record ReceivedEvent(HookMessage Message, double ReceivedAt, AgentObservation? Observation)
+{
+    /// <summary>Hook process start → event in the app, in milliseconds; null when the hook did not say.</summary>
+    public double? LatencyMs => Message.StartedAt is { } started ? (ReceivedAt - started) * 1000.0 : null;
+}
+
+/// <summary>
+/// The app's end of the event transport (23.13): the named pipe
+/// <c>\\.\pipe\aidesk-events-&lt;pid&gt;</c>, open to the current user only
+/// (<see cref="PipeOptions.CurrentUserOnly"/>: the pipe's ACL names this user
+/// and a client of another user is refused; whether .NET also sets
+/// PIPE_REJECT_REMOTE_CLIENTS is checked in the report). Several instances listen at once, so hooks of
+/// concurrent sessions do not queue behind each other. Each connection carries
+/// one line. Events are routed by their session and run IDs.
+/// </summary>
+internal sealed class HookServer : IDisposable
+{
+    const int Instances = 4;
+    readonly CancellationTokenSource stop = new();
+    readonly List<Task> listeners = [];
+
+    public string PipeName { get; } = HookWire.PipeName(Environment.ProcessId);
+
+    public event Action<ReceivedEvent>? Received;
+    public event Action<string>? Rejected;
+
+    public void Start()
+    {
+        for (var i = 0; i < Instances; i++) listeners.Add(Task.Run(() => Listen(stop.Token)));
+    }
+
+    async Task Listen(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            NamedPipeServerStream server;
+            try
+            {
+                server = new NamedPipeServerStream(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 4096, 4096);
+            }
+            catch (IOException exception)
+            {
+                Rejected?.Invoke("pipe: " + exception.Message);
+                await Task.Delay(100, token).ConfigureAwait(false);
+                continue;
+            }
+            await using (server)
+            {
+                try
+                {
+                    await server.WaitForConnectionAsync(token).ConfigureAwait(false);
+                    var line = await ReadLine(server, token).ConfigureAwait(false);
+                    var receivedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+                    if (line is null) continue;
+                    var message = HookMessage.Parse(line, out var problem);
+                    if (message is null)
+                    {
+                        Rejected?.Invoke(problem.ToString());
+                        continue;
+                    }
+                    Received?.Invoke(new ReceivedEvent(message, receivedAt, ClaudeStatusTable.Observe(message)));
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (IOException)
+                {
+                    // The hook went away mid-line: nothing to record.
+                }
+            }
+        }
+    }
+
+    static async Task<byte[]?> ReadLine(Stream stream, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(2000);
+        var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        while (buffer.Length <= HookMessage.MaximumLineBytes)
+        {
+            var read = await stream.ReadAsync(chunk, timeout.Token).ConfigureAwait(false);
+            if (read == 0) break;
+            var newline = Array.IndexOf(chunk, (byte)'\n', 0, read);
+            buffer.Write(chunk, 0, newline >= 0 ? newline : read);
+            if (newline >= 0) return buffer.ToArray();
+        }
+        return buffer.Length is > 0 and <= HookMessage.MaximumLineBytes ? buffer.ToArray() : null;
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        try
+        {
+            Task.WaitAll([.. listeners], 1000);
+        }
+        catch (AggregateException)
+        {
+        }
+    }
+}

@@ -1,0 +1,113 @@
+# Phase 23 spike: the Windows stack on the Surface
+
+An experiment for ADR-014 (stack A: WinUI 3 + C# Native AOT, libghostty-vt,
+ConPTY). It is not the Windows product and nothing in it is promised to stay.
+Steps, gates and the report live in `phases/23-windows-feasibility.md` and
+`handoffs/23-windows-feasibility.md` at the repository root.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| `src/Core` | Code with no Windows API (net10.0): the hook envelope, the Claude status table, win32-input-mode, the libghostty-vt bindings, the SQLite schema, the design tokens, the report format. Builds on the Mac too. |
+| `src/App` | `AIDeskSpike.exe`: the WinUI 3 window (unpackaged, self-contained, x64, Native AOT), ConPTY sessions in Job Objects, the libghostty-vt renderer on Win2D, the hook pipe, `--measure`. |
+| `src/Hook` | `aidesk-hook.exe`: the hook command (Native AOT). Always silent, always exit 0, at most 2 s. |
+| `src/Fixture` | `aidesk-fixture.exe`: the test programs (`stream`, `wait`, `burst`, `signals`, `unicode`, `altscreen`, `keys`, `modes`, `hooks`). |
+| `src/Ready.XamlToolkit`, `src/Ready.Easy` | Step 23.7: the two ready-made WinUI 3 terminal controls with the same probe (`src/Ready/Shared/ProbeWindow.cs`). |
+| `tests/Core.Tests` | Tests of `src/Core` (xunit.v3). |
+| `scripts/` | `ci.ps1` (the build), `fetch-ghostty-vt.ps1`, and the cmd scripts for the Surface. |
+| `vendor.json` | libghostty-vt: version, tag, commit, license, URL and SHA-256. |
+
+Exact versions: `global.json` (the .NET SDK) and `Directory.Packages.props`
+(every package, in `[x]` form).
+
+## Building
+
+The spike is built by the `windows-spike` workflow, started by hand only
+(Actions → windows-spike → Run workflow, branch `phase-23`; variant `aot`, or
+`aot+jit` to also get the same window without AOT). On a Windows machine with
+the .NET SDK of `global.json` and Visual Studio's C++ build tools:
+
+```cmd
+pwsh -File experiments\phase-23\scripts\ci.ps1 -Variants aot
+```
+
+The result is `out\artifact\` (ignored by Git): `aot\`, `jit\` (with
+`aot+jit`) and `logs\` (`build-info.txt`, test output, the 23.7 build logs).
+
+## On the Surface
+
+1. Download the artifact from the workflow run (the zip at the bottom of the
+   run page) and unpack it into
+   `C:\Sites\aidesk\experiments\phase-23\out\surface\` (ignored by Git).
+2. The builds are not signed. On the first start Windows SmartScreen shows
+   "Windows protected your PC": **More info → Run anyway**. Nothing is
+   installed; deleting the folder removes everything.
+3. In `cmd`, from the `aot` folder:
+
+```cmd
+cd /d C:\Sites\aidesk\experiments\phase-23\out\surface\aot
+collect-env.cmd
+AIDeskSpike.exe
+```
+
+### The window
+
+- **New session**: a menu of `launch-profiles.json` (shells, the fixtures,
+  `claude` and `codex` when they are on PATH). **Close session** ends the
+  session's whole process tree. **Theme** goes system → light → dark.
+- The sidebar lists the sessions with their PID and status; a click shows a
+  session. The others go on without a view.
+- Copy: select with the mouse, then Ctrl+Shift+C. Paste: Ctrl+Shift+V or a
+  right click (bracketed when the program asked for it). Dropping files types
+  their quoted paths.
+- `--theme light|dark` fixes the theme; `--conpty package` uses the ConPTY of
+  the NuGet package (its own `OpenConsole.exe`) instead of the one built into
+  Windows.
+
+### Measurements
+
+```cmd
+measure-all.cmd empty
+measure-all.cmd
+```
+
+The first line is the first gate (23.4): the empty window only. The second
+runs every profile, one process each, about 20 minutes, and moves the
+`measure-*.txt` reports into `raw\`. Before it: the charger on, the Balanced
+power mode, other apps closed; do not touch the keyboard or mouse while it
+runs. A single profile: `AIDeskSpike.exe --measure <profile>`, with
+`--seconds N`, `--sessions N` and `--conpty builtin|package`. The profiles are
+listed in `src/App/Measure/MeasureRunner.cs`.
+
+Memory is the private working set, with private bytes and the working set
+beside it; CPU is percent of one logical core. ConPTY hosts
+(`conhost.exe` / `OpenConsole.exe`) and the programs are counted apart from
+the app.
+
+### The ready-made controls (23.7)
+
+When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and
+`ready-easy\ReadyEasy.exe` each open a window, run the `signals` fixture, take
+the terminal out of the window for 6 s and put it back, and write
+`ready-<control>-<time>.txt` next to their exe after about 20 s. Look whether
+the terminal shows the fixture's lines again after it comes back.
+
+### Real CLIs (23.12, 23.13)
+
+Only after the user's explicit "yes" for each one. First
+`hash-cli-configs.cmd before`, then one short request in the spike's own
+fixture folder (`%TEMP%\aidesk-spike\fixture`), then
+`hash-cli-configs.cmd after`. The spike gives Claude Code its hooks through
+`--settings` with a file in `%TEMP%\aidesk-spike\fixture\.aidesk\`; it never
+writes the CLIs' global settings.
+
+## Known limits of the spike
+
+- No scrollback viewport (only the screen is drawn) and a simple linear
+  selection.
+- A `SwapChainPanel` is not clipped by the island's rounded corners.
+- The Codex hook flags in `launch-profiles.json` are not verified; edit the
+  file next to the exe if Codex on Windows wants others.
+- Claude Code on Windows may run hook commands through Git Bash; the hook
+  command line `"$AIDESK_HOOK" claude <Event>` assumes it does.

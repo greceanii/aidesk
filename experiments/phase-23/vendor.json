@@ -1,0 +1,11 @@
+{
+  "ghostty-vt": {
+    "version": "1.0.2",
+    "tag": "vt-1.0.2",
+    "commit": "573c4a21e02311ae87844af26b6a7a179f82858e",
+    "license": "MIT",
+    "url": "https://release.files.ghostty.org/libghostty-vt/1.0.2/ghostty-vt-1.0.2-x86_64-windows-gnu.zip",
+    "sha256": "f16ec4c167631e7feb24b9793d1f4b8e9b922e959c900dee984b111bb94a8fa8",
+    "note": "The project's own Windows x86_64 build (ReleaseFast). The hash is the line of the release's SHA256SUMS; the file is checked against it on every fetch."
+  }
+}

@@ -1,0 +1,499 @@
+using System.Diagnostics;
+using System.Text;
+using AIDesk.Spike.App.Interop;
+using AIDesk.Spike.App.Sessions;
+using AIDesk.Spike.Core.Input;
+using AIDesk.Spike.Core.Vt;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Text;
+using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
+using Windows.UI;
+
+namespace AIDesk.Spike.App.Views;
+
+/// <summary>
+/// The minimal renderer of step 23.8: Win2D on a swap chain panel. It draws
+/// from the session's libghostty-vt state only while attached; detached, the
+/// session keeps its state and no renderer exists for it. Input goes to the
+/// session as win32-input-mode key events once ConPTY asked for that mode,
+/// otherwise as plain VT bytes.
+/// </summary>
+internal sealed partial class TerminalView : UserControl
+{
+    readonly CanvasSwapChainPanel panel = new();
+    readonly DispatcherQueue dispatcher;
+    readonly DispatcherQueueTimer frameTimer;
+    CanvasSwapChain? swapChain;
+    readonly CanvasTextFormat format, bold, italic, boldItalic;
+    float cellWidth, cellHeight, baseline;
+    float dpiScale = 1;
+
+    ConPtySession? session;
+    VtCell[] grid = [];
+    bool[] dirtyRows = [];
+    int scheduled;
+    long lastFrameTicks;
+    char pendingHighSurrogate;
+    char lastKeyCharacter;
+
+    // Selection, in cells, linear from start to end.
+    (int X, int Y)? selectionStart, selectionEnd;
+    bool selecting;
+
+    uint themeForeground, themeBackground, themeCursor, themeSelection;
+
+    /// <summary>Raised after a frame has been presented: attach → first frame is measured on it.</summary>
+    public event Action<TerminalView>? FramePresented;
+
+    public ConPtySession? Session => session;
+    public int Frames { get; private set; }
+    public string FontFamily { get; }
+
+    public TerminalView(string fontFamily, double fontSize)
+    {
+        FontFamily = fontFamily;
+        dispatcher = DispatcherQueue.GetForCurrentThread();
+        frameTimer = dispatcher.CreateTimer();
+        frameTimer.IsRepeating = false;
+        frameTimer.Tick += (_, _) => RenderFrame();
+        CanvasTextFormat Format(bool isBold, bool isItalic) => new()
+        {
+            FontFamily = fontFamily,
+            FontSize = (float)fontSize,
+            WordWrapping = CanvasWordWrapping.NoWrap,
+            Options = CanvasDrawTextOptions.EnableColorFont,
+            FontWeight = isBold ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.Normal,
+            FontStyle = isItalic ? Windows.UI.Text.FontStyle.Italic : Windows.UI.Text.FontStyle.Normal,
+        };
+        format = Format(false, false);
+        bold = Format(true, false);
+        italic = Format(false, true);
+        boldItalic = Format(true, true);
+        MeasureCell();
+        Content = panel;
+        IsTabStop = true;
+        AllowDrop = true;
+        UseSystemFocusVisuals = false;
+        SizeChanged += (_, _) => OnResize();
+        Loaded += (_, _) => { dpiScale = (float)(XamlRoot?.RasterizationScale ?? 1.0); OnResize(); };
+        PreviewKeyDown += OnPreviewKeyDown;
+        PreviewKeyUp += OnPreviewKeyUp;
+        CharacterReceived += OnCharacterReceived;
+        PointerPressed += OnPointerPressed;
+        PointerMoved += OnPointerMoved;
+        PointerReleased += OnPointerReleased;
+        DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
+        Drop += OnDrop;
+    }
+
+    public void SetTheme(uint foreground, uint background, uint cursor, uint selection)
+    {
+        (themeForeground, themeBackground, themeCursor, themeSelection) = (foreground, background, cursor, selection);
+        if (session is not null)
+        {
+            lock (session.Terminal.Gate) session.Terminal.SetColors(foreground, background, cursor);
+            RequestFrame();
+        }
+    }
+
+    void MeasureCell()
+    {
+        using var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), "MMMMMMMMMM", format, 0, 0);
+        cellWidth = (float)(layout.LayoutBounds.Width / 10.0);
+        cellHeight = (float)Math.Ceiling(layout.LayoutBounds.Height);
+        baseline = layout.LineMetrics.Length > 0 ? layout.LineMetrics[0].Baseline : cellHeight * 0.8f;
+    }
+
+    /// <summary>Shows a session. Its process and state are untouched; only a render state is made.</summary>
+    public void Attach(ConPtySession next)
+    {
+        if (session == next) return;
+        Detach();
+        session = next;
+        lock (next.Terminal.Gate)
+        {
+            next.Terminal.AttachRender();
+            next.Terminal.SetColors(themeForeground, themeBackground, themeCursor);
+        }
+        next.Output += OnSessionOutput;
+        selectionStart = selectionEnd = null;
+        OnResize();
+        RequestFrame();
+    }
+
+    /// <summary>Hides the session: the renderer lets go, the session keeps running.</summary>
+    public void Detach()
+    {
+        if (session is null) return;
+        session.Output -= OnSessionOutput;
+        lock (session.Terminal.Gate) session.Terminal.DetachRender();
+        session = null;
+        grid = [];
+        dirtyRows = [];
+    }
+
+    void OnSessionOutput(ConPtySession _) => RequestFrame();
+
+    /// <summary>At most one frame per 16 ms; called from any thread.</summary>
+    public void RequestFrame()
+    {
+        if (Interlocked.Exchange(ref scheduled, 1) == 1) return;
+        dispatcher.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+        {
+            var wait = TimeSpan.FromMilliseconds(16) - Stopwatch.GetElapsedTime(lastFrameTicks);
+            if (wait > TimeSpan.Zero)
+            {
+                frameTimer.Interval = wait;
+                frameTimer.Start();
+            }
+            else
+            {
+                RenderFrame();
+            }
+        });
+    }
+
+    void OnResize()
+    {
+        var width = (float)ActualWidth;
+        var height = (float)ActualHeight;
+        if (width < 8 || height < 8) return;
+        var dpi = 96f * dpiScale;
+        if (swapChain is null)
+        {
+            swapChain = new CanvasSwapChain(CanvasDevice.GetSharedDevice(), width, height, dpi);
+            panel.SwapChain = swapChain;
+        }
+        else
+        {
+            swapChain.ResizeBuffers(width, height, dpi);
+        }
+        if (session is null) { RequestFrame(); return; }
+        var cols = (ushort)Math.Clamp((int)((width - 8) / cellWidth), 10, 500);
+        var rows = (ushort)Math.Clamp((int)((height - 4) / cellHeight), 3, 300);
+        session.Resize(cols, rows, (uint)(cellWidth * dpiScale), (uint)(cellHeight * dpiScale));
+        RequestFrame();
+    }
+
+    void RenderFrame()
+    {
+        Interlocked.Exchange(ref scheduled, 0);
+        lastFrameTicks = Stopwatch.GetTimestamp();
+        if (swapChain is null) return;
+        var background = ToColor(themeBackground);
+        GhosttyRenderCursor cursor = default;
+        int cols = 0, rows = 0;
+        if (session is { } current)
+        {
+            lock (current.Terminal.Gate)
+            {
+                if (!current.Terminal.HasRenderState) return;
+                cols = current.Terminal.Cols;
+                rows = current.Terminal.Rows;
+                if (grid.Length != cols * rows)
+                {
+                    grid = new VtCell[cols * rows];
+                    dirtyRows = new bool[rows];
+                    // A new grid needs every row: start the render state again.
+                    current.Terminal.DetachRender();
+                    current.Terminal.AttachRender();
+                }
+                current.Terminal.Snapshot(grid, dirtyRows, out cursor, out var colors);
+                background = ToColor(colors.Background.Argb);
+            }
+            current.Dirty = false;
+        }
+
+        using (var ds = swapChain.CreateDrawingSession(background))
+        {
+            ds.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
+            const float left = 4, top = 2;
+            var line = new StringBuilder(cols);
+            for (var y = 0; y < rows; y++)
+            {
+                var rowTop = top + y * cellHeight;
+                var x = 0;
+                while (x < cols)
+                {
+                    ref var cell = ref grid[y * cols + x];
+                    var inverse = (cell.Flags & GhosttyStyle.Inverse) != 0;
+                    var selected = IsSelected(x, y);
+                    var fg = inverse ? cell.Background : cell.Foreground;
+                    var bg = inverse ? cell.Foreground : cell.Background;
+                    if (selected) bg = themeSelection;
+                    if (cell.HasBackground || inverse || selected)
+                    {
+                        ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight, ToColor(bg));
+                    }
+                    var text = cell.Text ?? "";
+                    if (text.Length == 1 && text[0] < 0x80)
+                    {
+                        // A run of ASCII cells with the same colour and style is one draw call.
+                        line.Clear();
+                        var start = x;
+                        var flags = cell.Flags;
+                        while (x < cols)
+                        {
+                            ref var next = ref grid[y * cols + x];
+                            var t = next.Text ?? "";
+                            if (t.Length != 1 || t[0] >= 0x80 || next.Flags != flags || next.Foreground != cell.Foreground) break;
+                            if (x != start && (next.HasBackground || IsSelected(x, y) || (next.Flags & GhosttyStyle.Inverse) != 0))
+                            {
+                                ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight,
+                                    ToColor(IsSelected(x, y) ? themeSelection : (next.Flags & GhosttyStyle.Inverse) != 0 ? next.Foreground : next.Background));
+                            }
+                            line.Append(t[0]);
+                            x++;
+                        }
+                        DrawText(ds, line.ToString(), left + start * cellWidth, rowTop, fg, flags);
+                        continue;
+                    }
+                    if (text.Length > 0) DrawText(ds, text, left + x * cellWidth, rowTop, fg, cell.Flags);
+                    x++;
+                }
+            }
+            if (session is not null && cursor.Visible && cursor.ViewportHasValue && FocusState != FocusState.Unfocused)
+            {
+                var cx = left + cursor.X * cellWidth;
+                var cy = top + cursor.Y * cellHeight;
+                ds.FillRectangle(cx, cy, Math.Max(2, cellWidth * (cursor.VisualStyle == 0 ? 0.15f : 1f)), cellHeight,
+                    ToColor((themeCursor & 0x00FFFFFF) | 0xA0000000));
+            }
+        }
+        swapChain.Present(0);
+        Frames++;
+        FramePresented?.Invoke(this);
+    }
+
+    void DrawText(CanvasDrawingSession ds, string text, float x, float y, uint argb, ushort flags)
+    {
+        if ((flags & GhosttyStyle.Invisible) != 0) return;
+        var color = ToColor(argb);
+        if ((flags & GhosttyStyle.Faint) != 0) color.A = 0x99;
+        var isBold = (flags & GhosttyStyle.Bold) != 0;
+        var isItalic = (flags & GhosttyStyle.Italic) != 0;
+        ds.DrawText(text, x, y, color, isBold ? (isItalic ? boldItalic : bold) : isItalic ? italic : format);
+        if ((flags >> 8 & 0x7) != 0) ds.DrawLine(x, y + baseline + 1.5f, x + text.Length * cellWidth, y + baseline + 1.5f, color, 1);
+        if ((flags & GhosttyStyle.Strikethrough) != 0) ds.DrawLine(x, y + cellHeight / 2, x + text.Length * cellWidth, y + cellHeight / 2, color, 1);
+    }
+
+    static Color ToColor(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+
+    // ---------------- input ----------------
+
+    bool Win32Mode => session?.Modes.Win32InputMode == true;
+
+    void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (session is null) return;
+        var ctrl = IsDown(VirtualKey.Control);
+        var shift = IsDown(VirtualKey.Shift);
+        // The app's own shortcuts: copy and paste of text.
+        if (ctrl && shift && e.Key == VirtualKey.C) { CopySelection(); e.Handled = true; return; }
+        if (ctrl && shift && e.Key == VirtualKey.V) { _ = PasteText(); e.Handled = true; return; }
+
+        if (Win32Mode)
+        {
+            // An IME composes the text: it arrives through CharacterReceived.
+            if ((int)e.Key == 0xE5) return;
+            var key = KeyEvent(e, keyDown: true);
+            lastKeyCharacter = key.Character;
+            session.Write(Win32InputEncoder.Encode(key));
+            e.Handled = true;
+            return;
+        }
+        var sequence = VtKey(e.Key, ctrl, shift, IsDown(VirtualKey.Menu));
+        if (sequence is not null)
+        {
+            session.Write(sequence);
+            e.Handled = true;
+        }
+    }
+
+    void OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (session is null || !Win32Mode || (int)e.Key == 0xE5) return;
+        session.Write(Win32InputEncoder.Encode(KeyEvent(e, keyDown: false)));
+        e.Handled = true;
+    }
+
+    void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs e)
+    {
+        if (session is null) return;
+        var ch = e.Character;
+        if (char.IsHighSurrogate(ch)) { pendingHighSurrogate = ch; return; }
+        var text = pendingHighSurrogate != 0 && char.IsLowSurrogate(ch) ? new string([pendingHighSurrogate, ch]) : ch.ToString();
+        pendingHighSurrogate = '\0';
+        if (Win32Mode)
+        {
+            // Only what the key events did not carry: IME text, Win+. emoji.
+            if (text.Length == 1 && ch == lastKeyCharacter) { lastKeyCharacter = '\0'; return; }
+            foreach (var unit in text) session.Write(Win32InputEncoder.EncodeCharacter(unit));
+            e.Handled = true;
+            return;
+        }
+        // Enter, Tab, Backspace and Esc went through PreviewKeyDown.
+        if (text.Length == 1 && (ch is '\r' or '\t' or '\b' or '\x1b')) return;
+        session.Write(text);
+        e.Handled = true;
+    }
+
+    static unsafe Win32KeyEvent KeyEvent(KeyRoutedEventArgs e, bool keyDown)
+    {
+        var vk = (uint)e.Key;
+        var scan = e.KeyStatus.ScanCode;
+        var state = ControlKeyState.None;
+        if (Down(0xA0) || Down(0xA1)) state |= ControlKeyState.Shift;
+        if (Down(0xA2)) state |= ControlKeyState.LeftCtrl;
+        if (Down(0xA3)) state |= ControlKeyState.RightCtrl;
+        if (Down(0xA4)) state |= ControlKeyState.LeftAlt;
+        if (Down(0xA5)) state |= ControlKeyState.RightAlt;
+        if ((Win32.GetKeyState(0x14) & 1) != 0) state |= ControlKeyState.CapsLock;
+        if ((Win32.GetKeyState(0x90) & 1) != 0) state |= ControlKeyState.NumLock;
+        if ((Win32.GetKeyState(0x91) & 1) != 0) state |= ControlKeyState.ScrollLock;
+        if (e.KeyStatus.IsExtendedKey) state |= ControlKeyState.Enhanced;
+
+        // The character the layout gives this key now (Cyrillic, AltGr ...),
+        // without touching the dead-key state Windows keeps (flag 4).
+        char unicode = '\0';
+        var keys = stackalloc byte[256];
+        var buffer = stackalloc char[8];
+        if (Win32.GetKeyboardState(keys))
+        {
+            var count = Win32.ToUnicodeEx(vk, scan, keys, buffer, 8, 4, Win32.GetKeyboardLayout(0));
+            if (count == 1) unicode = buffer[0];
+        }
+        var repeat = (ushort)Math.Max(1u, e.KeyStatus.RepeatCount);
+        return new Win32KeyEvent((ushort)vk, (ushort)scan, unicode, keyDown, state, repeat);
+
+        static bool Down(int key) => (Win32.GetKeyState(key) & 0x8000) != 0;
+    }
+
+    static bool IsDown(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    /// <summary>The xterm sequences for the keys CharacterReceived does not give, outside win32-input-mode.</summary>
+    static string? VtKey(VirtualKey key, bool ctrl, bool shift, bool alt)
+    {
+        var modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
+        string Csi(char final) => modifier == 1 ? $"\x1b[{final}" : $"\x1b[1;{modifier}{final}";
+        string Tilde(int code) => modifier == 1 ? $"\x1b[{code}~" : $"\x1b[{code};{modifier}~";
+        return key switch
+        {
+            VirtualKey.Enter => alt ? "\x1b\r" : "\r",
+            VirtualKey.Tab => shift ? "\x1b[Z" : "\t",
+            VirtualKey.Back => ctrl ? "\x08" : alt ? "\x1b\x7f" : "\x7f",
+            VirtualKey.Escape => "\x1b",
+            VirtualKey.Up => Csi('A'),
+            VirtualKey.Down => Csi('B'),
+            VirtualKey.Right => Csi('C'),
+            VirtualKey.Left => Csi('D'),
+            VirtualKey.Home => Csi('H'),
+            VirtualKey.End => Csi('F'),
+            VirtualKey.Insert => Tilde(2),
+            VirtualKey.Delete => Tilde(3),
+            VirtualKey.PageUp => Tilde(5),
+            VirtualKey.PageDown => Tilde(6),
+            VirtualKey.F1 => Csi('P'),
+            VirtualKey.F2 => Csi('Q'),
+            VirtualKey.F3 => Csi('R'),
+            VirtualKey.F4 => Csi('S'),
+            _ => null,
+        };
+    }
+
+    // ---------------- paste, drop, selection ----------------
+
+    async Task PasteText()
+    {
+        var content = Clipboard.GetContent();
+        if (!content.Contains(StandardDataFormats.Text)) return;
+        var text = await content.GetTextAsync();
+        SendPaste(text);
+    }
+
+    void SendPaste(string text)
+    {
+        if (session is null || text.Length == 0) return;
+        text = text.Replace("\r\n", "\r").Replace('\n', '\r');
+        var bracketed = session.Modes.Modes.TryGetValue(2004, out var on) && on;
+        session.Write(bracketed ? "\x1b[200~" + text.Replace("\x1b", "") + "\x1b[201~" : text);
+    }
+
+    async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var items = await e.DataView.GetStorageItemsAsync();
+        var paths = items.Select(item => item.Path.Contains(' ') ? $"\"{item.Path}\"" : item.Path);
+        SendPaste(string.Join(' ', paths));
+    }
+
+    (int X, int Y) CellAt(PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(this).Position;
+        var cols = session?.Terminal.Cols ?? 1;
+        var rows = session?.Terminal.Rows ?? 1;
+        return (Math.Clamp((int)((point.X - 4) / cellWidth), 0, cols - 1), Math.Clamp((int)((point.Y - 2) / cellHeight), 0, rows - 1));
+    }
+
+    void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        Focus(FocusState.Pointer);
+        if (session is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed) _ = PasteText();
+            return;
+        }
+        selectionStart = selectionEnd = CellAt(e);
+        selecting = true;
+        CapturePointer(e.Pointer);
+        RequestFrame();
+    }
+
+    void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!selecting) return;
+        selectionEnd = CellAt(e);
+        RequestFrame();
+    }
+
+    void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        selecting = false;
+        ReleasePointerCapture(e.Pointer);
+        if (selectionStart == selectionEnd) selectionStart = selectionEnd = null;
+        RequestFrame();
+    }
+
+    bool IsSelected(int x, int y)
+    {
+        if (selectionStart is not { } a || selectionEnd is not { } b) return false;
+        if ((a.Y, a.X).CompareTo((b.Y, b.X)) > 0) (a, b) = (b, a);
+        var index = (y, x);
+        return index.CompareTo((a.Y, a.X)) >= 0 && index.CompareTo((b.Y, b.X)) <= 0;
+    }
+
+    void CopySelection()
+    {
+        if (session is null || selectionStart is null || grid.Length == 0) return;
+        var cols = session.Terminal.Cols;
+        var rows = grid.Length / cols;
+        var builder = new StringBuilder();
+        for (var y = 0; y < rows; y++)
+        {
+            var line = new StringBuilder();
+            for (var x = 0; x < cols; x++) if (IsSelected(x, y)) line.Append(string.IsNullOrEmpty(grid[y * cols + x].Text) ? " " : grid[y * cols + x].Text);
+            if (line.Length > 0) builder.Append(line.ToString().TrimEnd()).Append("\r\n");
+        }
+        var package = new DataPackage();
+        package.SetText(builder.ToString().TrimEnd('\r', '\n'));
+        Clipboard.SetContent(package);
+    }
+}
