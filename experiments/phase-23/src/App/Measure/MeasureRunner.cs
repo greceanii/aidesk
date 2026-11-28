@@ -60,6 +60,7 @@ internal sealed class MeasureRunner
                 case "cycles": await Cycles(); break;
                 case "burst": await Burst(); break;
                 case "hooks": await Hooks(); break;
+                case "tree": await Tree(); break;
                 case "store": Store(); break;
                 default: report.Note("unknown profile"); break;
             }
@@ -212,6 +213,56 @@ internal sealed class MeasureRunner
         report.Add("private_ws_before_mb", Report.Megabytes(before.PrivateWorkingSet), "MB");
         report.Add("private_ws_after_mb", Report.Megabytes(after.PrivateWorkingSet), "MB");
         foreach (var child in ProcessProbe.Descendants(Environment.ProcessId)) report.Add("child_left", $"{child.Name} pid={child.Pid}");
+    }
+
+    /// <summary>
+    /// Step 23.6: sessions with process trees for scripts/tree-check.ps1, which
+    /// closes or kills the app meanwhile and looks for what is left. The report
+    /// is written before the wait, so a killed app leaves it too.
+    /// </summary>
+    async Task Tree()
+    {
+        var manager = window.StartManager();
+        var ids = (options.Profiles ?? "cmd,powershell,nested,fixture-wait,fixture-stream")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var started = new List<ConPtySession>();
+        foreach (var id in ids)
+        {
+            try
+            {
+                started.Add(manager.Start(manager.Profile(id)));
+                report.Add($"start_{id}", "ok");
+            }
+            catch (Exception exception)
+            {
+                report.Add($"start_{id}", exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+        await Task.Delay(3000);
+        foreach (var session in started)
+        {
+            try
+            {
+                session.Resize(80, 24, 8, 16);
+                session.Resize(120, 32, 8, 16);
+                report.Add($"resize_{session.Spec.Title}", "ok");
+            }
+            catch (Exception exception)
+            {
+                report.Add($"resize_{session.Spec.Title}", exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+        await Task.Delay(2000);
+        foreach (var session in started)
+        {
+            var state = session.HasExited ? $"exited {session.ExitCode}" : "running";
+            report.Add($"session_{session.Spec.Title}", $"pid={session.Pid} {state} bytes={session.OutputBytes} job=[{string.Join(' ', session.JobProcessIds())}]");
+        }
+        AddChildren(manager);
+        foreach (var child in ProcessProbe.Descendants(Environment.ProcessId)) report.Add("child", $"{child.Name} pid={child.Pid}");
+        report.Add("app_pid", Environment.ProcessId);
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, $"tree-{options.Source.ToString().ToLowerInvariant()}-{MainWindow.Stamp()}.txt"), report.Render());
+        await Task.Delay(TimeSpan.FromSeconds(options.Seconds));
     }
 
     async Task Burst()

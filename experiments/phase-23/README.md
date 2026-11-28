@@ -101,6 +101,19 @@ beside it; CPU is percent of one logical core. ConPTY hosts
 (`conhost.exe` / `OpenConsole.exe`) and the programs are counted apart from
 the app.
 
+### The process tree (23.6)
+
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File tree-check.ps1 -Mode close
+powershell -NoProfile -ExecutionPolicy Bypass -File tree-check.ps1 -Mode kill
+```
+
+Starts the `tree` profile (cmd, Windows PowerShell, a nested cmd → PowerShell
+→ fixture tree, two fixtures; `-Profiles` picks others), closes the window or
+kills the app, and lists every process of its tree still alive 3 s later in
+`raw\tree-check-*.txt`. `-ConPty package` does the same with the package's
+ConPTY. `-ExecutionPolicy Bypass` applies to that one process only.
+
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and

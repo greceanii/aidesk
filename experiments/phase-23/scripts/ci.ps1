@@ -87,7 +87,7 @@ foreach ($probe in @(@{ Name = 'xamltoolkit'; Project = 'src/Ready.XamlToolkit' 
 }
 
 Copy-Item (Join-Path $root 'README.md') $aot
-Copy-Item (Join-Path $PSScriptRoot '*.cmd') $aot
+Copy-Item (Join-Path $PSScriptRoot '*.cmd'), (Join-Path $PSScriptRoot 'tree-check.ps1') $aot
 if (Test-Path (Join-Path $artifact 'jit')) { Copy-Item (Join-Path $PSScriptRoot '*.cmd') (Join-Path $artifact 'jit') }
 
 $info.Add("total = $([int]$clock.Elapsed.TotalSeconds) s")
