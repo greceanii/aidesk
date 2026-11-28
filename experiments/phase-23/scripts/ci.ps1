@@ -3,9 +3,11 @@
 # tests, publishes the spike and puts everything for the Surface into
 # out/artifact/:
 #   aot/    the Native AOT build: AIDeskSpike.exe, aidesk-hook.exe,
-#           aidesk-fixture.exe, the cmd scripts, README.md,
-#           ready-xamltoolkit/ and ready-easy/ when they build (step 23.7)
+#           aidesk-fixture.exe, the cmd scripts, README.md
 #   jit/    the same window without AOT (only with -Variants aot+jit)
+#   ready-xamltoolkit/, ready-easy/
+#           step 23.7, when they build, each with its own aidesk-fixture.exe;
+#           outside aot/ so that the app's size on disk is the app's
 #   logs/   test output, the 23.7 build logs, build-info.txt
 param(
     [ValidateSet('aot', 'aot+jit')]
@@ -68,14 +70,18 @@ if ($Variants -eq 'aot+jit') {
 # Step 23.7: the ready-made controls. A failed build is a result, not a failed run.
 foreach ($probe in @(@{ Name = 'xamltoolkit'; Project = 'src/Ready.XamlToolkit' }, @{ Name = 'easy'; Project = 'src/Ready.Easy' })) {
     $log = Join-Path $logs "ready-$($probe.Name)-build.txt"
-    $folder = Join-Path $aot "ready-$($probe.Name)"
+    $folder = Join-Path $artifact "ready-$($probe.Name)"
     $started = $clock.Elapsed
     dotnet publish $probe.Project @common -o $folder 2>&1 | Out-File -FilePath $log -Encoding utf8
     $code = $LASTEXITCODE
     $warnings = (Select-String -Path $log -Pattern 'warning IL[0-9]+' | Measure-Object).Count
     $errors = (Select-String -Path $log -Pattern ' error ' | Measure-Object).Count
     $line = "ready-$($probe.Name) = exit $code, $warnings IL warnings, $errors error lines, $([int]($clock.Elapsed - $started).TotalSeconds) s"
-    if ($code -eq 0) { $line += ", $(FolderSize $folder)" } elseif (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
+    if ($code -eq 0) {
+        $line += ", $(FolderSize $folder)"
+        Copy-Item (Join-Path $aot 'aidesk-fixture.exe') $folder
+    }
+    elseif (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
     $info.Add($line)
     Write-Host $line
 }

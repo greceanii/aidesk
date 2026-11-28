@@ -33,5 +33,7 @@ set "NAME=%~1"
 shift
 echo [%TIME%] %NAME% ...
 start "" /wait AIDeskSpike.exe %1 %2 %3 %4 %5 %6 %7 %8 %9
-timeout /t 5 /nobreak >nul
+rem Not "timeout": it refuses to run without a console of its own, and in Git
+rem Bash it is coreutils' timeout.
+ping -n 6 127.0.0.1 >nul
 exit /b 0

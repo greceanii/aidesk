@@ -94,6 +94,8 @@ internal sealed class MeasureRunner
         AddMemory("after_5s");
         var cpu = await CpuOver(TimeSpan.FromSeconds(options.Seconds));
         report.Add("idle_cpu_percent_of_core", cpu, "%");
+        report.Add("idle_cpu_resolution_percent_of_core", 15.625 / (options.Seconds * 1000.0) * 100, "%");
+        report.Note("process CPU time (GetProcessTimes) moves in clock ticks, 15.6 ms by default: 0 means under one tick over the interval");
         AddMemory("after_idle");
         report.Add("disk_bytes", MainWindow.FolderBytes(AppContext.BaseDirectory));
         report.Add("disk_mb", Report.Megabytes(MainWindow.FolderBytes(AppContext.BaseDirectory)), "MB");

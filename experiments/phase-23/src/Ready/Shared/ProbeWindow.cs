@@ -58,7 +58,7 @@ internal abstract partial class ProbeWindow : Window
         var index = Array.IndexOf(args, "--fixture");
         var fixture = index >= 0 && index + 1 < args.Length
             ? args[index + 1]
-            : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "aidesk-fixture.exe"));
+            : Path.Combine(AppContext.BaseDirectory, "aidesk-fixture.exe");
         report.Add("fixture", fixture);
         return File.Exists(fixture) ? $"\"{fixture}\" signals" : "cmd.exe /k echo aidesk-fixture.exe not found";
     }

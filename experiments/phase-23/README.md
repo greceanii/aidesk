@@ -33,7 +33,7 @@ pwsh -File experiments\phase-23\scripts\ci.ps1 -Variants aot
 ```
 
 The result is `out\artifact\` (ignored by Git): `aot\`, `jit\` (with
-`aot+jit`) and `logs\` (`build-info.txt`, test output, the 23.7 build logs).
+`aot+jit`), `ready-xamltoolkit\`, `ready-easy\` and `logs\` (`build-info.txt`, test output, the 23.7 build logs).
 
 ### On the Mac (checks only)
 
@@ -104,7 +104,8 @@ the app.
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and
-`ready-easy\ReadyEasy.exe` each open a window, run the `signals` fixture, take
+`ready-easy\ReadyEasy.exe` (next to `aot\`, each with its own
+`aidesk-fixture.exe`) each open a window, run the `signals` fixture, take
 the terminal out of the window for 6 s and put it back, and write
 `ready-<control>-<time>.txt` next to their exe after about 20 s. Look whether
 the terminal shows the fixture's lines again after it comes back.
