@@ -29,10 +29,14 @@ internal static class LaunchProfiles
     }
 
     /// <summary>Where a command is found, and how it has to be started.</summary>
-    public sealed record Found(string Path, bool IsShim)
-    {
-        public string Invocation => IsShim ? $"cmd.exe /d /s /c \"\"{Path}\"\"" : $"\"{Path}\"";
-    }
+    public sealed record Found(string Path, bool IsShim);
+
+    /// <summary>
+    /// An npm .cmd shim needs cmd.exe, and with /s cmd drops the first and the
+    /// last quote of everything after /c: so the whole command line, arguments
+    /// included, goes inside one more pair of quotes.
+    /// </summary>
+    public static string WrapShim(string commandLine) => $"cmd.exe /d /s /c \"{commandLine}\"";
 
     public static Found? Find(string name)
     {
@@ -58,8 +62,15 @@ internal static class LaunchProfiles
             .Replace("{work}", workFolder)
             .Replace("{session}", session.ToString("D"))
             .Replace("{run}", run.ToString("D"));
-        if (command.Contains("{claude}")) command = command.Replace("{claude}", Find("claude")?.Invocation ?? "claude-not-found");
-        if (command.Contains("{codex}")) command = command.Replace("{codex}", Find("codex")?.Invocation ?? "codex-not-found");
+        var shim = false;
+        foreach (var cli in new[] { "claude", "codex" })
+        {
+            var token = "{" + cli + "}";
+            if (!command.Contains(token)) continue;
+            var found = Find(cli);
+            command = command.Replace(token, found is null ? cli + "-not-found" : $"\"{found.Path}\"");
+            shim |= found?.IsShim == true;
+        }
         if (command.Contains("{settings}"))
         {
             var settings = System.IO.Path.Combine(workFolder, ".aidesk", $"claude-settings-{run:N}.json");
@@ -67,6 +78,7 @@ internal static class LaunchProfiles
             File.WriteAllText(settings, ClaudeSettings());
             command = command.Replace("{settings}", settings);
         }
+        if (shim) command = WrapShim(command);
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             [HookWire.SessionVariable] = session.ToString("D"),
