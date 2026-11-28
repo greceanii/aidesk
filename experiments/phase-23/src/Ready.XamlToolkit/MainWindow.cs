@@ -31,11 +31,12 @@ internal sealed partial class MainWindow(string[] args) : ProbeWindow("xamltoolk
         connection = new ConptyConnection();
         connection.Initialize(connectionSettings);
         connection.ReparentWindow(window);
-        connection.TerminalOutput += output => Interlocked.Add(ref OutputChars, output.Length);
+        connection.TerminalOutput += output => CountRaw(output);
         control = new TermControl(settings, settings, connection) { OwningHwnd = window };
-        control.TitleChanged += (_, _) => Interlocked.Increment(ref Titles);
-        control.WarningBell += (_, _) => Interlocked.Increment(ref Bells);
-        control.TaskbarProgressChanged += (_, _) => Interlocked.Increment(ref Progress);
+        EventTitles = EventBells = EventProgress = 0;
+        control.TitleChanged += (_, _) => Interlocked.Increment(ref EventTitles);
+        control.WarningBell += (_, _) => Interlocked.Increment(ref EventBells);
+        control.SetTaskbarProgress += (_, _) => Interlocked.Increment(ref EventProgress);
         return control;
     }
 

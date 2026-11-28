@@ -15,6 +15,9 @@ using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI;
+using DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
+using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 
 namespace AIDesk.Spike.App.Views;
 
@@ -54,11 +57,11 @@ internal sealed partial class TerminalView : UserControl
 
     public ConPtySession? Session => session;
     public int Frames { get; private set; }
-    public string FontFamily { get; }
+    public string TerminalFont { get; }
 
     public TerminalView(string fontFamily, double fontSize)
     {
-        FontFamily = fontFamily;
+        TerminalFont = fontFamily;
         dispatcher = DispatcherQueue.GetForCurrentThread();
         frameTimer = dispatcher.CreateTimer();
         frameTimer.IsRepeating = false;

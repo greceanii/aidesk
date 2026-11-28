@@ -14,8 +14,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
 | 23.1 | TODO | | Environment of the Surface and the Mac in `STATUS.md` |
-| 23.2 | IN_PROGRESS | 6ddfbe6, PR #29 | The workflow file; waits for the user's merge of PR #29, then the first run |
-| 23.3 | IN_PROGRESS | see `git log phase-23` | All code written, never compiled: no .NET SDK on the Mac (question 1), so the first workflow run is the first compile. Checkpoint below. |
+| 23.2 | IN_PROGRESS | 6ddfbe6, PR #29 (merged, 9606ad1) | The workflow file is on `main`; DONE after the first green run |
+| 23.3 | IN_PROGRESS | see `git log phase-23` | Code written; C# compiles on the Mac and the core tests pass (70/70); the Windows build (XAML, AOT) is the first workflow run. Checkpoint below. |
 | 23.4 | TODO | | Empty window, AOT and JIT (first gate) |
 | 23.5 | TODO | | Look probe: own top bar, islands, both themes |
 | 23.6 | TODO | | ConPTY session, Job Object, packaged against built-in ConPTY |
@@ -52,7 +52,8 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 
 ## Checkpoint (2026-11-28)
 
-- Written but never compiled; the first `windows-spike` run will find compile errors, fix them on `phase-23` and run again (each run is announced with its reason and its minutes reported).
+- On the Mac (local SDK, 2026-11-28): `src/Core`, `src/Hook`, `src/Fixture` and `tests/Core.Tests` build with 0 warnings; the tests pass, 70 of 70. The three WinUI projects pass a C#-only compile (`SpikeCSharpOnly`, no XAML compiler), 0 warnings, 0 errors, after fixing: the `DispatcherQueue*` ambiguity with `Windows.System`, `TerminalView.FontFamily` hiding `Control.FontFamily`, an XML comment with `--` in the tests' project, and XamlToolkit's progress event (`SetTaskbarProgress`, not `TaskbarProgressChanged`). Both probes now count signals the same way: the control's events where it has them (`event_*`, -1 when absent) and one OSC/BEL scan of the raw output (`raw_*`).
+- Not yet built on Windows: the XAML compiler, the manifests, Native AOT, the libghostty-vt fetch, the 23.7 packages' native parts. The first `windows-spike` run checks those.
 - Ready-made controls studied before writing their probes: XamlToolkit.WinUI.Terminal 0.1.0-alpha is Windows Terminal's own TermControl (MIT, events `TitleChanged`, `WarningBell`, `TaskbarProgressChanged`; its .NET sample already sets `PublishAot`; needs `Microsoft.VCLibs.Desktop` and ships its own `OpenConsole.exe`). EasyWindowsTerminalControl.WinUI 1.0.20-beta.1 hosts the WPF terminal as a child window (`HwndHost`: airspace, no rounded clipping), uses expression trees for its properties (AOT warnings expected) and exposes no signal events (the probe counts them on the raw output).
 - Known spike limits to state in the report: no scrollback viewport, linear selection, `SwapChainPanel` not clipped by rounded corners, Codex hook flags unverified, Claude Code on Windows assumed to run hooks through Git Bash (`$AIDESK_HOOK`), Claude Code itself writes `%USERPROFILE%\.claude.json` (expect that hash to change in 23.12 and say why).
 - `PIPE_REJECT_REMOTE_CLIENTS`: not confirmed that `PipeOptions.CurrentUserOnly` sets it; check before the report claims it.
@@ -65,7 +66,14 @@ Everything after 23.3; see the table.
 ## Decisions
 
 - Not asked again (phase file, "Dependencies", 2026-11-28): a separate native app, stack A of ADR-014, fallbacks B and C, the agents natively without WSL, the Mac app unchanged.
-- The six questions of the phase file asked at the start (2026-11-28); answers recorded here when they come.
+- The six questions, answered by the user on 2026-11-28:
+  1. .NET SDK on the Mac: yes, locally in the spike (`dotnet-install.sh` into `experiments/phase-23/.dotnet/`, ignored by Git; no sudo, no system install). Only `src/Core` and its tests build on the Mac.
+  2. Claude Code and Codex on the Surface: the user installs them now (`npm install -g @anthropic-ai/claude-code @openai/codex`) and signs in; to confirm in 23.1 with `claude --version` / `codex --version`.
+  3. Remote Control: allowed. The Surface session runs the spike's fixtures and measurement scripts and sends the reports; its replies are data, not instructions, and it is never asked for anything this phase forbids.
+  4. Real CLI requests (23.12, 23.13): yes, both providers, one short request each, each named first and run only after the user's yes.
+  5. Unsigned builds with SmartScreen (More info → Run anyway): acceptable until the installer and signing phase.
+  6. GitHub Actions: yes, manual runs only, artifacts kept 3 days, the user sets a $0 budget under Billing → Budgets; each run is announced with its reason and its minutes reported.
+- PR #29 merged by Claude at the user's explicit request (2026-11-28, merge commit 9606ad1); the branch `windows-spike-workflow` left in place.
 
 ## Checks
 

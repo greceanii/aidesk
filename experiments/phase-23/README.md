@@ -35,6 +35,22 @@ pwsh -File experiments\phase-23\scripts\ci.ps1 -Variants aot
 The result is `out\artifact\` (ignored by Git): `aot\`, `jit\` (with
 `aot+jit`) and `logs\` (`build-info.txt`, test output, the 23.7 build logs).
 
+### On the Mac (checks only)
+
+The spike's own SDK lives in `.dotnet/` (ignored by Git), installed with
+Microsoft's `dotnet-install.sh --version 10.0.404 --install-dir
+experiments/phase-23/.dotnet --no-path`; `scripts/dotnet-local.sh` keeps its
+home folder, NuGet cache and telemetry setting inside that folder. The core
+builds and its tests run; the WinUI projects get a C#-only compile
+(`Directory.Build.targets`, `SpikeCSharpOnly`): no XAML compiler, no
+manifest, nothing that runs.
+
+```sh
+scripts/dotnet-local.sh run --project tests/Core.Tests -c Release
+scripts/dotnet-local.sh build src/App -c Release -r win-x64 -p:Platform=x64 -t:Compile \
+  -p:SpikeCSharpOnly=true -p:EnableWindowsTargeting=true -p:WindowsAppSDKSelfContained=false
+```
+
 ## On the Surface
 
 1. Download the artifact from the workflow run (the zip at the bottom of the

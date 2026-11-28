@@ -36,5 +36,6 @@ __pycache__/
 # Phase 23 Windows spike: build output and the fetched libghostty-vt
 experiments/phase-23/out/
 experiments/phase-23/third_party/
+experiments/phase-23/.dotnet/
 experiments/phase-23/**/bin/
 experiments/phase-23/**/obj/

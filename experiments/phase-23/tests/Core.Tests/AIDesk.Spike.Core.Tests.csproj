@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The core library's tests. xunit.v3 builds an executable, run with
-    `dotnet run --project tests/Core.Tests` (scripts/ci.ps1). net10.0 without
+    `dotnet run` on this project (scripts/ci.ps1). net10.0 without
     any Windows API, so it also runs on the Mac once the .NET SDK is there.
   -->
   <PropertyGroup>
