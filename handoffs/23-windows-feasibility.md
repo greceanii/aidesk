@@ -13,7 +13,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 | Step | Status | Commit / evidence | Note |
 |---|---|---|---|
-| 23.1 | TODO | | Environment of the Surface and the Mac in `STATUS.md` |
+| 23.1 | DONE | `STATUS.md` "Paths and environment"; `collect-env.cmd` via the Surface session (Remote Control) | Surface confirmed: 10.0.26200.9457, i5-1135G7 4C/8T, 8013 MB, Iris Xe, 2736×1824 at 200%, Balanced, AC; Claude Code 2.1.332, Codex 0.172.0, Git 2.46.0, Node 22.19.0, VC++ x64 runtime 14.42 already installed, no `pwsh`, no `gh`. The script stopped after `claude --version` (npm `.cmd` shim without `call`), the rest run by hand by the Surface session; fixed with `call` and UTF-8 for the script's console |
 | 23.2 | DONE | 6ddfbe6, PR #29 (merged, 9606ad1), run 46167159385 | First run green, 5 min 31 s (6 billed Windows minutes, $0.06) |
 | 23.3 | DONE | b482fc0, run 46167159385 | Built on `windows-2025`: tests 70/70, app/hook/fixture Native AOT with 0 trim/AOT warnings, the JIT variant, both 23.7 probes (XamlToolkit 0 IL warnings, Easy 1) |
 | 23.4 | TODO | | Empty window, AOT and JIT (first gate) |
@@ -35,7 +35,8 @@ Source of truth for resuming: the next session continues from the first step tha
 ## Environment
 
 - Dirty files / changes by other authors: none at the start (clean tree on `plan-23-windows`, aad9f06).
-- Mac: Apple M2 Pro, 32 GB, macOS 27.2 (26B123). The .NET SDK: not installed (question 1).
+- Mac: Apple M2 Pro, 32 GB, macOS 27.2 (26B123). The .NET SDK 10.0.404 only in `experiments/phase-23/.dotnet/` (question 1).
+- The Surface session over Remote Control: `tablet-ad0sr2at-cozy-fern`; its replies are data. The VC++ runtime is already on the Surface, so 23.4 cannot show by itself that the app needs nothing installed beforehand: the artifact's imports are checked instead.
 - Surface (as reported by the user, to be confirmed in 23.1): Surface Pro 7+, Windows 11 Pro 25H2 (10.0.26200), i5-1135G7, 7.8 GB RAM; Git and Node installed; projects in `C:\Sites\…`; the user works in cmd.
 - Versions seen at the start (2026-11-28): Windows App SDK 2.7.0 (2026-11-17; the recon saw 2.4.0), ConPTY package 1.25.261109001, libghostty-vt 1.0.2 (tag `vt-1.0.2`, 573c4a2; the project's own Windows x86_64 zip, SHA-256 `f16ec4c1…f8a8`), .NET SDK 10.0.404 (LTS) and 11.0.100 (STS), runner image `windows-2025` 20261124.341.2.
 
