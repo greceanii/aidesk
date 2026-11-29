@@ -65,6 +65,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46270134046](https://github.com/greceanii/aidesk/actions/runs/46270134046) | 23.8: Direct the default renderer, focus redraw and focus after the click | 2578223 | success; artifact `aidesk-spike-8`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 4 min 14 s | 5 min, $0.05 |
 | [46272155888](https://github.com/greceanii/aidesk/actions/runs/46272155888) | 23.8: a click into the terminal is handled and focuses after the input; focus notes in the status line | 4829edc | success; artifact `aidesk-spike-9`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 4 min 40 s | 5 min, $0.05 |
 | [46274015741](https://github.com/greceanii/aidesk/actions/runs/46274015741) | 23.9: the shells check, the fixture's size mode | f9995f0 | success; artifact `aidesk-spike-10`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 40 s | 6 min, $0.06 |
+| [46275631756](https://github.com/greceanii/aidesk/actions/runs/46275631756) | 23.9: Ctrl+C waits for the prompt, the Unicode check splits typed and program output, the close waits | 4a65621 | success; artifact `aidesk-spike-11`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 4 min 12 s | 5 min, $0.05 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
