@@ -73,6 +73,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46292026711](https://github.com/greceanii/aidesk/actions/runs/46292026711) | 23.11: the signals check (raw OSC sniffer against the engine's callbacks); 23.10 fixes (top bar, VT-side Ctrl+D) | 376ccda | success; artifact `aidesk-spike-16`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 12 s | 6 min, $0.06 |
 | [46295911158](https://github.com/greceanii/aidesk/actions/runs/46295911158) | 23.12: `--measure cli` (real CLIs in the fixture folder, hook forms side by side, Codex hook trust from app-server); the VK_PACKET fix | f69b696 | success; artifact `aidesk-spike-17`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 5 min 51 s | 6 min, $0.06 |
 | [46297758588](https://github.com/greceanii/aidesk/actions/runs/46297758588) | 23.12: Codex hook forms for PowerShell (`& "<hook>"`, the edition in the form, `command_windows` for PowerShell); exit events alone | 3cb9c5a | success; artifact `aidesk-spike-18`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 3 min 59 s | 4 min, $0.04 |
+| [46299746936](https://github.com/greceanii/aidesk/actions/runs/46299746936) | 23.12: inherited agent-session variables removed from every launch (for the Claude `--resume` recheck) | 21e7ea3 | success; artifact `aidesk-spike-19`, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 5 min 14 s | 6 min, $0.06 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
