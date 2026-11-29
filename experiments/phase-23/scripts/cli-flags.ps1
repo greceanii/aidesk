@@ -112,8 +112,14 @@ function Probe([string]$label, [string[]]$extra) {
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $p = [System.Diagnostics.Process]::Start($psi)
     $errTask = $p.StandardError.ReadToEndAsync()
-    foreach ($r in $requests) { $p.StandardInput.Write($r + "`n") }
-    $p.StandardInput.Flush()
+    # Raw UTF-8 bytes: Windows PowerShell's StandardInput writer starts with a
+    # BOM, which app-server cannot parse ("expected value at line 1 column 1").
+    $stdin = $p.StandardInput.BaseStream
+    foreach ($r in $requests) {
+        $bytes = [System.Text.UTF8Encoding]::new($false).GetBytes($r + "`n")
+        $stdin.Write($bytes, 0, $bytes.Length)
+    }
+    $stdin.Flush()
     $answer = $null; $lines = 0
     while ($clock.Elapsed.TotalSeconds -lt 20 -and -not $answer) {
         $lineTask = $p.StandardOutput.ReadLineAsync()
