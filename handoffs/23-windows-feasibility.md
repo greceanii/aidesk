@@ -60,6 +60,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46173041598](https://github.com/greceanii/aidesk/actions/runs/46173041598) | Fix of the AOT window crash (CanvasLineMetrics); failed profiles exit 2 | 1ba8ed7 | success; artifact `aidesk-spike-3`, 187 MB zip, expires 2026-12-01 | 5 min 37 s | 6 min, $0.06 |
 | [46175532970](https://github.com/greceanii/aidesk/actions/runs/46175532970) | 23.6: tree profile and tree-check.ps1, close off the UI thread, VT feed counter, --cycles, the shim quoting fix, codex-sandbox profile | 159ed01 | success; artifact `aidesk-spike-4`, 187 MB zip, expires 2026-12-01 | 5 min 16 s | 6 min, $0.06 |
 | [46241547080](https://github.com/greceanii/aidesk/actions/runs/46241547080) | 23.6: sessions start off the UI thread, stall stages in the cycles report, the sized libghostty-vt memory struct | 4719b3f | success; artifact `aidesk-spike-5`, 187 MB zip, expires 2026-12-02 | 5 min 50 s | 6 min, $0.06 |
+| [46246513184](https://github.com/greceanii/aidesk/actions/runs/46246513184) | 23.8: renderer modes, --fps, the stream at the Mac's load; the probe's exception chain | f7be4e4 | success; artifact `aidesk-spike-6`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 10 s | 6 min, $0.06 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
