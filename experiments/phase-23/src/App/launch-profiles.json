@@ -7,6 +7,7 @@
     { "id": "gitbash", "title": "Git Bash", "command": "\"C:\\Program Files\\Git\\bin\\bash.exe\" --login -i" },
     { "id": "claude", "title": "Claude Code", "command": "{claude} --session-id {session} --settings \"{settings}\"", "provider": "claude" },
     { "id": "codex", "title": "Codex", "command": "{codex}", "provider": "codex" },
+    { "id": "codex-readonly", "title": "Codex (read-only, asks first)", "command": "{codex} --sandbox read-only --ask-for-approval on-request", "provider": "codex" },
     { "id": "nested", "title": "nested: cmd > powershell > fixture wait", "command": "cmd.exe /d /c powershell.exe -NoLogo -NoProfile -Command \"& '{fixture}\\aidesk-fixture.exe' wait\"" },
     { "id": "codex-sandbox", "title": "Codex sandbox: fixture wait", "command": "{codex} -c windows.sandbox=unelevated sandbox --permission-profile :read-only -C \"{work}\" -- \"{fixture}\\aidesk-fixture.exe\" wait", "provider": "codex" },
     { "id": "fixture-stream", "title": "fixture: stream 810 B/s", "command": "\"{fixture}\\aidesk-fixture.exe\" stream 810" },

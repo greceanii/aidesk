@@ -125,7 +125,8 @@ internal sealed partial class MeasureRunner
         // TERM and the console's input mode as a program sees them.
         var modes = manager.Start(manager.Profile("fixture-modes"));
         var modesScreen = new ScreenReader(modes);
-        await modesScreen.WaitFor(text => text.Contains("console input mode"), TimeSpan.FromSeconds(10));
+        // WaitFor tests the text without white space (build 12 and 13 waited for "Ctrl+D twice" and never saw it).
+        await modesScreen.WaitFor(text => text.Contains("consoleinputmode"), TimeSpan.FromSeconds(10));
         foreach (var line in modesScreen.Text().Split('\n').Where(l => l.Contains("aidesk-fixture:")))
         {
             report.Add(line.Contains("TERM=") ? "fixture_env" : "fixture_console_input", line.Trim().Replace("aidesk-fixture: ", ""));
@@ -140,7 +141,7 @@ internal sealed partial class MeasureRunner
         var screen = new ScreenReader(session);
         try
         {
-            var ready = await screen.WaitFor(text => text.Contains("Ctrl+D twice"), TimeSpan.FromSeconds(10));
+            var ready = await screen.WaitFor(text => text.Contains("Ctrl+Dtwice"), TimeSpan.FromSeconds(10));
             var asked = Stopwatch.StartNew();
             while (!session.Modes.Win32InputMode && asked.Elapsed < TimeSpan.FromSeconds(3)) await Task.Delay(50);
             report.Add("fixture_ready", ready is null ? "FAIL" : $"pass {ready:0} ms");
@@ -242,9 +243,11 @@ internal sealed partial class MeasureRunner
             return;
         }
         var before = ConfigHashes();
-        foreach (var id in new[] { "claude", "codex" })
+        // codex-readonly: the sandbox and approvals given on the command line,
+        // which should make Codex skip its folder question without writing config.toml.
+        foreach (var id in new[] { "claude", "codex", "codex-readonly" })
         {
-            var found = LaunchProfiles.Find(id);
+            var found = LaunchProfiles.Find(manager.Profile(id).Provider ?? id);
             if (found is null) { report.Add(id, "skipped: not on PATH"); continue; }
             report.Add($"{id}_path_kind", found.IsShim ? "cmd shim" : "exe");
             foreach (var term in new[] { "clean", "mac" })
@@ -271,7 +274,8 @@ internal sealed partial class MeasureRunner
                     report.Add($"{key}_win32_input_mode", session.Modes.Win32InputMode.ToString());
                     report.Add($"{key}_kitty_pushes", session.Modes.KittyKeyboardPushes);
                     var text = screen.Text();
-                    report.Add($"{key}_trust_question", Regex.IsMatch(text, "trust", RegexOptions.IgnoreCase).ToString());
+                    // Claude asks "Do you trust the files in this folder?"; Codex "allow Codex to work in this folder".
+                    report.Add($"{key}_folder_question", Regex.IsMatch(text, @"trust|allow\s+codex|without\s+asking", RegexOptions.IgnoreCase).ToString());
 
                     // Leave as a user does: Ctrl+C twice (both CLIs quit on it with an empty input).
                     var ctrlC = Press('C', 0x2E, '\x03', CtrlKey);
