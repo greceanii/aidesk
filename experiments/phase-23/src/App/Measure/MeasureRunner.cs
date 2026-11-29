@@ -380,6 +380,24 @@ internal sealed class MeasureRunner
             var session = manager.Start(manager.Profile(id));
             var screen = new ScreenReader(session);
             void Send(string line) => session.Write(line + "\r");
+            // Ctrl+C, then the prompt: PowerShell and bash drop what was typed
+            // ahead on an interrupt (build 10), so the next command waits for
+            // the output to stop. The time is to that quiet point.
+            async Task<double?> Interrupt()
+            {
+                var clock = Stopwatch.StartNew();
+                session.Write("\x03");
+                long seen = session.OutputBytes;
+                var quiet = Stopwatch.StartNew();
+                while (clock.Elapsed < TimeSpan.FromSeconds(10))
+                {
+                    await Task.Delay(50);
+                    var now = session.OutputBytes;
+                    if (now != seen) { seen = now; quiet.Restart(); }
+                    else if (quiet.ElapsedMilliseconds >= 400) return clock.Elapsed.TotalMilliseconds - 400;
+                }
+                return null;
+            }
             try
             {
                 // Ready: output came and then stopped for 700 ms (a login shell reads its profile first).
@@ -408,6 +426,16 @@ internal sealed class MeasureRunner
                 if (ScreenReader.Count(ScreenReader.Squeeze(screen.Text()), ScreenReader.Squeeze("привет мир")) < 2)
                     report.Add($"{id}_unicode_cyrillic", "FAIL");
                 else report.Add($"{id}_unicode_cyrillic", "pass");
+                // Which line broke: the typed one (the shell's echo of input) or its output.
+                var lines = screen.Text().Split('\n').Where(r => r.Contains("привет")).Select(r => r[r.IndexOf("привет", StringComparison.Ordinal)..].TrimEnd()).ToList();
+                report.Add($"{id}_unicode_rows", string.Join(" | ", lines.Select(l => l.Contains('\uFFFD') ? "U+FFFD in: " + l : "ok: " + l)));
+
+                // A native program's own UTF-8 output through the shell (the fixture writes the bytes itself).
+                Send(shell.Clear);
+                await Task.Delay(300);
+                Send(shell.Run(fixture, "unicode"));
+                Result($"{id}_unicode_program_output", await screen.WaitFor(t => t.Contains("Emoji:🙂") && t.Contains("👨‍👩‍👧") && t.Contains("漢字かな"), timeout), null, screen);
+                await Interrupt();
 
                 Send(shell.Clear);
                 await Task.Delay(300);
@@ -428,7 +456,7 @@ internal sealed class MeasureRunner
                 Send(shell.Run(fixture, "altscreen 2"));
                 Result($"{id}_altscreen_enter", await screen.WaitFor(t => t.Contains("alternatescreen") && !t.Contains("2002"), timeout), null, screen);
                 Result($"{id}_altscreen_leave", await screen.WaitFor(t => t.Contains("backonthemainscreen") && t.Contains("2002"), timeout), "the main screen kept", screen);
-                session.Write("\x03");
+                await Interrupt();
                 Send(shell.Sum(3000, 1));
                 Result($"{id}_altscreen_ctrl_c", await screen.WaitFor(t => t.Contains("3001"), timeout), null, screen);
 
@@ -436,11 +464,10 @@ internal sealed class MeasureRunner
                 await Task.Delay(300);
                 Send(shell.Sleep);
                 await Task.Delay(1500);
-                var interrupt = Stopwatch.StartNew();
-                session.Write("\x03");
+                var prompt = await Interrupt();
                 Send(shell.Sum(4000, 1));
                 var back = await screen.WaitFor(t => t.Contains("4001"), timeout);
-                Result($"{id}_ctrl_c", back is null ? null : interrupt.Elapsed.TotalMilliseconds, "to the next command's answer", screen);
+                Result($"{id}_ctrl_c", back is null ? null : prompt, "Ctrl+C to the prompt; the next command answered", screen);
                 report.Add($"{id}_alive_after_ctrl_c", (!session.HasExited).ToString());
 
                 session.Resize(80, 24, 8, 16);
@@ -467,8 +494,8 @@ internal sealed class MeasureRunner
                 await Task.Delay(11000);
                 report.Add($"{id}_hidden_stream_bytes_per_second", (session.OutputBytes - before) / clock.Elapsed.TotalSeconds);
                 report.Add($"{id}_hidden_stream_app_cpu_percent_of_core", Stats.PercentOfOneCore(ProcessProbe.Self().Cpu - cpu, clock.Elapsed), "%");
-                session.Write("\x03");
-                await Task.Delay(2000);
+                await Interrupt();
+                await Task.Delay(1500);
 
                 TimeSpan TreeCpu() => ProcessProbe.Descendants(Environment.ProcessId).Aggregate(TimeSpan.Zero, (sum, p) => sum + p.Cpu);
                 var app = ProcessProbe.Self().Cpu;
@@ -477,6 +504,7 @@ internal sealed class MeasureRunner
                 await Task.Delay(10000);
                 report.Add($"{id}_quiet_app_cpu_percent_of_core", Stats.PercentOfOneCore(ProcessProbe.Self().Cpu - app, clock.Elapsed), "%");
                 report.Add($"{id}_quiet_children_cpu_percent_of_core", Stats.PercentOfOneCore(TreeCpu() - tree, clock.Elapsed), "%");
+                report.Add($"{id}_quiet_children", string.Join(", ", ProcessProbe.Descendants(Environment.ProcessId).Select(p => p.Name).Order()));
 
                 before = session.OutputBytes;
                 app = ProcessProbe.Self().Cpu;
@@ -498,7 +526,7 @@ internal sealed class MeasureRunner
                 AddMemory($"{id}_after_burst");
                 // Shown again: the fixture's last line with its byte count.
                 Result($"{id}_burst_done_on_screen", await screen.WaitFor(t => t.Contains("burstdonebytes=16777216"), timeout), null, screen);
-                session.Write("\x03");
+                await Interrupt();
                 Send(shell.Sum(5000, 1));
                 Result($"{id}_after_burst_command", await screen.WaitFor(t => t.Contains("5001"), timeout), null, screen);
             }
@@ -511,7 +539,9 @@ internal sealed class MeasureRunner
             {
                 screen.Release();
                 await manager.CloseAsync(session);
-                report.Add($"{id}_closed", session.HasExited.ToString());
+                var closing = Stopwatch.StartNew();
+                while (!session.HasExited && closing.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(50);
+                report.Add($"{id}_closed", session.HasExited ? $"True after {closing.Elapsed.TotalMilliseconds:0} ms" : "False after 5 s");
             }
         }
         report.Add("checks_failed", failed);

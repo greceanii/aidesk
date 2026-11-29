@@ -58,7 +58,7 @@ goto collect
 :launch
 echo [%TIME%] %NAME% ...
 start "" /wait AIDeskSpike.exe%ARGS%
-if errorlevel 1 echo [%TIME%] %NAME% FAILED, exit code %ERRORLEVEL%: see the "error" line of its report
+if errorlevel 1 echo [%TIME%] %NAME% FAILED, exit code %ERRORLEVEL%: a FAIL line, checks_failed, or the "error" line of its report
 rem Not "timeout": it refuses to run without a console of its own, and in Git
 rem Bash it is coreutils' timeout.
 ping -n 6 127.0.0.1 >nul
