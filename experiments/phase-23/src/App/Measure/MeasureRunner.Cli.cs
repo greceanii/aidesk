@@ -50,7 +50,7 @@ internal sealed partial class MeasureRunner
             }
         }
         ReportConfig(before, ConfigDetail());
-        report.Note("hook forms: claude exec = command + args (no shell), bash = shell form through Git Bash, powershell = \"shell\": \"powershell\"; codex path = the hook's quoted path, cmdvar = %AIDESK_HOOK%, pwsh = & $env:AIDESK_HOOK, windows = command_windows (its command is POSIX, posix if that ran)");
+        report.Note("hook forms: claude exec = command + args (no shell), bash = shell form through Git Bash, powershell = \"shell\": \"powershell\"; codex path = the hook's quoted path (cmd or bash would run it, PowerShell not), pwshpath = & \"<hook>\", psDesktop/psCore = & $env:AIDESK_HOOK naming the PowerShell edition, windows = command_windows & \"<hook>\" (its command is POSIX, posix if that ran)");
         report.Note("events are counted per launch (its AIDESK_SESSION_ID and AIDESK_RUN_ID); latency = the hook process's start to the app's receipt");
     }
 
@@ -92,8 +92,10 @@ internal sealed partial class MeasureRunner
                 var ids = EventsOf(manager, session).Select(e => e.Message.Fields.GetValueOrDefault("session_id")).Where(v => v is not null).Distinct().ToList();
                 report.Add("claude_hook_session_id", ids.Count == 0 ? "none" : ids.All(v => v == sessionId) ? "= --session-id" : "differs: " + ids.Count + " values");
             }
+            var beforeExit = EventsOf(manager, session).Count;
             report.Add("claude_file_exit", await Leave(session));
-            report.Add("claude_file_events_after_exit", EventSummary(EventsOf(manager, session)));
+            await Task.Delay(1000);
+            report.Add("claude_file_events_on_exit", EventSummary(EventsOf(manager, session).Skip(beforeExit)));
         }
         finally
         {
@@ -212,10 +214,14 @@ internal sealed partial class MeasureRunner
         var hook = Path.Combine(AppContext.BaseDirectory, "aidesk-hook.exe");
         var hooks = CodexHookTrust.HookArguments(name =>
         [
+            // Build 17 (free run): of path, %VAR%, & $env: and command_windows "<hook>" only
+            // & $env: ran, so Codex runs hook commands through PowerShell on Windows.
+            // Now: the plain path again, PowerShell's call operator on the path, its
+            // edition named by the form, and command_windows written for PowerShell.
             new($"\"{hook}\" codex {name} form=path"),
-            new($"\"%{HookWire.HookVariable}%\" codex {name} form=cmdvar"),
-            new($"& $env:{HookWire.HookVariable} codex {name} form=pwsh"),
-            new($"\"${HookWire.HookVariable}\" codex {name} form=posix", $"\"{hook}\" codex {name} form=windows"),
+            new($"& \"{hook}\" codex {name} form=pwshpath"),
+            new($"& $env:{HookWire.HookVariable} codex {name} form=ps$($PSVersionTable.PSEdition)"),
+            new($"\"${HookWire.HookVariable}\" codex {name} form=posix", $"& \"{hook}\" codex {name} form=windows"),
         ]);
         string[] common = ["-c", "tui.notification_method=\"osc9\"", "-c", "check_for_update_on_startup=false", "-c", CodexHookTrust.ProjectTrust(folder)];
 
@@ -258,7 +264,7 @@ internal sealed partial class MeasureRunner
             await Task.Delay(400);
             PressEnter(session);
             await Quiet(session, TimeSpan.FromMilliseconds(1500), TimeSpan.FromSeconds(10));
-            report.Add("codex_status", Rows(screen.Text(), @"(?i)sandbox|approval|permission|read-only|workspace|full access|agents\.md"));
+            report.Add("codex_status", Rows(screen.Text(), @"(?i)sandbox|approval|permission|read-only|full access|agents\.md"));
             report.Add("codex_start_events", EventSummary(EventsOf(manager, session)));
             if (options.Paid)
             {
@@ -267,8 +273,10 @@ internal sealed partial class MeasureRunner
                 report.Add("codex_conversation_id", conversation is null ? "none from the hooks" : "from the hooks");
                 report.Add("codex_osc9_notifications", session.SignalLog.Count(s => s.StartsWith("notification", StringComparison.Ordinal)));
             }
+            var beforeExit = EventsOf(manager, session).Count;
             report.Add("codex_exit", await Leave(session));
-            report.Add("codex_events_after_exit", EventSummary(EventsOf(manager, session)));
+            await Task.Delay(1000);
+            report.Add("codex_events_on_exit", EventSummary(EventsOf(manager, session).Skip(beforeExit)));
         }
         finally
         {
@@ -386,7 +394,7 @@ internal sealed partial class MeasureRunner
     {
         var rows = text.Split('\n')
             .Select(r => r.Trim())
-            .Where(r => r.Length > 0 && Regex.IsMatch(r, pattern) && !r.Contains('@'))
+            .Where(r => r.Length > 0 && Regex.IsMatch(r, pattern) && !r.Contains('@') && !Regex.IsMatch(r, @"(?i)chatgpt|account|organi[sz]ation|e-?mail|workspace:"))
             .Select(r => WithoutUser(Regex.Replace(r, @"\s{2,}", " ")))
             .Distinct()
             .Take(8)
