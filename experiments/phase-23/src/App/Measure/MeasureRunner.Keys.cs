@@ -213,6 +213,7 @@ internal sealed partial class MeasureRunner
             var left = !IsAlive(session.Pid);
             report.Add("ctrl_d_twice_leaves", left ? $"pass {exit.Elapsed.TotalMilliseconds:0} ms" : "FAIL");
             if (!left) failed++;
+            if (win32) await VtInputChecks(manager);
         }
         finally
         {
@@ -224,6 +225,48 @@ internal sealed partial class MeasureRunner
             report.Add("checks_failed", failed);
             report.Note("the keys a real keyboard gives through TerminalView, image paste and drag-and-drop are checked by the user, by hand");
             if (failed > 0) Environment.ExitCode = 2;
+        }
+    }
+
+    /// <summary>
+    /// A program that asks the console for VT input (ENABLE_VIRTUAL_TERMINAL_INPUT,
+    /// as MSYS2 / Git Bash does) gets the text conhost makes of the key events,
+    /// not the events. Git Bash lost a typed emoji on the built-in ConPTY (23.9,
+    /// and the user's check on build 14) while the raw reader got it whole: this
+    /// shows what each ConPTY makes of the same keys. Reported, not judged.
+    /// </summary>
+    async Task VtInputChecks(SessionManager manager)
+    {
+        var log = Path.Combine(manager.WorkFolder, $"vtinput-{Guid.NewGuid():N}.txt");
+        var profile = manager.Profile("fixture-keys");
+        var session = manager.Start(profile with { Command = profile.Command.Replace("\" keys", "\" vtinput") + $" \"{log}\"" });
+        var screen = new ScreenReader(session);
+        try
+        {
+            var ready = await screen.WaitFor(text => text.Contains("vtinput") && text.Contains("Ctrl+Dtwice"), TimeSpan.FromSeconds(10));
+            if (ready is null) { report.Add("vtinput_ready", "FAIL: " + screen.Tail(3)); return; }
+            ReadKeys(log, 0, out var position);
+            var cases = KeyCases23().Where(c => c.Name is "emoji_text" or "cyrillic" or "enter" or "shift_enter" or "ctrl_enter" or "alt_enter" or "esc" or "alt_b" or "up" or "ctrl_left" or "shift_tab");
+            foreach (var check in cases)
+            {
+                session.Write(string.Concat(check.Keys.Select(k => Win32InputEncoder.Encode(k) + Win32InputEncoder.Encode(k with { KeyDown = false }))));
+                await Task.Delay(check.Name == "esc" ? 900 : 400);
+                var seen = ReadKeys(log, position, out var lines);
+                position = lines;
+                var text = string.Concat(seen.Select(k => k.Character));
+                var shown = text.Length == 0 ? "nothing" : string.Join(" ", text.Select(c => $"U+{(int)c:X4}"));
+                var expectedText = string.Concat(check.Keys.Select(k => k.Character));
+                var verdict = check.Name is "emoji_text" or "cyrillic"
+                    ? (text == expectedText ? "whole" : "BROKEN") + ": "
+                    : "";
+                report.Add($"vtinput_{check.Name}", verdict + shown);
+            }
+        }
+        finally
+        {
+            screen.Release();
+            await CloseTree(manager, session);
+            try { File.Delete(log); } catch (IOException) { }
         }
     }
 

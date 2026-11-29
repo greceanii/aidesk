@@ -348,23 +348,32 @@ internal sealed partial class TerminalView : UserControl
         FramePresented?.Invoke(this);
     }
 
-    /// <summary>One grid row at <paramref name="rowTop"/>: backgrounds, then text runs.</summary>
+    /// <summary>
+    /// One grid row at <paramref name="rowTop"/>: every background first, then
+    /// the text runs. A wide glyph (an emoji) spills into its spacer cell; when
+    /// that cell's background came after the glyph it cut the emoji in half
+    /// (build 14, the highlighted prompt row of Claude Code).
+    /// </summary>
     void DrawRow(CanvasDrawingSession ds, int y, int cols, float left, float rowTop)
     {
-        var line = new StringBuilder(cols);
+        // Backgrounds: a run of cells with the same colour is one rectangle.
         var x = 0;
+        while (x < cols)
+        {
+            var color = CellBackground(x, y, cols);
+            if (color is null) { x++; continue; }
+            var start = x;
+            while (x < cols && CellBackground(x, y, cols) == color) x++;
+            ds.FillRectangle(left + start * cellWidth, rowTop, (x - start) * cellWidth + 0.5f, cellHeight, ToColor(color.Value));
+        }
+
+        var line = new StringBuilder(cols);
+        x = 0;
         while (x < cols)
         {
             ref var cell = ref grid[y * cols + x];
             var inverse = (cell.Flags & GhosttyStyle.Inverse) != 0;
-            var selected = IsSelected(x, y);
             var fg = inverse ? cell.Background : cell.Foreground;
-            var bg = inverse ? cell.Foreground : cell.Background;
-            if (selected) bg = themeSelection;
-            if (cell.HasBackground || inverse || selected)
-            {
-                ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight, ToColor(bg));
-            }
             var text = cell.Text ?? "";
             if (text.Length == 1 && text[0] < 0x80)
             {
@@ -376,12 +385,7 @@ internal sealed partial class TerminalView : UserControl
                 {
                     ref var next = ref grid[y * cols + x];
                     var t = next.Text ?? "";
-                    if (t.Length != 1 || t[0] >= 0x80 || next.Flags != flags || next.Foreground != cell.Foreground) break;
-                    if (x != start && (next.HasBackground || IsSelected(x, y) || (next.Flags & GhosttyStyle.Inverse) != 0))
-                    {
-                        ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight,
-                            ToColor(IsSelected(x, y) ? themeSelection : (next.Flags & GhosttyStyle.Inverse) != 0 ? next.Foreground : next.Background));
-                    }
+                    if (t.Length != 1 || t[0] >= 0x80 || next.Flags != flags || next.Foreground != cell.Foreground || next.Background != cell.Background) break;
                     line.Append(t[0]);
                     x++;
                 }
@@ -391,6 +395,15 @@ internal sealed partial class TerminalView : UserControl
             if (text.Length > 0) DrawText(ds, text, left + x * cellWidth, rowTop, fg, cell.Flags);
             x++;
         }
+    }
+
+    /// <summary>The colour a cell's background is filled with, or null for the view's own background.</summary>
+    uint? CellBackground(int x, int y, int cols)
+    {
+        ref var cell = ref grid[y * cols + x];
+        if (IsSelected(x, y)) return themeSelection;
+        if ((cell.Flags & GhosttyStyle.Inverse) != 0) return cell.Foreground;
+        return cell.HasBackground ? cell.Background : null;
     }
 
     /// <summary>Draws a row once, at y = 0, into a command list or a bitmap.</summary>

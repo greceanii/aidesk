@@ -10,6 +10,7 @@
 //   unicode                                   Cyrillic, emoji, wide and combining characters, box drawing
 //   altscreen [seconds=5]                     enters the alternate screen, draws, leaves
 //   keys [log]                                shows each console key event as Windows delivers it, also into log (23.10)
+//   vtinput [log]                             the same with ENABLE_VIRTUAL_TERMINAL_INPUT, as MSYS2 / Git Bash reads (23.10)
 //   modes                                     asks for win32-input-mode itself and reports the reply
 //   hooks <count> [provider=claude]           starts aidesk-hook.exe <count> times, as a CLI would (23.13)
 //   size                                      prints the console's columns and rows once, then exits (23.9)
@@ -70,7 +71,10 @@ switch (mode)
         WaitQuietly();
         break;
     case "keys":
-        Keys(args.Length > 1 ? args[1] : null);
+        Keys(args.Length > 1 ? args[1] : null, vtInput: false);
+        break;
+    case "vtinput":
+        Keys(args.Length > 1 ? args[1] : null, vtInput: true);
         break;
     case "modes":
         Write("aidesk-fixture: TERM=" + Environment.GetEnvironmentVariable("TERM")
@@ -210,7 +214,7 @@ void WaitQuietly()
     }
 }
 
-void Keys(string? logPath)
+void Keys(string? logPath, bool vtInput)
 {
     using var log = logPath is null ? null : new StreamWriter(logPath, append: false, new UTF8Encoding(false)) { AutoFlush = true };
     if (!OperatingSystem.IsWindows())
@@ -221,8 +225,9 @@ void Keys(string? logPath)
     var input = Native.GetStdHandle(-10);
     Native.GetConsoleMode(input, out var original);
     // Raw: no line input, no echo, no processed Ctrl+C, so every key arrives.
-    Native.SetConsoleMode(input, original & ~0x0007u);
-    Write("aidesk-fixture: keys — press keys; Ctrl+D twice to leave\r\n");
+    // With vtInput the console turns keys into VT text itself (0x200), as for Git Bash.
+    Native.SetConsoleMode(input, (original & ~0x0007u) | (vtInput ? 0x0200u : 0));
+    Write($"aidesk-fixture: {(vtInput ? "vtinput" : "keys")} — press keys; Ctrl+D twice to leave\r\n");
     var records = new Native.InputRecord[16];
     var lastCtrlD = false;
     while (true)
