@@ -110,10 +110,19 @@ function Probe([string]$label, [string[]]$extra) {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $p = [System.Diagnostics.Process]::Start($psi)
+    # Windows PowerShell (.NET Framework) builds StandardInput on
+    # Console.InputEncoding inside Start and flushes its preamble at once: a
+    # UTF-8 BOM that app-server cannot parse ("expected value at line 1
+    # column 1"). So the console's input encoding is BOM-less only for Start,
+    # and set back right after it (it is the shared console's code page).
+    $oldEncoding = [Console]::InputEncoding
+    try {
+        [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+        $p = [System.Diagnostics.Process]::Start($psi)
+    } finally {
+        [Console]::InputEncoding = $oldEncoding
+    }
     $errTask = $p.StandardError.ReadToEndAsync()
-    # Raw UTF-8 bytes: Windows PowerShell's StandardInput writer starts with a
-    # BOM, which app-server cannot parse ("expected value at line 1 column 1").
     $stdin = $p.StandardInput.BaseStream
     foreach ($r in $requests) {
         $bytes = [System.Text.UTF8Encoding]::new($false).GetBytes($r + "`n")
