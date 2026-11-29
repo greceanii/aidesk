@@ -71,6 +71,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46283692228](https://github.com/greceanii/aidesk/actions/runs/46283692228) | 23.10: the keys ready test on squeezed text, the Codex folder question check, `codex-readonly` | b67dbd4 | success; artifact `aidesk-spike-14`, 188 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 4 min 44 s | 5 min, $0.05 |
 | [46287457987](https://github.com/greceanii/aidesk/actions/runs/46287457987) | 23.10: a row's backgrounds before its text (the cut emoji); the fixture's vtinput mode and check | 1984832 | success; artifact `aidesk-spike-15`, 188 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 2 s | 6 min, $0.06 |
 | [46292026711](https://github.com/greceanii/aidesk/actions/runs/46292026711) | 23.11: the signals check (raw OSC sniffer against the engine's callbacks); 23.10 fixes (top bar, VT-side Ctrl+D) | 376ccda | success; artifact `aidesk-spike-16`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 12 s | 6 min, $0.06 |
+| [46295911158](https://github.com/greceanii/aidesk/actions/runs/46295911158) | 23.12: `--measure cli` (real CLIs in the fixture folder, hook forms side by side, Codex hook trust from app-server); the VK_PACKET fix | f69b696 | success; artifact `aidesk-spike-17`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 5 min 51 s | 6 min, $0.06 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
