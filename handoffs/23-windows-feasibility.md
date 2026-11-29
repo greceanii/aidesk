@@ -62,6 +62,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46241547080](https://github.com/greceanii/aidesk/actions/runs/46241547080) | 23.6: sessions start off the UI thread, stall stages in the cycles report, the sized libghostty-vt memory struct | 4719b3f | success; artifact `aidesk-spike-5`, 187 MB zip, expires 2026-12-02 | 5 min 50 s | 6 min, $0.06 |
 | [46246513184](https://github.com/greceanii/aidesk/actions/runs/46246513184) | 23.8: renderer modes, --fps, the stream at the Mac's load; the probe's exception chain | f7be4e4 | success; artifact `aidesk-spike-6`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 5 min 10 s | 6 min, $0.06 |
 | [46265378854](https://github.com/greceanii/aidesk/actions/runs/46265378854) | 23.8: one installed font family for DirectWrite (the look check), measure-all passes every argument | ae6dd07 | success; artifact `aidesk-spike-7`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 3 min 27 s | 4 min, $0.04 |
+| [46270134046](https://github.com/greceanii/aidesk/actions/runs/46270134046) | 23.8: Direct the default renderer, focus redraw and focus after the click | 2578223 | success; artifact `aidesk-spike-8`, 187 MB zip, expires 2026-12-02; app 0 trim/AOT warnings | 4 min 14 s | 5 min, $0.05 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
