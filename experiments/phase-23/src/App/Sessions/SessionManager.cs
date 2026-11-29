@@ -26,9 +26,30 @@ internal sealed class SessionManager : IDisposable
     /// <summary>Raised on a background thread; the window marshals to the UI.</summary>
     public event Action? Changed;
 
-    public SessionManager(ConPtySource source)
+    /// <summary>The variables the Mac app sets (validation/00-feasibility.md), for <c>--term mac</c> (23.10).</summary>
+    public static readonly IReadOnlyDictionary<string, string> MacTerm = new Dictionary<string, string>
+    {
+        ["TERM"] = "xterm-256color", ["COLORTERM"] = "truecolor", ["TERM_PROGRAM"] = "AIDeskSpike",
+    };
+
+    /// <summary>Variables every launch gets on top of its own.</summary>
+    public Dictionary<string, string> ExtraEnvironment { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    LaunchSpec WithExtra(LaunchSpec spec)
+    {
+        if (ExtraEnvironment.Count == 0) return spec;
+        var merged = new Dictionary<string, string>(spec.Environment, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in ExtraEnvironment) merged[name] = value;
+        return spec with { Environment = merged };
+    }
+
+    /// <summary>Where a CLI profile starts instead of <see cref="WorkFolder"/>, if set.</summary>
+    public string? CliFolder { get; }
+
+    public SessionManager(ConPtySource source, string? cliFolder = null)
     {
         Source = source;
+        CliFolder = cliFolder;
         WorkFolder = Path.Combine(Path.GetTempPath(), "aidesk-spike", "fixture");
         Directory.CreateDirectory(WorkFolder);
         Profiles = LaunchProfiles.Load(Path.Combine(AppContext.BaseDirectory, "launch-profiles.json"));
@@ -44,7 +65,7 @@ internal sealed class SessionManager : IDisposable
         // The IDs are made first, so the environment and the CLI flags carry them.
         var session = Guid.NewGuid();
         var run = Guid.NewGuid();
-        var spec = LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder);
+        var spec = WithExtra(LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder, profile.Provider is null ? null : CliFolder));
         var created = new ConPtySession(spec, cols, rows, Source, session, run);
         Register(created);
         return created;
@@ -68,7 +89,7 @@ internal sealed class SessionManager : IDisposable
     {
         var session = Guid.NewGuid();
         var run = Guid.NewGuid();
-        var spec = LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder);
+        var spec = WithExtra(LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder, profile.Provider is null ? null : CliFolder));
         var created = await Task.Run(() => new ConPtySession(spec, cols, rows, Source, session, run));
         Register(created);
         return created;

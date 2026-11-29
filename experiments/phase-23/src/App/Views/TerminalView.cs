@@ -546,7 +546,7 @@ internal sealed partial class TerminalView : UserControl
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     /// <summary>The xterm sequences for the keys CharacterReceived does not give, outside win32-input-mode.</summary>
-    static string? VtKey(VirtualKey key, bool ctrl, bool shift, bool alt)
+    internal static string? VtKey(VirtualKey key, bool ctrl, bool shift, bool alt)
     {
         var modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
         string Csi(char final) => modifier == 1 ? $"\x1b[{final}" : $"\x1b[1;{modifier}{final}";
@@ -567,10 +567,12 @@ internal sealed partial class TerminalView : UserControl
             VirtualKey.Delete => Tilde(3),
             VirtualKey.PageUp => Tilde(5),
             VirtualKey.PageDown => Tilde(6),
-            VirtualKey.F1 => Csi('P'),
-            VirtualKey.F2 => Csi('Q'),
-            VirtualKey.F3 => Csi('R'),
-            VirtualKey.F4 => Csi('S'),
+            // SS3 unmodified (CSI P is "delete character"), CSI 1;m P with modifiers.
+            VirtualKey.F1 => modifier == 1 ? "\x1bOP" : Csi('P'),
+            VirtualKey.F2 => modifier == 1 ? "\x1bOQ" : Csi('Q'),
+            VirtualKey.F3 => modifier == 1 ? "\x1bOR" : Csi('R'),
+            VirtualKey.F4 => modifier == 1 ? "\x1bOS" : Csi('S'),
+            VirtualKey.F5 => Tilde(15),
             _ => null,
         };
     }

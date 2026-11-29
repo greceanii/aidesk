@@ -9,7 +9,7 @@
 //   signals                                   OSC 0/2, 9, 99, 777, BEL, OSC 7, 9;9, 133, 9;4 one after another
 //   unicode                                   Cyrillic, emoji, wide and combining characters, box drawing
 //   altscreen [seconds=5]                     enters the alternate screen, draws, leaves
-//   keys                                      shows each console key event as Windows delivers it (23.10)
+//   keys [log]                                shows each console key event as Windows delivers it, also into log (23.10)
 //   modes                                     asks for win32-input-mode itself and reports the reply
 //   hooks <count> [provider=claude]           starts aidesk-hook.exe <count> times, as a CLI would (23.13)
 //   size                                      prints the console's columns and rows once, then exits (23.9)
@@ -70,7 +70,7 @@ switch (mode)
         WaitQuietly();
         break;
     case "keys":
-        Keys();
+        Keys(args.Length > 1 ? args[1] : null);
         break;
     case "modes":
         Write("aidesk-fixture: TERM=" + Environment.GetEnvironmentVariable("TERM")
@@ -210,8 +210,9 @@ void WaitQuietly()
     }
 }
 
-void Keys()
+void Keys(string? logPath)
 {
+    using var log = logPath is null ? null : new StreamWriter(logPath, append: false, new UTF8Encoding(false)) { AutoFlush = true };
     if (!OperatingSystem.IsWindows())
     {
         Write("aidesk-fixture: keys needs Windows\r\n");
@@ -233,7 +234,9 @@ void Keys()
             var key = records[i].Key;
             var ch = (char)key.UnicodeChar;
             var shown = ch switch { < ' ' => $"^{(char)(ch + '@')}", '\x7f' => "DEL", _ => ch.ToString() };
-            Write($"key down={key.KeyDown} vk=0x{key.VirtualKeyCode:X2} sc=0x{key.VirtualScanCode:X2} ch=U+{(int)ch:X4} '{(ch == 0 ? "" : shown)}' state=0x{key.ControlKeyState:X3} repeat={key.RepeatCount}\r\n");
+            var line = $"key down={key.KeyDown} vk=0x{key.VirtualKeyCode:X2} sc=0x{key.VirtualScanCode:X2} ch=U+{(int)ch:X4} '{(ch == 0 ? "" : shown)}' state=0x{key.ControlKeyState:X3} repeat={key.RepeatCount}";
+            Write(line + "\r\n");
+            log?.WriteLine(line);
             if (key.KeyDown != 0 && ch == '\x04')
             {
                 if (lastCtrlD) { Native.SetConsoleMode(input, original); return; }

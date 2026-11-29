@@ -8,11 +8,15 @@ rem   measure-all.cmd           all profiles
 rem   measure-all.cmd empty     only the empty window (the first gate, 23.4)
 rem   measure-all.cmd render    the empty window, then the stream in each render mode (23.8)
 rem   measure-all.cmd shells    each shell, built-in ConPTY and the package (23.9, about 8 minutes)
+rem   measure-all.cmd keys      the key matrix on both ConPTY sources, as win32-input-mode and as VT (23.10, about 2 minutes)
+rem   measure-all.cmd cli-modes "<folder>"   Claude Code and Codex in a folder they already trust: the modes they ask for (23.10)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
 if not exist raw mkdir raw
 if /i "%~1"=="shells" goto shells
+if /i "%~1"=="keys" goto keys
+if /i "%~1"=="cli-modes" goto climodes
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
 if /i "%~1"=="render" goto render
@@ -32,6 +36,19 @@ goto done
 rem cmd, Windows PowerShell, PowerShell 7 if installed, Git Bash: no typing while it runs.
 call :run shells --measure shells
 call :run shells-package --measure shells --conpty package
+goto done
+:keys
+rem No typing while it runs: the keys go to the fixture's console.
+call :run keys --measure keys
+call :run keys-package --measure keys --conpty package
+call :run keys-vt --measure keys --keys vt
+call :run keys-vt-package --measure keys --keys vt --conpty package
+goto done
+:climodes
+if "%~2"=="" (echo measure-all.cmd cli-modes needs the folder & exit /b 1)
+rem Each CLI starts twice per source and is left with Ctrl+C twice; no prompt is typed.
+call :run cli-modes --measure cli-modes --cli-folder %2
+call :run cli-modes-package --measure cli-modes --cli-folder %2 --conpty package
 goto done
 :render
 rem The Mac's load first (a ticker of 810 B/s shown), then the heavy one (200 KB/s).

@@ -147,6 +147,31 @@ last rows, the user's folder and `user@host` cut. Selection and copy stay
 the user's check: open each shell from the menu, select with the mouse,
 Ctrl+Shift+C, paste somewhere else.
 
+### Keys (23.10)
+
+`measure-all.cmd keys` runs `--measure keys` four times: the built-in ConPTY
+and the package, each with the keys sent as win32-input-mode (what the view
+does once ConPTY asks with `CSI ? 9001 h`) and as VT (`--keys vt`, the view's
+own xterm table, to show what plain VT loses). The fixture's `keys` mode reads
+the raw console input and also writes each event to a log, which the check
+compares with what it sent: vk, the character and Shift / Ctrl / Alt. The
+matrix: Enter with each modifier, `\` + Enter, Esc, Ctrl+C and other
+Ctrl+letters, Alt+B / Alt+F as Meta, the arrows, Home and End with each
+modifier, Tab, Shift+Tab, Backspace, Delete, "привет" on the Russian layout
+and an emoji typed as text (Win+.). The report also has TERM / TERM_PROGRAM /
+WT_SESSION as a program sees them and every private mode ConPTY sets.
+
+`measure-all.cmd cli-modes "<folder>"` starts Claude Code and Codex in a folder
+both already trust (no trust question is answered), each with the variables
+ConPTY gives and with the Mac's (`--term mac`: `TERM=xterm-256color`,
+`COLORTERM=truecolor`, `TERM_PROGRAM=AIDeskSpike`), records the modes they ask
+for and leaves them with Ctrl+C twice. No prompt is typed. It hashes the
+global CLI files before and after.
+
+The keys a real keyboard gives through the view, image paste and drag-and-drop
+stay the user's check: `AIDeskSpike.exe --cli-folder "<folder>"`, then the
+menu's fixture keys, Claude Code and Codex.
+
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and

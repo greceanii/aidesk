@@ -37,12 +37,14 @@ public partial class App : Application
 }
 
 internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100,
-    Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Direct, int Fps = 60)
+    Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Direct, int Fps = 60,
+    string? CliFolder = null, bool VtKeys = false, string? Term = null)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
-        string? measure = null, theme = null, profiles = null;
+        string? measure = null, theme = null, profiles = null, cliFolder = null, term = null;
+        var vtKeys = false;
         int seconds = 60, sessions = 30, cycles = 100, fps = 60;
         var render = Views.TerminalView.RenderMode.Direct;
         for (var i = 0; i < args.Length; i++)
@@ -58,6 +60,12 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 case "--profiles": profiles = next; i++; break;
                 case "--cycles": cycles = int.TryParse(next, out var c) ? c : cycles; i++; break;
                 case "--fps": fps = int.TryParse(next, out var f) ? f : fps; i++; break;
+                // Where Claude Code and Codex start: a folder they already trust (23.10, the user's choice).
+                case "--cli-folder": cliFolder = next; i++; break;
+                // The keys check without win32-input-mode: what plain VT input loses.
+                case "--keys": vtKeys = next == "vt"; i++; break;
+                // "mac": TERM, COLORTERM and TERM_PROGRAM as the Mac app sets them.
+                case "--term": term = next; i++; break;
                 case "--render":
                     render = next switch
                     {
@@ -69,7 +77,7 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                     break;
             }
         }
-        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps);
+        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps, cliFolder, vtKeys, term);
     }
 }
 

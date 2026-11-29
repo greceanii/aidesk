@@ -53,7 +53,8 @@ internal static class LaunchProfiles
     }
 
     /// <summary>Builds what a session starts, with the IDs and the hook in its environment.</summary>
-    public static LaunchSpec Build(LaunchProfile profile, Guid session, Guid run, string pipeName, string workFolder)
+    /// <param name="startFolder">The current folder of the program, if not <paramref name="workFolder"/>; the per-launch files stay in the work folder.</param>
+    public static LaunchSpec Build(LaunchProfile profile, Guid session, Guid run, string pipeName, string workFolder, string? startFolder = null)
     {
         var fixture = AppContext.BaseDirectory.TrimEnd('\\');
         var hook = System.IO.Path.Combine(fixture, "aidesk-hook.exe");
@@ -86,7 +87,7 @@ internal static class LaunchProfiles
             [HookWire.PipeVariable] = pipeName,
             [HookWire.HookVariable] = hook,
         };
-        return new LaunchSpec(profile.Title, command, workFolder, environment);
+        return new LaunchSpec(profile.Title, command, startFolder ?? workFolder, environment);
     }
 
     /// <summary>

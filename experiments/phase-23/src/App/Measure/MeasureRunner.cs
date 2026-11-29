@@ -20,11 +20,13 @@ namespace AIDesk.Spike.App.Measure;
 /// <item><c>cycles</c> — 100 create / close cycles: processes and handles left (23.15)</item>
 /// <item><c>burst</c> — a 16 MB burst into a hidden session (23.9)</item>
 /// <item><c>shells</c> — cmd, Windows PowerShell, PowerShell 7 and Git Bash, each: a command, Unicode, a multiline paste, the alternate screen, Ctrl+C, a resize, a stream and quiet waiting while hidden, a 16 MB burst into the hidden session (23.9)</item>
+/// <item><c>keys</c> — the key matrix sent to the fixture's raw console reader, as win32-input-mode (or VT with --keys vt); TERM and the modes ConPTY asks for (23.10)</item>
+/// <item><c>cli-modes</c> — Claude Code and Codex started in --cli-folder, with and without the Mac's TERM: the keyboard modes they ask for; the global CLI configuration hashed before and after (23.10)</item>
 /// <item><c>hooks</c> — two concurrent sessions, 40 hook events each: latency and binding (23.13)</item>
 /// <item><c>store</c> — the fixture database: create, open, migrate, read (23.16)</item>
 /// </list>
 /// </summary>
-internal sealed class MeasureRunner
+internal sealed partial class MeasureRunner
 {
     readonly MainWindow window;
     readonly SpikeOptions options;
@@ -62,6 +64,8 @@ internal sealed class MeasureRunner
                 case "cycles": await Cycles(); break;
                 case "burst": await Burst(); break;
                 case "shells": await Shells(); break;
+                case "keys": await Keys(); break;
+                case "cli-modes": await CliModes(); break;
                 case "hooks": await Hooks(); break;
                 case "tree": await Tree(); break;
                 case "store": Store(); break;
