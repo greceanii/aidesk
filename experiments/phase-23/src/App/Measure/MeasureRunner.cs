@@ -48,6 +48,7 @@ internal sealed class MeasureRunner
         report.Add("processors", Environment.ProcessorCount);
         report.Add("aot", (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported).ToString());
         report.Add("power", PowerLine());
+        report.Add("terminal_font", MainWindow.TerminalFont());
         try
         {
             await WaitFirstFrame();

@@ -99,11 +99,26 @@ internal sealed partial class MainWindow : Window
         return Manager;
     }
 
-    static string TerminalFont()
+    /// <summary>
+    /// The first installed family of the list. DirectWrite takes one family
+    /// name, not a CSS list: "Cascadia Mono, Consolas" matched no font and fell
+    /// back to a proportional one (the look check of 23.8 on the Surface).
+    /// The Mac uses SF Mono; Cascadia Mono is installed only as Windows
+    /// Terminal's private copy on the Surface (23.5), so this is Consolas there.
+    /// </summary>
+    internal static string TerminalFont()
     {
-        // The Mac uses SF Mono, which Windows does not have. Cascadia Mono
-        // ships with Windows 11; Consolas is the fallback (a foundation decision).
-        return "Cascadia Mono, Consolas";
+        string[] wanted = ["Cascadia Mono", "Consolas"];
+        try
+        {
+            var installed = new HashSet<string>(Microsoft.Graphics.Canvas.Text.CanvasTextFormat.GetSystemFontFamilies(), StringComparer.OrdinalIgnoreCase);
+            foreach (var family in wanted) if (installed.Contains(family)) return family;
+        }
+        catch (Exception)
+        {
+            // Under AOT or on an odd system: Consolas ships with every Windows.
+        }
+        return "Consolas";
     }
 
     void BuildLayout()
