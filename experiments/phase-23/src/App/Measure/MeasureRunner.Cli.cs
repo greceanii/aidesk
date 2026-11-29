@@ -39,6 +39,10 @@ internal sealed partial class MeasureRunner
         if (inherited.Any(n => !manager.ExtraEnvironment.TryGetValue(n, out var v) || v.Length > 0))
             report.Add("inherited_agent_variables", "FAILED: not all removed");
         var before = ConfigDetail();
+        // The user has no hooks of their own on the Surface (no "hooks" in
+        // settings.json, no hooks.json), so the merge is seen against project
+        // hooks in the fixture folder instead, on the free run only.
+        var projectFiles = options.Paid ? [] : ProjectHooks(folder);
         string[] providers = options.Provider is { } only ? [only] : ["claude", "codex"];
         foreach (var provider in providers)
         {
@@ -53,9 +57,33 @@ internal sealed partial class MeasureRunner
                 report.Add($"{provider}_error", exception.GetType().Name + ": " + WithoutUser(exception.Message));
             }
         }
+        foreach (var file in projectFiles)
+        {
+            try { File.Delete(file); } catch (IOException) { }
+        }
+        if (projectFiles.Count > 0) report.Note("merge: a project hook in the fixture folder (form=project; Claude .claude\\settings.json SessionStart and SessionEnd, Codex .codex\\hooks.json SessionEnd) next to the per-launch ones, removed afterwards; the app gives trust only to its own Codex hooks");
         ReportConfig(before, ConfigDetail());
         report.Note("hook forms: claude exec = command + args (no shell), bash = shell form through Git Bash, powershell = \"shell\": \"powershell\"; codex path = the hook's quoted path (cmd or bash would run it, PowerShell not), pwshpath = & \"<hook>\", psDesktop/psCore = & $env:AIDESK_HOOK naming the PowerShell edition, windows = command_windows & \"<hook>\" (its command is POSIX, posix if that ran)");
         report.Note("events are counted per launch (its AIDESK_SESSION_ID and AIDESK_RUN_ID); latency = the hook process's start to the app's receipt");
+    }
+
+    /// <summary>Project-level hooks in the fixture folder, each naming itself form=project; the files written.</summary>
+    static List<string> ProjectHooks(string folder)
+    {
+        var hook = Path.Combine(AppContext.BaseDirectory, "aidesk-hook.exe");
+        var written = new List<string>();
+        var claude = Path.Combine(folder, ".claude", "settings.json");
+        var codex = Path.Combine(folder, ".codex", "hooks.json");
+        if (File.Exists(claude) || File.Exists(codex)) return written;
+        string Exec(string name) => $"{{\"type\":\"command\",\"command\":\"{JsonEncodedText.Encode(hook)}\",\"args\":[\"claude\",\"{name}\",\"form=project\"],\"timeout\":5}}";
+        Directory.CreateDirectory(Path.GetDirectoryName(claude)!);
+        File.WriteAllText(claude, $"{{\"hooks\":{{\"SessionStart\":[{{\"hooks\":[{Exec("SessionStart")}]}}],\"SessionEnd\":[{{\"hooks\":[{Exec("SessionEnd")}]}}]}}}}");
+        written.Add(claude);
+        Directory.CreateDirectory(Path.GetDirectoryName(codex)!);
+        var command = "\"" + JsonEncodedText.Encode($"& \"{hook}\" codex SessionEnd form=project") + "\"";
+        File.WriteAllText(codex, $"{{\"hooks\":{{\"SessionEnd\":[{{\"hooks\":[{{\"type\":\"command\",\"command\":{command},\"timeout\":3}}]}}]}}}}");
+        written.Add(codex);
+        return written;
     }
 
     // ---------------- Claude Code ----------------
