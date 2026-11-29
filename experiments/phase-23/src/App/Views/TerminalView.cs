@@ -139,7 +139,9 @@ internal sealed partial class TerminalView : UserControl
         {
             // Who took it: shown in the status line while 23.8's focus check runs.
             var to = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot);
-            FocusNote?.Invoke($"focus lost to {to?.GetType().Name ?? "nothing"}");
+            // A focus change inside the terminal (the state going from pointer to
+            // programmatic) is no loss: build 9 showed "focus lost to TerminalView".
+            if (!ReferenceEquals(to, this)) FocusNote?.Invoke($"focus lost to {to?.GetType().Name ?? "nothing"}");
             RequestFrame();
         };
         PointerMoved += OnPointerMoved;
