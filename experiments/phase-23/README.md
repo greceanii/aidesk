@@ -114,6 +114,17 @@ kills the app, and lists every process of its tree still alive 3 s later in
 `raw\tree-check-*.txt`. `-ConPty package` does the same with the package's
 ConPTY. `-ExecutionPolicy Bypass` applies to that one process only.
 
+### The renderer (23.8)
+
+`measure-all.cmd render` runs the empty window, then `--measure stream` in
+each render mode: `--render direct` (every row's text laid out in every
+frame), `rows` (the default: a row is recorded once into a command list and
+replayed while its cells stay the same) and `bitmaps` (a bitmap per row).
+The stream is the Mac's load by default, a shown ticker of 810 B/s
+(`fixture-stream`); `--profiles fixture-fast` gives 200 KB/s; `--fps 30`
+caps the frame rate (60 by default). The report adds the CPU per frame, the
+UI-thread time per frame and the rows drawn and reused per frame.
+
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and

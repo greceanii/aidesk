@@ -6,12 +6,14 @@ rem the keyboard or mouse while it runs. The reports land next to
 rem AIDeskSpike.exe as measure-*.txt and are copied to raw\.
 rem   measure-all.cmd           all profiles
 rem   measure-all.cmd empty     only the empty window (the first gate, 23.4)
+rem   measure-all.cmd render    the empty window, then the stream in each render mode (23.8)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
 if not exist raw mkdir raw
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
+if /i "%~1"=="render" goto render
 call :run store --measure store
 call :run hidden10 --measure hidden --sessions 10 --seconds 60
 call :run hidden30 --measure hidden --sessions 30 --seconds 60
@@ -22,6 +24,16 @@ call :run switch --measure switch
 call :run cycles --measure cycles
 call :run burst --measure burst
 call :run hooks --measure hooks
+goto done
+:render
+rem The Mac's load first (a ticker of 810 B/s shown), then the heavy one (200 KB/s).
+call :run stream-direct --measure stream --seconds 30 --render direct
+call :run stream-rows --measure stream --seconds 30 --render rows
+call :run stream-bitmaps --measure stream --seconds 30 --render bitmaps
+call :run fast-direct --measure stream --seconds 30 --render direct --profiles fixture-fast
+call :run fast-rows --measure stream --seconds 30 --render rows --profiles fixture-fast
+call :run fast-bitmaps --measure stream --seconds 30 --render bitmaps --profiles fixture-fast
+call :run fast-rows-30fps --measure stream --seconds 30 --render rows --fps 30 --profiles fixture-fast
 :done
 move /y measure-*.txt raw\ >nul
 echo Done. The reports are in %~dp0raw

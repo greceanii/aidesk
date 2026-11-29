@@ -52,6 +52,46 @@ internal sealed partial class TerminalView : UserControl
 
     uint themeForeground, themeBackground, themeCursor, themeSelection;
 
+    /// <summary>
+    /// How rows reach the swap chain (step 23.8, the way to the stream CPU budget):
+    /// Direct lays out and draws every row's text in every frame; Rows records a
+    /// row once into a command list and replays it while its cells are the same,
+    /// wherever the row moved (a scrolling stream draws only the new line);
+    /// RowBitmaps does the same with a bitmap per row (no text work at replay).
+    /// </summary>
+    public enum RenderMode { Direct, Rows, RowBitmaps }
+
+    public static RenderMode Mode = RenderMode.Rows;
+    public static int FrameIntervalMs = 16;
+
+    sealed class RowEntry
+    {
+        public required VtCell[] Cells;
+        public required int SelectionFrom, SelectionTo;
+        public required ICanvasImage Image;
+        public int LastFrame;
+
+        public bool Matches(VtCell[] grid, int offset, int cols, int from, int to)
+        {
+            if (Cells.Length != cols || SelectionFrom != from || SelectionTo != to) return false;
+            for (var i = 0; i < cols; i++)
+            {
+                ref var a = ref grid[offset + i];
+                ref var b = ref Cells[i];
+                if (a.Foreground != b.Foreground || a.Background != b.Background || a.Flags != b.Flags
+                    || a.HasBackground != b.HasBackground || !string.Equals(a.Text, b.Text, StringComparison.Ordinal)) return false;
+            }
+            return true;
+        }
+    }
+
+    readonly Dictionary<ulong, RowEntry> rowCache = [];
+    readonly List<ICanvasImage> retired = [];
+    public long RowsDrawn { get; private set; }
+    public long RowsReused { get; private set; }
+    /// <summary>UI-thread time spent in frames: snapshot, drawing and Present.</summary>
+    public double RenderMilliseconds { get; private set; }
+
     /// <summary>Raised after a frame has been presented: attach → first frame is measured on it.</summary>
     public event Action<TerminalView>? FramePresented;
 
@@ -99,6 +139,7 @@ internal sealed partial class TerminalView : UserControl
     public void SetTheme(uint foreground, uint background, uint cursor, uint selection)
     {
         (themeForeground, themeBackground, themeCursor, themeSelection) = (foreground, background, cursor, selection);
+        ClearRowCache();
         if (session is not null)
         {
             lock (session.Terminal.Gate) session.Terminal.SetColors(foreground, background, cursor);
@@ -144,6 +185,13 @@ internal sealed partial class TerminalView : UserControl
         session = null;
         grid = [];
         dirtyRows = [];
+        ClearRowCache();
+    }
+
+    void ClearRowCache()
+    {
+        foreach (var entry in rowCache.Values) entry.Image.Dispose();
+        rowCache.Clear();
     }
 
     void OnSessionOutput(ConPtySession _) => RequestFrame();
@@ -154,7 +202,7 @@ internal sealed partial class TerminalView : UserControl
         if (Interlocked.Exchange(ref scheduled, 1) == 1) return;
         dispatcher.TryEnqueue(DispatcherQueuePriority.Normal, () =>
         {
-            var wait = TimeSpan.FromMilliseconds(16) - Stopwatch.GetElapsedTime(lastFrameTicks);
+            var wait = TimeSpan.FromMilliseconds(FrameIntervalMs) - Stopwatch.GetElapsedTime(lastFrameTicks);
             if (wait > TimeSpan.Zero)
             {
                 frameTimer.Interval = wait;
@@ -173,6 +221,7 @@ internal sealed partial class TerminalView : UserControl
         var height = (float)ActualHeight;
         if (width < 8 || height < 8) return;
         var dpi = 96f * dpiScale;
+        ClearRowCache();
         if (swapChain is null)
         {
             swapChain = new CanvasSwapChain(CanvasDevice.GetSharedDevice(), width, height, dpi);
@@ -193,6 +242,12 @@ internal sealed partial class TerminalView : UserControl
     {
         Interlocked.Exchange(ref scheduled, 0);
         lastFrameTicks = Stopwatch.GetTimestamp();
+        try { DrawFrame(); }
+        finally { RenderMilliseconds += Stopwatch.GetElapsedTime(lastFrameTicks).TotalMilliseconds; }
+    }
+
+    void DrawFrame()
+    {
         if (swapChain is null) return;
         var background = ToColor(themeBackground);
         GhosttyRenderCursor cursor = default;
@@ -222,49 +277,38 @@ internal sealed partial class TerminalView : UserControl
         {
             ds.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
             const float left = 4, top = 2;
-            var line = new StringBuilder(cols);
             for (var y = 0; y < rows; y++)
             {
                 var rowTop = top + y * cellHeight;
-                var x = 0;
-                while (x < cols)
+                if (Mode == RenderMode.Direct)
                 {
-                    ref var cell = ref grid[y * cols + x];
-                    var inverse = (cell.Flags & GhosttyStyle.Inverse) != 0;
-                    var selected = IsSelected(x, y);
-                    var fg = inverse ? cell.Background : cell.Foreground;
-                    var bg = inverse ? cell.Foreground : cell.Background;
-                    if (selected) bg = themeSelection;
-                    if (cell.HasBackground || inverse || selected)
-                    {
-                        ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight, ToColor(bg));
-                    }
-                    var text = cell.Text ?? "";
-                    if (text.Length == 1 && text[0] < 0x80)
-                    {
-                        // A run of ASCII cells with the same colour and style is one draw call.
-                        line.Clear();
-                        var start = x;
-                        var flags = cell.Flags;
-                        while (x < cols)
-                        {
-                            ref var next = ref grid[y * cols + x];
-                            var t = next.Text ?? "";
-                            if (t.Length != 1 || t[0] >= 0x80 || next.Flags != flags || next.Foreground != cell.Foreground) break;
-                            if (x != start && (next.HasBackground || IsSelected(x, y) || (next.Flags & GhosttyStyle.Inverse) != 0))
-                            {
-                                ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight,
-                                    ToColor(IsSelected(x, y) ? themeSelection : (next.Flags & GhosttyStyle.Inverse) != 0 ? next.Foreground : next.Background));
-                            }
-                            line.Append(t[0]);
-                            x++;
-                        }
-                        DrawText(ds, line.ToString(), left + start * cellWidth, rowTop, fg, flags);
-                        continue;
-                    }
-                    if (text.Length > 0) DrawText(ds, text, left + x * cellWidth, rowTop, fg, cell.Flags);
-                    x++;
+                    DrawRow(ds, y, cols, left, rowTop);
+                    RowsDrawn++;
+                    continue;
                 }
+                var (from, to) = SelectionSpan(y, cols);
+                var key = RowKey(y, cols, from, to);
+                if (!rowCache.TryGetValue(key, out var entry) || !entry.Matches(grid, y * cols, cols, from, to))
+                {
+                    // Not disposed yet: this frame may already have drawn it (the
+                    // session replays at EndDraw), so it goes after Present.
+                    if (entry is not null) retired.Add(entry.Image);
+                    entry = new RowEntry
+                    {
+                        Cells = grid.AsSpan(y * cols, cols).ToArray(),
+                        SelectionFrom = from,
+                        SelectionTo = to,
+                        Image = RecordRow(y, cols, left),
+                    };
+                    rowCache[key] = entry;
+                    RowsDrawn++;
+                }
+                else
+                {
+                    RowsReused++;
+                }
+                entry.LastFrame = Frames;
+                ds.DrawImage(entry.Image, 0, rowTop);
             }
             if (session is not null && cursor.Visible && cursor.ViewportHasValue && FocusState != FocusState.Unfocused)
             {
@@ -275,8 +319,109 @@ internal sealed partial class TerminalView : UserControl
             }
         }
         swapChain.Present(0);
+        foreach (var image in retired) image.Dispose();
+        retired.Clear();
+        if (rowCache.Count > Math.Max(rows, 1) * 3)
+        {
+            // Keep what this frame or the one before used; a scrolled-off row is gone.
+            foreach (var (k, entry) in rowCache.Where(p => p.Value.LastFrame < Frames - 1).ToList())
+            {
+                entry.Image.Dispose();
+                rowCache.Remove(k);
+            }
+        }
         Frames++;
         FramePresented?.Invoke(this);
+    }
+
+    /// <summary>One grid row at <paramref name="rowTop"/>: backgrounds, then text runs.</summary>
+    void DrawRow(CanvasDrawingSession ds, int y, int cols, float left, float rowTop)
+    {
+        var line = new StringBuilder(cols);
+        var x = 0;
+        while (x < cols)
+        {
+            ref var cell = ref grid[y * cols + x];
+            var inverse = (cell.Flags & GhosttyStyle.Inverse) != 0;
+            var selected = IsSelected(x, y);
+            var fg = inverse ? cell.Background : cell.Foreground;
+            var bg = inverse ? cell.Foreground : cell.Background;
+            if (selected) bg = themeSelection;
+            if (cell.HasBackground || inverse || selected)
+            {
+                ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight, ToColor(bg));
+            }
+            var text = cell.Text ?? "";
+            if (text.Length == 1 && text[0] < 0x80)
+            {
+                // A run of ASCII cells with the same colour and style is one draw call.
+                line.Clear();
+                var start = x;
+                var flags = cell.Flags;
+                while (x < cols)
+                {
+                    ref var next = ref grid[y * cols + x];
+                    var t = next.Text ?? "";
+                    if (t.Length != 1 || t[0] >= 0x80 || next.Flags != flags || next.Foreground != cell.Foreground) break;
+                    if (x != start && (next.HasBackground || IsSelected(x, y) || (next.Flags & GhosttyStyle.Inverse) != 0))
+                    {
+                        ds.FillRectangle(left + x * cellWidth, rowTop, cellWidth + 0.5f, cellHeight,
+                            ToColor(IsSelected(x, y) ? themeSelection : (next.Flags & GhosttyStyle.Inverse) != 0 ? next.Foreground : next.Background));
+                    }
+                    line.Append(t[0]);
+                    x++;
+                }
+                DrawText(ds, line.ToString(), left + start * cellWidth, rowTop, fg, flags);
+                continue;
+            }
+            if (text.Length > 0) DrawText(ds, text, left + x * cellWidth, rowTop, fg, cell.Flags);
+            x++;
+        }
+    }
+
+    /// <summary>Draws a row once, at y = 0, into a command list or a bitmap.</summary>
+    ICanvasImage RecordRow(int y, int cols, float left)
+    {
+        var device = swapChain!.Device;
+        if (Mode == RenderMode.RowBitmaps)
+        {
+            var bitmap = new CanvasRenderTarget(device, Math.Max(1, (float)ActualWidth), cellHeight, 96f * dpiScale);
+            using var bds = bitmap.CreateDrawingSession();
+            bds.Clear(Color.FromArgb(0, 0, 0, 0));
+            bds.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
+            DrawRow(bds, y, cols, left, 0);
+            return bitmap;
+        }
+        var list = new CanvasCommandList(device);
+        using (var lds = list.CreateDrawingSession())
+        {
+            lds.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
+            DrawRow(lds, y, cols, left, 0);
+        }
+        return list;
+    }
+
+    /// <summary>A row's content key: its cells and the selected columns. Entries are checked cell by cell on a hit.</summary>
+    ulong RowKey(int y, int cols, int from, int to)
+    {
+        var hash = 14695981039346656037UL;
+        void Mix(ulong value) { hash ^= value; hash *= 1099511628211UL; }
+        Mix((ulong)(uint)from << 32 | (uint)to);
+        for (var i = 0; i < cols; i++)
+        {
+            ref var cell = ref grid[y * cols + i];
+            Mix((ulong)(uint)(cell.Text?.GetHashCode() ?? 0) << 32 | cell.Flags | (cell.HasBackground ? 1UL << 16 : 0));
+            Mix((ulong)cell.Foreground << 32 | cell.Background);
+        }
+        return hash;
+    }
+
+    (int From, int To) SelectionSpan(int y, int cols)
+    {
+        if (selectionStart is not { } a || selectionEnd is not { } b) return (-1, -1);
+        if ((a.Y, a.X).CompareTo((b.Y, b.X)) > 0) (a, b) = (b, a);
+        if (y < a.Y || y > b.Y) return (-1, -1);
+        return (y == a.Y ? a.X : 0, y == b.Y ? b.X : cols - 1);
     }
 
     void DrawText(CanvasDrawingSession ds, string text, float x, float y, uint argb, ushort flags)

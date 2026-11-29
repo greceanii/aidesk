@@ -29,18 +29,22 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var options = SpikeOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        Views.TerminalView.Mode = options.Render;
+        Views.TerminalView.FrameIntervalMs = Math.Max(1, 1000 / Math.Clamp(options.Fps, 1, 240));
         window = new MainWindow(options);
         window.Activate();
     }
 }
 
-internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100)
+internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100,
+    Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Rows, int Fps = 60)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
         string? measure = null, theme = null, profiles = null;
-        int seconds = 60, sessions = 30, cycles = 100;
+        int seconds = 60, sessions = 30, cycles = 100, fps = 60;
+        var render = Views.TerminalView.RenderMode.Rows;
         for (var i = 0; i < args.Length; i++)
         {
             var next = i + 1 < args.Length ? args[i + 1] : "";
@@ -53,9 +57,19 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 case "--theme": theme = next; i++; break;
                 case "--profiles": profiles = next; i++; break;
                 case "--cycles": cycles = int.TryParse(next, out var c) ? c : cycles; i++; break;
+                case "--fps": fps = int.TryParse(next, out var f) ? f : fps; i++; break;
+                case "--render":
+                    render = next switch
+                    {
+                        "direct" => Views.TerminalView.RenderMode.Direct,
+                        "bitmaps" => Views.TerminalView.RenderMode.RowBitmaps,
+                        _ => Views.TerminalView.RenderMode.Rows,
+                    };
+                    i++;
+                    break;
             }
         }
-        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles);
+        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps);
     }
 }
 

@@ -151,14 +151,27 @@ internal sealed class MeasureRunner
     async Task Stream()
     {
         var manager = window.StartManager();
-        window.Open(manager.Profile("fixture-fast"));
+        // The Mac's gate was measured with a shown ticker at 10 lines a second
+        // (810 B/s, P-B, PerfScale.swift); fixture-fast (200 KB/s) is the heavy case.
+        var load = options.Profiles ?? "fixture-stream";
+        window.Open(manager.Profile(load));
         await Task.Delay(5000);
-        var frames = window.Terminal!.Frames;
-        var bytes = window.Terminal.Session!.OutputBytes;
+        var view = window.Terminal!;
+        report.Add("stream_profile", load);
+        var frames = view.Frames;
+        var bytes = view.Session!.OutputBytes;
+        var (drawn, reused, renderMs) = (view.RowsDrawn, view.RowsReused, view.RenderMilliseconds);
         var cpu = await CpuOver(TimeSpan.FromSeconds(options.Seconds));
+        var frameCount = Math.Max(1, view.Frames - frames);
+        report.Add("render_mode", Views.TerminalView.Mode.ToString());
+        report.Add("frame_interval_ms", Views.TerminalView.FrameIntervalMs, "ms");
         report.Add("visible_stream_cpu_percent_of_core", cpu, "%");
-        report.Add("frames_per_second", (window.Terminal.Frames - frames) / (double)options.Seconds);
-        report.Add("bytes_per_second", (window.Terminal.Session.OutputBytes - bytes) / (double)options.Seconds);
+        report.Add("frames_per_second", (view.Frames - frames) / (double)options.Seconds);
+        report.Add("cpu_ms_per_frame", cpu / 100.0 * options.Seconds * 1000 / frameCount, "ms");
+        report.Add("ui_render_ms_per_frame", (view.RenderMilliseconds - renderMs) / frameCount, "ms");
+        report.Add("rows_drawn_per_frame", (view.RowsDrawn - drawn) / (double)frameCount);
+        report.Add("rows_reused_per_frame", (view.RowsReused - reused) / (double)frameCount);
+        report.Add("bytes_per_second", (view.Session!.OutputBytes - bytes) / (double)options.Seconds);
         report.Add("ui_stall_max_ms", await StallsOver(TimeSpan.FromSeconds(10)), "ms");
         AddMemory("streaming");
         AddChildren(manager);
