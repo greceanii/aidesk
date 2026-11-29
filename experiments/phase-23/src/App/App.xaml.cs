@@ -38,13 +38,14 @@ public partial class App : Application
 
 internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100,
     Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Direct, int Fps = 60,
-    string? CliFolder = null, bool VtKeys = false, string? Term = null)
+    string? CliFolder = null, bool VtKeys = false, string? Term = null, string? Provider = null, bool Paid = false)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
-        string? measure = null, theme = null, profiles = null, cliFolder = null, term = null;
+        string? measure = null, theme = null, profiles = null, cliFolder = null, term = null, provider = null;
         var vtKeys = false;
+        var paid = false;
         int seconds = 60, sessions = 30, cycles = 100, fps = 60;
         var render = Views.TerminalView.RenderMode.Direct;
         for (var i = 0; i < args.Length; i++)
@@ -67,6 +68,9 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 // "clean" (default): no TERM / TERM_PROGRAM / WT_SESSION of the terminal the spike was
                 // started from; "inherit": keep them; "mac": TERM, COLORTERM, TERM_PROGRAM as on the Mac.
                 case "--term": term = next; i++; break;
+                // --measure cli (23.12): one provider only, and the one short prompt each (only after the user's yes).
+                case "--provider": provider = next; i++; break;
+                case "--paid": paid = true; break;
                 case "--render":
                     render = next switch
                     {
@@ -78,7 +82,7 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                     break;
             }
         }
-        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps, cliFolder, vtKeys, term);
+        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps, cliFolder, vtKeys, term, provider, paid);
     }
 }
 

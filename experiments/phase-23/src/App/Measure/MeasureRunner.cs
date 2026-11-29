@@ -23,6 +23,7 @@ namespace AIDesk.Spike.App.Measure;
 /// <item><c>keys</c> — the key matrix sent to the fixture's raw console reader, as win32-input-mode (or VT with --keys vt); TERM and the modes ConPTY asks for (23.10)</item>
 /// <item><c>signals</c> — the fixture's OSC 0/2, 9, 99, 777, BEL, OSC 7, 9;9, 133, 9;4, 7501; the shells at their prompt; with --cli-folder the CLIs at their start screen: what ConPTY passes (raw) and what libghostty-vt reports (23.11)</item>
 /// <item><c>cli-modes</c> — Claude Code and Codex started in --cli-folder, with and without the Mac's TERM: the keyboard modes they ask for; the global CLI configuration hashed before and after (23.10)</item>
+/// <item><c>cli</c> — Claude Code and Codex in the fixture folder with per-launch hooks in several forms: flags, hook trust, the start screen; with --paid one short prompt each and a resume; the global CLI files by file, section and key (23.12)</item>
 /// <item><c>hooks</c> — two concurrent sessions, 40 hook events each: latency and binding (23.13)</item>
 /// <item><c>store</c> — the fixture database: create, open, migrate, read (23.16)</item>
 /// </list>
@@ -68,6 +69,7 @@ internal sealed partial class MeasureRunner
                 case "keys": await Keys(); break;
                 case "cli-modes": await CliModes(); break;
                 case "signals": await Signals(); break;
+                case "cli": await Cli(); break;
                 case "hooks": await Hooks(); break;
                 case "tree": await Tree(); break;
                 case "store": Store(); break;

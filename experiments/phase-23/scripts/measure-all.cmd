@@ -11,6 +11,8 @@ rem   measure-all.cmd shells    each shell, built-in ConPTY and the package (23.
 rem   measure-all.cmd keys      the key matrix on both ConPTY sources, as win32-input-mode and as VT (23.10, about 2 minutes)
 rem   measure-all.cmd cli-modes "<folder>"   Claude Code and Codex in a folder they already trust: the modes they ask for (23.10)
 rem   measure-all.cmd signals ["<folder>"]   terminal signals on both ConPTY sources: fixture, shells, and the CLIs' start screen with a folder (23.11)
+rem   measure-all.cmd cli [claude^|codex]        Claude Code and Codex in the fixture folder, start screens only, no model request (23.12)
+rem   measure-all.cmd cli paid [claude^|codex]   the same plus one short prompt per provider and a resume: only after the user's yes (23.12)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
@@ -19,6 +21,7 @@ if /i "%~1"=="shells" goto shells
 if /i "%~1"=="keys" goto keys
 if /i "%~1"=="cli-modes" goto climodes
 if /i "%~1"=="signals" goto signals
+if /i "%~1"=="cli" goto cli
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
 if /i "%~1"=="render" goto render
@@ -48,6 +51,16 @@ if "%~2"=="" (
   call :run signals --measure signals --cli-folder %2
   call :run signals-package --measure signals --cli-folder %2 --conpty package
 )
+goto done
+:cli
+rem The package ConPTY (the user's choice in 23.10). No typing while it runs.
+set "MODE=free"
+set "WHO=%~2"
+if /i "%~2"=="paid" (set "MODE=paid" & set "WHO=%~3")
+set "EXTRA="
+if /i "%MODE%"=="paid" set "EXTRA=--paid"
+if not "%WHO%"=="" set "EXTRA=%EXTRA% --provider %WHO%"
+call :run cli-%MODE% --measure cli --conpty package %EXTRA%
 goto done
 :keys
 rem No typing while it runs: the keys go to the fixture's console.

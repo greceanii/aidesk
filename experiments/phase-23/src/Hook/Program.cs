@@ -1,4 +1,4 @@
-// aidesk-hook.exe <provider> <Event>
+// aidesk-hook.exe <provider> <Event> [form=<name>]
 //
 // The Windows counterpart of the Mac's AIDeskHook (app/AIDeskHook/main.swift),
 // for step 23.13. Claude Code or Codex starts it for a hook event with the
@@ -44,8 +44,11 @@ static void Run(string[] args)
     // app is closed, and waiting for its pipe would only delay the CLI.
     if (!int.TryParse(pipe.AsSpan("aidesk-events-".Length), out var appPid) || !IsRunning(appPid)) return;
 
+    var fields = HookWire.Summary(input);
+    // 23.12: several forms of the same hook run side by side; each names itself.
+    if (HookWire.FormName(args.Length > 2 ? args[2] : null) is { } form) fields[HookWire.FormField] = form;
     var message = new HookMessage(Guid.NewGuid(), session, run, args[0], args[1],
-        Now(), startedAt, HookWire.Summary(input));
+        Now(), startedAt, fields);
     var line = message.Encode();
 
     using var client = new NamedPipeClientStream(".", pipe, PipeDirection.Out, PipeOptions.None,

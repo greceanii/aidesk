@@ -13,7 +13,20 @@ public static class HookWire
     {
         "hook_event_name", "session_id", "notification_type", "source", "reason", "tool_name", "agent_id", "turn_id",
         "error", "background_tasks", "five_hour_used", "five_hour_resets", "week_used", "week_resets", "usage_at",
+        // The spike's own: which form of a hook command ran (23.12), from the hook's third argument.
+        FormField,
     };
+
+    /// <summary>The field that names the hook form, from <c>aidesk-hook.exe &lt;provider&gt; &lt;Event&gt; form=&lt;name&gt;</c>.</summary>
+    public const string FormField = "hook_form";
+
+    /// <summary>The form name of a third hook argument, or null: <c>form=</c> and up to 16 ASCII letters.</summary>
+    public static string? FormName(string? argument)
+    {
+        if (argument is null || !argument.StartsWith("form=", StringComparison.Ordinal)) return null;
+        var name = argument["form=".Length..];
+        return name.Length is > 0 and <= 16 && name.All(char.IsAsciiLetter) ? name : null;
+    }
 
     public const int MaximumFieldLength = 200;
     public const int MaximumInputBytes = 8 * 1024 * 1024;

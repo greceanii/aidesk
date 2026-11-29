@@ -195,12 +195,33 @@ exception chain and the first stack lines (`error_*`).
 
 ### Real CLIs (23.12, 23.13)
 
-Only after the user's explicit "yes" for each one. First
-`hash-cli-configs.cmd before`, then one short request in the spike's own
-fixture folder (`%TEMP%\aidesk-spike\fixture`), then
-`hash-cli-configs.cmd after`. The spike gives Claude Code its hooks through
-`--settings` with a file in `%TEMP%\aidesk-spike\fixture\.aidesk\`; it never
-writes the CLIs' global settings.
+`scripts\cli-flags.ps1` is the free part: the versions, the flags from
+`--help`, and `codex app-server` → `hooks/list` for the spike's hooks (no
+model request), with the global CLI files hashed before and after.
+
+`measure-all.cmd cli [claude|codex]` starts each CLI in the fixture folder
+(`%TEMP%\aidesk-spike\fixture`) on the package ConPTY, start screens only:
+
+- **Claude Code** runs as `claude.exe` behind the npm shim. It starts twice:
+  first with `--settings` as inline JSON, then as a per-launch file in
+  `.aidesk\`.
+- **Codex** runs as `node.exe codex.js`. Its folder trust comes from
+  `-c projects=…`, and its hook trust from the `hooks/list` hashes as
+  `-c hooks.state=…`.
+- **Each hook event in several forms.** Every form passes `form=<name>` to
+  `aidesk-hook.exe`, so the report shows which forms Windows ran:
+  - Claude: exec form, Git Bash shell form, PowerShell;
+  - Codex: quoted path, `%AIDESK_HOOK%`, PowerShell, `command_windows`.
+
+`measure-all.cmd cli paid [claude|codex]` adds one short prompt per
+provider, then a resume of that conversation. Run it only after the user's
+explicit "yes" for each provider.
+
+Claude Code asks once whether to trust the new folder. The spike never
+answers that question: the user does, once, by running `claude` there by
+hand. The report compares the global CLI files by file, by config.toml
+section and by .claude.json key, naming the parts that changed but never
+their values. The spike never writes the CLIs' global settings.
 
 ## Known limits of the spike
 
