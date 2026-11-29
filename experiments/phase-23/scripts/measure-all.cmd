@@ -7,10 +7,12 @@ rem AIDeskSpike.exe as measure-*.txt and are copied to raw\.
 rem   measure-all.cmd           all profiles
 rem   measure-all.cmd empty     only the empty window (the first gate, 23.4)
 rem   measure-all.cmd render    the empty window, then the stream in each render mode (23.8)
+rem   measure-all.cmd shells    each shell, built-in ConPTY and the package (23.9, about 8 minutes)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
 if not exist raw mkdir raw
+if /i "%~1"=="shells" goto shells
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
 if /i "%~1"=="render" goto render
@@ -23,7 +25,13 @@ call :run stream --measure stream --seconds 30
 call :run switch --measure switch
 call :run cycles --measure cycles
 call :run burst --measure burst
+call :run shells --measure shells
 call :run hooks --measure hooks
+goto done
+:shells
+rem cmd, Windows PowerShell, PowerShell 7 if installed, Git Bash: no typing while it runs.
+call :run shells --measure shells
+call :run shells-package --measure shells --conpty package
 goto done
 :render
 rem The Mac's load first (a ticker of 810 B/s shown), then the heavy one (200 KB/s).

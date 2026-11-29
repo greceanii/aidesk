@@ -19,6 +19,7 @@ namespace AIDesk.Spike.App.Measure;
 /// <item><c>switch</c> — 10 sessions, 50 view switches: attach → first frame, the same PID, output goes on (23.15)</item>
 /// <item><c>cycles</c> — 100 create / close cycles: processes and handles left (23.15)</item>
 /// <item><c>burst</c> — a 16 MB burst into a hidden session (23.9)</item>
+/// <item><c>shells</c> — cmd, Windows PowerShell, PowerShell 7 and Git Bash, each: a command, Unicode, a multiline paste, the alternate screen, Ctrl+C, a resize, a stream and quiet waiting while hidden, a 16 MB burst into the hidden session (23.9)</item>
 /// <item><c>hooks</c> — two concurrent sessions, 40 hook events each: latency and binding (23.13)</item>
 /// <item><c>store</c> — the fixture database: create, open, migrate, read (23.16)</item>
 /// </list>
@@ -60,6 +61,7 @@ internal sealed class MeasureRunner
                 case "switch": await Switch(); break;
                 case "cycles": await Cycles(); break;
                 case "burst": await Burst(); break;
+                case "shells": await Shells(); break;
                 case "hooks": await Hooks(); break;
                 case "tree": await Tree(); break;
                 case "store": Store(); break;
@@ -329,6 +331,192 @@ internal sealed class MeasureRunner
         report.Note("look at the screen: the last line should read 'aidesk-fixture: burst done …'; the window stays open 10 s");
         AddMemory("after_burst_attached");
         await Task.Delay(10000);
+    }
+
+    /// <summary>How one shell spells the commands of the check.</summary>
+    sealed record Shell(
+        string Id, string? Missing, string Clear, Func<int, int, string> Sum,
+        Func<string, string> Echo, string Sleep, Func<string, string, string> Run);
+
+    static Shell[] Shells23()
+    {
+        static string Msys(string path) => "/" + char.ToLowerInvariant(path[0]) + path[2..].Replace('\\', '/');
+        var gitBash = @"C:\Program Files\Git\bin\bash.exe";
+        return
+        [
+            new("cmd", null, "cls", (a, b) => $"set /a {a}+{b}", t => $"echo {t}", "ping -n 30 127.0.0.1", (exe, args) => $"\"{exe}\" {args}"),
+            new("powershell", null, "Clear-Host", (a, b) => $"{a}+{b}", t => $"Write-Output '{t}'", "Start-Sleep 30", (exe, args) => $"& '{exe}' {args}"),
+            new("pwsh", LaunchProfiles.Find("pwsh") is null ? "pwsh.exe not on PATH" : null, "Clear-Host", (a, b) => $"{a}+{b}", t => $"Write-Output '{t}'", "Start-Sleep 30", (exe, args) => $"& '{exe}' {args}"),
+            new("gitbash", File.Exists(gitBash) ? null : gitBash + " missing", "clear", (a, b) => $"echo $(({a}+{b}))", t => $"echo '{t}'", "sleep 30", (exe, args) => $"'{Msys(exe)}' {args}"),
+        ];
+    }
+
+    /// <summary>
+    /// Step 23.9 without a person: each shell in its own session, its screen
+    /// read back as text. A check passes when the shell's own answer (a sum,
+    /// not the typed command) is on the screen in time. Selection and copy
+    /// are the user's part.
+    /// </summary>
+    async Task Shells()
+    {
+        var manager = window.StartManager();
+        var fixture = Path.Combine(AppContext.BaseDirectory, "aidesk-fixture.exe");
+        var timeout = TimeSpan.FromSeconds(10);
+        var failed = 0;
+        void Result(string key, double? ms, string? detail = null, ScreenReader? screen = null)
+        {
+            report.Add(key, ms is null ? "FAIL" : $"pass {ms.Value:0} ms" + (detail is null ? "" : $" ({detail})"));
+            if (ms is null)
+            {
+                failed++;
+                if (screen is not null) report.Add(key + "_screen", screen.Tail());
+            }
+        }
+        foreach (var shell in Shells23())
+        {
+            var id = shell.Id;
+            if (shell.Missing is not null) { report.Add(id, "skipped: " + shell.Missing); continue; }
+            var started = Stopwatch.StartNew();
+            var session = manager.Start(manager.Profile(id));
+            var screen = new ScreenReader(session);
+            void Send(string line) => session.Write(line + "\r");
+            try
+            {
+                // Ready: output came and then stopped for 700 ms (a login shell reads its profile first).
+                long last = -1;
+                var quietSince = Stopwatch.StartNew();
+                while (started.Elapsed < TimeSpan.FromSeconds(30))
+                {
+                    var now = session.OutputBytes;
+                    if (now != last) { last = now; quietSince.Restart(); }
+                    else if (now > 0 && quietSince.ElapsedMilliseconds > 700) break;
+                    await Task.Delay(50);
+                }
+                report.Add($"{id}_ready_ms", started.Elapsed.TotalMilliseconds - 700, "ms");
+                report.Add($"{id}_pid", session.Pid);
+
+                Send(shell.Sum(1000, 1));
+                Result($"{id}_command", await screen.WaitFor(t => t.Contains("1001"), timeout), null, screen);
+
+                const string Unicode = "привет мир 🙂 漢字 👨‍👩‍👧";
+                Send(shell.Clear);
+                await Task.Delay(300);
+                Send(shell.Echo(Unicode));
+                var squeezed = ScreenReader.Squeeze(Unicode);
+                // Twice: the typed line and the shell's output.
+                Result($"{id}_unicode", await screen.WaitFor(t => ScreenReader.Count(t, squeezed) >= 2, timeout), null, screen);
+                if (ScreenReader.Count(ScreenReader.Squeeze(screen.Text()), ScreenReader.Squeeze("привет мир")) < 2)
+                    report.Add($"{id}_unicode_cyrillic", "FAIL");
+                else report.Add($"{id}_unicode_cyrillic", "pass");
+
+                Send(shell.Clear);
+                await Task.Delay(300);
+                var bracketed = session.Modes.Modes.TryGetValue(2004, out var on) && on;
+                session.Write(Views.TerminalView.PasteSequence(session, shell.Sum(2000, 1) + "\n" + shell.Sum(2000, 2) + "\n"));
+                bool Both(string t) => t.Contains("2001") && t.Contains("2002");
+                var pasted = await screen.WaitFor(Both, TimeSpan.FromSeconds(3));
+                var how = "ran at once";
+                if (pasted is null)
+                {
+                    // A bracketed paste waits for the user's Enter, as in a real terminal.
+                    session.Write("\r");
+                    pasted = await screen.WaitFor(Both, TimeSpan.FromSeconds(5));
+                    how = "ran after one Enter";
+                }
+                Result($"{id}_paste_multiline", pasted, $"{how}, bracketed paste {(bracketed ? "on" : "off")}", screen);
+
+                Send(shell.Run(fixture, "altscreen 2"));
+                Result($"{id}_altscreen_enter", await screen.WaitFor(t => t.Contains("alternatescreen") && !t.Contains("2002"), timeout), null, screen);
+                Result($"{id}_altscreen_leave", await screen.WaitFor(t => t.Contains("backonthemainscreen") && t.Contains("2002"), timeout), "the main screen kept", screen);
+                session.Write("\x03");
+                Send(shell.Sum(3000, 1));
+                Result($"{id}_altscreen_ctrl_c", await screen.WaitFor(t => t.Contains("3001"), timeout), null, screen);
+
+                Send(shell.Clear);
+                await Task.Delay(300);
+                Send(shell.Sleep);
+                await Task.Delay(1500);
+                var interrupt = Stopwatch.StartNew();
+                session.Write("\x03");
+                Send(shell.Sum(4000, 1));
+                var back = await screen.WaitFor(t => t.Contains("4001"), timeout);
+                Result($"{id}_ctrl_c", back is null ? null : interrupt.Elapsed.TotalMilliseconds, "to the next command's answer", screen);
+                report.Add($"{id}_alive_after_ctrl_c", (!session.HasExited).ToString());
+
+                session.Resize(80, 24, 8, 16);
+                await Task.Delay(300);
+                Send(shell.Clear);
+                await Task.Delay(300);
+                Send(shell.Run(fixture, "size"));
+                Result($"{id}_resize_80x24", await screen.WaitFor(t => t.Contains("cols=80rows=24"), timeout), null, screen);
+                session.Resize(120, 32, 8, 16);
+                await Task.Delay(300);
+                Send(shell.Clear);
+                await Task.Delay(300);
+                Send(shell.Run(fixture, "size"));
+                Result($"{id}_resize_120x32", await screen.WaitFor(t => t.Contains("cols=120rows=32"), timeout), null, screen);
+
+                // Hidden from here: no render state while the stream, the quiet wait and the burst run.
+                Send(shell.Clear);
+                await Task.Delay(500);
+                screen.Release();
+                var before = session.OutputBytes;
+                var cpu = ProcessProbe.Self().Cpu;
+                var clock = Stopwatch.StartNew();
+                Send(shell.Run(fixture, "stream 810 10"));
+                await Task.Delay(11000);
+                report.Add($"{id}_hidden_stream_bytes_per_second", (session.OutputBytes - before) / clock.Elapsed.TotalSeconds);
+                report.Add($"{id}_hidden_stream_app_cpu_percent_of_core", Stats.PercentOfOneCore(ProcessProbe.Self().Cpu - cpu, clock.Elapsed), "%");
+                session.Write("\x03");
+                await Task.Delay(2000);
+
+                TimeSpan TreeCpu() => ProcessProbe.Descendants(Environment.ProcessId).Aggregate(TimeSpan.Zero, (sum, p) => sum + p.Cpu);
+                var app = ProcessProbe.Self().Cpu;
+                var tree = TreeCpu();
+                clock.Restart();
+                await Task.Delay(10000);
+                report.Add($"{id}_quiet_app_cpu_percent_of_core", Stats.PercentOfOneCore(ProcessProbe.Self().Cpu - app, clock.Elapsed), "%");
+                report.Add($"{id}_quiet_children_cpu_percent_of_core", Stats.PercentOfOneCore(TreeCpu() - tree, clock.Elapsed), "%");
+
+                before = session.OutputBytes;
+                app = ProcessProbe.Self().Cpu;
+                clock.Restart();
+                Send(shell.Run(fixture, "burst 16"));
+                last = before;
+                quietSince.Restart();
+                while (clock.Elapsed < TimeSpan.FromSeconds(120))
+                {
+                    var now = session.OutputBytes;
+                    if (now != last) { last = now; quietSince.Restart(); }
+                    else if (now - before > 1024 * 1024 && quietSince.ElapsedMilliseconds > 1500) break;
+                    await Task.Delay(50);
+                }
+                var burstSeconds = clock.Elapsed.TotalSeconds - quietSince.Elapsed.TotalSeconds;
+                report.Add($"{id}_hidden_burst_seconds", burstSeconds, "s");
+                report.Add($"{id}_hidden_burst_bytes_read", session.OutputBytes - before);
+                report.Add($"{id}_hidden_burst_app_cpu_percent_of_core", Stats.PercentOfOneCore(ProcessProbe.Self().Cpu - app, TimeSpan.FromSeconds(burstSeconds)), "%");
+                AddMemory($"{id}_after_burst");
+                // Shown again: the fixture's last line with its byte count.
+                Result($"{id}_burst_done_on_screen", await screen.WaitFor(t => t.Contains("burstdonebytes=16777216"), timeout), null, screen);
+                session.Write("\x03");
+                Send(shell.Sum(5000, 1));
+                Result($"{id}_after_burst_command", await screen.WaitFor(t => t.Contains("5001"), timeout), null, screen);
+            }
+            catch (Exception exception)
+            {
+                report.Add($"{id}_error", exception.GetType().Name + ": " + exception.Message);
+                failed++;
+            }
+            finally
+            {
+                screen.Release();
+                await manager.CloseAsync(session);
+                report.Add($"{id}_closed", session.HasExited.ToString());
+            }
+        }
+        report.Add("checks_failed", failed);
+        report.Note("selection and copy are checked by the user, by hand, in each shell");
+        if (failed > 0) Environment.ExitCode = 2;
     }
 
     async Task Hooks()

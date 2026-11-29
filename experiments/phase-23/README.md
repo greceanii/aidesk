@@ -126,6 +126,27 @@ The stream is the Mac's load by default, a shown ticker of 810 B/s
 caps the frame rate (60 by default). The report adds the CPU per frame, the
 UI-thread time per frame and the rows drawn and reused per frame.
 
+### The shells (23.9)
+
+`measure-all.cmd shells` runs `--measure shells` on the built-in ConPTY and on
+the package. Each shell (cmd, Windows PowerShell, PowerShell 7 when `pwsh.exe`
+is on PATH, Git Bash when `C:\Program Files\Git\bin\bash.exe` exists) gets
+its own session; the check types into it and reads the screen back as text
+(`Measure/ScreenReader.cs`, the render state a view uses). A check passes when
+the shell's own answer is on the screen (a sum like `1000+1` → `1001`, never
+the typed text), and its line gives the time. The checks: a command, Unicode
+(Cyrillic, emoji, a ZWJ family, CJK: the typed line and the output),
+a multiline paste (bracketed when the shell asks for mode 2004; then it runs
+after one Enter, as in a terminal), the alternate screen (entered and left,
+the main screen kept), Ctrl+C in the alternate screen and in a long command,
+a resize to 80×24 and back (the fixture's `size` reports what the program
+sees), then hidden: an 810 B/s stream, 10 s of quiet waiting (the app's and
+the children's CPU) and a 16 MB burst, after which the screen must show the
+fixture's `burst done bytes=16777216`. A failed check adds `_screen` with the
+last rows, the user's folder and `user@host` cut. Selection and copy stay
+the user's check: open each shell from the menu, select with the mouse,
+Ctrl+Shift+C, paste somewhere else.
+
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and

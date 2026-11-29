@@ -588,9 +588,20 @@ internal sealed partial class TerminalView : UserControl
     void SendPaste(string text)
     {
         if (session is null || text.Length == 0) return;
+        session.Write(PasteSequence(session, text));
+    }
+
+    /// <summary>
+    /// What a paste sends: new lines as CR, as a typed Enter; inside bracketed
+    /// paste marks (mode 2004) when the program asked for them, with any ESC
+    /// taken out so the text cannot end the paste early. Also used by 23.9's
+    /// shell check.
+    /// </summary>
+    internal static string PasteSequence(ConPtySession target, string text)
+    {
         text = text.Replace("\r\n", "\r").Replace('\n', '\r');
-        var bracketed = session.Modes.Modes.TryGetValue(2004, out var on) && on;
-        session.Write(bracketed ? "\x1b[200~" + text.Replace("\x1b", "") + "\x1b[201~" : text);
+        var bracketed = target.Modes.Modes.TryGetValue(2004, out var on) && on;
+        return bracketed ? "\x1b[200~" + text.Replace("\x1b", "") + "\x1b[201~" : text;
     }
 
     async void OnDrop(object sender, DragEventArgs e)

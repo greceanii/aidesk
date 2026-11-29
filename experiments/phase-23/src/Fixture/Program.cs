@@ -12,6 +12,7 @@
 //   keys                                      shows each console key event as Windows delivers it (23.10)
 //   modes                                     asks for win32-input-mode itself and reports the reply
 //   hooks <count> [provider=claude]           starts aidesk-hook.exe <count> times, as a CLI would (23.13)
+//   size                                      prints the console's columns and rows once, then exits (23.9)
 
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -77,6 +78,10 @@ switch (mode)
             + " WT_SESSION=" + (Environment.GetEnvironmentVariable("WT_SESSION") is null ? "(unset)" : "(set)") + "\r\n");
         Write("aidesk-fixture: console input mode = 0x" + ConsoleInputMode().ToString("X") + "\r\n");
         WaitQuietly();
+        break;
+    case "size":
+        // What the program sees after a resize: the console's window, not the buffer.
+        Write($"aidesk-fixture: size cols={Console.WindowWidth} rows={Console.WindowHeight}\r\n");
         break;
     case "hooks":
         Hooks(Arg(1, 20), args.Length > 2 ? args[2] : "claude");
