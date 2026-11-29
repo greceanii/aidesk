@@ -480,8 +480,11 @@ internal sealed partial class TerminalView : UserControl
 
         if (Win32Mode)
         {
-            // An IME composes the text: it arrives through CharacterReceived.
-            if ((int)e.Key == 0xE5) return;
+            // An IME composes the text (VK_PROCESSKEY 0xE5), the emoji panel and
+            // SendInput type it (VK_PACKET 0xE7): it arrives through CharacterReceived.
+            // Sending the VK_PACKET events as keys too left Git Bash on the built-in
+            // ConPTY with half an emoji (23.10); the text alone passes on both (23.11).
+            if ((int)e.Key is 0xE5 or 0xE7) return;
             var key = KeyEvent(e, keyDown: true);
             lastKeyCharacter = key.Character;
             session.Write(Win32InputEncoder.Encode(key));
@@ -498,7 +501,7 @@ internal sealed partial class TerminalView : UserControl
 
     void OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
-        if (session is null || !Win32Mode || (int)e.Key == 0xE5) return;
+        if (session is null || !Win32Mode || (int)e.Key is 0xE5 or 0xE7) return;
         session.Write(Win32InputEncoder.Encode(KeyEvent(e, keyDown: false)));
         e.Handled = true;
     }
