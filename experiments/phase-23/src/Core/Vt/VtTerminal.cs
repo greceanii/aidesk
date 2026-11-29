@@ -97,16 +97,25 @@ public sealed unsafe class VtTerminal : IDisposable
     public ushort CursorX { get { ushort v = 0; GhosttyVt.TerminalGet(terminal, GhosttyVt.DataCursorX, &v); return v; } }
     public ushort CursorY { get { ushort v = 0; GhosttyVt.TerminalGet(terminal, GhosttyVt.DataCursorY, &v); return v; } }
 
-    /// <summary>Bytes the engine holds for this terminal (grid, scrollback, styles).</summary>
+    /// <summary>
+    /// Physical bytes the engine holds for this terminal's pages, both screens
+    /// (resident_bytes is the figure terminal.h says to budget against).
+    /// </summary>
     public ulong MemoryUsage => MemoryUsageResult(out var bytes) == 0 ? bytes : 0;
 
     /// <summary>The engine's own result code for the memory query (0 = success).</summary>
     public int MemoryUsageResult(out ulong bytes)
     {
-        nuint v = 0;
-        var result = GhosttyVt.TerminalGet(terminal, GhosttyVt.DataMemoryUsage, &v);
-        bytes = v;
+        var usage = MemoryUsageDetail(out var result);
+        bytes = usage.PrimaryResidentBytes + usage.AlternateResidentBytes;
         return result;
+    }
+
+    public GhosttyMemoryUsage MemoryUsageDetail(out int result)
+    {
+        var usage = new GhosttyMemoryUsage { Size = (nuint)sizeof(GhosttyMemoryUsage) };
+        result = GhosttyVt.TerminalGet(terminal, GhosttyVt.DataMemoryUsage, &usage);
+        return usage;
     }
 
     public nuint ScrollbackRows

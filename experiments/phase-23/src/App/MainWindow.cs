@@ -208,10 +208,27 @@ internal sealed partial class MainWindow : Window
         foreach (var profile in manager.Profiles)
         {
             var item = new MenuFlyoutItem { Text = profile.Title };
-            item.Click += (_, _) => Open(profile);
+            item.Click += async (_, _) => await OpenAsync(profile);
             menu.Items.Add(item);
         }
         menu.ShowAt(anchor);
+    }
+
+    /// <summary>The user's path: the session starts off the UI thread.</summary>
+    async Task OpenAsync(LaunchProfile profile)
+    {
+        var manager = StartManager();
+        try
+        {
+            var session = await manager.StartAsync(profile);
+            Terminal!.Attach(session);
+            Terminal.Focus(FocusState.Programmatic);
+            Refresh();
+        }
+        catch (Exception exception)
+        {
+            status.Text = $"{profile.Title}: {exception.Message}";
+        }
     }
 
     internal ConPtySession Open(LaunchProfile profile)

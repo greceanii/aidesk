@@ -129,19 +129,22 @@ internal sealed class MeasureRunner
         report.Add("one_more_waiting_session_private_ws_kb", (after.PrivateWorkingSet - before.PrivateWorkingSet) / 1024, "KB");
         report.Add("one_more_waiting_session_private_bytes_kb", (after.PrivateBytes - before.PrivateBytes) / 1024, "KB");
         report.Add("bytes_read_all_sessions", manager.Sessions.Sum(s => s.OutputBytes));
-        long native = 0, fed = 0;
+        long native = 0, reserved = 0, fed = 0;
         var results = new SortedSet<int>();
         foreach (var session in manager.Sessions)
         {
             lock (session.Terminal.Gate)
             {
-                results.Add(session.Terminal.MemoryUsageResult(out var bytes));
-                native += (long)bytes;
+                var usage = session.Terminal.MemoryUsageDetail(out var result);
+                results.Add(result);
+                native += (long)(usage.PrimaryResidentBytes + usage.AlternateResidentBytes);
+                reserved += (long)(usage.PrimaryVirtualBytes + usage.AlternateVirtualBytes);
                 fed += session.Terminal.FedBytes;
             }
         }
         report.Add("vt_engine_fed_bytes_all_sessions", fed);
         report.Add("vt_engine_memory_bytes_all_sessions", native);
+        report.Add("vt_engine_reserved_bytes_all_sessions", reserved);
         report.Add("vt_engine_memory_query_results", string.Join(",", results));
     }
 
@@ -204,12 +207,20 @@ internal sealed class MeasureRunner
         stalls.Start();
         var leftover = 0;
         var cycles = options.Cycles;
+        var starts = new List<double>();
         for (var i = 0; i < cycles; i++)
         {
-            var session = manager.Start(manager.Profile(i % 3 == 0 ? "cmd" : "fixture-wait"));
+            var kind = i % 3 == 0 ? "cmd" : "fixture-wait";
+            stalls.Label = $"start#{i} {kind}";
+            var clock = Stopwatch.StartNew();
+            var session = await manager.StartAsync(manager.Profile(kind));
+            starts.Add(clock.Elapsed.TotalMilliseconds);
+            stalls.Label = $"wait#{i}";
             await Task.Delay(150);
             var tree = session.JobProcessIds();
+            stalls.Label = $"close#{i}";
             await manager.CloseAsync(session);
+            stalls.Label = $"after-close#{i}";
             await Task.Delay(50);
             leftover += tree.Count(IsAlive);
         }
@@ -217,6 +228,13 @@ internal sealed class MeasureRunner
         var after = ProcessProbe.Self();
         report.Add("cycles", cycles);
         report.Add("ui_stall_max_ms", stalls.Stop(), "ms");
+        report.Add("ui_stall_max_during", stalls.MaxLabel);
+        report.Add("ui_stalls_over_50ms", stalls.Over50.Count);
+        foreach (var (ms, label) in stalls.Over50.Take(10)) report.Add("ui_stall", $"{ms:0.0} ms during {label}");
+        report.Add("session_start_p50_ms", Stats.Percentile(starts, 50), "ms");
+        report.Add("session_start_p95_ms", Stats.Percentile(starts, 95), "ms");
+        report.Add("session_start_max_ms", starts.Max(), "ms");
+        report.Add("session_start_first_ms", starts[0], "ms");
         report.Add("job_processes_alive_after_close", leftover);
         report.Add("children_before", childrenBefore);
         report.Add("children_after", ProcessProbe.Descendants(Environment.ProcessId).Count);
@@ -435,21 +453,33 @@ internal sealed class StallProbe(DispatcherQueue dispatcher)
     volatile bool running;
     double max;
     Thread? thread;
+    readonly List<(double Ms, string Label)> over = [];
+
+    /// <summary>What the UI thread is doing now; a stall is charged to the label set when it began.</summary>
+    public volatile string Label = "";
+    public string MaxLabel { get; private set; } = "";
+
+    /// <summary>The longest stalls over 50 ms with their labels, longest first.</summary>
+    public IReadOnlyList<(double Ms, string Label)> Over50 => over.OrderByDescending(o => o.Ms).ToList();
 
     public void Start()
     {
         running = true;
         max = 0;
+        MaxLabel = "";
+        over.Clear();
         thread = new Thread(() =>
         {
             while (running)
             {
                 var posted = Stopwatch.GetTimestamp();
+                var label = Label;
                 var ran = new ManualResetEventSlim();
                 dispatcher.TryEnqueue(DispatcherQueuePriority.Normal, () =>
                 {
                     var late = Stopwatch.GetElapsedTime(posted).TotalMilliseconds;
-                    if (late > max) max = late;
+                    if (late > max) { max = late; MaxLabel = label; }
+                    if (late > 50) over.Add((late, label));
                     ran.Set();
                 });
                 ran.Wait(5000);

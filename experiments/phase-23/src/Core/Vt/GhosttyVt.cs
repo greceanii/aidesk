@@ -221,3 +221,16 @@ public struct GhosttyStyle
 
     public readonly int UnderlineStyle => (Flags >> 8) & 0x7;
 }
+
+/// <summary>
+/// GhosttyTerminalMemoryUsage (terminal.h), a sized struct: Size must be set
+/// before ghostty_terminal_get, or it returns GHOSTTY_INVALID_VALUE (-2).
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct GhosttyMemoryUsage
+{
+    public nuint Size;
+    public byte CompressionSupported;
+    public ulong PrimaryPages, PrimaryVirtualBytes, PrimaryResidentBytes, PrimaryCompressedPages, PrimaryCompressedBytes, PrimaryImageBytes;
+    public ulong AlternatePages, AlternateVirtualBytes, AlternateResidentBytes, AlternateCompressedPages, AlternateCompressedBytes, AlternateImageBytes;
+}

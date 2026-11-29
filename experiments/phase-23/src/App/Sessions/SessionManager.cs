@@ -46,11 +46,31 @@ internal sealed class SessionManager : IDisposable
         var run = Guid.NewGuid();
         var spec = LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder);
         var created = new ConPtySession(spec, cols, rows, Source, session, run);
+        Register(created);
+        return created;
+    }
+
+    void Register(ConPtySession created)
+    {
         created.Signal += (s, what) => signals.Enqueue($"{s.Pid} {what}");
         created.Exited += _ => Changed?.Invoke();
         sessions.Add(created);
-        bySession[session] = created;
+        bySession[created.SessionId] = created;
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Off the UI thread: CreatePseudoConsole and CreateProcess start a host and
+    /// a program (the first start of a new exe waits for the antivirus scan);
+    /// the list changes back on the caller's (UI) thread. Step 23.6.
+    /// </summary>
+    public async Task<ConPtySession> StartAsync(LaunchProfile profile, ushort cols = 120, ushort rows = 32)
+    {
+        var session = Guid.NewGuid();
+        var run = Guid.NewGuid();
+        var spec = LaunchProfiles.Build(profile, session, run, Hooks.PipeName, WorkFolder);
+        var created = await Task.Run(() => new ConPtySession(spec, cols, rows, Source, session, run));
+        Register(created);
         return created;
     }
 

@@ -127,3 +127,18 @@ public sealed class StoreTests : IDisposable
         Assert.Contains("v99-future", error.Message);
     }
 }
+
+public class GhosttyLayoutTests
+{
+    /// <summary>
+    /// GhosttyTerminalMemoryUsage in terminal.h on 64-bit: size_t, bool padded
+    /// to 8, then 12 uint64_t, 112 bytes. Passing a smaller value made the
+    /// memory query return GHOSTTY_INVALID_VALUE (-2) on the Surface (23.6).
+    /// </summary>
+    [Fact]
+    public unsafe void MemoryUsageMatchesTheHeader()
+    {
+        Assert.Equal(112, sizeof(AIDesk.Spike.Core.Vt.GhosttyMemoryUsage));
+        Assert.Equal(16, (int)System.Runtime.InteropServices.Marshal.OffsetOf<AIDesk.Spike.Core.Vt.GhosttyMemoryUsage>("PrimaryPages"));
+    }
+}
