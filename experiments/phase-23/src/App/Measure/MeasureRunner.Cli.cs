@@ -34,6 +34,10 @@ internal sealed partial class MeasureRunner
         // No self-update from a spike launch: the spike must not install anything
         // (Claude Code's own variable, for these launches only; Codex gets -c below).
         manager.ExtraEnvironment["DISABLE_AUTOUPDATER"] = "1";
+        var inherited = SessionManager.InheritedAgentVariables();
+        report.Add("inherited_agent_variables_removed", inherited.Count == 0 ? "none" : string.Join(" ", inherited));
+        if (inherited.Any(n => !manager.ExtraEnvironment.TryGetValue(n, out var v) || v.Length > 0))
+            report.Add("inherited_agent_variables", "FAILED: not all removed");
         var before = ConfigDetail();
         string[] providers = options.Provider is { } only ? [only] : ["claude", "codex"];
         foreach (var provider in providers)

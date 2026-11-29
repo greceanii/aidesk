@@ -40,10 +40,35 @@ internal sealed class SessionManager : IDisposable
     public static readonly string[] TerminalVariables =
         ["TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM", "WT_SESSION", "WT_PROFILE_ID", "TERM_SESSION_ID"];
 
+    /// <summary>
+    /// What an agent session the app was started from leaves behind (23.12:
+    /// the spike, started from a Claude Code session on the Surface, passed
+    /// CLAUDECODE, CLAUDE_CODE_SESSION_ID, CLAUDE_CODE_CHILD_SESSION, its
+    /// messaging socket and token and more to the claude.exe it launched, and
+    /// that claude.exe kept no transcript, so --resume found nothing). Always
+    /// removed, even with <c>--term inherit</c>: a session of the app is
+    /// nobody's child session. Variables a user sets for the CLIs on purpose
+    /// (CLAUDE_CODE_GIT_BASH_PATH and the like) are kept.
+    /// </summary>
+    public static readonly string[] AgentVariables =
+        ["CLAUDECODE", "CLAUDE_PID", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "CODEX_THREAD_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_CI"];
+
+    static readonly string[] AgentPrefixes =
+        ["CLAUDE_CODE_SESSION_", "CLAUDE_CODE_CHILD_", "CLAUDE_CODE_BRIDGE_", "CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_SSE_PORT"];
+
+    /// <summary>The agent-session variables present in the app's own environment, by name.</summary>
+    public static List<string> InheritedAgentVariables() =>
+        Environment.GetEnvironmentVariables().Keys.Cast<string>()
+            .Where(n => AgentVariables.Contains(n, StringComparer.OrdinalIgnoreCase)
+                || AgentPrefixes.Any(p => n.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     /// <summary>Sets the variables for <c>--term</c>: "clean" (the default), "inherit" or "mac".</summary>
     public void UseTerm(string? term)
     {
         ExtraEnvironment.Clear();
+        foreach (var name in InheritedAgentVariables()) ExtraEnvironment[name] = "";
         if (term == "inherit") return;
         foreach (var name in TerminalVariables) ExtraEnvironment[name] = "";
         if (term == "mac") foreach (var (name, value) in MacTerm) ExtraEnvironment[name] = value;
