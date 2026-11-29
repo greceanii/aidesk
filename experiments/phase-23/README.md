@@ -120,8 +120,10 @@ When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and
 `ready-easy\ReadyEasy.exe` (next to `aot\`, each with its own
 `aidesk-fixture.exe`) each open a window, run the `signals` fixture, take
 the terminal out of the window for 6 s and put it back, and write
-`ready-<control>-<time>.txt` next to their exe after about 20 s. Look whether
-the terminal shows the fixture's lines again after it comes back.
+`ready-<control>-<time>.txt` next to their exe after about 20 s; the window
+stays open unless started with `--exit`. Look whether the terminal shows the
+fixture's lines again after it comes back. A failed probe writes the
+exception chain and the first stack lines (`error_*`).
 
 ### Real CLIs (23.12, 23.13)
 

@@ -106,6 +106,12 @@ internal abstract partial class ProbeWindow : Window
         catch (Exception exception)
         {
             report.Add("error", exception.GetType().FullName + ": " + exception.Message);
+            // The whole chain: Easy's XamlParseException on the Surface (23.7) gave only the top message.
+            for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+                report.Add("error_inner", inner.GetType().FullName + ": " + inner.Message);
+            report.Add("error_hresult", $"0x{exception.HResult:X8}");
+            foreach (var line in (exception.StackTrace ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(12))
+                report.Add("error_stack", line);
         }
         var path = Path.Combine(AppContext.BaseDirectory, $"ready-{control}-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
         File.WriteAllText(path, report.Render());
