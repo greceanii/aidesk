@@ -91,7 +91,7 @@ internal sealed partial class MainWindow : Window
     {
         if (Manager is not null) return Manager;
         Manager = new SessionManager(options.Source, options.CliFolder);
-        if (options.Term == "mac") foreach (var (name, value) in SessionManager.MacTerm) Manager.ExtraEnvironment[name] = value;
+        Manager.UseTerm(options.Term);
         Manager.Changed += ScheduleRefresh;
         Terminal = new TerminalView(TerminalFont(), 12 /* tokens.json: type group Monospace, style "terminal" */);
         Terminal.FocusNote += note => status.Text = note;

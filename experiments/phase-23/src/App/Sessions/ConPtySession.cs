@@ -149,7 +149,12 @@ internal sealed unsafe class ConPtySession : IDisposable
         {
             variables[(string)entry.Key] = (string?)entry.Value ?? "";
         }
-        foreach (var (key, value) in extra) variables[key] = value;
+        // An empty value removes the variable (a terminal's own TERM, 23.10).
+        foreach (var (key, value) in extra)
+        {
+            if (value.Length == 0) variables.Remove(key);
+            else variables[key] = value;
+        }
         var builder = new StringBuilder();
         foreach (var (key, value) in variables) builder.Append(key).Append('=').Append(value).Append('\0');
         builder.Append('\0');

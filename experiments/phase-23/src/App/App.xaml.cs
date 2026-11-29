@@ -64,7 +64,8 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 case "--cli-folder": cliFolder = next; i++; break;
                 // The keys check without win32-input-mode: what plain VT input loses.
                 case "--keys": vtKeys = next == "vt"; i++; break;
-                // "mac": TERM, COLORTERM and TERM_PROGRAM as the Mac app sets them.
+                // "clean" (default): no TERM / TERM_PROGRAM / WT_SESSION of the terminal the spike was
+                // started from; "inherit": keep them; "mac": TERM, COLORTERM, TERM_PROGRAM as on the Mac.
                 case "--term": term = next; i++; break;
                 case "--render":
                     render = next switch

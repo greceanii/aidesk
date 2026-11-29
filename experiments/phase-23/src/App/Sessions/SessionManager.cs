@@ -32,7 +32,24 @@ internal sealed class SessionManager : IDisposable
         ["TERM"] = "xterm-256color", ["COLORTERM"] = "truecolor", ["TERM_PROGRAM"] = "AIDeskSpike",
     };
 
-    /// <summary>Variables every launch gets on top of its own.</summary>
+    /// <summary>
+    /// What a terminal the spike was started from leaves behind (build 12 ran
+    /// from Tabby: TERM_PROGRAM=Tabby reached the fixture). Removed by default,
+    /// so a session sees what it would when the app starts from the Start menu.
+    /// </summary>
+    public static readonly string[] TerminalVariables =
+        ["TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM", "WT_SESSION", "WT_PROFILE_ID", "TERM_SESSION_ID"];
+
+    /// <summary>Sets the variables for <c>--term</c>: "clean" (the default), "inherit" or "mac".</summary>
+    public void UseTerm(string? term)
+    {
+        ExtraEnvironment.Clear();
+        if (term == "inherit") return;
+        foreach (var name in TerminalVariables) ExtraEnvironment[name] = "";
+        if (term == "mac") foreach (var (name, value) in MacTerm) ExtraEnvironment[name] = value;
+    }
+
+    /// <summary>Variables every launch gets on top of its own; an empty value removes one.</summary>
     public Dictionary<string, string> ExtraEnvironment { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     LaunchSpec WithExtra(LaunchSpec spec)
@@ -50,6 +67,7 @@ internal sealed class SessionManager : IDisposable
     {
         Source = source;
         CliFolder = cliFolder;
+        UseTerm("clean");
         WorkFolder = Path.Combine(Path.GetTempPath(), "aidesk-spike", "fixture");
         Directory.CreateDirectory(WorkFolder);
         Profiles = LaunchProfiles.Load(Path.Combine(AppContext.BaseDirectory, "launch-profiles.json"));

@@ -119,6 +119,7 @@ internal sealed partial class MeasureRunner
     {
         var manager = window.StartManager();
         var failed = 0;
+        report.Add("term", options.Term ?? "clean");
         report.Add("keys_sent_as", options.VtKeys ? "vt (as without win32-input-mode)" : "win32-input-mode when ConPTY asks for it");
 
         // TERM and the console's input mode as a program sees them.
@@ -143,6 +144,14 @@ internal sealed partial class MeasureRunner
             var asked = Stopwatch.StartNew();
             while (!session.Modes.Win32InputMode && asked.Elapsed < TimeSpan.FromSeconds(3)) await Task.Delay(50);
             report.Add("fixture_ready", ready is null ? "FAIL" : $"pass {ready:0} ms");
+            if (ready is null)
+            {
+                // Build 12 failed here on every run: what was on the screen, and was the fixture alive?
+                report.Add("fixture_ready_screen", screen.Tail(6));
+                report.Add("fixture_alive", IsAlive(session.Pid) ? "yes" : session.HasExited ? $"no, exit code {session.ExitCode}" : "no");
+                report.Add("fixture_log", File.Exists(log) ? $"exists, {new FileInfo(log).Length} bytes" : "absent");
+                report.Add("fixture_output_bytes", session.OutputBytes);
+            }
             report.Add("win32_input_mode_asked", session.Modes.Win32InputMode.ToString());
             report.Add("modes_log", string.Join(" ", session.Modes.Log));
             report.Add("kitty_keyboard_pushes", session.Modes.KittyKeyboardPushes);
@@ -238,10 +247,9 @@ internal sealed partial class MeasureRunner
             var found = LaunchProfiles.Find(id);
             if (found is null) { report.Add(id, "skipped: not on PATH"); continue; }
             report.Add($"{id}_path_kind", found.IsShim ? "cmd shim" : "exe");
-            foreach (var term in new[] { "conpty", "mac" })
+            foreach (var term in new[] { "clean", "mac" })
             {
-                manager.ExtraEnvironment.Clear();
-                if (term == "mac") foreach (var (name, value) in SessionManager.MacTerm) manager.ExtraEnvironment[name] = value;
+                manager.UseTerm(term);
                 var key = $"{id}_{term}";
                 var session = manager.Start(manager.Profile(id));
                 var screen = new ScreenReader(session);
@@ -285,7 +293,7 @@ internal sealed partial class MeasureRunner
                 }
             }
         }
-        manager.ExtraEnvironment.Clear();
+        manager.UseTerm(options.Term);
         var after = ConfigHashes();
         foreach (var (name, hash) in before)
         {
