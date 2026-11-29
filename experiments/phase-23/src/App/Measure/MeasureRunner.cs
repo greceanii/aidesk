@@ -538,10 +538,15 @@ internal sealed class MeasureRunner
             finally
             {
                 screen.Release();
+                // By PID: Dispose closes the process handle, so HasExited cannot
+                // tell after it (build 11 read "False" for every session).
+                var tree = session.JobProcessIds().Append(session.Pid).Distinct().ToList();
                 await manager.CloseAsync(session);
                 var closing = Stopwatch.StartNew();
-                while (!session.HasExited && closing.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(50);
-                report.Add($"{id}_closed", session.HasExited ? $"True after {closing.Elapsed.TotalMilliseconds:0} ms" : "False after 5 s");
+                while (tree.Any(IsAlive) && closing.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(50);
+                var left = tree.Count(IsAlive);
+                report.Add($"{id}_closed", left == 0 ? $"all {tree.Count} processes gone after {closing.Elapsed.TotalMilliseconds:0} ms" : $"{left} of {tree.Count} still running after 5 s");
+                if (left > 0) failed++;
             }
         }
         report.Add("checks_failed", failed);
