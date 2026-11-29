@@ -61,7 +61,9 @@ internal sealed partial class TerminalView : UserControl
     /// </summary>
     public enum RenderMode { Direct, Rows, RowBitmaps }
 
-    public static RenderMode Mode = RenderMode.Rows;
+    // Direct by default: with the right font (build 7) the row cache saved nothing
+    // at the Mac's load and cost more at 200 KB/s (44% against 24%).
+    public static RenderMode Mode = RenderMode.Direct;
     public static int FrameIntervalMs = 16;
 
     sealed class RowEntry
@@ -130,6 +132,10 @@ internal sealed partial class TerminalView : UserControl
         PreviewKeyUp += OnPreviewKeyUp;
         CharacterReceived += OnCharacterReceived;
         PointerPressed += OnPointerPressed;
+        // The cursor is drawn only while focused: a focus change needs a frame
+        // (before, a click showed the cursor only with the next output; 23.8).
+        GotFocus += (_, _) => RequestFrame();
+        LostFocus += (_, _) => RequestFrame();
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
         DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
@@ -594,6 +600,13 @@ internal sealed partial class TerminalView : UserControl
         var rows = session?.Terminal.Rows ?? 1;
         return (Math.Clamp((int)((point.X - 4) / cellWidth), 0, cols - 1), Math.Clamp((int)((point.Y - 2) / cellHeight), 0, rows - 1));
     }
+
+    /// <summary>
+    /// Focus after the current input has finished: a menu item's click or a
+    /// list row's click is followed by the menu or the button taking focus
+    /// back, which undid a focus set inside the handler.
+    /// </summary>
+    public void FocusSoon() => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => Focus(FocusState.Programmatic));
 
     void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {

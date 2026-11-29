@@ -237,8 +237,8 @@ internal sealed partial class MainWindow : Window
         {
             var session = await manager.StartAsync(profile);
             Terminal!.Attach(session);
-            Terminal.Focus(FocusState.Programmatic);
             Refresh();
+            Terminal.FocusSoon();
         }
         catch (Exception exception)
         {
@@ -251,8 +251,8 @@ internal sealed partial class MainWindow : Window
         var manager = StartManager();
         var session = manager.Start(profile);
         Terminal!.Attach(session);
-        Terminal.Focus(FocusState.Programmatic);
         Refresh();
+        Terminal.FocusSoon();
         return session;
     }
 
@@ -312,8 +312,8 @@ internal sealed partial class MainWindow : Window
             row.Click += (_, _) =>
             {
                 Terminal?.Attach(session);
-                Terminal?.Focus(FocusState.Programmatic);
                 Refresh();
+                Terminal?.FocusSoon();
             };
             sessionList.Children.Add(row);
         }

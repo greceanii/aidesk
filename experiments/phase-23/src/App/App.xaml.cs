@@ -37,14 +37,14 @@ public partial class App : Application
 }
 
 internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100,
-    Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Rows, int Fps = 60)
+    Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Direct, int Fps = 60)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
         string? measure = null, theme = null, profiles = null;
         int seconds = 60, sessions = 30, cycles = 100, fps = 60;
-        var render = Views.TerminalView.RenderMode.Rows;
+        var render = Views.TerminalView.RenderMode.Direct;
         for (var i = 0; i < args.Length; i++)
         {
             var next = i + 1 < args.Length ? args[i + 1] : "";
@@ -61,9 +61,9 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 case "--render":
                     render = next switch
                     {
-                        "direct" => Views.TerminalView.RenderMode.Direct,
+                        "rows" => Views.TerminalView.RenderMode.Rows,
                         "bitmaps" => Views.TerminalView.RenderMode.RowBitmaps,
-                        _ => Views.TerminalView.RenderMode.Rows,
+                        _ => Views.TerminalView.RenderMode.Direct,
                     };
                     i++;
                     break;

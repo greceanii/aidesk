@@ -29,11 +29,9 @@ goto done
 rem The Mac's load first (a ticker of 810 B/s shown), then the heavy one (200 KB/s).
 call :run stream-direct --measure stream --seconds 30 --render direct
 call :run stream-rows --measure stream --seconds 30 --render rows
-call :run stream-bitmaps --measure stream --seconds 30 --render bitmaps
 call :run fast-direct --measure stream --seconds 30 --render direct --profiles fixture-fast
 call :run fast-rows --measure stream --seconds 30 --render rows --profiles fixture-fast
-call :run fast-bitmaps --measure stream --seconds 30 --render bitmaps --profiles fixture-fast
-call :run fast-rows-30fps --measure stream --seconds 30 --render rows --fps 30 --profiles fixture-fast
+call :run fast-direct-30fps --measure stream --seconds 30 --render direct --fps 30 --profiles fixture-fast
 :done
 move /y measure-*.txt raw\ >nul
 echo Done. The reports are in %~dp0raw
