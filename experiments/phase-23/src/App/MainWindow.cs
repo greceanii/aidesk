@@ -93,6 +93,7 @@ internal sealed partial class MainWindow : Window
         Manager = new SessionManager(options.Source);
         Manager.Changed += ScheduleRefresh;
         Terminal = new TerminalView(TerminalFont(), 12 /* tokens.json: type group Monospace, style "terminal" */);
+        Terminal.FocusNote += note => status.Text = note;
         terminalIsland.Child = Terminal;
         ApplyTheme();
         Refresh();

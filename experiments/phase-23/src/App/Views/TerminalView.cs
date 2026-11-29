@@ -134,8 +134,14 @@ internal sealed partial class TerminalView : UserControl
         PointerPressed += OnPointerPressed;
         // The cursor is drawn only while focused: a focus change needs a frame
         // (before, a click showed the cursor only with the next output; 23.8).
-        GotFocus += (_, _) => RequestFrame();
-        LostFocus += (_, _) => RequestFrame();
+        GotFocus += (_, _) => { FocusNote?.Invoke("focus: terminal"); RequestFrame(); };
+        LostFocus += (_, _) =>
+        {
+            // Who took it: shown in the status line while 23.8's focus check runs.
+            var to = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot);
+            FocusNote?.Invoke($"focus lost to {to?.GetType().Name ?? "nothing"}");
+            RequestFrame();
+        };
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
         DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
@@ -608,9 +614,18 @@ internal sealed partial class TerminalView : UserControl
     /// </summary>
     public void FocusSoon() => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => Focus(FocusState.Programmatic));
 
+    /// <summary>Focus changes and their results, for the status line (23.8).</summary>
+    public event Action<string>? FocusNote;
+
     void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        Focus(FocusState.Pointer);
+        // Handled, so the press does not bubble to a parent that would move
+        // focus again; and once more after the input, as for the menu (a click
+        // into the terminal gave no cursor in build 8).
+        e.Handled = true;
+        var focused = Focus(FocusState.Pointer);
+        FocusNote?.Invoke($"click: focus {(focused ? "taken" : "refused")}");
+        FocusSoon();
         if (session is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed) _ = PasteText();
@@ -631,6 +646,7 @@ internal sealed partial class TerminalView : UserControl
 
     void OnPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        e.Handled = true;
         selecting = false;
         ReleasePointerCapture(e.Pointer);
         if (selectionStart == selectionEnd) selectionStart = selectionEnd = null;
