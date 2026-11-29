@@ -39,6 +39,10 @@ internal sealed unsafe class ConPtySession : IDisposable
     public int Pid { get; }
     public VtTerminal Terminal { get; }
     public PrivateModeSniffer Modes { get; } = new();
+    /// <summary>OSC numbers and lone BELs in the raw output, before the engine (23.11).</summary>
+    public OscSniffer Osc { get; } = new();
+    /// <summary>Every engine signal in order, from the first byte on: no content, lengths only.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> SignalLog { get; } = new();
     public long OutputBytes => Interlocked.Read(ref outputBytes);
     public DateTime StartedAt { get; } = DateTime.UtcNow;
     public uint? ExitCode { get; private set; }
@@ -59,10 +63,14 @@ internal sealed unsafe class ConPtySession : IDisposable
         this.source = source;
         Terminal = new VtTerminal(cols, rows);
         Terminal.WriteBack += data => Write(data.Span);
-        Terminal.Bell += () => Signal?.Invoke(this, "BEL");
-        Terminal.TitleChanged += () => Signal?.Invoke(this, "title");
-        Terminal.PwdChanged += () => Signal?.Invoke(this, "pwd");
-        Terminal.DesktopNotification += (title, body) => Signal?.Invoke(this, $"notification title={title.Length}ch body={body.Length}ch");
+        Terminal.Bell += () => Raise("BEL");
+        Terminal.TitleChanged += () => Raise("title");
+        Terminal.PwdChanged += () => Raise("pwd");
+        Terminal.DesktopNotification += (title, body) => Raise($"notification title={title.Length}ch body={body.Length}ch");
+        Terminal.ProgressReport += (state, value) => Raise($"progress state={state} value={value}");
+        Terminal.SemanticPrompt += (kind, exit, command) => Raise($"prompt step={kind}" + (exit is null ? "" : $" exit={exit}") + (command > 0 ? $" command={command}ch" : ""));
+        Terminal.ProgramStatus += (state, app, message) => Raise($"status state={state} app={app} message={message}ch");
+        Terminal.UnknownOsc += (number, truncated) => Raise($"osc-unknown {number}");
 
         if (!Win32.CreatePipe(out var inputRead, out inputWrite, 0, 0)) throw Fail("CreatePipe input");
         if (!Win32.CreatePipe(out outputRead, out var outputWrite, 0, 0)) throw Fail("CreatePipe output");
@@ -81,6 +89,31 @@ internal sealed unsafe class ConPtySession : IDisposable
 
         reader = new Thread(ReadLoop, maxStackSize: 256 * 1024) { IsBackground = true, Name = "pty-" + Pid };
         reader.Start();
+    }
+
+    void Raise(string what)
+    {
+        if (SignalLog.Count < 512) SignalLog.Enqueue(what);
+        Signal?.Invoke(this, what);
+    }
+
+    readonly Lock captureGate = new();
+    MemoryStream? capture;
+
+    /// <summary>Keeps the raw output from now on (at most 64 KB) for a check to read back.</summary>
+    public void StartCapture()
+    {
+        lock (captureGate) capture = new MemoryStream();
+    }
+
+    public byte[] StopCapture()
+    {
+        lock (captureGate)
+        {
+            var bytes = capture?.ToArray() ?? [];
+            capture = null;
+            return bytes;
+        }
     }
 
     static nint CreateKillOnCloseJob()
@@ -173,6 +206,14 @@ internal sealed unsafe class ConPtySession : IDisposable
                     if (!Win32.ReadFile(outputRead, p, (uint)buffer.Length, out var read, 0) || read == 0) break;
                     var chunk = new ReadOnlySpan<byte>(p, (int)read);
                     Modes.Feed(chunk);
+                    Osc.Feed(chunk);
+                    if (capture is not null)
+                    {
+                        lock (captureGate)
+                        {
+                            if (capture is { Length: < 64 * 1024 }) capture.Write(chunk);
+                        }
+                    }
                     lock (Terminal.Gate) Terminal.Feed(chunk);
                     Interlocked.Add(ref outputBytes, read);
                     Dirty = true;

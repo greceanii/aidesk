@@ -6,7 +6,7 @@
 //   stream [bytesPerSecond=810] [seconds=0]   steady output (P-B of PERFORMANCE.md: 810 B/s)
 //   wait                                      prints one line, then waits quietly for input or Ctrl+C
 //   burst [megabytes=16]                      writes a burst as fast as it can, then a checksum line
-//   signals                                   OSC 0/2, 9, 99, 777, BEL, OSC 7, 9;9, 133, 9;4 one after another
+//   signals [gapMs=1000]                      OSC 0/2, 9, 99, 777, BEL, OSC 7, 9;9, 133, 9;4, 7501 one after another
 //   unicode                                   Cyrillic, emoji, wide and combining characters, box drawing
 //   altscreen [seconds=5]                     enters the alternate screen, draws, leaves
 //   keys [log]                                shows each console key event as Windows delivers it, also into log (23.10)
@@ -50,7 +50,7 @@ switch (mode)
         Burst(Arg(1, 16));
         break;
     case "signals":
-        Signals();
+        Signals(Arg(1, 1000));
         break;
     case "unicode":
         Write("Кириллица: съешь же ещё этих мягких французских булок.\r\n");
@@ -138,30 +138,31 @@ void Burst(int megabytes)
     WaitQuietly();
 }
 
-void Signals()
+void Signals(int gapMs)
 {
-    // One per second, so the app's log shows which arrive.
+    // One per gap (a second by default), so the app's log shows which arrive.
     (string Name, string Sequence)[] signals =
     [
-        ("OSC 0 title", "\x1b]0;fixture title zero\x07"),
-        ("OSC 2 title", "\x1b]2;fixture title two\x1b\\"),
-        ("OSC 9 notify", "\x1b]9;fixture notification nine\x07"),
-        ("OSC 99 notify", "\x1b]99;i=1:d=0;fixture title 99\x1b\\\x1b]99;i=1:p=body;fixture body 99\x1b\\"),
-        ("OSC 777 notify", "\x1b]777;notify;fixture title 777;fixture body 777\x07"),
-        ("BEL", "\x07"),
-        ("OSC 7 cwd", "\x1b]7;file://localhost/C:/fixtures/osc7\x1b\\"),
-        ("OSC 9;9 cwd", "\x1b]9;9;C:\\fixtures\\osc99\x1b\\"),
-        ("OSC 133 prompt", "\x1b]133;A\x07fixture$ \x1b]133;B\x07"),
-        ("OSC 133 command", "\x1b]133;C\x07fixture output\r\n\x1b]133;D;0\x07"),
-        ("OSC 9;4 progress", "\x1b]9;4;1;40\x07"),
-        ("OSC 9;4 progress end", "\x1b]9;4;0\x07"),
-        ("OSC 7501 status", "\x1b]7501;state=working\x07"),
+        ("OSC 0 title", "\u001b]0;fixture title zero\u0007"),
+        ("OSC 2 title", "\u001b]2;fixture title two\u001b\\"),
+        ("OSC 9 notify", "\u001b]9;fixture notification nine\u0007"),
+        ("OSC 99 notify", "\u001b]99;i=1:d=0;fixture title 99\u001b\\\u001b]99;i=1:p=body;fixture body 99\u001b\\"),
+        ("OSC 777 notify", "\u001b]777;notify;fixture title 777;fixture body 777\u0007"),
+        ("BEL", "\u0007"),
+        ("OSC 7 cwd", "\u001b]7;file://localhost/C:/fixtures/osc7\u001b\\"),
+        ("OSC 9;9 cwd", "\u001b]9;9;C:\\fixtures\\osc99\u001b\\"),
+        ("OSC 133 prompt", "\u001b]133;A\u0007fixture$ \u001b]133;B\u0007"),
+        ("OSC 133 command", "\u001b]133;C\u0007fixture output\r\n\u001b]133;D;0\u0007"),
+        ("OSC 9;4 progress", "\u001b]9;4;1;40\u0007"),
+        ("OSC 9;4 progress end", "\u001b]9;4;0\u0007"),
+        ("OSC 7501 status", "\u001b]7501;state=working:app=aidesk-fixture\u0007"),
+        ("OSC 7501 blocked", "\u001b]7501;state=blocked:kind=permission:app=aidesk-fixture:msg=QXBwbHk/\u001b\\"),
     ];
     foreach (var (name, sequence) in signals)
     {
         Write($"aidesk-fixture: sending {name}\r\n");
         Write(sequence);
-        Thread.Sleep(1000);
+        Thread.Sleep(gapMs);
     }
     Write("aidesk-fixture: signals done\r\n");
     WaitQuietly();

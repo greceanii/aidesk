@@ -211,8 +211,9 @@ internal sealed partial class MeasureRunner
             var exit = Stopwatch.StartNew();
             while (IsAlive(session.Pid) && exit.Elapsed < TimeSpan.FromSeconds(3)) await Task.Delay(50);
             var left = !IsAlive(session.Pid);
-            report.Add("ctrl_d_twice_leaves", left ? $"pass {exit.Elapsed.TotalMilliseconds:0} ms" : "FAIL");
-            if (!left) failed++;
+            // As VT, ConPTY makes the key from the active layout (a Russian one gives no D): compared, not counted.
+            report.Add("ctrl_d_twice_leaves", left ? $"pass {exit.Elapsed.TotalMilliseconds:0} ms" : win32 ? "FAIL" : "differs (VT, not counted)");
+            if (!left && win32) failed++;
             if (win32) await VtInputChecks(manager);
         }
         finally

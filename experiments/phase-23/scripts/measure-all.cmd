@@ -10,6 +10,7 @@ rem   measure-all.cmd render    the empty window, then the stream in each render
 rem   measure-all.cmd shells    each shell, built-in ConPTY and the package (23.9, about 8 minutes)
 rem   measure-all.cmd keys      the key matrix on both ConPTY sources, as win32-input-mode and as VT (23.10, about 2 minutes)
 rem   measure-all.cmd cli-modes "<folder>"   Claude Code and Codex in a folder they already trust: the modes they ask for (23.10)
+rem   measure-all.cmd signals ["<folder>"]   terminal signals on both ConPTY sources: fixture, shells, and the CLIs' start screen with a folder (23.11)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
@@ -17,6 +18,7 @@ if not exist raw mkdir raw
 if /i "%~1"=="shells" goto shells
 if /i "%~1"=="keys" goto keys
 if /i "%~1"=="cli-modes" goto climodes
+if /i "%~1"=="signals" goto signals
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
 if /i "%~1"=="render" goto render
@@ -36,6 +38,16 @@ goto done
 rem cmd, Windows PowerShell, PowerShell 7 if installed, Git Bash: no typing while it runs.
 call :run shells --measure shells
 call :run shells-package --measure shells --conpty package
+goto done
+:signals
+rem No typing while it runs: Git Bash gets a typed emoji.
+if "%~2"=="" (
+  call :run signals --measure signals
+  call :run signals-package --measure signals --conpty package
+) else (
+  call :run signals --measure signals --cli-folder %2
+  call :run signals-package --measure signals --cli-folder %2 --conpty package
+)
 goto done
 :keys
 rem No typing while it runs: the keys go to the fixture's console.

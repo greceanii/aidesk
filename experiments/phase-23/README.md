@@ -172,6 +172,16 @@ The keys a real keyboard gives through the view, image paste and drag-and-drop
 stay the user's check: `AIDeskSpike.exe --cli-folder "<folder>"`, then the
 menu's fixture keys, Claude Code and Codex.
 
+### Signals (23.11)
+
+`measure-all.cmd signals` runs `--measure signals` on both ConPTY sources (about 2 minutes, no typing: Git Bash gets a typed emoji). `measure-all.cmd signals "C:\Sites\aidesk"` also starts Claude Code and Codex there and looks at their start screen, without a task, then leaves with Ctrl+C twice.
+
+- The fixture (`aidesk-fixture.exe signals 300`) sends OSC 0 / 2 (title), OSC 9 / 99 / 777 (notifications), BEL, OSC 7 and OSC 9;9 (cwd), OSC 133 A / B / C / D (shell markup), OSC 9;4 (progress) and OSC 7501 (program status).
+- `raw_*` is what ConPTY hands the app (`OscSniffer`: the OSC number and the field naming the command, the count and the terminator, never the content). `engine_*` is what libghostty-vt reports from the same bytes: title, pwd, notifications, bell, progress, semantic prompt, program status, and the numbers of OSCs it does not implement.
+- The shells: each at its prompt after one `echo`; their raw OSCs, title (the user's name taken out) and engine signals.
+- `gitbash_emoji_echo`: the raw bytes Git Bash echoes for an emoji typed as the view sends Win+. text, for the black cells seen on its edit line in 23.10.
+- With a folder: the CLIs' raw OSCs, title and engine signals at the start screen and after they leave; the global CLI files hashed before and after.
+
 ### The ready-made controls (23.7)
 
 When they build, `ready-xamltoolkit\ReadyXamlToolkit.exe` and

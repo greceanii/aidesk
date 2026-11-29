@@ -32,6 +32,8 @@ public static unsafe partial class GhosttyVt
     public const int OptProgressReport = 31;
     public const int OptUnknownSequence = 36;
     public const int OptUnknownMaxBytes = 37;
+    public const int OptSemanticPrompt = 43;
+    public const int OptProgramStatus = 47;
 
     // --- terminal.h: GhosttyTerminalData ---
     public const int DataCols = 1;
@@ -167,6 +169,52 @@ public struct GhosttyDesktopNotification
 {
     public GhosttyString Title;
     public GhosttyString Body;
+}
+
+/// <summary>GhosttyTerminalProgressReport (OSC 9;4): frozen, 8 bytes.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct GhosttyProgressReport
+{
+    public int State;
+    public sbyte Progress;
+}
+
+/// <summary>GhosttyTerminalSemanticPrompt (OSC 133): frozen, 48 bytes on 64-bit.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct GhosttySemanticPrompt
+{
+    public int Kind;
+    public int PromptKind;
+    [MarshalAs(UnmanagedType.U1)] public bool HasExitCode;
+    public int ExitCode;
+    public GhosttyString Command;
+    public GhosttyString Error;
+}
+
+/// <summary>GhosttyTerminalProgramStatus (OSC 7501): frozen, 80 bytes on 64-bit.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct GhosttyProgramStatus
+{
+    public int State;
+    public int Kind;
+    public sbyte Progress;
+    public GhosttyString Id;
+    public GhosttyString App;
+    public GhosttyString Title;
+    public GhosttyString Message;
+}
+
+/// <summary>GhosttyTerminalUnknownSequence: a tag and a 128-byte union (OSC: truncated, content, terminator).</summary>
+[StructLayout(LayoutKind.Explicit, Size = 136)]
+public struct GhosttyUnknownSequence
+{
+    public const int TagApc = 0;
+    public const int TagOsc = 1;
+
+    [FieldOffset(0)] public int Tag;
+    [FieldOffset(8)][MarshalAs(UnmanagedType.U1)] public bool Truncated;
+    [FieldOffset(16)] public GhosttyString Content;
+    [FieldOffset(32)] public int Terminator;
 }
 
 /// <summary>GhosttyRenderStateCursor: a sized struct, <c>Size</c> set by the caller.</summary>

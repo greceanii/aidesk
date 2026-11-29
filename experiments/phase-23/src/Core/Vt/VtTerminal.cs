@@ -41,6 +41,14 @@ public sealed unsafe class VtTerminal : IDisposable
     public event Action? TitleChanged;
     public event Action? PwdChanged;
     public event Action<string, string>? DesktopNotification;
+    /// <summary>OSC 9;4: the state (0 remove, 1 set, 2 error, 3 indeterminate, 4 pause) and the percent or -1.</summary>
+    public event Action<int, int>? ProgressReport;
+    /// <summary>OSC 133: the step (1 prompt, 2 input, 3 output, 4 end), the exit code if any, the command's length.</summary>
+    public event Action<int, int?, int>? SemanticPrompt;
+    /// <summary>OSC 7501: the state, the app name, the message's length.</summary>
+    public event Action<int, string, int>? ProgramStatus;
+    /// <summary>An OSC the engine does not implement: its number (the content is not kept).</summary>
+    public event Action<string, bool>? UnknownOsc;
 
     public ushort Cols { get; private set; }
     public ushort Rows { get; private set; }
@@ -61,6 +69,17 @@ public sealed unsafe class VtTerminal : IDisposable
         GhosttyVt.TerminalSet(terminal, GhosttyVt.OptPwdChanged, (delegate* unmanaged<nint, nint, void>)&OnPwd);
         GhosttyVt.TerminalSet(terminal, GhosttyVt.OptDesktopNotification,
             (delegate* unmanaged<nint, nint, GhosttyDesktopNotification*, void>)&OnNotification);
+        GhosttyVt.TerminalSet(terminal, GhosttyVt.OptProgressReport,
+            (delegate* unmanaged<nint, nint, GhosttyProgressReport*, void>)&OnProgress);
+        GhosttyVt.TerminalSet(terminal, GhosttyVt.OptSemanticPrompt,
+            (delegate* unmanaged<nint, nint, GhosttySemanticPrompt*, void>)&OnSemanticPrompt);
+        GhosttyVt.TerminalSet(terminal, GhosttyVt.OptProgramStatus,
+            (delegate* unmanaged<nint, nint, GhosttyProgramStatus*, void>)&OnProgramStatus);
+        // Unknown OSCs: only the number is read, so a few bytes are enough.
+        nuint unknownBytes = 16;
+        GhosttyVt.TerminalSet(terminal, GhosttyVt.OptUnknownMaxBytes, &unknownBytes);
+        GhosttyVt.TerminalSet(terminal, GhosttyVt.OptUnknownSequence,
+            (delegate* unmanaged<nint, nint, GhosttyUnknownSequence*, void>)&OnUnknown);
     }
 
     /// <summary>Sets the default colours from the theme (ARGB; alpha ignored).</summary>
@@ -274,6 +293,35 @@ public sealed unsafe class VtTerminal : IDisposable
     {
         if (note is null) return;
         From(userData)?.DesktopNotification?.Invoke(note->Title.Text(), note->Body.Text());
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnProgress(nint term, nint userData, GhosttyProgressReport* report)
+    {
+        if (report is null) return;
+        From(userData)?.ProgressReport?.Invoke(report->State, report->Progress);
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnSemanticPrompt(nint term, nint userData, GhosttySemanticPrompt* e)
+    {
+        if (e is null) return;
+        From(userData)?.SemanticPrompt?.Invoke(e->Kind, e->HasExitCode ? e->ExitCode : null, (int)e->Command.Len);
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnProgramStatus(nint term, nint userData, GhosttyProgramStatus* s)
+    {
+        if (s is null) return;
+        From(userData)?.ProgramStatus?.Invoke(s->State, s->App.Text(), (int)s->Message.Len);
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnUnknown(nint term, nint userData, GhosttyUnknownSequence* sequence)
+    {
+        if (sequence is null || sequence->Tag != GhosttyUnknownSequence.TagOsc) return;
+        var head = sequence->Content.Text();
+        From(userData)?.UnknownOsc?.Invoke(OscSniffer.Classify(head), sequence->Truncated);
     }
 
     public void Dispose()

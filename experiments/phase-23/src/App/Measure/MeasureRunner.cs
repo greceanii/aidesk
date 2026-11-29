@@ -21,6 +21,7 @@ namespace AIDesk.Spike.App.Measure;
 /// <item><c>burst</c> — a 16 MB burst into a hidden session (23.9)</item>
 /// <item><c>shells</c> — cmd, Windows PowerShell, PowerShell 7 and Git Bash, each: a command, Unicode, a multiline paste, the alternate screen, Ctrl+C, a resize, a stream and quiet waiting while hidden, a 16 MB burst into the hidden session (23.9)</item>
 /// <item><c>keys</c> — the key matrix sent to the fixture's raw console reader, as win32-input-mode (or VT with --keys vt); TERM and the modes ConPTY asks for (23.10)</item>
+/// <item><c>signals</c> — the fixture's OSC 0/2, 9, 99, 777, BEL, OSC 7, 9;9, 133, 9;4, 7501; the shells at their prompt; with --cli-folder the CLIs at their start screen: what ConPTY passes (raw) and what libghostty-vt reports (23.11)</item>
 /// <item><c>cli-modes</c> — Claude Code and Codex started in --cli-folder, with and without the Mac's TERM: the keyboard modes they ask for; the global CLI configuration hashed before and after (23.10)</item>
 /// <item><c>hooks</c> — two concurrent sessions, 40 hook events each: latency and binding (23.13)</item>
 /// <item><c>store</c> — the fixture database: create, open, migrate, read (23.16)</item>
@@ -66,6 +67,7 @@ internal sealed partial class MeasureRunner
                 case "shells": await Shells(); break;
                 case "keys": await Keys(); break;
                 case "cli-modes": await CliModes(); break;
+                case "signals": await Signals(); break;
                 case "hooks": await Hooks(); break;
                 case "tree": await Tree(); break;
                 case "store": Store(); break;

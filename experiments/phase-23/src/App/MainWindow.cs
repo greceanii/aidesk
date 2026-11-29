@@ -132,16 +132,24 @@ internal sealed partial class MainWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(topHeight) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        // Top bar: [title + status] [buttons] [drag region] [room for the caption buttons]
+        // Top bar: [title + status] [buttons] [drag region] [room for the caption buttons].
+        // The title column shrinks first and the status is cut with an ellipsis,
+        // so in a narrow window the buttons never slide under the caption
+        // buttons (the user's check on build 15).
+        topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 560 });
         topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 24 });
         topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
-        var titleStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 0) };
+        var titleStack = new Grid { ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 0) };
+        titleStack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleStack.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         title.Text = "AIDesk spike";
         title.FontWeight = FontWeights.SemiBold;
         title.FontSize = 13;
         status.FontSize = 12;
+        status.TextTrimming = TextTrimming.CharacterEllipsis;
+        status.TextWrapping = TextWrapping.NoWrap;
+        Grid.SetColumn(status, 1);
         titleStack.Children.Add(title);
         titleStack.Children.Add(status);
         topBar.Children.Add(titleStack);
