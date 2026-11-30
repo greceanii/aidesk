@@ -60,6 +60,8 @@ internal sealed partial class MeasureRunner
         foreach (var file in projectFiles)
         {
             try { File.Delete(file); } catch (IOException) { }
+            // The folder too, when the spike made it and nothing else is in it.
+            try { Directory.Delete(Path.GetDirectoryName(file)!, recursive: false); } catch (IOException) { }
         }
         if (projectFiles.Count > 0) report.Note("merge: a project hook in the fixture folder (form=project; Claude .claude\\settings.json SessionStart and SessionEnd, Codex .codex\\hooks.json SessionEnd) next to the per-launch ones, removed afterwards; the app gives trust only to its own Codex hooks");
         ReportConfig(before, ConfigDetail());
@@ -291,6 +293,20 @@ internal sealed partial class MeasureRunner
             }
             report.Add("codex_trust_question", "not shown");
             if (await UpdateOffered(session, screen, "codex")) return;
+            // Build 20: an untrusted project hook puts Codex on "Hooks need review"
+            // with "1. Review hooks" selected, and the typed /status + Enter opened
+            // that list (no trust given: config.toml unchanged). Nothing is typed under it now.
+            var review = Rows(text, @"(?i)hooks need review|review hooks|continue without trusting");
+            if (review != "none")
+            {
+                report.Add("codex_hook_review", "SHOWN, nothing typed: " + review);
+                report.Add("codex_start_events", EventSummary(EventsOf(manager, session)));
+                var beforeLeave = EventsOf(manager, session).Count;
+                report.Add("codex_exit", await Leave(session));
+                await Task.Delay(1000);
+                report.Add("codex_events_on_exit", EventSummary(EventsOf(manager, session).Skip(beforeLeave)));
+                return;
+            }
             report.Add("codex_hook_lines_on_screen", Rows(text, @"(?i)hook"));
             Type(session, "/status");
             await Task.Delay(400);
