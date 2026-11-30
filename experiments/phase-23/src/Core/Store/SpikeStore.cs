@@ -3,9 +3,9 @@ using Microsoft.Data.Sqlite;
 namespace AIDesk.Spike.Core.Store;
 
 /// <summary>
-/// Step 23.16: SQLite under Native AOT. The schema is the first two named
+/// Step 23.16: SQLite under Native AOT. The schema is the four named
 /// migrations of the Mac app's <c>StoreMigrations.swift</c> (v1-projects,
-/// v2-sessions-runs-events), written as SQL, recorded in the same
+/// v2-sessions-runs-events, v3-recordings-view, v4-notes), written as SQL, recorded in the same
 /// <c>grdb_migrations</c> table GRDB uses, so a database of either app reads
 /// the same way. The spike never opens a user's database: the tests make a
 /// fixture database and open, migrate and read it.
@@ -86,6 +86,45 @@ public sealed class SpikeStore : IDisposable
               "confidence" TEXT NOT NULL,
               "metadata" TEXT NOT NULL DEFAULT '{}',
               UNIQUE ("sessionId", "sequence"));
+            """),
+        ("v3-recordings-view", """
+            ALTER TABLE "run" ADD COLUMN "recordingState" TEXT NOT NULL DEFAULT 'none';
+            ALTER TABLE "run" ADD COLUMN "recordedBytes" INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE "run" ADD COLUMN "lostBytes" INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE "run" ADD COLUMN "recordingProblem" TEXT;
+            ALTER TABLE "run" ADD COLUMN "recordingChangedAt" DATETIME;
+            CREATE TABLE "transcriptSegment" (
+              "runId" TEXT NOT NULL REFERENCES "run"("id") ON DELETE CASCADE,
+              "sessionId" TEXT NOT NULL,
+              "segmentIndex" INTEGER NOT NULL,
+              "formatVersion" INTEGER NOT NULL,
+              "firstOffset" INTEGER NOT NULL,
+              "outputBytes" INTEGER NOT NULL,
+              "storedBytes" INTEGER NOT NULL,
+              "isClosed" BOOLEAN NOT NULL,
+              "isCompressed" BOOLEAN NOT NULL,
+              "startedAt" DATETIME NOT NULL,
+              PRIMARY KEY ("runId", "segmentIndex"));
+            CREATE TABLE "projectView" (
+              "projectId" TEXT PRIMARY KEY NOT NULL REFERENCES "project"("id") ON DELETE CASCADE,
+              "activeSessionId" TEXT,
+              "secondarySessionId" TEXT,
+              "isSplitOpen" BOOLEAN NOT NULL DEFAULT 0);
+            CREATE TABLE "setting" (
+              "key" TEXT PRIMARY KEY NOT NULL,
+              "value" TEXT NOT NULL);
+            """),
+        ("v4-notes", """
+            CREATE TABLE "sessionNote" (
+              "id" TEXT PRIMARY KEY NOT NULL,
+              "sessionId" TEXT NOT NULL REFERENCES "session"("id") ON DELETE CASCADE,
+              "runId" TEXT,
+              "taskSequence" INTEGER,
+              "eventSequence" INTEGER,
+              "text" TEXT NOT NULL,
+              "createdAt" DATETIME NOT NULL,
+              "updatedAt" DATETIME NOT NULL);
+            CREATE INDEX "sessionNote_session" ON "sessionNote"("sessionId", "createdAt");
             """),
     ];
 

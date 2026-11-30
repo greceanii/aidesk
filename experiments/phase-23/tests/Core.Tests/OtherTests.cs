@@ -92,7 +92,7 @@ public sealed class StoreTests : IDisposable
         var path = Path.Combine(folder, "metadata.sqlite");
         FixtureDatabase.Create(path, projects: 3, sessionsPerProject: 4);
         using var store = SpikeStore.Open(path);
-        Assert.Equal(new[] { "v1-projects", "v2-sessions-runs-events" }, store.Applied().Order());
+        Assert.Equal(new[] { "v1-projects", "v2-sessions-runs-events", "v3-recordings-view", "v4-notes" }, store.Applied().Order());
         var rows = store.RecentSessions();
         Assert.Equal(12, rows.Count);
         Assert.All(rows, row =>
@@ -109,8 +109,65 @@ public sealed class StoreTests : IDisposable
     {
         var path = Path.Combine(folder, "twice.sqlite");
         using (SpikeStore.Open(path, upTo: 1)) { }
-        using (var store = SpikeStore.Open(path)) Assert.Equal(2, store.Applied().Count);
-        using (var again = SpikeStore.Open(path)) Assert.Equal(2, again.Applied().Count);
+        using (var store = SpikeStore.Open(path)) Assert.Equal(SpikeStore.Migrations.Count, store.Applied().Count);
+        using (var again = SpikeStore.Open(path)) Assert.Equal(SpikeStore.Migrations.Count, again.Applied().Count);
+    }
+
+    /// <summary>The Mac's names in the Mac's order: a database of either app is read the same way.</summary>
+    [Fact]
+    public void TheMigrationsAreTheMacs()
+    {
+        Assert.Equal(new[] { "v1-projects", "v2-sessions-runs-events", "v3-recordings-view", "v4-notes" },
+            SpikeStore.Migrations.Select(m => m.Name));
+    }
+
+    /// <summary>v3 adds columns to rows written before it: the defaults the Mac's migration gives.</summary>
+    [Fact]
+    public void ARunFromV2GetsTheRecordingDefaults()
+    {
+        var path = Path.Combine(folder, "v2.sqlite");
+        using (var old = SpikeStore.Open(path, upTo: 2))
+        {
+            using var insert = old.Connection.CreateCommand();
+            insert.CommandText = """
+                INSERT INTO project (id, name, rootPath, createdAt) VALUES ('p', 'fixture', 'C:\fixture', '2026-11-30 10:00:00.000');
+                INSERT INTO workspace (id, projectId, kind, workingDirectory, availability) VALUES ('w', 'p', 'main', 'C:\fixture', 'available');
+                INSERT INTO session (id, projectId, workspaceId, provider, title, titleSource, visibility, createdAt, lastActivityAt)
+                  VALUES ('s', 'p', 'w', 'shell', 'Shell', 'default', 'visible', '2026-11-30 10:00:00.000', '2026-11-30 10:00:00.000');
+                INSERT INTO run (id, sessionId, startedAt, state, workingDirectory, columns, rows)
+                  VALUES ('r', 's', '2026-11-30 10:00:00.000', 'exited', 'C:\fixture', 80, 24);
+                """;
+            insert.ExecuteNonQuery();
+            Assert.Equal(2, old.Applied().Count);
+        }
+        using var store = SpikeStore.Open(path);
+        using var command = store.Connection.CreateCommand();
+        command.CommandText = "SELECT recordingState, recordedBytes, lostBytes, recordingProblem FROM run";
+        using var reader = command.ExecuteReader();
+        Assert.True(reader.Read());
+        Assert.Equal("none", reader.GetString(0));
+        Assert.Equal(0, reader.GetInt64(1));
+        Assert.Equal(0, reader.GetInt64(2));
+        Assert.True(reader.IsDBNull(3));
+    }
+
+    /// <summary>Deleting a session removes its notes (v4) and its runs' segments (v3) with foreign keys on.</summary>
+    [Fact]
+    public void DeletingASessionCascades()
+    {
+        var path = Path.Combine(folder, "cascade.sqlite");
+        FixtureDatabase.Create(path, projects: 1, sessionsPerProject: 1);
+        using var store = SpikeStore.Open(path);
+        using var command = store.Connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO sessionNote (id, sessionId, text, createdAt, updatedAt)
+              SELECT 'note-1', id, 'a note', '2026-11-30 10:00:00.000', '2026-11-30 10:00:00.000' FROM session;
+            INSERT INTO transcriptSegment (runId, sessionId, segmentIndex, formatVersion, firstOffset, outputBytes, storedBytes, isClosed, isCompressed, startedAt)
+              SELECT id, sessionId, 0, 1, 0, 10, 10, 1, 0, startedAt FROM run;
+            DELETE FROM session;
+            SELECT (SELECT count(*) FROM sessionNote) + (SELECT count(*) FROM transcriptSegment) + (SELECT count(*) FROM run);
+            """;
+        Assert.Equal(0L, (long)command.ExecuteScalar()!);
     }
 
     [Fact]
