@@ -93,7 +93,7 @@ Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fix
 
 ## Not implemented
 
-23.17 (not needed). The spike's open items go to phase 24: no scrollback viewport, linear selection, the `SwapChainPanel` not clipped by rounded corners, emoji on Git Bash's edit line on black cells until Enter, the VK_PACKET fix not yet seen on the Surface, the theme button over the caption buttons in a narrow window. The store with four migrations has not run on the Surface yet (the 3 new tests run in the next workflow build).
+23.17 (not needed). The spike's open items go to phase 24: no scrollback viewport, linear selection, the `SwapChainPanel` not clipped by rounded corners, emoji on Git Bash's edit line on black cells until Enter, the VK_PACKET fix not yet seen on the Surface, the theme button over the caption buttons in a narrow window. The store with four migrations has not run on the Surface yet (the 3 new tests run in the next workflow build). The package ConPTY was measured in 23.15 only in the hidden-session profiles. `measure-all.cmd` now also runs the visible stream, the switch, the cycles, the burst, the shells and the hooks on the package; their numbers come from the next Surface run on AC and on battery, or from phase 24's perf-smoke.
 
 ## Decisions
 
@@ -112,7 +112,7 @@ Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fix
 
 ## Checks
 
-`validation/23-windows-feasibility.md`: T01–T16 and T18 PASS, T17 NOT_RUN (not needed). The core's tests 96 / 96 on the Mac, 93 / 93 in the workflow (build 22); `validate_bundle.py` PASS, 27 phases. The Mac perf-smoke not run: no `app/` change.
+`validation/23-windows-feasibility.md`: T01–T16 and T18 PASS, T17 NOT_RUN (not needed). The core's tests 96 / 96 on the Mac, 93 / 93 in the workflow (build 22); `validate_bundle.py` PASS, 27 phases. The Mac perf-smoke not run: no `app/` change. After the PR #30 review fixes (the input queue off the UI thread, the session release after its reader, a failed start's cleanup, the hook pipe timeout, the store's failed open, copy of wide characters, the paste target, OSC 9 digits, `measure-all.cmd`'s exit code and package profiles): 111 / 111 core tests and the WinUI C#-only compile with 0 warnings on the Mac. Not yet built in the workflow or run on the Surface.
 
 ## Running and manual checks
 

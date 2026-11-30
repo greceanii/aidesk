@@ -95,6 +95,8 @@ public sealed unsafe class VtTerminal : IDisposable
 
     public void Feed(ReadOnlySpan<byte> data)
     {
+        // Freed: native code would read a dangling handle.
+        if (terminal == 0) return;
         fixed (byte* p = data) GhosttyVt.TerminalVtWrite(terminal, p, (nuint)data.Length);
         FedBytes += data.Length;
     }

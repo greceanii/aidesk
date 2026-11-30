@@ -21,12 +21,21 @@ public class SignalTests
             "\u001b]9;Build done\u0007", "\u001b]777;notify;T;B\u0007", "\u001b]133;A\u0007", "\u001b]133;D;1\u0007", "\u001b]99;i=1:d=0;hi\u001b\\",
             "\u001b]7;file://h/C:/x\u0007");
         var seen = s.Seen;
-        Assert.Equal(["0", "133;A", "133;D", "2", "7", "777;notify", "9;4", "9;9", "9;text", "99"], seen.Keys.Order().ToArray());
+        // Ordinal: the culture's order put "9;4" before "99", and that depends on the machine.
+        Assert.Equal(["0", "133;A", "133;D", "2", "7", "777;notify", "99", "9;4", "9;9", "9;text"], seen.Keys.Order(StringComparer.Ordinal).ToArray());
         Assert.Equal("BEL", seen["0"].Terminator);
         Assert.Equal("ST", seen["2"].Terminator);
         Assert.Equal("0;my secret title".Length, seen["0"].LastLength);
         Assert.DoesNotContain(seen.Keys, k => k.Contains("secret"));
         Assert.Equal(0, s.Bells);
+    }
+
+    [Fact]
+    public void ANotificationOfDigitsIsTextNotACommand()
+    {
+        var s = Fed("\u001b]9;20261130\u0007", "\u001b]9;12\u0007");
+        Assert.Equal(["9;12", "9;text"], s.Seen.Keys.Order(StringComparer.Ordinal).ToArray());
+        Assert.DoesNotContain(s.Seen.Keys, k => k.Contains("2026"));
     }
 
     [Fact]

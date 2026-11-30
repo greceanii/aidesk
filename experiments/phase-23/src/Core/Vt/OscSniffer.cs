@@ -104,8 +104,9 @@ public sealed class OscSniffer
         var second = fields.Length > 1 ? fields[1] : "";
         return number switch
         {
-            // 9;4 progress, 9;9 cwd (ConEmu); anything else after 9; is a notification text.
-            "9" => second.Length > 0 && second.All(char.IsAsciiDigit) ? "9;" + second : "9;text",
+            // ConEmu's commands are 9;1 to 9;12 (9;4 progress, 9;9 cwd); anything
+            // else after 9; is a notification text, digits too ("9;2026 build").
+            "9" => second.Length is > 0 and <= 2 && second.All(char.IsAsciiDigit) ? "9;" + second : "9;text",
             // Shell markup: the command letter only (A, B, C, D, P ...).
             "133" or "633" => second.Length > 0 ? number + ";" + second[0] : number,
             "777" or "1337" => second.Length > 0 ? number + ";" + new string(second.TakeWhile(char.IsAsciiLetter).ToArray()) : number,

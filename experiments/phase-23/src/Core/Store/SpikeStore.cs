@@ -143,34 +143,40 @@ public sealed class SpikeStore : IDisposable
             Mode = SqliteOpenMode.ReadWriteCreate,
             Pooling = false,
         }.ToString());
-        connection.Open();
-        Execute(connection, "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
-        Execute(connection, "CREATE TABLE IF NOT EXISTS grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY);");
-        var applied = AppliedMigrations(connection);
-        var known = Migrations.Select(m => m.Name).ToHashSet();
-        var unknown = applied.Where(name => !known.Contains(name)).ToList();
-        if (unknown.Count > 0)
+        // Any failure below closes the file again: a connection left open held
+        // its lock, so the caller could neither delete nor reopen it.
+        try
+        {
+            connection.Open();
+            Execute(connection, "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
+            Execute(connection, "CREATE TABLE IF NOT EXISTS grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY);");
+            var applied = AppliedMigrations(connection);
+            var known = Migrations.Select(m => m.Name).ToHashSet();
+            var unknown = applied.Where(name => !known.Contains(name)).ToList();
+            if (unknown.Count > 0) throw new InvalidOperationException($"written by a newer AIDesk: {string.Join(", ", unknown)}");
+            for (var i = 0; i < Migrations.Count && i < upTo; i++)
+            {
+                var (name, sql) = Migrations[i];
+                if (applied.Contains(name)) continue;
+                using var transaction = connection.BeginTransaction();
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = sql;
+                    command.ExecuteNonQuery();
+                    command.CommandText = "INSERT INTO grdb_migrations (identifier) VALUES ($name)";
+                    command.Parameters.AddWithValue("$name", name);
+                    command.ExecuteNonQuery();
+                }
+                transaction.Commit();
+            }
+            return new SpikeStore(connection);
+        }
+        catch
         {
             connection.Dispose();
-            throw new InvalidOperationException($"written by a newer AIDesk: {string.Join(", ", unknown)}");
+            throw;
         }
-        for (var i = 0; i < Migrations.Count && i < upTo; i++)
-        {
-            var (name, sql) = Migrations[i];
-            if (applied.Contains(name)) continue;
-            using var transaction = connection.BeginTransaction();
-            using (var command = connection.CreateCommand())
-            {
-                command.Transaction = transaction;
-                command.CommandText = sql;
-                command.ExecuteNonQuery();
-                command.CommandText = "INSERT INTO grdb_migrations (identifier) VALUES ($name)";
-                command.Parameters.AddWithValue("$name", name);
-                command.ExecuteNonQuery();
-            }
-            transaction.Commit();
-        }
-        return new SpikeStore(connection);
     }
 
     public IReadOnlyList<string> Applied() => AppliedMigrations(connection).ToList();

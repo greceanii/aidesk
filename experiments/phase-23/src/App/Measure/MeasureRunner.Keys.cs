@@ -289,59 +289,66 @@ internal sealed partial class MeasureRunner
         var before = ConfigHashes();
         // codex-readonly: the sandbox and approvals given on the command line,
         // which should make Codex skip its folder question without writing config.toml.
-        foreach (var id in new[] { "claude", "codex", "codex-readonly" })
+        try
         {
-            var found = LaunchProfiles.Find(manager.Profile(id).Provider ?? id);
-            if (found is null) { report.Add(id, "skipped: not on PATH"); continue; }
-            report.Add($"{id}_path_kind", found.IsShim ? "cmd shim" : "exe");
-            foreach (var term in new[] { "clean", "mac" })
+            foreach (var id in new[] { "claude", "codex", "codex-readonly" })
             {
-                manager.UseTerm(term);
-                var key = $"{id}_{term}";
-                var session = manager.Start(manager.Profile(id));
-                var screen = new ScreenReader(session);
-                try
+                var found = LaunchProfiles.Find(manager.Profile(id).Provider ?? id);
+                if (found is null) { report.Add(id, "skipped: not on PATH"); continue; }
+                report.Add($"{id}_path_kind", found.IsShim ? "cmd shim" : "exe");
+                foreach (var term in new[] { "clean", "mac" })
                 {
-                    // Until it has drawn its screen: output, then 3 s of quiet, at most 40 s.
-                    var clock = Stopwatch.StartNew();
-                    var quiet = Stopwatch.StartNew();
-                    long seen = 0;
-                    while (clock.Elapsed < TimeSpan.FromSeconds(40))
+                    manager.UseTerm(term);
+                    var key = $"{id}_{term}";
+                    var session = manager.Start(manager.Profile(id));
+                    var screen = new ScreenReader(session);
+                    try
                     {
-                        await Task.Delay(100);
-                        var now = session.OutputBytes;
-                        if (now != seen) { seen = now; quiet.Restart(); }
-                        else if (seen > 0 && quiet.Elapsed >= TimeSpan.FromSeconds(3)) break;
-                    }
-                    report.Add($"{key}_ready_ms", (clock.Elapsed - quiet.Elapsed).TotalMilliseconds, "ms");
-                    report.Add($"{key}_modes", string.Join(" ", session.Modes.Log));
-                    report.Add($"{key}_win32_input_mode", session.Modes.Win32InputMode.ToString());
-                    report.Add($"{key}_kitty_pushes", session.Modes.KittyKeyboardPushes);
-                    var text = screen.Text();
-                    // Claude asks "Do you trust the files in this folder?"; Codex "allow Codex to work in this folder".
-                    report.Add($"{key}_folder_question", Regex.IsMatch(text, @"trust|allow\s+codex|without\s+asking", RegexOptions.IgnoreCase).ToString());
+                        // Until it has drawn its screen: output, then 3 s of quiet, at most 40 s.
+                        var clock = Stopwatch.StartNew();
+                        var quiet = Stopwatch.StartNew();
+                        long seen = 0;
+                        while (clock.Elapsed < TimeSpan.FromSeconds(40))
+                        {
+                            await Task.Delay(100);
+                            var now = session.OutputBytes;
+                            if (now != seen) { seen = now; quiet.Restart(); }
+                            else if (seen > 0 && quiet.Elapsed >= TimeSpan.FromSeconds(3)) break;
+                        }
+                        report.Add($"{key}_ready_ms", (clock.Elapsed - quiet.Elapsed).TotalMilliseconds, "ms");
+                        report.Add($"{key}_modes", string.Join(" ", session.Modes.Log));
+                        report.Add($"{key}_win32_input_mode", session.Modes.Win32InputMode.ToString());
+                        report.Add($"{key}_kitty_pushes", session.Modes.KittyKeyboardPushes);
+                        var text = screen.Text();
+                        // Claude asks "Do you trust the files in this folder?"; Codex "allow Codex to work in this folder".
+                        report.Add($"{key}_folder_question", Regex.IsMatch(text, @"trust|allow\s+codex|without\s+asking", RegexOptions.IgnoreCase).ToString());
 
-                    // Leave as a user does: Ctrl+C twice (both CLIs quit on it with an empty input).
-                    var ctrlC = Press('C', 0x2E, '\x03', CtrlKey);
-                    var interrupt = session.Modes.Win32InputMode
-                        ? Win32InputEncoder.Encode(ctrlC) + Win32InputEncoder.Encode(ctrlC with { KeyDown = false })
-                        : "\x03";
-                    session.Write(interrupt);
-                    await Task.Delay(600);
-                    session.Write(interrupt);
-                    var exit = Stopwatch.StartNew();
-                    while (IsAlive(session.Pid) && exit.Elapsed < TimeSpan.FromSeconds(8)) await Task.Delay(100);
-                    report.Add($"{key}_ctrl_c_twice_quits", IsAlive(session.Pid) ? "no, closed by the app" : $"yes, {exit.Elapsed.TotalMilliseconds:0} ms");
-                }
-                finally
-                {
-                    screen.Release();
-                    var closed = await CloseTree(manager, session);
-                    report.Add($"{key}_closed", closed.Text);
+                        // Leave as a user does: Ctrl+C twice (both CLIs quit on it with an empty input).
+                        var ctrlC = Press('C', 0x2E, '\x03', CtrlKey);
+                        var interrupt = session.Modes.Win32InputMode
+                            ? Win32InputEncoder.Encode(ctrlC) + Win32InputEncoder.Encode(ctrlC with { KeyDown = false })
+                            : "\x03";
+                        session.Write(interrupt);
+                        await Task.Delay(600);
+                        session.Write(interrupt);
+                        var exit = Stopwatch.StartNew();
+                        while (IsAlive(session.Pid) && exit.Elapsed < TimeSpan.FromSeconds(8)) await Task.Delay(100);
+                        report.Add($"{key}_ctrl_c_twice_quits", IsAlive(session.Pid) ? "no, closed by the app" : $"yes, {exit.Elapsed.TotalMilliseconds:0} ms");
+                    }
+                    finally
+                    {
+                        screen.Release();
+                        var closed = await CloseTree(manager, session);
+                        report.Add($"{key}_closed", closed.Text);
+                    }
                 }
             }
         }
-        manager.UseTerm(options.Term);
+        finally
+        {
+            // A failed start must not leave the rest of the run on another TERM.
+            manager.UseTerm(options.Term);
+        }
         var after = ConfigHashes();
         foreach (var (name, hash) in before)
         {
@@ -368,6 +375,8 @@ internal sealed partial class MeasureRunner
             }
             catch (FileNotFoundException) { value = "absent"; }
             catch (DirectoryNotFoundException) { value = "absent"; }
+            // Held without sharing by a CLI mid-write: noted, the run goes on.
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { value = "unreadable: " + exception.GetType().Name; }
             result["%USERPROFILE%\\" + file] = value;
         }
         return result;

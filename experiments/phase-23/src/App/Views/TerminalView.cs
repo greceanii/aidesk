@@ -273,7 +273,9 @@ internal sealed partial class TerminalView : UserControl
                 if (!current.Terminal.HasRenderState) return;
                 cols = current.Terminal.Cols;
                 rows = current.Terminal.Rows;
-                if (grid.Length != cols * rows)
+                // Both sides, not the product: 80×24 → 40×48 kept the grid's
+                // length and left dirtyRows 24 long for 48 rows.
+                if (grid.Length != cols * rows || dirtyRows.Length != rows)
                 {
                     grid = new VtCell[cols * rows];
                     dirtyRows = new bool[rows];
@@ -484,7 +486,14 @@ internal sealed partial class TerminalView : UserControl
             // SendInput type it (VK_PACKET 0xE7): it arrives through CharacterReceived.
             // Sending the VK_PACKET events as keys too left Git Bash on the built-in
             // ConPTY with half an emoji (23.10); the text alone passes on both (23.11).
-            if ((int)e.Key is 0xE5 or 0xE7) return;
+            if ((int)e.Key is 0xE5 or 0xE7)
+            {
+                // The character that follows has no key event of its own: a
+                // character left from a key whose CharacterReceived never came
+                // (Alt+F) must not swallow it.
+                lastKeyCharacter = '\0';
+                return;
+            }
             var key = KeyEvent(e, keyDown: true);
             lastKeyCharacter = key.Character;
             session.Write(Win32InputEncoder.Encode(key));
@@ -597,16 +606,27 @@ internal sealed partial class TerminalView : UserControl
 
     async Task PasteText()
     {
-        var content = Clipboard.GetContent();
-        if (!content.Contains(StandardDataFormats.Text)) return;
-        var text = await content.GetTextAsync();
-        SendPaste(text);
+        // The session the paste was asked in: a view switched while the
+        // clipboard is read must not send the text to the next one.
+        if (session is not { } target) return;
+        try
+        {
+            var content = Clipboard.GetContent();
+            if (!content.Contains(StandardDataFormats.Text)) return;
+            var text = await content.GetTextAsync();
+            SendPaste(target, text);
+        }
+        catch (Exception exception)
+        {
+            // The clipboard held by another app: nothing pasted.
+            FocusNote?.Invoke("paste failed: " + exception.GetType().Name);
+        }
     }
 
-    void SendPaste(string text)
+    void SendPaste(ConPtySession target, string text)
     {
-        if (session is null || text.Length == 0) return;
-        session.Write(PasteSequence(session, text));
+        if (session != target || text.Length == 0) return;
+        target.Write(PasteSequence(target, text));
     }
 
     /// <summary>
@@ -624,10 +644,18 @@ internal sealed partial class TerminalView : UserControl
 
     async void OnDrop(object sender, DragEventArgs e)
     {
-        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        var items = await e.DataView.GetStorageItemsAsync();
-        var paths = items.Select(item => item.Path.Contains(' ') ? $"\"{item.Path}\"" : item.Path);
-        SendPaste(string.Join(' ', paths));
+        if (session is not { } target || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        // async void: an exception after the await would end the app.
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            var paths = items.Select(item => item.Path.Contains(' ') ? $"\"{item.Path}\"" : item.Path);
+            SendPaste(target, string.Join(' ', paths));
+        }
+        catch (Exception exception)
+        {
+            FocusNote?.Invoke("drop failed: " + exception.GetType().Name);
+        }
     }
 
     (int X, int Y) CellAt(PointerRoutedEventArgs e)
@@ -694,18 +722,11 @@ internal sealed partial class TerminalView : UserControl
 
     void CopySelection()
     {
-        if (session is null || selectionStart is null || grid.Length == 0) return;
-        var cols = session.Terminal.Cols;
-        var rows = grid.Length / cols;
-        var builder = new StringBuilder();
-        for (var y = 0; y < rows; y++)
-        {
-            var line = new StringBuilder();
-            for (var x = 0; x < cols; x++) if (IsSelected(x, y)) line.Append(string.IsNullOrEmpty(grid[y * cols + x].Text) ? " " : grid[y * cols + x].Text);
-            if (line.Length > 0) builder.Append(line.ToString().TrimEnd()).Append("\r\n");
-        }
+        if (session is null || selectionStart is not { } start || selectionEnd is not { } end || grid.Length == 0) return;
+        // The grid's own width, as the last frame laid it out (the terminal's may have changed since).
+        var cols = grid.Length / Math.Max(dirtyRows.Length, 1);
         var package = new DataPackage();
-        package.SetText(builder.ToString().TrimEnd('\r', '\n'));
+        package.SetText(SelectionText.Build(grid, cols, start, end));
         Clipboard.SetContent(package);
     }
 }

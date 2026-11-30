@@ -29,7 +29,13 @@ internal sealed unsafe class ConPtySession : IDisposable
     nint job;
     nint process;
     readonly Thread reader;
+    /// <summary>Held around every WriteFile and around closing <see cref="inputWrite"/>.</summary>
     readonly Lock inputGate = new();
+    /// <summary>Input waiting for the pump, in the order it was given.</summary>
+    readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> pendingInput = new();
+    int pumping;
+    /// <summary>Dispose and the reader's end each count one; the second frees the native state.</summary>
+    int releases;
     volatile bool closed;
     long outputBytes;
 
@@ -72,23 +78,56 @@ internal sealed unsafe class ConPtySession : IDisposable
         Terminal.ProgramStatus += (state, app, message) => Raise($"status state={state} app={app} message={message}ch");
         Terminal.UnknownOsc += (number, truncated) => Raise($"osc-unknown {number}");
 
-        if (!Win32.CreatePipe(out var inputRead, out inputWrite, 0, 0)) throw Fail("CreatePipe input");
-        if (!Win32.CreatePipe(out outputRead, out var outputWrite, 0, 0)) throw Fail("CreatePipe output");
+        nint inputRead = 0, outputWrite = 0;
+        try
+        {
+            if (!Win32.CreatePipe(out inputRead, out inputWrite, 0, 0)) throw Fail("CreatePipe input");
+            if (!Win32.CreatePipe(out outputRead, out outputWrite, 0, 0)) throw Fail("CreatePipe output");
 
-        var size = new Win32.Coord { X = (short)cols, Y = (short)rows };
-        var hr = source == ConPtySource.Package
-            ? Win32.CreatePseudoConsolePackage(size, inputRead, outputWrite, PseudoConsoleInheritCursor, out console)
-            : Win32.CreatePseudoConsoleBuiltin(size, inputRead, outputWrite, PseudoConsoleInheritCursor, out console);
-        // The pseudoconsole keeps its own duplicates.
-        Win32.CloseHandle(inputRead);
-        Win32.CloseHandle(outputWrite);
-        if (hr != 0) throw new InvalidOperationException($"CreatePseudoConsole ({source}) failed: 0x{hr:X8}");
+            var size = new Win32.Coord { X = (short)cols, Y = (short)rows };
+            var hr = source == ConPtySource.Package
+                ? Win32.CreatePseudoConsolePackage(size, inputRead, outputWrite, PseudoConsoleInheritCursor, out console)
+                : Win32.CreatePseudoConsoleBuiltin(size, inputRead, outputWrite, PseudoConsoleInheritCursor, out console);
+            // The pseudoconsole keeps its own duplicates.
+            Win32.CloseHandle(inputRead);
+            Win32.CloseHandle(outputWrite);
+            inputRead = outputWrite = 0;
+            if (hr != 0)
+            {
+                console = 0;
+                throw new InvalidOperationException($"CreatePseudoConsole ({source}) failed: 0x{hr:X8}");
+            }
 
-        job = CreateKillOnCloseJob();
-        (process, Pid) = Start(spec, console, job);
+            job = CreateKillOnCloseJob();
+            (process, Pid) = Start(spec, console, job);
 
-        reader = new Thread(ReadLoop, maxStackSize: 256 * 1024) { IsBackground = true, Name = "pty-" + Pid };
-        reader.Start();
+            reader = new Thread(ReadLoop, maxStackSize: 256 * 1024) { IsBackground = true, Name = "pty-" + Pid };
+            reader.Start();
+        }
+        catch
+        {
+            // Nobody gets this session, so nobody would dispose it: a profile
+            // whose exe is missing left two pipes, a pseudoconsole with its host
+            // and a job behind on every try.
+            ReleaseFailedStart(inputRead, outputWrite);
+            throw;
+        }
+    }
+
+    void ReleaseFailedStart(nint inputRead, nint outputWrite)
+    {
+        foreach (var handle in new[] { inputRead, outputWrite, inputWrite, process }) if (handle != 0) Win32.CloseHandle(handle);
+        // Kill on close: a child that did start ends with its job.
+        if (job != 0) Win32.CloseHandle(job);
+        // The read end first, so the host can never wait on a full output pipe.
+        if (outputRead != 0) Win32.CloseHandle(outputRead);
+        if (console != 0)
+        {
+            if (source == ConPtySource.Package) Win32.ClosePseudoConsolePackage(console);
+            else Win32.ClosePseudoConsoleBuiltin(console);
+        }
+        inputWrite = outputRead = job = process = console = 0;
+        Terminal.Dispose();
     }
 
     void Raise(string what)
@@ -124,7 +163,9 @@ internal sealed unsafe class ConPtySession : IDisposable
         info.BasicLimitInformation.LimitFlags = Win32.JobObjectLimitKillOnJobClose;
         if (!Win32.SetInformationJobObject(job, Win32.JobObjectExtendedLimitInformation, &info, (uint)sizeof(Win32.JobObjectExtendedLimitInformationData)))
         {
-            throw Fail("SetInformationJobObject");
+            var failure = Fail("SetInformationJobObject");
+            Win32.CloseHandle(job);
+            throw failure;
         }
         return job;
     }
@@ -201,9 +242,12 @@ internal sealed unsafe class ConPtySession : IDisposable
         {
             fixed (byte* p = buffer)
             {
-                while (!closed)
+                // Until the pipe breaks, also after Dispose began: ClosePseudoConsole
+                // can wait for its last frame to be read, so the reader drains it.
+                while (true)
                 {
                     if (!Win32.ReadFile(outputRead, p, (uint)buffer.Length, out var read, 0) || read == 0) break;
+                    if (closed) continue;
                     var chunk = new ReadOnlySpan<byte>(p, (int)read);
                     Modes.Feed(chunk);
                     Osc.Feed(chunk);
@@ -226,24 +270,60 @@ internal sealed unsafe class ConPtySession : IDisposable
             Debug.WriteLine($"reader {Pid}: {exception.Message}");
         }
         if (Win32.WaitForSingleObject(process, 0) == 0 && Win32.GetExitCodeProcess(process, out var code)) ExitCode = code;
-        Exited?.Invoke(this);
+        try
+        {
+            Exited?.Invoke(this);
+        }
+        finally
+        {
+            ReleaseNative();
+        }
     }
 
     public bool HasExited => Win32.WaitForSingleObject(process, 0) == 0;
 
+    /// <summary>
+    /// Queues input for the pipe and returns at once. A WriteFile blocks while
+    /// the input pipe is full; done here it held the UI thread on a paste, and
+    /// the reader thread (the engine's replies come from Feed, under the
+    /// terminal's lock) so that the host could not drain its output either.
+    /// One pump at a time keeps keys, pastes and replies in their order.
+    /// </summary>
     public void Write(ReadOnlySpan<byte> data)
     {
         if (closed || data.IsEmpty) return;
-        lock (inputGate)
+        pendingInput.Enqueue(data.ToArray());
+        if (Interlocked.CompareExchange(ref pumping, 1, 0) == 0) _ = Task.Run(PumpInput);
+    }
+
+    void PumpInput()
+    {
+        while (true)
         {
-            fixed (byte* p = data)
+            while (pendingInput.TryDequeue(out var data))
             {
-                var offset = 0;
-                while (offset < data.Length)
+                lock (inputGate)
                 {
-                    if (!Win32.WriteFile(inputWrite, p + offset, (uint)(data.Length - offset), out var written, 0)) return;
-                    offset += (int)written;
+                    // Dispose closed the pipe: the rest has nowhere to go.
+                    if (inputWrite == 0) { pendingInput.Clear(); break; }
+                    WriteAll(data);
                 }
+            }
+            Volatile.Write(ref pumping, 0);
+            // Input queued after the loop's last look and before the flag cleared.
+            if (pendingInput.IsEmpty || Interlocked.CompareExchange(ref pumping, 1, 0) != 0) return;
+        }
+    }
+
+    void WriteAll(byte[] data)
+    {
+        fixed (byte* p = data)
+        {
+            var offset = 0;
+            while (offset < data.Length)
+            {
+                if (!Win32.WriteFile(inputWrite, p + offset, (uint)(data.Length - offset), out var written, 0)) return;
+                offset += (int)written;
             }
         }
     }
@@ -282,11 +362,28 @@ internal sealed unsafe class ConPtySession : IDisposable
         closed = true;
         // The job first: the tree ends at once, so the host has nothing left to wait for.
         Win32.CloseHandle(job);
+        // The host's end of the input pipe goes with it, so a WriteFile the
+        // pump is blocked in fails and lets go of the input lock.
         if (source == ConPtySource.Package) Win32.ClosePseudoConsolePackage(console);
         else Win32.ClosePseudoConsoleBuiltin(console);
-        Win32.CloseHandle(inputWrite);
+        lock (inputGate)
+        {
+            Win32.CloseHandle(inputWrite);
+            inputWrite = 0;
+        }
         // The reader ends when the pipe breaks; ClosePseudoConsole breaks it.
-        if (!reader.Join(2000)) Debug.WriteLine($"reader {Pid} did not end in 2 s");
+        if (!reader.Join(2000)) Debug.WriteLine($"reader {Pid} did not end in 2 s; it frees the session when it does");
+        ReleaseNative();
+    }
+
+    /// <summary>
+    /// The output pipe, the process handle and the engine, freed by the later
+    /// of Dispose and the reader's end: a reader still inside ReadFile or Feed
+    /// never meets a closed handle or a freed terminal.
+    /// </summary>
+    void ReleaseNative()
+    {
+        if (Interlocked.Increment(ref releases) != 2) return;
         Win32.CloseHandle(outputRead);
         Win32.CloseHandle(process);
         lock (Terminal.Gate) Terminal.Dispose();

@@ -8,8 +8,9 @@ internal sealed class SessionManager : IDisposable
 {
     readonly List<ConPtySession> sessions = [];
     readonly ConcurrentDictionary<Guid, ConPtySession> bySession = new();
+    /// <summary>The latest hook events, oldest dropped past <see cref="EventsKept"/> (a measuring run sends about 100).</summary>
     readonly ConcurrentQueue<ReceivedEvent> events = new();
-    readonly ConcurrentQueue<string> signals = new();
+    const int EventsKept = 4096;
 
     public HookServer Hooks { get; } = new();
     public ConPtySource Source { get; }
@@ -18,7 +19,6 @@ internal sealed class SessionManager : IDisposable
 
     public IReadOnlyList<ConPtySession> Sessions => sessions;
     public IReadOnlyCollection<ReceivedEvent> Events => events;
-    public IReadOnlyCollection<string> Signals => signals;
     public ConcurrentDictionary<Guid, AgentObservation> Status { get; } = new();
     public int MismatchedEvents;
     public int RejectedEvents;
@@ -117,7 +117,6 @@ internal sealed class SessionManager : IDisposable
 
     void Register(ConPtySession created)
     {
-        created.Signal += (s, what) => signals.Enqueue($"{s.Pid} {what}");
         created.Exited += _ => Changed?.Invoke();
         sessions.Add(created);
         bySession[created.SessionId] = created;
@@ -158,6 +157,7 @@ internal sealed class SessionManager : IDisposable
     void OnEvent(ReceivedEvent received)
     {
         events.Enqueue(received);
+        while (events.Count > EventsKept) events.TryDequeue(out _);
         // Bound to a session only when both IDs match a live launch.
         if (!bySession.TryGetValue(received.Message.Session, out var session) || session.RunId != received.Message.Run)
         {

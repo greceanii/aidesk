@@ -182,6 +182,24 @@ public sealed class StoreTests : IDisposable
         }
         var error = Assert.Throws<InvalidOperationException>(() => SpikeStore.Open(path));
         Assert.Contains("v99-future", error.Message);
+        Assert.False(File.Exists(path + "-wal"));
+    }
+
+    /// <summary>A failing migration closes the file again: no connection is left holding it.</summary>
+    [Fact]
+    public void AFailedMigrationLeavesTheFileClosed()
+    {
+        var path = Path.Combine(folder, "failed.sqlite");
+        using (var store = SpikeStore.Open(path, upTo: 1))
+        {
+            using var command = store.Connection.CreateCommand();
+            // v2 creates "session": a table of that name already there makes it fail.
+            command.CommandText = "CREATE TABLE session (id TEXT)";
+            command.ExecuteNonQuery();
+        }
+        Assert.ThrowsAny<Microsoft.Data.Sqlite.SqliteException>(() => SpikeStore.Open(path));
+        // SQLite removes the write-ahead log when the file's last connection closes.
+        Assert.False(File.Exists(path + "-wal"));
     }
 }
 

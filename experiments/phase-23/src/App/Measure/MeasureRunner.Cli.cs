@@ -506,6 +506,12 @@ internal sealed partial class MeasureRunner
                 detail[file] = "absent";
                 continue;
             }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Held without sharing by a CLI mid-write: noted, the run goes on.
+                detail[file] = "unreadable: " + exception.GetType().Name;
+                continue;
+            }
             detail[file] = Hash(bytes);
             if (file.EndsWith(".toml", StringComparison.Ordinal))
             {

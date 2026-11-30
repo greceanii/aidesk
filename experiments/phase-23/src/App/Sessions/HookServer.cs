@@ -62,10 +62,13 @@ internal sealed class HookServer : IDisposable
             initial = null;
             if (server is null)
             {
-                Rejected?.Invoke("pipe: error " + error);
+                Reject("pipe: error " + error);
                 await Task.Delay(100, token).ConfigureAwait(false);
                 continue;
             }
+            // Only the server's own stop ends a listener: a slow client, a bad
+            // line or a throwing subscriber costs one connection, never the pipe
+            // (a timed-out read used to return here and silence the instance).
             await using (server)
             {
                 try
@@ -77,27 +80,49 @@ internal sealed class HookServer : IDisposable
                     var message = HookMessage.Parse(line, out var problem);
                     if (message is null)
                     {
-                        Rejected?.Invoke(problem.ToString());
+                        Reject(problem.ToString());
                         continue;
                     }
                     Received?.Invoke(new ReceivedEvent(message, receivedAt, ClaudeStatusTable.Observe(message)));
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     return;
+                }
+                catch (OperationCanceledException)
+                {
+                    Reject($"pipe: no line within {LineTimeoutMs} ms");
                 }
                 catch (IOException)
                 {
                     // The hook went away mid-line: nothing to record.
                 }
+                catch (Exception exception)
+                {
+                    Reject("listener: " + exception.GetType().Name);
+                }
             }
+        }
+    }
+
+    const int LineTimeoutMs = 2000;
+
+    void Reject(string what)
+    {
+        try
+        {
+            Rejected?.Invoke(what);
+        }
+        catch (Exception)
+        {
+            // A subscriber's failure must not end the listener either.
         }
     }
 
     static async Task<byte[]?> ReadLine(Stream stream, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(2000);
+        timeout.CancelAfter(LineTimeoutMs);
         var buffer = new MemoryStream();
         var chunk = new byte[4096];
         while (buffer.Length <= HookMessage.MaximumLineBytes)
