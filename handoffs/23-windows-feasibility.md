@@ -1,11 +1,11 @@
 # Phase 23 handoff — Windows: stack, terminal and CLI check on the Surface
 
-Updated: 2026-11-28
-Status: IN_PROGRESS
+Updated: 2026-11-30
+Status: DONE (GO)
 Phase file: `phases/23-windows-feasibility.md`
 Phase start commit: eeb3059 (`main` = `origin/main`, PR #28 merged)
 Last commit: see `git log phase-23`
-Actual effort: sessions — 1 (running), days — 1
+Actual effort: sessions — 1 on the Mac (with context resets) and the Surface's Remote Control session; days — 3 (2026-11-28 – 2026-11-30)
 
 ## Phase steps
 
@@ -29,8 +29,8 @@ Source of truth for resuming: the next session continues from the first step tha
 | 23.14 | DONE | `raw/23.14-surface22-launch-terminal.txt`, `raw/23.14-surface22-launch-explorer-startmenu.txt`; build `aidesk-spike-22` | `--measure launch` from the console, from Explorer (`explorer.exe <exe>`) and from the Start menu (a shortcut the user made by hand and removes). **Environment:** Explorer and the Start menu give the registry's PATH exactly (23 entries), no HOME, no terminal variables, no agent variables; the console gives its own, here an older PATH (WSL missing) and eleven variables of the parent agent session. **Working folder:** System32 (Explorer), the shortcut's "Start in" (Start menu), the console's: never relied on. **CLIs:** in all three `claude` and `codex` on PATH are npm shims (extensionless, `.cmd`, `.ps1`); the spike starts what is behind them, `claude.exe` and `node.exe codex.js`, so neither `cmd /c` nor its quoting is needed (`--version` 61–264 ms; start screens and hooks in every form as in 23.12). "bash" on PATH is WSL's; Git Bash comes from Git for Windows' registry `InstallPath`. **Chosen discovery for the Windows launch profile:** a path the user set, else the name on the app's PATH and then on the registry's PATH (machine + user, expanded), cmd's order; an npm shim resolved to its program (`claude.exe`; `node.exe` next to the shim or on PATH + `codex.js`) and started directly; a shim the app cannot read is started through `cmd.exe /d /c` as the last resort and named in the UI; every session with an explicit working folder; agent variables removed. Also seen: SmartScreen holds the first Explorer start of the unsigned exe until answered (the signing phase); Codex's "Hooks need review" screen ignores Ctrl+C, so the app ends the tree itself. **Limits:** the Explorer case was `explorer.exe <exe>` from a console, not a mouse double click; a long-running Explorer with an environment older than an install was not reproduced (the console case shows that staleness) |
 | 23.15 | DONE | `raw/23.15-surface22-ac.txt`, `raw/23.15-surface22-battery.txt`; build `aidesk-spike-22` | `measure-all.cmd` twice, 12 min each, no typing, the Surface Claude session idle. **Every gate met on AC and on battery** (AC / battery): empty window 49.5 / 49.9 MB (≤ 80); 30 hidden P-B sessions, app alone 84.3–85.1 / 84.4–85.3 MB (≤ 150); one more waiting session 0.14–0.58 / 0.13–0.55 MB (≤ 1); 30 hosts 28.0 conhost, 49.2 OpenConsole / 28.1, 47.6 MB (≤ 100; the shells 36–38 MB apart); idle CPU 0 / 0 % (≤ 0.2); P-B CPU 0.078 / 0.286 % (≤ 3); one visible stream 3.75 / 4.48 % (≤ 12); switch p95 4.6 / 14.0 ms (≤ 100); start 171–234 / 290–348 ms (≤ 500); longest UI stall 2.86 / 3.76 ms (≤ 100); hook p95 68 / 78 ms (≤ 100). The closest is the start on battery, 30 % of its budget left. 100 create / close cycles: no process left, +4 MB, +33 handles. The one FAILED line each time is the known Git Bash emoji on the built-in ConPTY. **Limits:** the battery read 100 % throughout, so its charge cost is not measured; the Surface Claude session and Tabby were open; the visible stream is the Mac's 810 B/s load (the 200 KB/s one is 23.8's) |
 | 23.16 | DONE | `src/Core`, `tests/Core.Tests` (96 tests); the Surface `store` report in `raw/23.15-surface22-ac.txt` and `-battery.txt` | **The portable core** (no Windows API, builds and tests on the Mac): the hook envelope v1 decoder (`HookMessage`, source-generated JSON, the payload whitelist, the 64 KB line cap, the provider and event-name checks), Claude's status table from the Mac (`ClaudeStatusTable`), Codex's hook-trust reader, the win32-input-mode encoder, the private-mode sniffer, the command-line quoting. Tests: 96/96 on the Mac (`dotnet-local.sh`, .NET 10.0.15, 0.2 s); 93/93 in the workflow (build 22, run 46368805498; the 3 new store tests come after it). **SQLite: `Microsoft.Data.Sqlite` 11.0.0** with `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5 (its own `e_sqlite3.dll`, SQLite 3.53.4, not the system's `winsqlite3`): Microsoft's, no reflection mapping, 0 trim/AOT warnings in the app's publish. Rejected: sqlite-net and Dapper map rows by reflection (AOT warnings), EF Core is far heavier for five tables. The schema: the Mac's four migrations (v1-projects, v2-sessions-runs-events, v3-recordings-view, v4-notes) as SQL in GRDB's `grdb_migrations` table, so a file of either app reads the same way; a file with a migration the app does not know is refused. The fixture database is made by the test support, never the user's. On the Surface under AOT (with the first two migrations; the four are DDL through the same code): create 69–111 ms, open 2.1–2.8 ms, the popup's query of 50 sessions 0.3–0.5 ms |
-| 23.17 | TODO | | Only if a gate fails |
-| 23.18 | TODO | | ADR-014 decision, next Windows phases, bundle check |
+| 23.17 | SKIPPED | — | Not needed: every gate of 23.15 was met on AC and on battery, and the phase file runs the fallbacks B / C only when a gate fails |
+| 23.18 | DONE | this commit | **GO.** ADR-014 accepted 2026-11-30 with the Surface numbers and the Windows counterparts of ADR-002 (Job Object per session, provider resume, one app per data folder by a file lock), ADR-003 (libghostty-vt 1.0.2 pinned by hash, the ConPTY package, our Win2D renderer and win32-input-mode encoder), ADR-005 (the named pipe with `PIPE_REJECT_REMOTE_CLIENTS`, the first instance and a DACL; the CLI discovery of 23.14) and ADR-006 (Windows 11 x64, unpackaged, unsigned until the installer phase); `decisions/INDEX.md`. Phase files 24 (foundation and terminal), 25 (projects, tabs and restore), 26 (statuses, Attention and notifications), with the spike's open items carried in; `PHASE_COUNT` 27; `STATUS.md`, `ROADMAP.md`, `RISKS.md` (Q51–Q56 answered, Q57–Q59 new); the report `validation/23-windows-feasibility.md`; `validate_bundle.py` PASS, 27 phases |
 
 ## Environment
 
@@ -46,7 +46,7 @@ Source of truth for resuming: the next session continues from the first step tha
 
 Spike in `experiments/phase-23/` (23.3, not yet compiled):
 
-- `src/Core`: the hook envelope v1 (+ optional `startedAt`), the payload whitelist, Claude's status table from the Mac, the win32-input-mode encoder/decoder, the private-mode sniffer, the libghostty-vt bindings (`LibraryImport`) and a terminal wrapper with render snapshots, the SQLite store with the Mac's two migrations and the fixture database, the design tokens reader, the `key = value` report.
+- `src/Core`: the hook envelope v1 (+ optional `startedAt`), the payload whitelist, Claude's status table from the Mac, the win32-input-mode encoder/decoder, the private-mode sniffer, the libghostty-vt bindings (`LibraryImport`) and a terminal wrapper with render snapshots, the SQLite store with the Mac's four migrations (two until 23.16) and the fixture database, the design tokens reader, the `key = value` report.
 - `src/App` (`AIDeskSpike.exe`): the window built in code (own top bar with the caption buttons inside, sidebar and terminal islands from `tokens.json`, light/dark following the system), ConPTY sessions (built-in or the package's) in a kill-on-close Job Object, a reader thread per session feeding libghostty-vt, a Win2D renderer that exists only while a session is shown, win32-input-mode keyboard input, copy/paste/drop, the named-pipe hook server (`CurrentUserOnly`), launch profiles with Claude's hooks via `--settings`, and `--measure` with the profiles `empty`, `hidden`, `stream`, `switch`, `cycles`, `burst`, `hooks`, `store`.
 - `src/Hook` (`aidesk-hook.exe`), `src/Fixture` (`aidesk-fixture.exe`), `tests/Core.Tests`, `src/Ready.XamlToolkit`, `src/Ready.Easy`.
 - `scripts/ci.ps1` (fetch, tests, AOT publish, optional JIT publish, the 23.7 probes, `out/artifact/{aot,jit,logs}`), `fetch-ghostty-vt.ps1` (SHA-256 checked), and for the Surface `collect-env.cmd`, `hash-cli-configs.cmd`, `measure-all.cmd`; `README.md` with the Surface instructions.
@@ -82,7 +82,7 @@ Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteO
 
 Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fixture) 194.1 MB in 304 files, `AIDeskSpike.exe` 9.2 MB; JIT folder 243.1 MB in 534 files; ready-xamltoolkit 155.6 MB, ready-easy 160.3 MB. Runner image win25-vs2026 20261123.321.1, .NET SDK 10.0.404.
 
-## Checkpoint (2026-11-28)
+## Checkpoint (2026-11-28, before the first run; kept as history, answered by the steps above)
 
 - On the Mac (local SDK, 2026-11-28): `src/Core`, `src/Hook`, `src/Fixture` and `tests/Core.Tests` build with 0 warnings; the tests pass, 70 of 70. The three WinUI projects pass a C#-only compile (`SpikeCSharpOnly`, no XAML compiler), 0 warnings, 0 errors, after fixing: the `DispatcherQueue*` ambiguity with `Windows.System`, `TerminalView.FontFamily` hiding `Control.FontFamily`, an XML comment with `--` in the tests' project, and XamlToolkit's progress event (`SetTaskbarProgress`, not `TaskbarProgressChanged`). Both probes now count signals the same way: the control's events where it has them (`event_*`, -1 when absent) and one OSC/BEL scan of the raw output (`raw_*`).
 - Not yet built on Windows: the XAML compiler, the manifests, Native AOT, the libghostty-vt fetch, the 23.7 packages' native parts. The first `windows-spike` run checks those.
@@ -93,7 +93,7 @@ Build facts (run 46167159385, `logs/build-info.txt`): AOT folder (app, hook, fix
 
 ## Not implemented
 
-Everything after 23.3; see the table.
+23.17 (not needed). The spike's open items go to phase 24: no scrollback viewport, linear selection, the `SwapChainPanel` not clipped by rounded corners, emoji on Git Bash's edit line on black cells until Enter, the VK_PACKET fix not yet seen on the Surface, the theme button over the caption buttons in a narrow window. The store with four migrations has not run on the Surface yet (the 3 new tests run in the next workflow build).
 
 ## Decisions
 
@@ -112,16 +112,23 @@ Everything after 23.3; see the table.
 
 ## Checks
 
-`validation/23-windows-feasibility.md` (not yet written).
+`validation/23-windows-feasibility.md`: T01–T16 and T18 PASS, T17 NOT_RUN (not needed). The core's tests 96 / 96 on the Mac, 93 / 93 in the workflow (build 22); `validate_bundle.py` PASS, 27 phases. The Mac perf-smoke not run: no `app/` change.
 
 ## Running and manual checks
 
-Not yet.
+Every check ran on the Surface Pro 7+ from the workflow's artifacts, launched by the Surface's Remote Control session or by the user; the runs were strictly sequential. The user confirmed: the window in both themes (23.5, "23.5 ок"), the terminal's look and focus (23.8), selection and copy in the three shells (23.9), the key matrix in Claude Code and Codex and the Git Bash emoji (23.10), the three paid prompts one by one (23.12), the Start-menu shortcut (23.14), the battery run (23.15). The user should delete `AIDeskSpike.lnk` from the Start menu if not done yet.
 
 ## Next actions
 
-23.17 is skipped: every gate of 23.15 was met, so no fallback to B or C is measured. 23.18: ADR-014 accepted with the numbers; the Windows counterparts of ADR-002/003/005/006; the next Windows phase files (foundation and terminal; projects, tabs and restore; statuses, Attention and notifications); PHASE_COUNT and `validate_bundle.py`; the report `validation/23-windows-feasibility.md`; STATUS.md and RISKS.md; GO, conditional GO or NO-GO. The report says the Mac perf-smoke was not run (no Mac code changed) and that Claude results in 23.10, 23.11 and builds 17–18 ran with the parent session's variables inherited.
+Phase 24 (Windows: foundation and terminal) is ready: its hard dependency 23 is DONE. Its three questions for the user (Cascadia Mono shipped with the app, the product workflow `windows.yml`, one short paid request per CLI) are asked at its start. A PR of `phase-23` into `main` only at the user's request.
 
 ## Completion criteria
 
-Not yet checked.
+- [x] The spike builds in GitHub Actions from the pushed branch (22 runs, the last 46368805498) and runs on the Surface from the unpacked zip with nothing installed.
+- [x] The gate table holds Surface numbers on AC and on battery, every gate met (23.15).
+- [x] Claude Code and Codex run natively; the input matrix recorded and passing (23.10).
+- [x] A hook of each CLI reaches the app through the named pipe, per launch, the global configuration's hashes unchanged (23.12, 23.13).
+- [x] No process is left after 1000 create / close cycles per source and after closing the app (23.6, 23.15).
+- [x] The user has seen the spike: the window in both themes (23.5), the terminal with both CLIs (23.8–23.10).
+- [x] ADR-014 accepted with the numbers (23.18).
+- [x] The next phase files 24–26 exist and `validate_bundle.py` passes (27 phases).

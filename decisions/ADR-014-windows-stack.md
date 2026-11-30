@@ -1,7 +1,7 @@
 # ADR-014 — The Windows version: a separate native app and its stack
 
 Date: 2026-11-28
-Status: proposed. The user approved the direction and the stack on 2026-11-28; the ADR is accepted with the numbers of phase 23, or changed to one of its fallbacks.
+Status: accepted 2026-11-30 with the numbers of phase 23: every gate met on the Surface, on AC and on battery (`validation/23-windows-feasibility.md`). The user approved the direction and the stack on 2026-11-28; no fallback was needed.
 Phase: 23
 
 ## Context and requirement
@@ -52,15 +52,57 @@ Boundaries and consequences:
 - The budgets of `PERFORMANCE.md` are the target. Phase 23 turns them into gates measured on the Surface. Fallback order if they fail: B for the shell's memory, C if the renderer or the whole app misses; only the failing part is compared first (23.17), and the user chooses with the numbers.
 - Builds run in GitHub Actions, started by hand. On the private repository they spend the plan's included amount (Free: $12 a month; a Windows runner $0.010 a minute — about 1200 minutes).
 
-Unknown until phase 23: the memory of an empty WinUI 3 Native AOT window; the CPU of our renderer on a stream; the real cost of a ConPTY session on this machine; which keyboard mode each CLI asks for under ConPTY; which OSC signals ConPTY passes through; the minimum Windows version (proposed: Windows 11); the SQLite library under Native AOT; the fonts that replace SF Pro and SF Mono.
+What phase 23 left open in this list on 2026-11-28 is answered under "Phase 23 result" below.
 
 A change of requirements is needed and is part of this plan change: `PRODUCT.md` R01 and "What is not included yet"; `AGENTS.md` rules 3, 4, 5, 12, 13, 15, 17.
 
+## Phase 23 result
+
+Measured on the Surface Pro 7+ (Windows 11 Pro 10.0.26200, i5-1135G7, 8 GB) with the spike's Release build under Native AOT (`experiments/phase-23/`, build `aidesk-spike-22`, 2026-11-30), AC / battery. Memory is the process's private working set; CPU is percent of one logical core.
+
+| Gate | Budget | AC | Battery |
+|---|---|---|---|
+| Empty window, memory | ≤ 80 MB | 49.5 MB | 49.9 MB |
+| 30 hidden live sessions (P-B), the app alone | ≤ 150 MB | 84.3–85.1 MB | 84.4–85.3 MB |
+| One more hidden waiting session | ≤ 1 MB | 0.14–0.58 MB | 0.13–0.55 MB |
+| 30 ConPTY hosts together (shells apart) | ≤ 100 MB | 49.2 MB (package), 28.0 (built-in) | 47.6 MB, 28.1 |
+| Idle CPU | ≤ 0.2 % | 0 % | 0 % |
+| CPU with hidden output (P-B) | ≤ 3 % | 0.08 % | 0.29 % |
+| One visible streaming terminal (the Mac's 810 B/s) | ≤ 12 % | 3.75 % | 4.48 % |
+| View switch p95 | ≤ 100 ms | 4.6 ms | 14.0 ms |
+| Start → the first frame | ≤ 500 ms | 171–234 ms | 290–348 ms |
+| Longest UI-thread stall | ≤ 100 ms | 2.9 ms | 3.8 ms |
+| Hook start → event in the app, p95 | ≤ 100 ms | 68 ms | 78 ms |
+
+What the open questions of 2026-11-28 became:
+
+- **The empty window:** 49–50 MB private working set (71–72 MB private bytes, about 112 MB working set); Native AOT gives −51 % start and −32 MB working set against the JIT build; nothing to install beforehand (UCRT only). Disk: about 205 MB in 325 files, unpacked.
+- **The terminal:** both community WinUI 3 controls rejected (23.7: XamlToolkit costs about 27 MB per terminal and frees nothing when hidden, and gives the app no output; Easy fails at start under AOT). libghostty-vt 1.0.2 with our renderer: **Win2D on a `CanvasSwapChainPanel`**, each row's text laid out each frame, a frame at most every 16 ms and only on new output, focus or input; 3.7–4.5 % of a core at the Mac's load, 14.9 % at 226 KB/s at 30 fps (the glyph atlas on Direct3D 11 stays the lever for heavy streams). A hidden session has no renderer; its engine state costs about 0.5 MB.
+- **ConPTY:** the package `Microsoft.Windows.Console.ConPTY` 1.25.261109001 (`conpty.dll` + `OpenConsole.exe` shipped with the app), the user's choice of 2026-11-29: the built-in ConPTY splits a typed emoji for Git Bash; the package passes it whole and passes titles and the CLIs' colour queries as sent. About 1.6 MB per host (conhost 0.94).
+- **Keys:** ConPTY asks for win32-input-mode (`CSI ? 9001 h`) at the start on both sources, and both CLIs work through it: our encoder passes 47 of 47 keys, and the user's matrix (Shift / Ctrl / Alt+Enter, Esc, Ctrl+letters, Alt+B / F, arrows with modifiers, Cyrillic, image paste, a dragged path) works in Claude Code and Codex.
+- **Signals:** every OSC (0 / 2, 7, 9, 9;4, 9;9, 99, 133, 777, 7501) and BEL reach the app; libghostty-vt reports all but OSC 99, which the app parses itself.
+- **Hooks:** per-launch only, the global files unchanged. Claude Code 2.1.332 through `--settings` with a hook in exec form (`command` + `args`, the real `aidesk-hook.exe`); Codex 0.172.0 through `-c` with `command_windows` run by Windows PowerShell 5.1 (`& "<hook>"`) and the trust from `app-server` `hooks/list`. `--session-id` / `--resume` and `codex resume <id>` work.
+- **SQLite:** `Microsoft.Data.Sqlite` 11.0.0 with `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5 (its own SQLite 3.53.4), 0 trim/AOT warnings; the Mac's four migrations as SQL in GRDB's `grdb_migrations` table.
+- **Fonts:** SF Pro → Segoe UI Variable; SF Mono → Cascadia Mono, bundled (SIL OFL 1.1; Windows has it only inside Windows Terminal), Consolas when it is missing. DirectWrite takes one family name, never a list.
+- **The workflow:** 22 manual runs of `windows-spike.yml`, 3.5–5.9 min each, about 119 billed minutes ($1.19 at the list price, inside the plan's included amount).
+
+Limits of these numbers: one Surface; the Surface Claude session and Tabby were open during the scale runs; the battery read 100 % throughout, so the charge cost is not measured; the visible-stream gate is measured at the Mac's load (the heavy stream is reported apart); no second Windows user account to try the pipe against.
+
+## Windows counterparts of the Mac decisions
+
+These parts replace, for the Windows app only, what ADR-002, ADR-003, ADR-005 and ADR-006 decide for the Mac. Each names what phase 23 measured and what the Windows foundation phase still builds.
+
+**Process ownership (ADR-002).** The same policy: the app owns its sessions and their whole process tree; closing the window and Quit end them after a warning; after a crash the history and the provider's own resume (`claude --resume <id>`, `codex resume <id>`), never a reattach. Mechanism: every session's tree in its own Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so the kernel ends the tree when the app's handle goes, also on a crash; measured in 23.6 and 23.15: 1000 create / close cycles per ConPTY source and closing the app left no host, shell or CLI process, Codex's sandbox included. Codex's "Hooks need review" screen ignores Ctrl+C, so a stop ends the tree through the job, as on the Mac after a timeout. One AIDesk per data folder: an exclusive lock on a file in the data folder (the kernel releases it with the process), as the Mac's `flock`; built and tested in the restore phase.
+
+**Terminal engine and version (ADR-003).** libghostty-vt 1.0.2, tag `vt-1.0.2`, commit 573c4a2, MIT, the project's own `x86_64-windows-gnu` zip checked against its SHA-256 (`f16ec4c1…8fa8`) on every fetch, never a third party's binary; bindings by `LibraryImport`, no reflection. ConPTY from the package above. The renderer (Win2D 1.4.0) and the win32-input-mode encoder are ours. Session environment: no `TERM` / `TERM_PROGRAM` of the app's own (the Mac's values changed none of the modes the CLIs ask for, 23.10), the parent's agent and terminal variables removed as on the Mac (`CLI-INTEGRATION.md`'s list). An update of the engine or the package repeats the shells, keys and signals checks of phase 23.
+
+**Agent events (ADR-005).** The Mac's mechanism with a named pipe in place of the unix socket: `\\.\pipe\aidesk-events-<pid>`, created by `CreateNamedPipeW` with `PIPE_REJECT_REMOTE_CLIENTS` (the only setting that refused a client over `\\<machine>\pipe\`; .NET's `CurrentUserOnly` does not), the first instance with `FILE_FLAG_FIRST_PIPE_INSTANCE` (a name taken first by another process is noticed and not listened next to), a protected DACL for the current user with network logons denied, several instances listening. The bundled `aidesk-hook.exe` (Native AOT) reads `AIDESK_SESSION_ID` / `AIDESK_RUN_ID` and the pipe name from the session's environment, sends the Mac's envelope v1 (plus `startedAt`) in one line, writes nothing and exits 0; with the app closed it exits at once, with the PID alive but no pipe after the 500 ms connect timeout. Measured: p95 68–78 ms from the hook's start, two concurrent sessions never mixed, 20 at once all delivered. CLI discovery for the launch profile (23.14): a path the user set, else the app's PATH and then the registry's PATH (machine + user, expanded) in cmd's order; an npm shim resolved to its program (`claude.exe`; `node.exe` + `codex.js`) and started directly; `cmd.exe /d /c` only as the last resort, named in the UI; an explicit working folder for every session.
+
+**Minimum Windows and architecture (ADR-006).** Windows 11, x64 only, as tested: 10.0.26200 (the Surface's 25H2); the manifest names Windows 10's `supportedOS` GUID, which Windows 11 shares, and the build targets 10.0.19041, but nothing older than 26200 is tested, so Windows 10 and ARM64 stay out of scope (revision conditions). Unpackaged and self-contained: the zip of the build runs with nothing installed. Unsigned until the installer and signing phase: SmartScreen stops the first start of each new exe until the user answers (accepted by the user for the check builds). The data folder: `%LOCALAPPDATA%\AIDesk\` (proposed; decided in the restore phase), never roaming.
+
 ## Evidence
 
-The recon's sources are listed in `SOURCES.md` ("Windows version"): the libghostty 1.0 announcement, the NuGet pages of the ConPTY package and of the terminal controls, the win32-input-mode specification, the Windows App SDK release notes, the Claude Code and Codex documentation for Windows and hooks, the GitHub Actions billing pages. The Mac numbers compared against: `PERFORMANCE.md` (45–71 MB idle with 1000 saved sessions, 110–125 MB with 30 live ones).
-
-No local measurement exists yet. The evidence that accepts or changes this ADR is `validation/23-windows-feasibility.md`.
+`validation/23-windows-feasibility.md` and the phase 23 handoff (`handoffs/23-windows-feasibility.md`): the environment, every step's measurements and the workflow runs; raw reports in `validation/23-windows-feasibility/raw/` (not in Git). The recon's sources stay in `SOURCES.md` ("Windows version"). The Mac numbers compared against: `PERFORMANCE.md` (45–71 MB idle with 1000 saved sessions, 110–125 MB with 30 live ones); the Mac's footprint and the Windows private working set are different metrics, so the gates are budgets, not a like-for-like comparison.
 
 ## Affected contracts
 
