@@ -58,21 +58,22 @@ A change of requirements is needed and is part of this plan change: `PRODUCT.md`
 
 ## Phase 23 result
 
-Measured on the Surface Pro 7+ (Windows 11 Pro 10.0.26200, i5-1135G7, 8 GB) with the spike's Release build under Native AOT (`experiments/phase-23/`, build `aidesk-spike-22`, 2026-11-30), AC / battery. Memory is the process's private working set; CPU is percent of one logical core.
+Measured on the Surface Pro 7+ (Windows 11 Pro 10.0.26200, i5-1135G7, 8 GB) with the spike's Release build under Native AOT (`experiments/phase-23/`, build `aidesk-spike-23`, after the PR #30 review fixes, 2026-11-30), AC / battery. Memory is the process's private working set; CPU is percent of one logical core. A cell with two numbers gives the built-in ConPTY first and the package second; the empty window and the idle CPU have no session. Build 22, measured before, agrees within noise.
 
 | Gate | Budget | AC | Battery |
 |---|---|---|---|
-| Empty window, memory | ≤ 80 MB | 49.5 MB | 49.9 MB |
-| 30 hidden live sessions (P-B), the app alone | ≤ 150 MB | 84.3–85.1 MB | 84.4–85.3 MB |
-| One more hidden waiting session | ≤ 1 MB | 0.14–0.58 MB | 0.13–0.55 MB |
-| 30 ConPTY hosts together (shells apart) | ≤ 100 MB | 49.2 MB (package), 28.0 (built-in) | 47.6 MB, 28.1 |
-| Idle CPU | ≤ 0.2 % | 0 % | 0 % |
-| CPU with hidden output (P-B) | ≤ 3 % | 0.08 % | 0.29 % |
-| One visible streaming terminal (the Mac's 810 B/s) | ≤ 12 % | 3.75 % | 4.48 % |
-| View switch p95 | ≤ 100 ms | 4.6 ms | 14.0 ms |
-| Start → the first frame | ≤ 500 ms | 171–234 ms | 290–348 ms |
-| Longest UI-thread stall | ≤ 100 ms | 2.9 ms | 3.8 ms |
-| Hook start → event in the app, p95 | ≤ 100 ms | 68 ms | 78 ms |
+| Empty window, memory | ≤ 80 MB | 49.9 MB | 49.9 MB |
+| 30 hidden live sessions (P-B), the app alone | ≤ 150 MB | 84.1 / 84.8 MB | 84.5 / 84.8 MB |
+| One more hidden waiting session, in the app | ≤ 1 MB | 0.40–0.54 / 0.18–0.48 MB | 0.32–0.52 / 0.20–0.49 MB |
+| 30 ConPTY hosts together (shells apart: 36–37 MB) | ≤ 100 MB | 28.0 / 47.7 MB | 28.0 / 47.7 MB |
+| Idle CPU, nothing printing | ≤ 0.2 % | 0 % | 0.026 % (one clock tick) |
+| CPU with hidden output (P-B, 30) | ≤ 3 % | 0.234 / 0.26 % | 0.156 / 0.286 % |
+| One visible streaming terminal (the Mac's 810 B/s) | ≤ 12 % | 3.70 / 3.44 % | 4.69 / 4.32 % |
+| View switch p95 (50 switches) | ≤ 100 ms | 5.1 / 5.1 ms | 15.9 / 12.8 ms |
+| Start → the first frame, with sessions | ≤ 500 ms | 189–234 / 186–252 ms | 293–345 / 294–358 ms |
+| Start → the first frame, the empty window | ≤ 500 ms | 401 ms (the new exe's first start) | 369 ms |
+| Longest UI-thread stall, any stage | ≤ 100 ms | 3.17 / 2.74 ms | 7.76 / 6.32 ms |
+| Hook start → event, p95 | ≤ 100 ms | 65 / 65 ms | 80 / 78 ms |
 
 What the open questions of 2026-11-28 became:
 

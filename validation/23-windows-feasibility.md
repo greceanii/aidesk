@@ -23,30 +23,39 @@ The step-by-step evidence is the handoff's step table (`handoffs/23-windows-feas
 | T12 | `--measure cli`, the real CLIs, three paid prompts after the user's yes (23.12) | Flags, hooks, resume, global files unchanged | Claude `--session-id` / `--settings` / exec-form hook / `--resume`; Codex `-c` hooks via PowerShell 5.1 with `app-server` trust, `codex resume`; `settings.json`, `config.toml`, `hooks.json` hashes unchanged, `.claude.json` only Claude's own bookkeeping | PASS |
 | T13 | `--measure hooks`, two concurrent sessions, 80 events (23.13) | p95 ≤ 100 ms, nothing mixed, remote refused | p95 71 ms (68 / 78 in 23.15), 40 / 40 per session, 20 at once delivered, remote client refused by `PIPE_REJECT_REMOTE_CLIENTS` | PASS |
 | T14 | `--measure launch` from a console, Explorer and the Start menu (23.14) | The environment and the CLI discovery chosen | Registry PATH from Explorer / Start, no HOME; shims resolved to `claude.exe` and `node.exe codex.js`; discovery chosen (ADR-014) | PASS |
-| T15 | `measure-all.cmd` on AC and on battery (23.15) | Every gate of the phase file | Every gate met, both runs (below; the ConPTY source of each row is named there) | PASS |
+| T15 | `measure-all.cmd` on AC and on battery (23.15) | Every gate of the phase file | Every gate met, both runs, on both ConPTY sources (build 23, after the PR #30 review fixes; below) | PASS |
 | T16 | `dotnet-local.sh run --project tests/Core.Tests` on the Mac (23.16) | The core's tests pass on the Mac and in the workflow | 96/96 on the Mac (0.2 s); 93/93 in the workflow on build 22 (the 3 new store tests after it); 111/111 on the Mac and in build 23 after the PR #30 review fixes | PASS |
 | T17 | Fallback B or C (23.17) | Only if a gate fails | No gate failed | NOT_RUN (not needed) |
 | T18 | `python3 validation/validate_bundle.py` (23.18) | PASS with 27 phases | See "Code quality" | PASS |
 
 ## Performance, if measured
 
-The gate table, `measure-all.cmd` with build 22, 2026-11-30, about 12 minutes per run, no typing; P-B = 30 sessions of the fixture program, 5 printing 810 B/s and 25 waiting. Memory: the process's private working set (Task Manager's "Memory"), with private bytes and the working set in the raw reports. CPU: the process's CPU time over the interval divided by the wall time, percent of one logical core (`GetProcessTimes`, 15.6 ms ticks: 0 means under one tick). ConPTY: the column says which source each number comes from. The app's default is the built-in one, and in build 22 `measure-all.cmd` ran only the hidden-session profiles on both sources. The package that ADR-014 chose was therefore measured in fewer rows; see "Limitations". The Mac's footprint and the Windows private working set are different metrics: the gates are budgets from `PERFORMANCE.md`, not a like-for-like comparison.
+The gate table, `measure-all.cmd` with build 23 (after the PR #30 review fixes), 2026-11-30, about 16 minutes per run, no typing, every session profile on both ConPTY sources; P-B = 30 sessions of the fixture program, 5 printing 810 B/s and 25 waiting. Memory: the process's private working set (Task Manager's "Memory"), with private bytes and the working set in the raw reports. CPU: the process's CPU time over the interval divided by the wall time, percent of one logical core (`GetProcessTimes`, 15.6 ms ticks: 0 means under one tick). A cell with two numbers gives the built-in ConPTY first and the package (ADR-014's choice) second; the empty window and the idle CPU have no session. Build 22, before the fixes, ran only the hidden-session profiles on both sources; its numbers (`raw/23.15-surface22-*.txt`) agree with these within noise. The Mac's footprint and the Windows private working set are different metrics: the gates are budgets from `PERFORMANCE.md`, not a like-for-like comparison.
 
-| Gate | Budget | ConPTY | AC | Battery |
-|---|---|---|---|---|
-| Empty window, memory | ≤ 80 MB | none (no session) | 49.5 MB | 49.9 MB |
-| 30 hidden live sessions (P-B), the app alone | ≤ 150 MB | both | 84.3 built-in / 85.1 package | 84.4 / 85.3 MB |
-| One more hidden waiting session, in the app | ≤ 1 MB | both | 0.14–0.58 MB | 0.13–0.55 MB |
-| 30 ConPTY hosts together (shells apart: 36–38 MB) | ≤ 100 MB | both | 28.0 conhost / 49.2 OpenConsole | 28.1 / 47.6 MB |
-| Idle CPU, nothing printing | ≤ 0.2 % | none (no session) | 0 % | 0 % |
-| CPU with hidden output (P-B, 30) | ≤ 3 % | both | 0.078 % | 0.286 % |
-| One visible streaming terminal | ≤ 12 % | built-in only | 3.75 % | 4.48 % |
-| View switch p95 (50 switches) | ≤ 100 ms | built-in only | 4.6 ms | 14.0 ms |
-| Start → the first frame | ≤ 500 ms | both | 171–234 ms (package 171–193) | 290–348 ms (package 290–292) |
-| Longest UI-thread stall, any stage | ≤ 100 ms | built-in; package in the hidden runs | 2.86 ms (package ≤ 0.59) | 3.76 ms (package ≤ 1.14) |
-| Hook start → event, p95 | ≤ 100 ms | built-in only | 68 ms | 78 ms |
+| Gate | Budget | AC | Battery |
+|---|---|---|---|
+| Empty window, memory | ≤ 80 MB | 49.9 MB | 49.9 MB |
+| 30 hidden live sessions (P-B), the app alone | ≤ 150 MB | 84.1 / 84.8 MB | 84.5 / 84.8 MB |
+| One more hidden waiting session, in the app | ≤ 1 MB | 0.40–0.54 / 0.18–0.48 MB | 0.32–0.52 / 0.20–0.49 MB |
+| 30 ConPTY hosts together (shells apart: 36–37 MB) | ≤ 100 MB | 28.0 / 47.7 MB | 28.0 / 47.7 MB |
+| Idle CPU, nothing printing | ≤ 0.2 % | 0 % | 0.026 % (one clock tick) |
+| CPU with hidden output (P-B, 30) | ≤ 3 % | 0.234 / 0.26 % | 0.156 / 0.286 % |
+| One visible streaming terminal | ≤ 12 % | 3.70 / 3.44 % | 4.69 / 4.32 % |
+| View switch p95 (50 switches) | ≤ 100 ms | 5.1 / 5.1 ms | 15.9 / 12.8 ms |
+| Start → the first frame, with sessions | ≤ 500 ms | 189–234 / 186–252 ms | 293–345 / 294–358 ms |
+| Start → the first frame, the empty window | ≤ 500 ms | 401 ms (the new exe's first start) | 369 ms |
+| Longest UI-thread stall, any stage | ≤ 100 ms | 3.17 / 2.74 ms | 7.76 / 6.32 ms |
+| Hook start → event, p95 | ≤ 100 ms | 65 / 65 ms | 80 / 78 ms |
 
-All gates met: **GO** by the phase file's rule. The closest is the start on battery (30 % of its budget left). Other numbers from the same runs, all on the built-in ConPTY: 100 create / close cycles, no job process left, +4 MB and +33 handles; a 16 MB burst into a hidden session read in 2.0–2.7 s with the program finished and the screen right; a further waiting session costs about 0.5 MB in libghostty-vt's state; disk about 205 MB in 325 files. The package's 1000 create / close cycles were measured in 23.6 (build 5): no process left, longest UI stall 2.64 ms. The heavy stream (226 KB/s, not a gate): 14.9 % at 30 fps (23.8). Raw: `raw/23.15-surface22-ac.txt`, `raw/23.15-surface22-battery.txt`.
+All gates met on both sources: **GO** by the phase file's rule. The closest is the start. The new exe's first start, the empty window on AC, took 401 ms, leaving 20 % of the budget (build 22: 194 ms). With sessions, the slowest start was 358 ms on battery, leaving 28 %. The longest UI stall on battery is 7.8 ms against build 22's 3.8 ms, both in the switch profile, still 92 % under its budget. Other numbers from the same runs:
+
+- 100 create / close cycles on each source: no job process left, +4–8 MB and +8–13 handles. On build 5 (23.6) the growth was +8.1 MB at 100 cycles and +9.3 at 1000, a warm-up.
+- A 16 MB burst into a hidden session: read in 1.9–2.9 s on the built-in and 0.16–0.34 s on the package, with the program finished and the screen right.
+- The shells check: every case passes on the package, the Git Bash emoji included. The built-in fails only that one.
+- A further waiting session costs about 0.5 MB in libghostty-vt's state.
+- Disk: about 206 MB in 310–328 files.
+
+The package's 1000 create / close cycles were measured in 23.6 (build 5): no process left, longest UI stall 2.64 ms. The heavy stream (226 KB/s, not a gate): 14.9 % at 30 fps (23.8). Raw: `raw/23.15-surface23-ac.txt`, `raw/23.15-surface23-battery.txt` (build 22: `raw/23.15-surface22-*.txt`).
 
 ## perf-smoke (from phase 02)
 
@@ -71,10 +80,10 @@ By the user on the Surface, each confirmed in this phase's session:
 
 ## Limitations
 
-- ConPTY source. ADR-014 chose the package (23.10), but the app's default stayed the built-in one. In 23.15 only the hidden-session profiles ran on both sources. The visible stream, the view switch, the 100 cycles, the burst, the shells and the hooks ran on the built-in ConPTY only, so their gates were not measured on the package. The package's 1000 cycles were measured in 23.6. Where both were measured, the package costs about 21 MB more for 30 hosts (49 against 28 MB). Its other numbers are within about 1 MB, a few tenths of a percent of CPU or a fraction of a millisecond of the built-in ones, and it starts sooner. Every gate keeps a wide margin. The GO stands on that reading; it is not a package measurement. After the review of PR #30, `measure-all.cmd` runs every session profile on both sources. The rows still missing come from the next Surface run or, at the latest, from phase 24's perf-smoke on the package.
-- After build 22, the review of PR #30 changed the code: input to a session is written off the UI thread through one queue, a session's handles and terminal are freed only after its reader ends, a failed start frees what it made, a hook pipe that sends no line no longer stops the listener, and the store closes the file when opening fails. These changes were checked with the core's tests on the Mac and in build 23 (111 / 111, 0 warnings, run 46383803107). They were not measured on the Surface.
+- ConPTY source: build 22's run measured only the hidden-session profiles on both sources. The rerun on build 23 measured every profile on both, so each gate holds a package number. Phase 24's perf-smoke runs on the package alone.
+- After build 22, the review of PR #30 changed the code: input to a session is written off the UI thread through one queue, a session's handles and terminal are freed only after its reader ends, a failed start frees what it made, a hook pipe that sends no line no longer stops the listener, and the store closes the file when opening fails. The core's tests pass 111 / 111 on the Mac and in the workflow, and build 23 was measured on the Surface (the table).
 - One machine. The Surface Claude session (Remote Control) and Tabby were open during the scale runs; the session stayed idle.
-- The battery read 100 % for the whole 12-minute run: the cost in charge is not measured.
+- The battery read 100 % through build 22's 12-minute run and fell to 98 % in build 23's 16.5 minutes: the cost in charge is not measured.
 - The visible-stream gate uses the Mac's load (810 B/s); at 226 KB/s the minimal renderer costs 14.9 % at 30 fps, above 12 %. The glyph atlas on Direct3D 11 is the measured lever if the product needs heavy streams under the budget.
 - Claude results in 23.10, 23.11 and builds 17–18 ran with the parent Claude session's variables inherited; from build 19 every launch removes them, and the 23.12 resume was rechecked that way.
 - Codex sent no OSC 9 in 23.12 (the window had focus); no BEL or OSC 9 / 777 was seen from a CLI without a task.
