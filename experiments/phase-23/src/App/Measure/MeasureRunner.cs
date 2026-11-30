@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using AIDesk.Spike.Core.Hooks;
+using AIDesk.Spike.App.Interop;
+using System.Security.Principal;
+using System.IO.Pipes;
 using AIDesk.Spike.App.Sessions;
 using AIDesk.Spike.Core.Measure;
 using AIDesk.Spike.Core.Store;
@@ -567,8 +571,23 @@ internal sealed partial class MeasureRunner
         var manager = window.StartManager();
         var a = manager.Start(manager.Profile("fixture-hooks"));
         var b = manager.Start(manager.Profile("fixture-hooks"));
+        var screens = new[] { new ScreenReader(a), new ScreenReader(b) };
+        var done = new string?[2];
         var clock = Stopwatch.StartNew();
-        while (manager.Events.Count < 80 && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(100);
+        try
+        {
+            while (clock.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                for (var i = 0; i < 2; i++) done[i] ??= Line(screens[i].Text(), "hooks done");
+                if (done[0] is not null && done[1] is not null) break;
+                await Task.Delay(200);
+            }
+        }
+        finally
+        {
+            foreach (var screen in screens) screen.Release();
+        }
+        await Task.Delay(500);
         var events = manager.Events.ToList();
         var latencies = events.Where(e => e.LatencyMs is not null).Select(e => e.LatencyMs!.Value).ToList();
         report.Add("events_received", events.Count);
@@ -579,29 +598,111 @@ internal sealed partial class MeasureRunner
         report.Add("hook_start_to_event_p50_ms", Stats.Percentile(latencies, 50), "ms");
         report.Add("hook_start_to_event_p95_ms", Stats.Percentile(latencies, 95), "ms");
         report.Add("hook_start_to_event_max_ms", latencies.Count > 0 ? latencies.Max() : double.NaN, "ms");
+        // The fixture's own clock: aidesk-hook.exe started → exited, as the CLI waits for it.
+        report.Add("hook_process_a", done[0] ?? "no summary line");
+        report.Add("hook_process_b", done[1] ?? "no summary line");
         report.Add("fields_seen", string.Join(",", events.SelectMany(e => e.Message.Fields.Keys).Distinct().Order()));
         report.Add("prompt_forwarded", events.Any(e => e.Message.Fields.ContainsKey("prompt")).ToString());
 
-        // With the app closed the hook must exit at once: start it with a
-        // pipe name whose PID is not running.
+        // 20 hooks at once, as when several sessions finish together: none
+        // lost, none waiting on another.
         var hook = Path.Combine(AppContext.BaseDirectory, "aidesk-hook.exe");
-        var start = new ProcessStartInfo(hook, ["claude", "Stop"])
+        var before = manager.Events.Count;
+        var burstClock = Stopwatch.StartNew();
+        var burst = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            RunHook(hook, manager.Hooks.PipeName, a.SessionId, a.RunId, "burst")));
+        report.Add("burst_all_exited_ms", burstClock.Elapsed.TotalMilliseconds, "ms");
+        await Task.Delay(1000);
+        var burstEvents = manager.Events.Skip(before).Where(e => e.Message.Fields.GetValueOrDefault(HookWire.FormField) == "burst").ToList();
+        var burstLatencies = burstEvents.Where(e => e.LatencyMs is not null).Select(e => e.LatencyMs!.Value).ToList();
+        report.Add("burst_sent", burst.Length);
+        report.Add("burst_received", burstEvents.Count);
+        report.Add("burst_bound_to_a", burstEvents.Count(e => e.Message.Session == a.SessionId && e.Message.Run == a.RunId));
+        report.Add("burst_hook_start_to_event_p50_ms", Stats.Percentile(burstLatencies, 50), "ms");
+        report.Add("burst_hook_start_to_event_p95_ms", Stats.Percentile(burstLatencies, 95), "ms");
+        report.Add("burst_hook_start_to_event_max_ms", burstLatencies.Count > 0 ? burstLatencies.Max() : double.NaN, "ms");
+        report.Add("burst_process_max_ms", burst.Max(r => r.Ms), "ms");
+        report.Add("burst_exit_codes_nonzero", burst.Count(r => r.Exit != 0));
+        report.Add("burst_output_bytes", burst.Sum(r => r.Output));
+
+        // With the app closed the hook must exit at once: a pipe name whose PID is not running.
+        var closed = await RunHook(hook, "aidesk-events-1", Guid.NewGuid(), Guid.NewGuid(), null);
+        report.Add("hook_with_app_closed_ms", closed.Ms, "ms");
+        report.Add("hook_with_app_closed_exit", closed.Exit);
+        report.Add("hook_with_app_closed_output_bytes", closed.Output);
+        // A running PID with no pipe (the app's PID reused by another program):
+        // the hook gives up after its connect timeout, never more than 2 s.
+        var other = Process.GetProcessesByName("explorer").FirstOrDefault()?.Id ?? a.JobProcessIds().FirstOrDefault();
+        var stray = await RunHook(hook, HookWire.PipeName(other), Guid.NewGuid(), Guid.NewGuid(), null);
+        report.Add("hook_with_pid_alive_no_pipe_ms", stray.Ms, "ms");
+        report.Add("hook_with_pid_alive_no_pipe_exit", stray.Exit);
+        report.Add("hook_with_pid_alive_no_pipe_output_bytes", stray.Output);
+
+        // The pipe's protections.
+        report.Add("pipe_first_instance_error", manager.Hooks.FirstInstanceError);
+        report.Add("pipe_dacl", manager.Hooks.Dacl);
+        using (var squat = EventPipe.Create(manager.Hooks.PipeName, first: true, out var squatError))
+            report.Add("pipe_second_first_instance", squat is null ? $"refused, error {squatError}" : "CREATED");
+        report.Add("pipe_local_client", await Connect(".", manager.Hooks.PipeName));
+        report.Add("pipe_remote_client", await Connect(Environment.MachineName, manager.Hooks.PipeName));
+        // Controls on names of their own, over the same \\<machine>\pipe\ path:
+        // which protection refuses a remote client, and whether the path works at all.
+        foreach (var (label, reject, deny) in new[] { ("open", false, false), ("reject_remote_only", true, false), ("deny_network_only", false, true) })
+        {
+            var name = "aidesk-probe-" + Guid.NewGuid().ToString("N");
+            using var probe = EventPipe.Create(name, first: true, out var error, reject, deny);
+            report.Add($"pipe_control_{label}_remote", probe is null ? $"not created, error {error}" : await Connect(Environment.MachineName, name));
+        }
+        {
+            var name = "aidesk-probe-" + Guid.NewGuid().ToString("N");
+            using var probe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            report.Add("pipe_control_dotnet_current_user_only_remote", await Connect(Environment.MachineName, name));
+            report.Add("pipe_control_dotnet_current_user_only_dacl", EventPipe.Dacl(probe));
+        }
+    }
+
+    sealed record HookRun(double Ms, int Exit, int Output);
+
+    /// <summary>aidesk-hook.exe as a CLI starts it: an event on stdin, its time to exit.</summary>
+    static async Task<HookRun> RunHook(string hook, string pipe, Guid session, Guid run, string? form)
+    {
+        var start = new ProcessStartInfo(hook, form is null ? ["claude", "Stop"] : ["claude", "Stop", "form=" + form])
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
         };
-        start.Environment["AIDESK_EVENTS_PIPE"] = "aidesk-events-1";
-        start.Environment["AIDESK_SESSION_ID"] = Guid.NewGuid().ToString();
-        start.Environment["AIDESK_RUN_ID"] = Guid.NewGuid().ToString();
-        var closedClock = Stopwatch.StartNew();
+        start.Environment[HookWire.PipeVariable] = pipe;
+        start.Environment[HookWire.SessionVariable] = session.ToString();
+        start.Environment[HookWire.RunVariable] = run.ToString();
+        var clock = Stopwatch.StartNew();
         using var process = Process.Start(start)!;
-        await process.StandardInput.WriteAsync("{\"hook_event_name\":\"Stop\"}");
+        await process.StandardInput.WriteAsync("{\"hook_event_name\":\"Stop\",\"prompt\":\"never forwarded\"}");
         process.StandardInput.Close();
-        var output = await process.StandardOutput.ReadToEndAsync() + await process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
-        report.Add("hook_with_app_closed_ms", closedClock.Elapsed.TotalMilliseconds, "ms");
-        report.Add("hook_with_app_closed_exit", process.ExitCode);
-        report.Add("hook_with_app_closed_output_bytes", output.Length);
+        var ms = clock.Elapsed.TotalMilliseconds;
+        return new HookRun(ms, process.ExitCode, (await stdout).Length + (await stderr).Length);
     }
+
+    /// <summary>A client's connect: "CONNECTED" or "refused" with the error, never the path (it names the machine).</summary>
+    static async Task<string> Connect(string server, string name)
+    {
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            await using var client = new NamedPipeClientStream(server, name, PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+            await client.ConnectAsync(3000);
+            return $"CONNECTED in {clock.Elapsed.TotalMilliseconds:0} ms";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            return $"refused in {clock.Elapsed.TotalMilliseconds:0} ms: {exception.GetType().Name} 0x{exception.HResult:X8}";
+        }
+    }
+
+    static string? Line(string text, string marker) =>
+        text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains(marker, StringComparison.Ordinal)) is { } line
+            ? line[line.IndexOf(marker, StringComparison.Ordinal)..] : null;
 
     void Store()
     {

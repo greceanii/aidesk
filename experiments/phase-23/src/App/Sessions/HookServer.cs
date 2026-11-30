@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using AIDesk.Spike.App.Interop;
 using AIDesk.Spike.Core.Hooks;
 
 namespace AIDesk.Spike.App.Sessions;
@@ -12,12 +13,13 @@ internal sealed record ReceivedEvent(HookMessage Message, double ReceivedAt, Age
 
 /// <summary>
 /// The app's end of the event transport (23.13): the named pipe
-/// <c>\\.\pipe\aidesk-events-&lt;pid&gt;</c>, open to the current user only
-/// (<see cref="PipeOptions.CurrentUserOnly"/>: the pipe's ACL names this user
-/// and a client of another user is refused; whether .NET also sets
-/// PIPE_REJECT_REMOTE_CLIENTS is checked in the report). Several instances listen at once, so hooks of
-/// concurrent sessions do not queue behind each other. Each connection carries
-/// one line. Events are routed by their session and run IDs.
+/// <c>\\.\pipe\aidesk-events-&lt;pid&gt;</c>, made by <see cref="EventPipe"/>:
+/// remote clients refused (PIPE_REJECT_REMOTE_CLIENTS), a DACL for the
+/// current user alone with network logons denied, and the first instance
+/// made with FILE_FLAG_FIRST_PIPE_INSTANCE, so a process that took the name
+/// first is noticed. Several instances listen at once, so hooks of concurrent
+/// sessions do not queue behind each other. Each connection carries one line.
+/// Events are routed by their session and run IDs.
 /// </summary>
 internal sealed class HookServer : IDisposable
 {
@@ -30,24 +32,37 @@ internal sealed class HookServer : IDisposable
     public event Action<ReceivedEvent>? Received;
     public event Action<string>? Rejected;
 
+    /// <summary>The first instance's DACL as SDDL, the user's SID shown as &lt;user&gt;.</summary>
+    public string Dacl { get; private set; } = "not created";
+
+    /// <summary>The Win32 error of the first instance; 0 when the app owns the name.</summary>
+    public int FirstInstanceError { get; private set; }
+
     public void Start()
     {
-        for (var i = 0; i < Instances; i++) listeners.Add(Task.Run(() => Listen(stop.Token)));
+        var first = EventPipe.Create(PipeName, first: true, out var error);
+        FirstInstanceError = error;
+        if (first is null)
+        {
+            // Someone else holds the name: never listen next to it.
+            Rejected?.Invoke($"pipe: the first instance failed, error {error}");
+            return;
+        }
+        Dacl = EventPipe.Dacl(first);
+        listeners.Add(Task.Run(() => Listen(first, stop.Token)));
+        for (var i = 1; i < Instances; i++) listeners.Add(Task.Run(() => Listen(null, stop.Token)));
     }
 
-    async Task Listen(CancellationToken token)
+    async Task Listen(NamedPipeServerStream? initial, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
-            NamedPipeServerStream server;
-            try
+            var error = 0;
+            var server = initial ?? EventPipe.Create(PipeName, first: false, out error);
+            initial = null;
+            if (server is null)
             {
-                server = new NamedPipeServerStream(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 4096, 4096);
-            }
-            catch (IOException exception)
-            {
-                Rejected?.Invoke("pipe: " + exception.Message);
+                Rejected?.Invoke("pipe: error " + error);
                 await Task.Delay(100, token).ConfigureAwait(false);
                 continue;
             }

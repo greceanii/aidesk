@@ -51,10 +51,11 @@ internal sealed class SessionManager : IDisposable
     /// (CLAUDE_CODE_GIT_BASH_PATH and the like) are kept.
     /// </summary>
     public static readonly string[] AgentVariables =
-        ["CLAUDECODE", "CLAUDE_PID", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "CODEX_THREAD_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_CI"];
+        ["CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH", "AI_AGENT",
+         "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_CI"];
 
     static readonly string[] AgentPrefixes =
-        ["CLAUDE_CODE_SESSION_", "CLAUDE_CODE_CHILD_", "CLAUDE_CODE_BRIDGE_", "CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_SSE_PORT"];
+        ["CLAUDE_CODE_SESSION_", "CLAUDE_CODE_CHILD_", "CLAUDE_CODE_BRIDGE_", "CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_SSE_PORT", "CODEX_MANAGED_BY_"];
 
     /// <summary>The agent-session variables present in the app's own environment, by name.</summary>
     public static List<string> InheritedAgentVariables() =>

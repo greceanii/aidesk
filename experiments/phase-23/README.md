@@ -223,6 +223,23 @@ hand. The report compares the global CLI files by file, by config.toml
 section and by .claude.json key, naming the parts that changed but never
 their values. The spike never writes the CLIs' global settings.
 
+### The event transport (23.13)
+
+`measure-all.cmd hooks` runs `--measure hooks`, no CLI and no model request:
+
+- two concurrent fixture sessions each start `aidesk-hook.exe` 40 times:
+  events bound to their own session and run, the time from the hook's start
+  to the event in the app, the hook's own process time;
+- 20 hooks at once: none lost, none waiting on another;
+- the app closed (a PID that is not running) and a running PID with no pipe:
+  the hook's time to exit, its exit code and output;
+- the pipe's protections (`src/App/Interop/EventPipe.cs`): its DACL, a second
+  "first instance" of the same name refused, and a client over
+  `\\<this machine>\pipe\…` next to three controls (no protection, the
+  remote-client flag alone, the network-logon denial alone) and .NET's
+  `PipeOptions.CurrentUserOnly`. The report gives the error codes, never the
+  path, as it names the machine.
+
 ## Known limits of the spike
 
 - No scrollback viewport (only the screen is drawn) and a simple linear

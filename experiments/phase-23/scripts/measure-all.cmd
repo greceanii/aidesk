@@ -13,6 +13,7 @@ rem   measure-all.cmd cli-modes "<folder>"   Claude Code and Codex in a folder t
 rem   measure-all.cmd signals ["<folder>"]   terminal signals on both ConPTY sources: fixture, shells, and the CLIs' start screen with a folder (23.11)
 rem   measure-all.cmd cli [claude^|codex]        Claude Code and Codex in the fixture folder, start screens only, no model request (23.12)
 rem   measure-all.cmd cli paid [claude^|codex]   the same plus one short prompt per provider and a resume: only after the user's yes (23.12)
+rem   measure-all.cmd hooks     the event transport: two sessions of fixture hooks, 20 at once, the app closed, the pipe's protections (23.13, about 1 minute)
 setlocal
 cd /d "%~dp0"
 if not exist AIDeskSpike.exe (echo AIDeskSpike.exe is not in %~dp0 & exit /b 1)
@@ -22,6 +23,7 @@ if /i "%~1"=="keys" goto keys
 if /i "%~1"=="cli-modes" goto climodes
 if /i "%~1"=="signals" goto signals
 if /i "%~1"=="cli" goto cli
+if /i "%~1"=="hooks" goto hooks
 call :run empty --measure empty --seconds 60
 if /i "%~1"=="empty" goto done
 if /i "%~1"=="render" goto render
@@ -61,6 +63,10 @@ set "EXTRA="
 if /i "%MODE%"=="paid" set "EXTRA=--paid"
 if not "%WHO%"=="" set "EXTRA=%EXTRA% --provider %WHO%"
 call :run cli-%MODE% --measure cli --conpty package %EXTRA%
+goto done
+:hooks
+rem No typing while it runs. Connects to its own pipes over \\<this machine>\pipe\ once, to see remote clients refused.
+call :run hooks --measure hooks
 goto done
 :keys
 rem No typing while it runs: the keys go to the fixture's console.
