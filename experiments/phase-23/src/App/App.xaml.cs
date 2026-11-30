@@ -26,9 +26,34 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => Crash.Write("task", e.Exception, null);
     }
 
+    /// <summary>
+    /// The command line; with none, the one-shot <c>launch-check.txt</c> next
+    /// to the exe (23.14): a start from Explorer or the Run dialog passes no
+    /// arguments, so <c>launch.cmd</c> leaves them there and the app takes them
+    /// once and deletes the file. Only <c>--measure launch</c> is accepted from it.
+    /// </summary>
+    static string[] Arguments()
+    {
+        var given = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (given.Length > 0) return given;
+        var file = Path.Combine(AppContext.BaseDirectory, "launch-check.txt");
+        try
+        {
+            if (!File.Exists(file)) return given;
+            var line = File.ReadLines(file).FirstOrDefault() ?? "";
+            File.Delete(file);
+            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return words.Length >= 2 && words[0] == "--measure" && words[1] == "launch" ? words : given;
+        }
+        catch (IOException)
+        {
+            return given;
+        }
+    }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var options = SpikeOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        var options = SpikeOptions.Parse(Arguments());
         Views.TerminalView.Mode = options.Render;
         Views.TerminalView.FrameIntervalMs = Math.Max(1, 1000 / Math.Clamp(options.Fps, 1, 240));
         window = new MainWindow(options);
@@ -38,12 +63,12 @@ public partial class App : Application
 
 internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Seconds, int Sessions, string? Theme, string? Profiles = null, int Cycles = 100,
     Views.TerminalView.RenderMode Render = Views.TerminalView.RenderMode.Direct, int Fps = 60,
-    string? CliFolder = null, bool VtKeys = false, string? Term = null, string? Provider = null, bool Paid = false)
+    string? CliFolder = null, bool VtKeys = false, string? Term = null, string? Provider = null, bool Paid = false, string? Tag = null)
 {
     public static SpikeOptions Parse(string[] args)
     {
         var source = ConPtySource.Builtin;
-        string? measure = null, theme = null, profiles = null, cliFolder = null, term = null, provider = null;
+        string? measure = null, theme = null, profiles = null, cliFolder = null, term = null, provider = null, tag = null;
         var vtKeys = false;
         var paid = false;
         int seconds = 60, sessions = 30, cycles = 100, fps = 60;
@@ -71,6 +96,8 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                 // --measure cli (23.12): one provider only, and the one short prompt each (only after the user's yes).
                 case "--provider": provider = next; i++; break;
                 case "--paid": paid = true; break;
+                // --measure launch (23.14): how the app was started (explorer, run, startmenu, zip, terminal), letters only.
+                case "--tag": tag = next.All(char.IsAsciiLetter) && next.Length is > 0 and <= 16 ? next : null; i++; break;
                 case "--render":
                     render = next switch
                     {
@@ -82,7 +109,7 @@ internal sealed record SpikeOptions(ConPtySource Source, string? Measure, int Se
                     break;
             }
         }
-        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps, cliFolder, vtKeys, term, provider, paid);
+        return new SpikeOptions(source, measure, seconds, sessions, theme, profiles, cycles, render, fps, cliFolder, vtKeys, term, provider, paid, tag);
     }
 }
 

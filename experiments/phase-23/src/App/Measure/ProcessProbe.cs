@@ -47,12 +47,12 @@ internal static unsafe class ProcessProbe
         return DateTime.FromFileTimeUtc(creation);
     }
 
-    /// <summary>Every process below <paramref name="root"/> (not the root itself).</summary>
-    public static List<ProcessSample> Descendants(int root)
+    /// <summary>Every process now: PID, parent PID, exe name.</summary>
+    static List<(int Pid, int Parent, string Name)> Snapshot()
     {
         var entries = new List<(int Pid, int Parent, string Name)>();
         var snapshot = Win32.CreateToolhelp32Snapshot(Win32.Th32csSnapProcess, 0);
-        if (snapshot == -1) return [];
+        if (snapshot == -1) return entries;
         try
         {
             var entry = new Win32.ProcessEntry32W { dwSize = (uint)sizeof(Win32.ProcessEntry32W) };
@@ -68,6 +68,28 @@ internal static unsafe class ProcessProbe
         {
             Win32.CloseHandle(snapshot);
         }
+        return entries;
+    }
+
+    /// <summary>The exe names above this process, the parent first (23.14: who started the app).</summary>
+    public static List<string> Ancestors(int depth = 4)
+    {
+        var byPid = new Dictionary<int, (int Parent, string Name)>();
+        foreach (var e in Snapshot()) byPid[e.Pid] = (e.Parent, e.Name);
+        var names = new List<string>();
+        var pid = Environment.ProcessId;
+        while (names.Count < depth && byPid.TryGetValue(pid, out var self) && byPid.TryGetValue(self.Parent, out var parent) && self.Parent != pid)
+        {
+            names.Add(parent.Name);
+            pid = self.Parent;
+        }
+        return names;
+    }
+
+    /// <summary>Every process below <paramref name="root"/> (not the root itself).</summary>
+    public static List<ProcessSample> Descendants(int root)
+    {
+        var entries = Snapshot();
         var byParent = entries.ToLookup(e => e.Parent);
         var result = new List<ProcessSample>();
         var queue = new Queue<int>([root]);

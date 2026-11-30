@@ -240,6 +240,19 @@ their values. The spike never writes the CLIs' global settings.
   `PipeOptions.CurrentUserOnly`. The report gives the error codes, never the
   path, as it names the machine.
 
+### The launch environment (23.14)
+
+`launch.cmd explorer` has Explorer start the app (`explorer.exe
+AIDeskSpike.exe`, as a double click does); `launch.cmd terminal` starts it from
+the console. Explorer passes no arguments, so the script leaves them in
+`launch-check.txt`, which the app takes once and deletes. `launch.cmd prepare
+<tag>` does only that, for a start by hand (double click, Win+R, the Start
+menu), and `launch.cmd collect` moves the report. `--measure launch` reports
+the parent processes, the working folder, PATH against the registry's, what
+`claude`, `codex`, `node`, `git` and `bash` find on PATH in cmd's order, what
+the spike starts and its `--version`, Git for Windows from the registry; then
+the `cli` start screens with that environment (no model request).
+
 ## Known limits of the spike
 
 - No scrollback viewport (only the screen is drawn) and a simple linear

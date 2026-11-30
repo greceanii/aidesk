@@ -29,6 +29,7 @@ namespace AIDesk.Spike.App.Measure;
 /// <item><c>cli-modes</c> — Claude Code and Codex started in --cli-folder, with and without the Mac's TERM: the keyboard modes they ask for; the global CLI configuration hashed before and after (23.10)</item>
 /// <item><c>cli</c> — Claude Code and Codex in the fixture folder with per-launch hooks in several forms: flags, hook trust, the start screen; with --paid one short prompt each and a resume; the global CLI files by file, section and key (23.12)</item>
 /// <item><c>hooks</c> — two concurrent sessions, 40 hook events each: latency and binding (23.13)</item>
+/// <item><c>launch</c> — how the app was started and what it inherits: PATH, folders, the CLIs found; then the <c>cli</c> start screens (23.14, <c>--tag</c>)</item>
 /// <item><c>store</c> — the fixture database: create, open, migrate, read (23.16)</item>
 /// </list>
 /// </summary>
@@ -75,6 +76,7 @@ internal sealed partial class MeasureRunner
                 case "signals": await Signals(); break;
                 case "cli": await Cli(); break;
                 case "hooks": await Hooks(); break;
+                case "launch": await Launch(); break;
                 case "tree": await Tree(); break;
                 case "store": Store(); break;
                 default: report.Note("unknown profile"); break;
@@ -86,7 +88,7 @@ internal sealed partial class MeasureRunner
             // A failed profile must not look like a measured one: exit code 2.
             Environment.ExitCode = 2;
         }
-        var path = Path.Combine(AppContext.BaseDirectory, $"measure-{options.Measure}-{conpty}-{MainWindow.Stamp()}.txt");
+        var path = Path.Combine(AppContext.BaseDirectory, $"measure-{options.Measure}{(options.Tag is { } tag ? "-" + tag : "")}-{conpty}-{MainWindow.Stamp()}.txt");
         File.WriteAllText(path, report.Render());
         window.Close();
     }
