@@ -75,6 +75,7 @@ Spike in `experiments/phase-23/` (23.3, not yet compiled):
 | [46297758588](https://github.com/greceanii/aidesk/actions/runs/46297758588) | 23.12: Codex hook forms for PowerShell (`& "<hook>"`, the edition in the form, `command_windows` for PowerShell); exit events alone | 3cb9c5a | success; artifact `aidesk-spike-18`, 189 MB zip, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 3 min 59 s | 4 min, $0.04 |
 | [46299746936](https://github.com/greceanii/aidesk/actions/runs/46299746936) | 23.12: inherited agent-session variables removed from every launch (for the Claude `--resume` recheck) | 21e7ea3 | success; artifact `aidesk-spike-19`, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 5 min 14 s | 6 min, $0.06 |
 | [46301124810](https://github.com/greceanii/aidesk/actions/runs/46301124810) | 23.12: the merge check against project hooks in the fixture folder | e124008 | success; artifact `aidesk-spike-20`, expires 2026-12-02; app 0 trim/AOT warnings; tests 93/93 | 5 min 15 s | 6 min, $0.06 |
+| [46362761953](https://github.com/greceanii/aidesk/actions/runs/46362761953) | 23.13: the event pipe by CreateNamedPipe and the extended `hooks` measure; the 23.12 fixes | dd93553 | success; artifact `aidesk-spike-21`, expires 2026-12-03; app 0 trim/AOT warnings; tests 93/93 | 3 min 43 s | 4 min, $0.04 |
 
 Easy's one IL warning (run 46167159385): IL2090 in `DepPropHelper.GenerateWriteOnlyProperty`, `Type.GetProperty` by reflection, for 23.7.
 
