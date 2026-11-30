@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    SpikeCSharpOnly=true: a compile check of the WinUI projects on the Mac,
+    where the XAML compiler (a Windows program) cannot run. Each project has
+    only App.xaml, and every window is built in code, so the check drops the
+    XAML items and stands in for the two members the XAML compiler would have
+    generated (InitializeComponent and Main). The result never runs; the real
+    build is scripts/ci.ps1 on Windows. Use with the target Compile:
+      scripts/dotnet-local.sh build src/App -t:Compile -p:SpikeCSharpOnly=true -p:EnableWindowsTargeting=true
+  -->
+  <!-- Windows SDK extensions (Microsoft.VCLibs.Desktop) resolve only on Windows.
+       Removed at evaluation: this file is imported after the packages' targets. -->
+  <ItemGroup Condition="'$(SpikeCSharpOnly)' == 'true'">
+    <SDKReference Remove="@(SDKReference)" />
+  </ItemGroup>
+
+  <Target Name="SpikeCSharpOnly"
+          Condition="'$(SpikeCSharpOnly)' == 'true'"
+          BeforeTargets="ResolveReferences;MarkupCompilePass1;BeforeCompile">
+    <PropertyGroup>
+      <_SpikeXamlStub>$(IntermediateOutputPath)SpikeXamlStub.g.cs</_SpikeXamlStub>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SpikeXamlStub)" Overwrite="true"
+                      Lines="namespace $(RootNamespace)%3B;partial class App { void InitializeComponent() { } [global::System.STAThread] static void Main() { } }" />
+    <ItemGroup>
+      <ApplicationDefinition Remove="@(ApplicationDefinition)" />
+      <Page Remove="@(Page)" />
+      <Compile Include="$(_SpikeXamlStub)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,24 @@
+{
+  "comment": "What the spike can start in a session. {fixture} is the folder of aidesk-fixture.exe and aidesk-hook.exe (the exe's folder), {work} the fixture working folder, {session}/{run} the IDs of the launch, {settings} a per-launch Claude settings file the app writes. The CLI flags are checked on the Surface in step 23.12 before a real launch; edit this file there, not the code.",
+  "profiles": [
+    { "id": "cmd", "title": "cmd", "command": "cmd.exe" },
+    { "id": "powershell", "title": "Windows PowerShell", "command": "powershell.exe -NoLogo" },
+    { "id": "pwsh", "title": "PowerShell 7", "command": "pwsh.exe -NoLogo" },
+    { "id": "gitbash", "title": "Git Bash", "command": "\"C:\\Program Files\\Git\\bin\\bash.exe\" --login -i" },
+    { "id": "claude", "title": "Claude Code", "command": "{claude} --session-id {session} --settings \"{settings}\"", "provider": "claude" },
+    { "id": "codex", "title": "Codex", "command": "{codex}", "provider": "codex" },
+    { "id": "codex-readonly", "title": "Codex (read-only, asks first)", "command": "{codex} --sandbox read-only --ask-for-approval on-request", "provider": "codex" },
+    { "id": "nested", "title": "nested: cmd > powershell > fixture wait", "command": "cmd.exe /d /c powershell.exe -NoLogo -NoProfile -Command \"& '{fixture}\\aidesk-fixture.exe' wait\"" },
+    { "id": "codex-sandbox", "title": "Codex sandbox: fixture wait", "command": "{codex} -c windows.sandbox=unelevated sandbox --permission-profile :read-only -C \"{work}\" -- \"{fixture}\\aidesk-fixture.exe\" wait", "provider": "codex" },
+    { "id": "fixture-stream", "title": "fixture: stream 810 B/s", "command": "\"{fixture}\\aidesk-fixture.exe\" stream 810" },
+    { "id": "fixture-fast", "title": "fixture: stream 200 KB/s", "command": "\"{fixture}\\aidesk-fixture.exe\" stream 200000" },
+    { "id": "fixture-wait", "title": "fixture: wait", "command": "\"{fixture}\\aidesk-fixture.exe\" wait" },
+    { "id": "fixture-burst", "title": "fixture: 16 MB burst", "command": "\"{fixture}\\aidesk-fixture.exe\" burst 16" },
+    { "id": "fixture-signals", "title": "fixture: signals", "command": "\"{fixture}\\aidesk-fixture.exe\" signals" },
+    { "id": "fixture-unicode", "title": "fixture: Unicode", "command": "\"{fixture}\\aidesk-fixture.exe\" unicode" },
+    { "id": "fixture-altscreen", "title": "fixture: alternate screen", "command": "\"{fixture}\\aidesk-fixture.exe\" altscreen 5" },
+    { "id": "fixture-keys", "title": "fixture: key events", "command": "\"{fixture}\\aidesk-fixture.exe\" keys" },
+    { "id": "fixture-modes", "title": "fixture: TERM and modes", "command": "\"{fixture}\\aidesk-fixture.exe\" modes" },
+    { "id": "fixture-hooks", "title": "fixture: 40 hook events", "command": "\"{fixture}\\aidesk-fixture.exe\" hooks 40 claude" }
+  ]
+}

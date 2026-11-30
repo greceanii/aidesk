@@ -1,0 +1,16 @@
+<Project>
+  <!-- Shared settings of the phase 23 spike (ADR-014). Throwaway code. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+    <SpikeRoot>$(MSBuildThisFileDirectory)</SpikeRoot>
+    <GhosttyVtDir>$(MSBuildThisFileDirectory)third_party\ghostty-vt\</GhosttyVtDir>
+  </PropertyGroup>
+</Project>

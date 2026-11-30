@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Step 23.7: EasyWindowsTerminalControl.WinUI 1.0.20-beta.1 (Windows Terminal's
+    WPF control hosted as a child window, with its own ConPTY wrapper). Built by
+    scripts/ci.ps1 in a step that may fail without failing the run: whether it
+    builds with Native AOT is itself a result. Never referenced by the spike app.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>AIDesk.Spike.Ready</RootNamespace>
+    <AssemblyName>ReadyEasy</AssemblyName>
+    <ApplicationManifest>..\App\app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <PublishAot>true</PublishAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <ConptyRequiresARM64Host>false</ConptyRequiresARM64Host>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="EasyWindowsTerminalControl.WinUI" />
+    <ProjectReference Include="..\Core\AIDesk.Spike.Core.csproj" />
+    <Compile Include="..\Ready\Shared\ProbeWindow.cs" Link="Shared\ProbeWindow.cs" />
+    <Compile Include="..\App\Measure\ProcessProbe.cs" Link="Shared\ProcessProbe.cs" />
+    <Compile Include="..\App\Interop\Win32.cs" Link="Shared\Win32.cs" />
+  </ItemGroup>
+</Project>

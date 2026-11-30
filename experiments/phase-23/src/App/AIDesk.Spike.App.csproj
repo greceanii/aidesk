@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The spike's WinUI 3 app (ADR-014 stack A): unpackaged, self-contained, x64,
+    Native AOT. SpikeAot=false builds the same window without AOT (step 23.4).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>AIDesk.Spike.App</RootNamespace>
+    <AssemblyName>AIDeskSpike</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <SpikeAot Condition="'$(SpikeAot)' == ''">true</SpikeAot>
+    <PublishAot>$(SpikeAot)</PublishAot>
+    <PublishTrimmed Condition="'$(SpikeAot)' == 'true'">true</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(SpikeAot)' != 'true'">false</PublishReadyToRun>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <!-- Compiled bindings only: x:Bind, never reflection-based {Binding}. -->
+    <EnableDefaultPageItems>true</EnableDefaultPageItems>
+    <!-- One OpenConsole.exe (x64) from the ConPTY package, not the ARM64 one too. -->
+    <ConptyRequiresARM64Host>false</ConptyRequiresARM64Host>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" />
+    <PackageReference Include="Microsoft.Windows.Console.ConPTY" />
+    <ProjectReference Include="..\Core\AIDesk.Spike.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- libghostty-vt from the project's own release (vendor.json; scripts/fetch-ghostty-vt.ps1). -->
+    <None Include="$(GhosttyVtDir)bin\ghostty-vt.dll" Link="ghostty-vt.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The design tokens, read at run time: the Windows look comes from the Mac's source. -->
+    <None Include="$(SpikeRoot)..\..\design\system\tokens.json" Link="tokens.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="launch-profiles.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="RequireGhosttyVt" BeforeTargets="Build">
+    <Error Condition="!Exists('$(GhosttyVtDir)bin\ghostty-vt.dll')" Text="libghostty-vt is missing: run scripts/fetch-ghostty-vt.ps1 first." />
+  </Target>
+</Project>
