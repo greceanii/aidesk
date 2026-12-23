@@ -39,7 +39,6 @@ REQUIRED = [
     'prototypes/agent-desk-tabs-standalone.html',
     'prototypes/screenshots/main.png',
     'prototypes/screenshots/sessions-popup.png',
-    'references/phpstorm-workflow.jpg',
 ]
 
 

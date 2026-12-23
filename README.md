@@ -269,6 +269,10 @@ The everyday guide is in [USER-GUIDE.md](app/docs/USER-GUIDE.md).
 
 Swift 6, SwiftUI and AppKit, [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal, [GRDB](https://github.com/groue/GRDB.swift) over SQLite for storage, and the Git CLI you already have installed. There is no Electron, no server and no cloud sync.
 
+## License
+
+AIDesk is released under the [MIT License](LICENSE).
+
 ## Developing AIDesk
 
 The project is built in phases, and a phase is run by an agent in its own session. Start one with `/phase NN` in Claude Code, or with [prompts/RUN-PHASE.txt](prompts/RUN-PHASE.txt) in Codex. The procedure is in [START-HERE.md](START-HERE.md), and the current state is in [STATUS.md](STATUS.md).
@@ -297,6 +301,5 @@ The project is built in phases, and a phase is run by an agent in its own sessio
 | `decisions/` | Register of architecture decisions, ADRs and template |
 | `validation/` | Report template, perf-smoke, plan check |
 | `prototypes/` | Screenshots, sources of the variants and the openable mockup |
-| `references/` | Original screenshot of the PhpStorm workflow |
 | `app/` | App code; build, test and run: [BUILD.md](app/docs/BUILD.md) |
 | `experiments/` | Throwaway phase spikes |

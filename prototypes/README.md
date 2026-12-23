@@ -41,4 +41,4 @@ The HTML uses auxiliary resources from an external CDN. Without a network some s
 
 ## Original workflow
 
-`../references/phpstorm-workflow.jpg` — an example of PhpStorm windows sent by the user. The content is used only as local context; do not publish the image automatically.
+`../references/phpstorm-workflow.jpg` — an example of PhpStorm windows sent by the user. The content was used only as local context; the image is not part of this repository.
