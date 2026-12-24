@@ -269,6 +269,10 @@ The everyday guide is in [USER-GUIDE.md](app/docs/USER-GUIDE.md).
 
 Swift 6, SwiftUI and AppKit, [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal, [GRDB](https://github.com/groue/GRDB.swift) over SQLite for storage, and the Git CLI you already have installed. There is no Electron, no server and no cloud sync.
 
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build AIDesk, run the checks and send a change.
+
 ## License
 
 AIDesk is released under the [MIT License](LICENSE).
