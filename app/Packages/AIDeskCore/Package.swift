@@ -31,7 +31,9 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.11.1"),
         // ADR-011: tree-sitter, its Swift wrapper and one grammar per language,
         // each an exact pin checked by `Scripts/verify-dependencies.sh`.
-        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", exact: "0.25.0"),
+        // SwiftTreeSitter is pinned by commit: upstream removed the tag 0.25.0.
+        .package(
+            url: "https://github.com/ChimeHQ/SwiftTreeSitter", revision: "08ef81eb8620617b55b08868126707ad72bf754f"),
         .package(url: "https://github.com/tree-sitter/tree-sitter", exact: "0.25.10"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-php", exact: "0.24.2"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-javascript", exact: "0.23.1"),

@@ -15,10 +15,11 @@ package="$app_dir/Packages/AIDeskCore"
 # The exact requirements of Packages/AIDeskCore/Package.swift: identity,
 # URL, version and commit. GRDB is the store (ADR-004, phase 05); the rest is
 # the syntax highlighter (ADR-011, phase 06): tree-sitter, its Swift wrapper
-# and one grammar per language.
+# and one grammar per language. The version "-" is a requirement by commit:
+# upstream removed SwiftTreeSitter's tag 0.25.0, so xcodebuild cannot resolve it.
 pins=(
   "grdb.swift https://github.com/groue/GRDB.swift.git 7.11.1 b83108d10f42680d78f23fe4d4d80fc88dab3212"
-  "swifttreesitter https://github.com/ChimeHQ/SwiftTreeSitter 0.25.0 08ef81eb8620617b55b08868126707ad72bf754f"
+  "swifttreesitter https://github.com/ChimeHQ/SwiftTreeSitter - 08ef81eb8620617b55b08868126707ad72bf754f"
   "tree-sitter https://github.com/tree-sitter/tree-sitter 0.25.10 da6fe9beb4f7f67beb75914ca8e0d48ae48d6406"
   "tree-sitter-php https://github.com/tree-sitter/tree-sitter-php 0.24.2 5b5627faaa290d89eb3d01b9bf47c3bb9e797dea"
   "tree-sitter-javascript https://github.com/tree-sitter/tree-sitter-javascript 0.23.1 3a837b6f3658ca3618f2022f8707e29739c91364"
@@ -49,8 +50,13 @@ for entry in $pins; do
   identity=$parts[1]; url=$parts[2]; version=$parts[3]; commit=$parts[4]
   # tree-sitter is listed directly too, so its version is exact rather than
   # the range SwiftTreeSitter allows.
-  if ! grep -qF ".package(url: \"$url\", exact: \"$version\")" "$package/Package.swift"; then
-    echo "error: Package.swift does not require $url exactly at $version" >&2
+  requirement="exact: \"$version\""
+  if [[ $version == - ]]; then
+    requirement="revision: \"$commit\""
+  fi
+  # Without ".package(": the formatter puts it on its own line when the line is long.
+  if ! grep -qF "url: \"$url\", $requirement)" "$package/Package.swift"; then
+    echo "error: Package.swift does not require $url with $requirement" >&2
     exit 1
   fi
   # The package's own lock file (swift test) and the app's pin the same commit.
