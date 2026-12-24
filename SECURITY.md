@@ -4,6 +4,10 @@ The threat model, the audit's verdict per area and its findings (phase 17). Stat
 
 Checked on macOS 15.7.4 (arm64), Git 2.52.0, at d425d35 and later commits of `phase-17`. The hostile fixtures are in `app/Fixtures/hostile/`; they create and write only under a temporary folder.
 
+## Report a vulnerability
+
+Report it privately through [GitHub's private vulnerability reporting](https://github.com/greceanii/aidesk/security/advisories/new), not in a public issue. Say what an attacker controls, what happens, and the AIDesk and macOS versions. The threat model below says what is in scope.
+
 ## Decisions for the audit (the user, 2026-11-01)
 
 - **Bar:** critical and high are fixed in the phase; medium one by one, the user decides each after seeing the finding, the reproduction and the proposed fix; low and info go to `BACKLOG.md` with an estimate.

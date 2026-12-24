@@ -6,7 +6,9 @@ Thank you for helping. Bug reports, small fixes and documentation changes are al
 
 First look in [KNOWN-ISSUES.md](app/docs/KNOWN-ISSUES.md): the problem may be an accepted limit of the beta.
 
-Then open an [issue](https://github.com/greceanii/aidesk/issues) with:
+**Do not report a vulnerability in a public issue.** Use [private vulnerability reporting](https://github.com/greceanii/aidesk/security/advisories/new) instead; [SECURITY.md](SECURITY.md) says what is in scope.
+
+For any other bug, open an [issue](https://github.com/greceanii/aidesk/issues) with:
 
 - what you did, what you expected and what happened instead;
 - the AIDesk version, the macOS version and the Mac model;
@@ -20,7 +22,7 @@ Look in [BACKLOG.md](BACKLOG.md) first: the idea may already be there. For anyth
 
 ## Build and check
 
-You need an Apple silicon Mac with macOS 15 or later and Xcode. The versions the project was verified with are in [BUILD.md](app/docs/BUILD.md). No Apple Developer account is needed: local builds are signed ad hoc.
+You need an Apple silicon Mac and Xcode 26 or later (the packages need Swift 6.2). AIDesk runs on macOS 15 or later, but your Xcode may need a newer macOS: see [Apple's table](https://developer.apple.com/support/xcode/). The versions the project was verified with are in [BUILD.md](app/docs/BUILD.md). No Apple Developer account is needed: local builds are signed ad hoc.
 
 ```sh
 git clone https://github.com/greceanii/aidesk.git
@@ -59,7 +61,7 @@ A few rules of the code:
 - Colours, corner radii and fonts come from the design tokens ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)).
 - AIDesk does not guess an agent's state from silence and does not edit the global settings of Claude Code or Codex.
 
-The full rules are in [AGENTS.md](AGENTS.md). The phases in `phases/` are how the maintainer plans larger work; you do not need them for a contribution.
+The full rules are in [AGENTS.md](AGENTS.md); its section "Outside contributions" says which of them do not apply to you. The phases in `phases/` are how the maintainer plans larger work; you do not need them for a contribution.
 
 Pull requests written with a coding agent are fine. Read and test the result yourself before you send it.
 

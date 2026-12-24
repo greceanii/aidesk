@@ -20,4 +20,15 @@ This is the single Git repository of the macOS app AIDesk and of its Windows ver
 16. Finish every phase with a report, a status update and a commit. If the checks were not run, do not mark the phase DONE.
 17. Document the real commands, Xcode, macOS, CPU architecture, library and CLI versions (for the Windows app: the Windows build, the .NET SDK, the Windows App SDK and the runner image). Version numbers from internet sources do not replace verified compatibility.
 
+## Outside contributions
+
+For a pull request from outside (see `CONTRIBUTING.md`), the phase workflow does not apply:
+
+- Skip rules 1 and 16: no `START-HERE.md` procedure, phase report or status update. Do not edit `STATUS.md`, `phases/`, `handoffs/` or `validation/`.
+- The path in rule 3 is the maintainer's; use your own clone.
+- Rule 13 still holds: push to your fork only when the person you work for asks for it.
+- The other rules apply as written.
+
+## Starting work
+
 These instructions are not a request to start development just because the folder was opened. Run the phase that the user explicitly starts (`/phase NN` or `prompts/RUN-PHASE.txt`).
