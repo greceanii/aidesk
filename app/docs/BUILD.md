@@ -109,7 +109,7 @@ What a zip handed to the user went through in phase 11 (the release of phase 12 
 |---|---|---|---|
 | SwiftTerm | exact `1.99.0` (`AIDesk.xcodeproj`) | `2dad6a1e516f755bed77cf9bbd09455062f54758` | Terminal engine, ADR-003 |
 | GRDB.swift | exact `7.11.1` (`Packages/AIDeskCore/Package.swift`) | `b83108d10f42680d78f23fe4d4d80fc88dab3212` | SQLite store of `AIDeskStore`, ADR-004 (phase 05) |
-| SwiftTreeSitter | exact `0.25.0` | `08ef81eb8620617b55b08868126707ad72bf754f` | The Swift wrapper of tree-sitter for `AIDeskSyntax`, ADR-011 (phase 06) |
+| SwiftTreeSitter | commit `08ef81eb8620617b55b08868126707ad72bf754f` | `08ef81eb8620617b55b08868126707ad72bf754f` | The Swift wrapper of tree-sitter for `AIDeskSyntax`, ADR-011 (phase 06). It was tagged `0.25.0`; upstream removed the tag, so the requirement is the commit |
 | tree-sitter | exact `0.25.10` | `da6fe9beb4f7f67beb75914ca8e0d48ae48d6406` | The parser runtime (C) |
 | tree-sitter-php | exact `0.24.2` | `5b5627faaa290d89eb3d01b9bf47c3bb9e797dea` | PHP grammar and queries |
 | tree-sitter-javascript | exact `0.23.1` | `3a837b6f3658ca3618f2022f8707e29739c91364` | JavaScript / JSX |

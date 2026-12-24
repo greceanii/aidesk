@@ -45,6 +45,8 @@ Measured with `experiments/phase-06-syntax` (Release, Apple M2 Pro, macOS 15.7.4
 | tree-sitter/tree-sitter-css | 0.23.2 | `c0d581e` | MIT | CSS |
 | tree-sitter/tree-sitter-html | 0.23.2 | `5a5ca85` | MIT | HTML |
 
+Amended 2026-12-24: upstream removed SwiftTreeSitter's tag `0.25.0`, and `xcodebuild` could no longer resolve the packages. The requirement is now the commit `08ef81eb8620617b55b08868126707ad72bf754f`, the one the lock files already pinned, so the code is the same.
+
 Every version is older than two weeks on 2026-10-16 (tree-sitter-swift 0.7.4, 2026-10-04, is not taken yet).
 
 How it is used:
