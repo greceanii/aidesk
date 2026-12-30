@@ -4,11 +4,10 @@ AIDesk is a Mac app for running Claude Code, Codex and shells side by side, one 
 
 ## Install
 
-1. Open `AIDesk-<version>-<build>.dmg` and drag AIDesk to Applications.
-2. Double-click AIDesk. This build is signed but not notarized, so macOS refuses the first time: choose **Done**, not Move to Trash.
-3. Open System Settings → Privacy & Security, scroll down to the message about AIDesk and choose **Open Anyway**, then confirm with your password or Touch ID. macOS asks this once for each build.
+1. Download `AIDesk-<version>-<build>.dmg` from [Releases](https://github.com/greceanii/aidesk/releases/latest), open it and drag AIDesk to Applications.
+2. Double-click AIDesk. macOS asks once whether to open an app downloaded from the internet: choose **Open**. The build is signed by BR TEAM PRO SRL and notarized by Apple.
 
-To check the file you received, compare `shasum -a 256 AIDesk-<version>-<build>.dmg` with the value given to you.
+To check the file you received, compare `shasum -a 256 AIDesk-<version>-<build>.dmg` with the value in the release.
 
 ## What it can reach
 
