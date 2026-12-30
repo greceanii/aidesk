@@ -241,9 +241,8 @@ Measured on an M2 Pro: the sessions with deterministic test programs instead of 
 
 You need an Apple silicon Mac (M1 or later) with macOS 15 or later. Claude Code and Codex are not included: install and sign in to them as usual.
 
-1. Open `AIDesk-<version>-<build>.dmg` and drag AIDesk to Applications.
-2. Double-click AIDesk. The build is signed with a Developer ID but not notarized, so macOS refuses the first time: choose **Done**, not Move to Trash.
-3. Open System Settings → Privacy & Security, scroll to the message about AIDesk and choose **Open Anyway**.
+1. Download `AIDesk-<version>-<build>.dmg` from [Releases](https://github.com/greceanii/aidesk/releases/latest), open it and drag AIDesk to Applications.
+2. Double-click AIDesk. macOS asks once whether to open an app downloaded from the internet: choose **Open**. The build is signed by BR TEAM PRO SRL and notarized by Apple.
 
 Updating, going back and removing the app are described in [INSTALL.md](app/docs/INSTALL.md). There is no automatic update.
 

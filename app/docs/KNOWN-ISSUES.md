@@ -82,5 +82,5 @@ What AIDesk does not do, or does with a known limit, in the phase 11 beta. Each 
 
 | Limit | What it means for you | Status | Source |
 |---|---|---|---|
-| macOS 15+, Apple silicon only, built locally with an ad-hoc signature | Not notarized; no installer or updates (optional phase 12). Notifications of an ad-hoc build ask for permission at the first notice | accepted 2026-10-14 | ADR-006, RISKS Q12, Q30 |
+| macOS 15+, Apple silicon only | No automatic update. A build made from source has an ad-hoc signature, is not notarized and asks for the notification permission at the first notice | accepted 2026-10-14 | ADR-006, RISKS Q12, Q30 |
 | SwiftTerm 1.99.0 is a preview release | Pinned exactly; an update is a separate change with its checks | accepted (phase 00) | ADR-003, RISKS Q23 |
